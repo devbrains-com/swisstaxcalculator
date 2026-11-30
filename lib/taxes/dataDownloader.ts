@@ -62,8 +62,36 @@ const downloadFile = async (year: number, name: string, endpoint: typeof endpoin
   fs.writeFileSync(`${dirPath}/${name}.json`, data);
 };
 
+// Calculator 1 = income & wealth tax, the year range ESTV exposes in its own calculator UI
+const getReleasedYearRange = async () => {
+  const data = await fetchJson('/API_getTaxYearRange', { Calculator: 1 });
+  const { MinYear, MaxYear } = (
+    JSON.parse(data) as { response: { MinYear: number; MaxYear: number } }
+  ).response;
+  if (!MaxYear) throw new Error('Empty year range returned');
+  return { minYear: MinYear, maxYear: MaxYear };
+};
+
+const warnIfYearNotReleased = async (year: number) => {
+  try {
+    const { minYear, maxYear } = await getReleasedYearRange();
+    if (year < minYear || year > maxYear) {
+      console.warn('');
+      console.warn(
+        `  ⚠️  WARNING: ESTV has not released tax year ${year} yet (released: ${minYear}-${maxYear}).`
+      );
+      console.warn('  ⚠️  The downloaded data is likely incomplete (e.g. missing deductions).');
+      console.warn(`  ⚠️  Do not add ${year} to the selectable years until ESTV releases it.`);
+      console.warn('');
+    }
+  } catch (err) {
+    console.warn(`  Could not check released year range: ${(err as Error).message}`);
+  }
+};
+
 export const downloadRawData = async (year: number) => {
   console.log(`Downloading raw data for ${year} from swisstaxcalculator.estv.admin.ch...`);
+  await warnIfYearNotReleased(year);
 
   await downloadFile(year, 'tarifs', endpoints.tarifs);
   await downloadFile(year, 'factors', endpoints.factors);

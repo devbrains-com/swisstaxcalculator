@@ -73,6 +73,8 @@ yarn importdata 2026 --download
 yarn importdata 2024,2025,2026 --download
 ```
 
+Before downloading, the script checks which tax years ESTV has officially released (`API_getTaxYearRange`). If you download a year that is not released yet, it prints a warning: ESTV already serves partial data for upcoming years (e.g. missing deductions), so such a year should not be added to `taxInputData.years` until it is released.
+
 ### Manual import
 
 To import from existing raw files (without downloading), just run:
