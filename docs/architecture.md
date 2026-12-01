@@ -13,14 +13,16 @@
 | `deduction/` | Deductions for gross and net incomes |
 | `personnel/` | Personal tax (Personal-/Kopfsteuer) |
 | `pensionCapital/` | Taxes on pension capital withdrawals |
-| `progression/` | Progression of the marginal rates for charts, calculated with the tax function itself |
+| `progression/` | Progression of the marginal rates for charts, calculated with the tax functions of the result (canton, municipal and church taxes incl. municipal tarifs, reductions and caps), so the brackets add up to the calculated taxes |
 | `cantonRules.ts` | All canton specific rules with their legal references (`docs/legal-references.md`) |
 | `estv/` | ESTV API client and generator of the reference fixtures |
 | `lib/utils/money.ts` | Money arithmetic on plain numbers with exact rounding of decimal values |
 
 ## Calculation flow
 
-1. `preloadTaxData(input)` loads the data of the year and canton (once; afterwards a no-op).
+1. `preloadTaxData(input)` validates the identifiers (year, canton, location as numbers, supported
+   year) and loads the data of the year and canton (once; afterwards a no-op). Personal taxes are
+   only loaded for income and fortune taxes, deductions only for gross / net incomes.
 2. `calculateTaxesSync(input)` runs synchronously:
    taxable amounts → simple taxes (tarif, splitting, canton rules) → canton / municipal / church
    taxes (factors, reductions, caps) → federal tax → personal tax → credits → result.
@@ -57,5 +59,8 @@ by `yarn bench:check` (fails on a regression of more than 20 %).
   4 municipalities per canton), `lib/taxes/test/estvFixtures.test.ts`.
 - `lib/taxes/test/estvDifferences.test.ts`: one test per intended difference to ESTV.
 - `lib/taxes/test/legalRules.test.ts`: legal rules and regression tests.
-- `benchmark/golden.json`: complete results of 3'000 representative calculations (incl. gross /
-  net incomes); refactorings must not change them (`GOLDEN_UPDATE=1` only for intended changes).
+- `benchmark/golden.json`: public results of 3'000 representative calculations (taxes, taxable
+  amounts, deductions, gross / net details, progression of every 50th input) and the batch order;
+  refactorings must not change them (`GOLDEN_UPDATE=1` only for intended changes).
+- `lib/taxes/test/reviewRegressions.test.ts`: input validation, exact splitting, FR minimum tax,
+  progression = calculated taxes, money rounding, limits of the accepted ESTV deviations.

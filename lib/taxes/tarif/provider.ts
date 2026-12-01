@@ -9,7 +9,8 @@ interface CantonTarifs {
   /** Tarifs by tax type and target */
   byType: Map<string, TaxTarif[]>;
   /** Resolved tarif per tax type and target, by tarif group (instance and joined groups) */
-  resolved: Map<string, Map<TaxTarifGroupWithFallback | string, [TaxTarif, TaxTarifGroup]>>;
+  /** Resolved tarifs by type and group (joined by value: callers may reuse and modify arrays) */
+  resolved: Map<string, Map<string, [TaxTarif, TaxTarifGroup]>>;
 }
 
 const typeKey = (taxType: TaxType, target: TarifTarget) => `${taxType}|${target}`;
@@ -40,6 +41,18 @@ export const loadTaxTarifs = (cantonId: number, year: number) =>
     return cantonTarifs;
   });
 
+/** Key of a tarif group by value; cached for the frozen (immutable) shared groups */
+const frozenGroupKeys = new WeakMap<TaxTarifGroupWithFallback, string>();
+const groupKeyOf = (tarifGroup: TaxTarifGroupWithFallback) => {
+  if (!Object.isFrozen(tarifGroup)) return tarifGroup.join(',');
+  let key = frozenGroupKeys.get(tarifGroup);
+  if (key === undefined) {
+    key = tarifGroup.join(',');
+    frozenGroupKeys.set(tarifGroup, key);
+  }
+  return key;
+};
+
 export const getTaxTarifTable = (
   cantonId: number,
   year: number,
@@ -54,7 +67,8 @@ export const getTaxTarifTable = (
     resolved = new Map();
     cantonTarifs.resolved.set(key, resolved);
   }
-  const cached = resolved.get(tarifGroup) ?? resolved.get(tarifGroup.join(','));
+  const groupKey = groupKeyOf(tarifGroup);
+  const cached = resolved.get(groupKey);
   if (cached) return cached;
 
   const tarifTables = cantonTarifs.byType.get(key);
@@ -67,8 +81,7 @@ export const getTaxTarifTable = (
       `Tarif not found for cantonId: ${cantonId}, tarifType: ${taxType}, tarifGroup: ${tarifGroup}`
     );
   }
-  resolved.set(tarifGroup, found);
-  resolved.set(tarifGroup.join(','), found);
+  resolved.set(groupKey, found);
   return found;
 };
 

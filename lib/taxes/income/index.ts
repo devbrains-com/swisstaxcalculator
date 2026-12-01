@@ -34,12 +34,18 @@ export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResul
     taxableFortuneCanton,
     grossNetDetails,
     deductionsFortune,
-    deductionsIncome
+    deductionsIncome,
+    incomeBeforeSocialDeductions
   } = calculateTaxableAmount(taxInput);
 
   const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
 
-  const taxesBase = calculateTaxesBase(taxInput, taxableIncomeCanton, taxableFortuneCanton);
+  const taxesBase = calculateTaxesBase(
+    taxInput,
+    taxableIncomeCanton,
+    taxableFortuneCanton,
+    incomeBeforeSocialDeductions
+  );
 
   const {
     taxesIncomeCanton,
@@ -57,7 +63,28 @@ export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResul
         taxInput,
         taxableIncomeBund,
         taxableIncomeCanton,
-        taxableFortuneCanton
+        taxableFortuneCanton,
+        {
+          income: (income) => {
+            const t = calculateTaxesCantonAndCity(
+              taxInput,
+              calculateTaxesBase(taxInput, chf(income), taxableFortuneCanton, undefined)
+            );
+            return t.taxesIncomeCanton + t.taxesIncomeCity + t.taxesIncomeChurch;
+          },
+          fortune: (fortune) => {
+            const t = calculateTaxesCantonAndCity(
+              taxInput,
+              calculateTaxesBase(
+                taxInput,
+                taxableIncomeCanton,
+                chf(fortune),
+                incomeBeforeSocialDeductions
+              )
+            );
+            return t.taxesFortuneCanton + t.taxesFortuneCity + t.taxesFortuneChurch;
+          }
+        }
       )
     : undefined;
 
@@ -127,7 +154,8 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
   const deductionsIncome: TaxDeductionResultItem[] = [];
   const deductionsFortune: TaxDeductionResultItem[] = [];
 
-  if (!taxInput.persons.find((p) => p.incomeType === 'taxable')) {
+  const hasDeductions = !taxInput.persons.some((p) => p.incomeType === 'taxable');
+  if (hasDeductions) {
     // Deductions are only required for gross / net incomes
     const deductionsIncomeCanton = getTaxDecutionTable(
       taxInput.cantonId,
@@ -184,7 +212,20 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
       deductionsIncome.reduce((acc, item) => sum(acc, item.amountBund), chf(0))
     )
   );
+  // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net)
+  const incomeBeforeSocialDeductions = hasDeductions
+    ? roundChfMin0(
+        add(
+          taxableIncomeCanton,
+          deductionsIncome
+            .filter((item) => item.id.startsWith('Soz'))
+            .reduce((acc, item) => add(acc, item.amountCanton), chf(0))
+        )
+      )
+    : undefined;
+
   return {
+    incomeBeforeSocialDeductions,
     grossNetDetails,
     deductionsIncome: deductionsIncome.map(
       (item): TaxDeductionResultItemDisplay => ({
@@ -213,7 +254,8 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
 const calculateTaxesBase = (
   taxInput: TaxInput,
   taxableIncomeCanton: Chf,
-  taxableFortuneCanton: Chf
+  taxableFortuneCanton: Chf,
+  incomeBeforeSocialDeductions: number | undefined
 ): TaxesBase => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
   const calculate = (
@@ -224,7 +266,8 @@ const calculateTaxesBase = (
     calculateTaxesForTarif(taxInput.cantonId, taxInput.year, tarifGroup, taxType, amount, {
       children: taxInput.children,
       target,
-      locationId: taxInput.locationId
+      locationId: taxInput.locationId,
+      incomeBeforeSocialDeductions
     });
 
   // Rounding of the taxable fortune (used for the tarif, church and additional fortune taxes)

@@ -39,14 +39,16 @@ export const taxTarifGroups = [
   'LEDIG_KONKUBINAT'
 ] as const;
 
-// Constant instances: resolved tarifs are cached per group instance (tarif/provider.ts)
+// Shared constant groups (frozen, callers can not modify them)
+const group = (...groups: TaxTarifGroupWithFallback): TaxTarifGroupWithFallback =>
+  Object.freeze(groups);
 const tarifGroups = {
-  married: ['VERHEIRATET'],
-  single: ['LEDIG_ALLEINE'],
-  singleWithChildren: ['LEDIG_MIT_KINDER', 'LEDIG_ALLEINE'],
-  concubinage: ['LEDIG_KONKUBINAT'],
-  concubinageWithChildren: ['LEDIG_MIT_KINDER', 'LEDIG_KONKUBINAT']
-} satisfies Record<string, TaxTarifGroupWithFallback>;
+  married: group('VERHEIRATET'),
+  single: group('LEDIG_ALLEINE'),
+  singleWithChildren: group('LEDIG_MIT_KINDER', 'LEDIG_ALLEINE'),
+  concubinage: group('LEDIG_KONKUBINAT'),
+  concubinageWithChildren: group('LEDIG_MIT_KINDER', 'LEDIG_KONKUBINAT')
+};
 
 /**
  * Tarif group of the relationship: married / registered partnership, or single / concubinage,
@@ -225,7 +227,13 @@ export const calculateTaxesForTarif = (
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
   taxableIncome: Chf,
-  options: { children?: number; target?: 'KANTON' | 'GEMEINDE'; locationId?: number } = {}
+  options: {
+    children?: number;
+    target?: 'KANTON' | 'GEMEINDE';
+    locationId?: number;
+    /** Taxable income without the social deductions (known for gross / net incomes) */
+    incomeBeforeSocialDeductions?: number;
+  } = {}
 ) => {
   const [tarifIncome, tarifGroupUsed] = getTaxTarifTable(
     cantonId,
@@ -279,7 +287,13 @@ export const calculateTaxesForTarif = (
     const taxes = (income * ratePercent) / 100;
     // FR barème 2014-2022: minimum tax below the tax threshold (as the ESTV calculator)
     const minimum = getMinimumSimpleIncomeTax(cantonId, year);
-    if (minimum && ratePercent === 0) return chf(Math.max(taxes, minimum));
+    if (
+      minimum &&
+      ratePercent === 0 &&
+      (options.incomeBeforeSocialDeductions ?? Infinity) >= minimum.threshold
+    ) {
+      return chf(Math.max(taxes, minimum.amount));
+    }
     return chf(taxes);
   }
 
@@ -318,7 +332,7 @@ export const calculateTaxesForTarif = (
   }
 
   // Calculated with plain numbers: factors like 1 / 1.9 are not exact with a fixed precision
-  const dividedIncome = chf(taxableIncome / splitting);
+  const dividedIncome = taxableIncome / splitting;
   const multiplyBySplitting = (taxes: Chf) => chf(taxes * splitting);
 
   switch (getSplittingMethod(cantonId)) {

@@ -126,10 +126,12 @@ yarn test
 Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`. To refresh the fixtures (e.g. for a new tax year) run:
 
 ```
-yarn fixtures 2027
+yarn fixtures 2027              # full set (<year>.json)
+yarn fixtures 2027 --coverage   # coverage set (<year>-coverage.json)
+yarn fixtures 2027 --missing    # only query cases missing in the existing file
 ```
 
-The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year).
+The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year). Progress is saved to `<file>.partial`, the fixture file is only replaced when all cases are complete. The tests check that every generated set contains all cases of the set.
 
 <br>
 
@@ -152,7 +154,7 @@ yarn bench:check      # compare with benchmark/baseline.json (fails on > 20 % re
 yarn bench:baseline   # store the latest result as new baseline
 ```
 
-`benchmark/golden.test.ts` guards refactorings: the results of 3'000 representative calculations must not change.
+`benchmark/golden.test.ts` guards refactorings: the public results of 3'000 representative calculations (taxes, taxable amounts, deductions, gross / net details, progression of every 50th input) must not change, and the batch API must return the same results in the same order. `GOLDEN_UPDATE=1` regenerates the golden file for intended changes.
 
 <br>
 
@@ -172,7 +174,7 @@ The Nuxt server exposes three JSON endpoints. Base URL is the deployment root (e
 
 ### `POST /api/taxes` — calculate taxes
 
-The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch).
+The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch). A batch is limited to 2'000 inputs; an input with `includeProgression` counts 20 times (status 413 above). Invalid inputs return status 400 with the message (batch: `Input <index>: ...`). Taxable incomes can not be combined with gross / net incomes in one household.
 
 Request body (`TaxInput`):
 

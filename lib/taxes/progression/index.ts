@@ -7,8 +7,6 @@ import { evaluateFormula } from '../tarif/formula';
 import { getTaxTarifTable } from '../tarif/provider';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
-import { getChurchFortuneFactor, getChurchIncomeFactor } from '../factor';
-import { getTaxFactors } from '../factor/provider';
 import { getTaxTarifGroup } from '../tarif';
 import {
   ProgressionBracket,
@@ -16,7 +14,7 @@ import {
   TaxInput,
   TaxProgressionResult
 } from '../typesClient';
-import { Chf, chf, floor100, multiplyFactor } from '~/lib/utils/money';
+import { Chf, chf } from '~/lib/utils/money';
 
 /**
  * Progression of the marginal tax rates (brackets of the tarif) for charts. The tax per bracket
@@ -28,7 +26,9 @@ export const calculateProgressionForTarif = (
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
   taxableIncome: Chf,
-  options: { children?: number; locationId?: number } = {}
+  options: { children?: number; locationId?: number } = {},
+  /** Tax function of the brackets (default: simple tax of the tarif) */
+  taxFunction?: (amount: number) => number
 ): ProgressionResult => {
   const [tarif, tarifGroupUsed] = getTaxTarifTable(cantonId, year, tarifType, tarifGroup);
 
@@ -37,11 +37,10 @@ export const calculateProgressionForTarif = (
     tarif.splitting > 0 && isGroupEligableForSplitting(tarifGroupUsed) ? tarif.splitting : 1;
 
   if (applySplitting > 1) {
-    workingIncome = multiplyFactor(workingIncome, 1 / applySplitting, 5);
+    workingIncome = workingIncome / applySplitting;
   }
 
-  const incomeForCalc = tarif.tableType === 'FORMEL' ? workingIncome : floor100(workingIncome);
-  const incomeNum = incomeForCalc;
+  const incomeNum = workingIncome;
 
   // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
   let effectiveTableType = tarif.tableType;
@@ -66,8 +65,10 @@ export const calculateProgressionForTarif = (
 
   // The tax per bracket is calculated with the tax function itself, so the progression always
   // matches the calculated taxes (canton rules like rate methods, indexation, top rates, ...)
-  const taxesOf = (amount: number) =>
-    calculateTaxesForTarif(cantonId, year, tarifGroup, tarifType, chf(amount), options);
+  const taxesOf =
+    taxFunction ??
+    ((amount: number) =>
+      calculateTaxesForTarif(cantonId, year, tarifGroup, tarifType, chf(amount), options));
   brackets = brackets.map((bracket) => {
     const isOpen = bracket.upperBound <= bracket.lowerBound;
     const upper = isOpen ? bracket.lowerBound + 100000 : bracket.upperBound;
@@ -76,6 +77,7 @@ export const calculateProgressionForTarif = (
     const taxesUser = scaledIncome > bracket.lowerBound ? taxesOf(userUpper) : taxesLower;
     return {
       ...bracket,
+      amountInBracket: userAmountInBracket(bracket.lowerBound, bracket.upperBound, scaledIncome),
       percent: ((taxesUpper - taxesLower) / (upper - bracket.lowerBound)) * 100,
       taxInBracket: Math.max(0, taxesUser - taxesLower)
     };
@@ -392,53 +394,44 @@ export const calculateTaxProgression = (
   taxInput: TaxInput,
   taxableIncomeBund: Chf,
   taxableIncomeCanton: Chf,
-  taxableFortuneCanton: Chf
+  taxableFortuneCanton: Chf,
+  /**
+   * Effective cantonal taxes (canton, municipality, church) of a taxable income / fortune,
+   * calculated like the taxes of the result (municipal tarifs, reductions, caps)
+   */
+  effectiveTaxes: {
+    income: (taxableIncome: number) => number;
+    fortune: (taxableFortune: number) => number;
+  }
 ): TaxProgressionResult => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  const factors = getTaxFactors(taxInput);
+  const options = { children: taxInput.children, locationId: taxInput.locationId };
 
-  // Average church factor across persons (mirrors calculateTaxesCantonAndCity)
-  const avgChurchIncome =
-    taxInput.persons.reduce((acc, p) => acc + getChurchIncomeFactor(p.confession, factors), 0) /
-    taxInput.persons.length;
-  const avgChurchFortune =
-    taxInput.persons.reduce((acc, p) => acc + getChurchFortuneFactor(p.confession, factors), 0) /
-    taxInput.persons.length;
-
-  // Steuerfuss as a multiplier (factors are expressed as percent of base tarif)
-  const cantonIncomeFactor =
-    (factors.IncomeRateCanton + factors.IncomeRateCity + avgChurchIncome) / 100;
-  const cantonFortuneFactor =
-    (factors.FortuneRateCanton + factors.FortuneRateCity + avgChurchFortune) / 100;
-
-  const [bund, cantonIncomeBase, cantonFortuneBase] = [
-    calculateProgressionForTarif(
-      0,
-      taxInput.year,
-      tarifGroup,
-      'EINKOMMENSSTEUER',
-      taxableIncomeBund
-    ),
-    calculateProgressionForTarif(
-      taxInput.cantonId,
-      taxInput.year,
-      tarifGroup,
-      'EINKOMMENSSTEUER',
-      taxableIncomeCanton,
-      { children: taxInput.children, locationId: taxInput.locationId }
-    ),
-    calculateProgressionForTarif(
-      taxInput.cantonId,
-      taxInput.year,
-      tarifGroup,
-      'VERMOEGENSSTEUER',
-      taxableFortuneCanton,
-      { children: taxInput.children, locationId: taxInput.locationId }
-    )
-  ];
-
-  const cantonIncome = scaleProgression(cantonIncomeBase, cantonIncomeFactor);
-  const cantonFortune = scaleProgression(cantonFortuneBase, cantonFortuneFactor);
+  const bund = calculateProgressionForTarif(
+    0,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeBund
+  );
+  const cantonIncome = calculateProgressionForTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeCanton,
+    options,
+    effectiveTaxes.income
+  );
+  const cantonFortune = calculateProgressionForTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    tarifGroup,
+    'VERMOEGENSSTEUER',
+    taxableFortuneCanton,
+    options,
+    effectiveTaxes.fortune
+  );
   const overall = combineOverallProgression(
     bund,
     cantonIncome,

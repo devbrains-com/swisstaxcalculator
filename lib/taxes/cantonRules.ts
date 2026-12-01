@@ -146,12 +146,14 @@ export const isSteppedRateScale = (cantonId: number, taxType: string) =>
 /**
  * FR barème 2011-2022: "Dès 2014, si, par l'effet des déductions sociales, le revenu imposable est
  * inférieur au seuil d'imposition de 5'100.-, un impôt minimal de 50.- s'applique" (abolished,
- * decision of the Tribunal cantonal of 23.01.2024). Whether the income is below the threshold by
- * the effect of the social deductions is not known from the taxable income: applied as the ESTV
- * calculator (2022: below the threshold, also without income).
+ * decision of the Tribunal cantonal of 23.01.2024). For gross / net incomes it applies only if the
+ * income before the social deductions reaches the threshold; for taxable incomes this is not known
+ * and it is applied as the ESTV calculator (2022: below the threshold, also without income).
  */
 export const getMinimumSimpleIncomeTax = (cantonId: number, year: number) =>
-  cantonId === CANTON.FR && year >= 2014 && year <= 2022 ? 50 : undefined;
+  cantonId === CANTON.FR && year >= 2014 && year <= 2022
+    ? { amount: 50, threshold: 5100 }
+    : undefined;
 
 /**
  * [TI-LT-35] TI 2026/2027: the ESTV export shifts all income tarif thresholds by +100 CHF compared

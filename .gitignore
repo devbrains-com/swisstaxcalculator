@@ -9,3 +9,4 @@ dist
 .npmrc
 .vercel
 benchmark/results/
+data/fixtures/*.partial

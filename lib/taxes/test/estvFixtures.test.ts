@@ -11,6 +11,7 @@ import {
   getTaxesFromResult
 } from '../estv/fixtures';
 import { isKnownEstvDeviation } from './estvKnownDeviations';
+import { estvFixtureFileName, getEstvFixtureJobs } from '../estv/generateFixtures';
 import { getChildTaxCredit } from '../cantonRules';
 
 // E2E test against reference results of the official ESTV calculator.
@@ -54,7 +55,14 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
   const diffOf = (component: string) =>
     ((ours as unknown as Record<string, number | undefined>)[component] ?? 0) - expected[component];
   const isAccepted = (component: string) =>
-    diffOf(component) === 0 || isKnownEstvDeviation(year, fixture, component, diffOf(component));
+    diffOf(component) === 0 ||
+    isKnownEstvDeviation(
+      year,
+      fixture,
+      component,
+      diffOf(component),
+      ours as unknown as Record<string, number>
+    );
 
   // The total is accepted if all components are accepted and it is their sum
   const components = estvFixtureComponents.filter((c) => c !== 'taxesTotal' && c !== 'taxesCredit');
@@ -80,6 +88,19 @@ for (const file of fixtureFiles) {
   const report: Record<string, Mismatch[]> = {};
 
   describe(`ESTV fixtures ${file}`, () => {
+    // Generated sets must contain every case of the set (an incomplete file must not pass)
+    const set = (['full', 'coverage'] as const).find(
+      (set) => estvFixtureFileName(fixtures.year, set) === file
+    );
+    if (set) {
+      test('contains all cases of the set', () => {
+        const expected = getEstvFixtureJobs(fixtures.year, set).map((job) =>
+          fixtureCaseName(job as EstvFixtureCase)
+        );
+        expect(fixtures.cases.map(fixtureCaseName).sort()).toEqual(expected.sort());
+      });
+    }
+
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
       const mismatches = (

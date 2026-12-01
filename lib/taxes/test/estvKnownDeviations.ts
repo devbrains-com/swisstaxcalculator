@@ -16,6 +16,8 @@ interface KnownDeviation {
   /** Allowed difference ours - ESTV (inclusive) */
   min: number;
   max: number;
+  /** Additional check of our result (e.g. the expected amount of a cap) */
+  validate?: (fixture: EstvFixtureCase, ours: Record<string, number>) => boolean;
 }
 
 const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'];
@@ -27,6 +29,10 @@ const isFamily = (f: EstvFixtureCase) =>
 const isMarried = (f: EstvFixtureCase) => ['m', 'rp'].includes(f.scenario.relationship);
 const fortuneTaxes = (f: EstvFixtureCase) =>
   f.estv.taxesFortuneCanton + f.estv.taxesFortuneCity + f.estv.taxesFortuneChurch;
+
+/** [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, 3.0 per mille since 2024 */
+const luFortuneTaxCap = (f: EstvFixtureCase) =>
+  (Math.floor(f.scenario.fortune / 1000) * 1000 * ((f.year ?? 0) <= 2023 ? 3.5 : 3.0)) / 1000;
 
 /** Rate determining income above the threshold of the top rate */
 const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number) =>
@@ -122,13 +128,16 @@ const deviations: KnownDeviation[] = [
     max: 1
   },
   {
+    // Our fortune taxes must be the cap (sum, ±1 CHF rounding of the proportional reduction)
     id: 'LU-StG-62 (fortune)',
     years: allYears,
     canton: 'LU',
     components: fortune,
-    applies: (f) => fortuneTaxes(f) > (Math.floor(f.scenario.fortune / 1000) * 1000 * 3) / 1000,
+    applies: (f) => fortuneTaxes(f) > luFortuneTaxCap(f),
     min: -Infinity,
-    max: 0
+    max: 0,
+    validate: (f, ours) =>
+      Math.abs(fortune.reduce((acc, c) => acc + (ours[c] ?? 0), 0) - luFortuneTaxCap(f)) <= 1
   },
   {
     id: 'SH-StG-38',
@@ -290,14 +299,16 @@ export const isKnownEstvDeviation = (
   year: number,
   fixture: EstvFixtureCase,
   component: string,
-  diff: number
+  diff: number,
+  ours: Record<string, number>
 ) =>
   deviations.some(
     (d) =>
       d.years.includes(year) &&
       d.canton === fixture.location.Canton &&
       d.components.includes(component) &&
-      d.applies(fixture) &&
+      d.applies({ ...fixture, year }) &&
       diff >= d.min &&
-      diff <= d.max
+      diff <= d.max &&
+      (d.validate?.({ ...fixture, year }, ours) ?? true)
   );
