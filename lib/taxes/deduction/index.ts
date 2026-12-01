@@ -408,7 +408,8 @@ export const calculateDeductionByFormat = (deduction: TaxDeductionTableItem, amo
     case 'STANDARDIZED,PERCENT,MAXIMUM':
       // fixed amount plus a percentage of the income, limited (AR professional expenses)
       return Math.min(
-        chf(deduction.amount) + Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9),
+        chf(deduction.amount) +
+          Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9),
         chf(deduction.maximum)
       );
     case 'STANDARDIZED':
