@@ -13,7 +13,10 @@ const loaded = new Map<number, Locations>();
 export const loadLocations = (year: number) =>
   memoize(`locations/${year}`, async () => {
     const list = await readDataJson<TaxLocation[]>(`${year}/locations.json`);
-    const locations = { list, byBfsId: new Map(list.map((location) => [location.BfsID, location])) };
+    const locations = {
+      list,
+      byBfsId: new Map(list.map((location) => [location.BfsID, location]))
+    };
     loaded.set(year, locations);
     return locations;
   });
@@ -32,7 +35,8 @@ export const getTaxLocations = async (year: number) => (await loadLocations(year
  */
 export const assertTaxLocation = (taxInput: TaxInput) => {
   const locations = loaded.get(taxInput.year);
-  if (!locations) throw new Error(`Locations ${taxInput.year} are not loaded, call preloadTaxData() first`);
+  if (!locations)
+    throw new Error(`Locations ${taxInput.year} are not loaded, call preloadTaxData() first`);
   const location = locations.byBfsId.get(taxInput.locationId);
   if (!location || location.CantonID !== taxInput.cantonId) {
     throw new TaxInputError(

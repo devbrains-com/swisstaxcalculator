@@ -45,7 +45,8 @@ const validateAmounts = (amounts: unknown, name: string) => {
     fail(`Invalid ${name}`);
   }
   Object.entries(amounts as Record<string, unknown>).forEach(([key, value]) => {
-    if (value !== undefined && (!isFiniteNumber(value) || value < 0)) fail(`Invalid ${name}: ${key}`);
+    if (value !== undefined && (!isFiniteNumber(value) || value < 0))
+      fail(`Invalid ${name}: ${key}`);
   });
 };
 
@@ -104,7 +105,10 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   taxInput.persons.forEach((person, index) =>
     validateAmounts(person.deductions, `deductions of person ${index + 1}`)
   );
-  if (taxInput.includeProgression !== undefined && typeof taxInput.includeProgression !== 'boolean') {
+  if (
+    taxInput.includeProgression !== undefined &&
+    typeof taxInput.includeProgression !== 'boolean'
+  ) {
     fail('Invalid includeProgression');
   }
 
