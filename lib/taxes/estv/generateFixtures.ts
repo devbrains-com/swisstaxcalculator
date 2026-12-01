@@ -20,6 +20,11 @@ import {
   getEstvCapitalScenarios,
   queryEstvCapital
 } from './capitalFixtures';
+import {
+  EstvDetailedFixtureCase,
+  getEstvDetailedScenarios,
+  queryEstvDetailed
+} from './detailedFixtures';
 
 export const estvFixturesBasePath = './data/fixtures/';
 
@@ -222,6 +227,40 @@ export const generateEstvCapitalFixtures = async (year: number) => {
   fs.renameSync(`${filePath}.partial`, filePath);
 };
 
+/** Gross income set (API_calculateDetailedTaxes): first location per canton, detailed/<year>.json */
+export const getEstvDetailedJobs = (year: number) =>
+  getEstvCapitalJobs(year)
+    .filter(
+      (job, index, jobs) => jobs.findIndex((j) => j.location.BfsID === job.location.BfsID) === index
+    )
+    .flatMap(({ location }) =>
+      getEstvDetailedScenarios().map((scenario) => ({ location, scenario }))
+    );
+
+export const generateEstvDetailedFixtures = async (year: number) => {
+  const fileName = `detailed/${year}.json`;
+  const jobs = getEstvDetailedJobs(year);
+  const header = {
+    year,
+    source:
+      'https://swisstaxcalculator.estv.admin.ch API_calculateDetailedTaxes (gross income set)',
+    generatedAt: new Date().toISOString().slice(0, 10)
+  };
+  console.log(`Querying ${jobs.length} ESTV detailed cases for ${year}...`);
+  const cases: EstvDetailedFixtureCase[] = [];
+  for (const [index, job] of jobs.entries()) {
+    cases.push(await queryEstvDetailed(year, job.location, job.scenario));
+    if ((index + 1) % 50 === 0) {
+      console.log(`  ${index + 1}/${jobs.length}`);
+      writeEstvFixtures({ ...header, cases } as unknown as EstvFixtureFile, `${fileName}.partial`);
+    }
+    await sleep(REQUEST_DELAY_MS);
+  }
+  writeEstvFixtures({ ...header, cases } as unknown as EstvFixtureFile, `${fileName}.partial`);
+  const filePath = path.resolve(`${estvFixturesBasePath}${fileName}`);
+  fs.renameSync(`${filePath}.partial`, filePath);
+};
+
 export { capitalCaseName };
 
 export const writeEstvFixtures = (
@@ -245,6 +284,7 @@ export const writeEstvFixtures = (
 const args = process.argv.slice(2);
 const fixtureSet: EstvFixtureSet = args.includes('--coverage') ? 'coverage' : 'full';
 const capitalSet = args.includes('--capital');
+const detailedSet = args.includes('--detailed');
 const onlyMissing = args.includes('--missing');
 const years = args
   .filter((a) => !a.startsWith('--'))
@@ -254,12 +294,15 @@ const years = args
 
 if (require.main === module) {
   if (years.length === 0) {
-    console.log('Usage: yarn fixtures <year>[,<year>,...] [--coverage | --capital] [--missing]');
+    console.log(
+      'Usage: yarn fixtures <year>[,<year>,...] [--coverage | --capital | --detailed] [--missing]'
+    );
     process.exit(1);
   }
   (async () => {
     for (const year of years) {
       if (capitalSet) await generateEstvCapitalFixtures(year);
+      else if (detailedSet) await generateEstvDetailedFixtures(year);
       else await generateEstvFixtures(year, fixtureSet, onlyMissing);
     }
   })().catch((err) => {

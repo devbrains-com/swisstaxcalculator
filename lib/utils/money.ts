@@ -32,7 +32,27 @@ type RoundingMode = 'halfUp' | 'halfEven' | 'floor';
 const roundDecimal = (value: number, scale: number, mode: RoundingMode): number => {
   const abs = Math.abs(value);
   const snapped = snap(abs);
-  const decimal = Math.abs(abs - snapped) <= 3 * Number.EPSILON * abs ? snapped : abs;
+  const negative = value < 0;
+  if (Math.abs(abs - snapped) <= 3 * Number.EPSILON * abs) {
+    // a decimal of up to 15 significant digits (or its noise): scaled and snapped again it is
+    // exact, so the fraction decides exactly (fast path without BigInt)
+    const factor = 10 ** scale;
+    const scaled = snap(snapped * factor);
+    const integer = Math.floor(scaled);
+    const fraction = snap(scaled - integer);
+    let magnitude = integer;
+    if (mode === 'floor') {
+      if (negative && fraction > 0) magnitude += 1;
+    } else if (
+      fraction > 0.5 ||
+      (fraction === 0.5 && (mode === 'halfUp' ? !negative : integer % 2 === 1))
+    ) {
+      magnitude += 1;
+    }
+    const result = scale >= 0 ? magnitude / factor : magnitude * 10 ** -scale;
+    return negative && result !== 0 ? -result : result;
+  }
+  const decimal = abs;
   const text = String(decimal);
   if (text.includes('e')) {
     // outside of the plain decimal range (< 1e-6 or >= 1e21): no exact decimal rounding needed
@@ -45,7 +65,6 @@ const roundDecimal = (value: number, scale: number, mode: RoundingMode): number 
   const [integerPart, fractionPart = ''] = text.split('.');
   const digits = BigInt(integerPart + fractionPart);
   const shift = fractionPart.length - scale;
-  const negative = value < 0;
   let quotient: bigint;
   if (shift <= 0) {
     quotient = digits * 10n ** BigInt(-shift);

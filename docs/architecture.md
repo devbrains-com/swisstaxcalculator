@@ -57,6 +57,9 @@ by `yarn bench:check` (fails on a regression of more than 20 %).
 - `data/fixtures/*.json`: reference results of the official ESTV calculator (full matrix 2026,
   coverage sets 2022–2026 with 1 / 3 children, low and non-round amounts, all confessions,
   4 municipalities per canton), `lib/taxes/test/estvFixtures.test.ts`.
+- `data/fixtures/detailed/`, `data/fixtures/capital/`: ESTV results for gross incomes (deductions,
+  taxable amounts) and pension capital, `estvDetailedFixtures.test.ts`, `estvCapitalFixtures.test.ts`;
+  the differences not aligned yet are pinned per canton (docs/estv-differences.md).
 - `lib/taxes/test/estvDifferences.test.ts`: one test per intended difference to ESTV.
 - `lib/taxes/test/legalRules.test.ts`: legal rules and regression tests.
 - `benchmark/golden.json`: public results of 3'000 representative calculations (taxes, taxable

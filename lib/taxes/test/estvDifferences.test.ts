@@ -1,4 +1,12 @@
+import { readFileSync } from 'fs';
+import path from 'path';
 import { beforeAll, describe, expect, test } from 'vitest';
+import {
+  EstvFixtureFile,
+  fixtureCaseName,
+  getTaxInputForFixture,
+  getTaxesFromResult
+} from '../estv/fixtures';
 import { loadTaxTarifs } from '../tarif/provider';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import { calculateTaxesForTarif } from '../tarif';
@@ -282,5 +290,94 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
     // ESTV does not round the rate
     const simple = await simpleTax(20, 2026, 'VERHEIRATET', 120000);
     expect(simple).toBe(5750.05);
+  });
+});
+
+/**
+ * Rows verified with the ESTV reference cases of data/fixtures/: our value (law) and the value of
+ * the ESTV calculator of the same case.
+ */
+describe('Differences verified with the ESTV reference cases (docs/estv-differences.md)', () => {
+  const fixtureCase = (file: string, name: string) => {
+    const fixtures: EstvFixtureFile = JSON.parse(
+      readFileSync(path.resolve(`./data/fixtures/${file}`)).toString()
+    );
+    const found = fixtures.cases.find((c) => fixtureCaseName(c) === name);
+    if (!found) throw new Error(`Case not found: ${name}`);
+    return { fixture: found, year: found.year ?? fixtures.year };
+  };
+
+  test.each([
+    {
+      row: '3b. [ROUND] FR income rounded down to 100',
+      file: '2023-coverage.json',
+      name: 'Cugy (FR) (FR) s children=3 income=47350 fortune=654321 confession=protestant',
+      component: 'taxesIncomeCanton',
+      ours: 2303,
+      estv: 2305
+    },
+    {
+      row: '9b. [UR-StG-59] UR no church personal tax for christ catholics',
+      file: '2026-coverage.json',
+      name: 'Andermatt (UR) s children=0 income=123456 fortune=250000 confession=christ',
+      component: 'taxesPersonnel',
+      ours: 70,
+      estv: 100
+    },
+    {
+      row: '9c. [UR-StG-59] UR church personal tax if a spouse is a member',
+      file: '2022-coverage.json',
+      name: 'Andermatt (UR) m children=3 income=14000 fortune=77777 confession=other/roman',
+      component: 'taxesPersonnel',
+      ours: 100,
+      estv: 70
+    },
+    {
+      row: '16c. [PERS-ESTV] SO church personal tax per person',
+      file: '2022-coverage.json',
+      name: 'Zullwil (SO) m children=3 income=14000 fortune=77777 confession=other/roman',
+      component: 'taxesPersonnel',
+      ours: 140,
+      estv: 120
+    },
+    {
+      row: '18. [ROUND] NE fortune rounded down to 1000 (2022-2024)',
+      file: '2024-coverage.json',
+      name: 'Cortaillod (NE) s children=3 income=47350 fortune=654321 confession=protestant',
+      component: 'taxesFortuneCanton',
+      ours: 2428,
+      estv: 2429
+    },
+    {
+      row: '19. [LU-StG-62] LU maximum income tax burden: rounding of the reduction',
+      file: '2022-coverage.json',
+      name: 'Willisau (LU) s children=3 income=1250000 fortune=15000000 confession=roman',
+      component: 'taxesIncomeCity',
+      ours: 145906,
+      estv: 145905
+    },
+    {
+      row: '20. GR 2022 rounding of the splitting',
+      file: '2022-coverage.json',
+      name: 'Lantsch/Lenz (GR) s children=1 income=312345 fortune=3300000 confession=other',
+      component: 'taxesIncomeCity',
+      ours: 21840,
+      estv: 21839
+    },
+    {
+      row: '21. [BL-KirchG-8a] BL church tax of married couples with mixed confessions',
+      file: '2025-coverage.json',
+      name: 'Allschwil (BL) m children=3 income=312345 fortune=3300000 confession=roman/protestant',
+      component: 'taxesIncomeChurch',
+      ours: 2447,
+      estv: 2446
+    }
+  ])('$row', async ({ file, name, component, ours, estv }) => {
+    const { fixture, year } = fixtureCase(file, name);
+    const result = getTaxesFromResult(
+      await calculateTaxesIncomeAndFortune(getTaxInputForFixture(fixture, year))
+    ) as unknown as Record<string, number>;
+    expect(result[component]).toBe(ours);
+    expect((fixture.estv as unknown as Record<string, number>)[component]).toBe(estv);
   });
 });

@@ -211,34 +211,26 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
     )
   );
 
-  const taxableIncomeCanton = roundChfMin0(
-    subtract(
-      grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
-      deductionsIncome.reduce((acc, item) => sum(acc, item.amountCanton), chf(0))
-    )
-  );
+  // Sums of the net incomes and deductions (one pass)
+  let netIncome = 0;
+  for (const item of grossNetDetails) netIncome += chf(item.netIncome);
+  let deductionsCanton = 0;
+  let deductionsBund = 0;
+  let socialCanton = 0;
+  for (const item of deductionsIncome) {
+    deductionsCanton += item.amountCanton;
+    deductionsBund += item.amountBund;
+    if (item.id.startsWith('Soz')) socialCanton += item.amountCanton;
+  }
 
-  const taxableIncomeBund = roundChfMin0(
-    subtract(
-      grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
-      deductionsIncome.reduce((acc, item) => sum(acc, item.amountBund), chf(0))
-    )
-  );
+  const taxableIncomeCanton = roundChfMin0(netIncome - deductionsCanton);
+  const taxableIncomeBund = roundChfMin0(netIncome - deductionsBund);
+
   // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net
   // incomes): net income less the other deductions, not limited to 0 by the social deductions
-  const isSocial = (item: TaxDeductionResultItem) => item.id.startsWith('Soz');
-  const socialDeductionsCanton = hasDeductions
-    ? deductionsIncome.filter(isSocial).reduce((acc, item) => add(acc, item.amountCanton), chf(0))
-    : undefined;
+  const socialDeductionsCanton = hasDeductions ? socialCanton : undefined;
   const incomeBeforeSocialDeductions = hasDeductions
-    ? roundChfMin0(
-        subtract(
-          grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
-          deductionsIncome
-            .filter((item) => !isSocial(item))
-            .reduce((acc, item) => add(acc, item.amountCanton), chf(0))
-        )
-      )
+    ? roundChfMin0(netIncome - (deductionsCanton - socialCanton))
     : undefined;
 
   return {

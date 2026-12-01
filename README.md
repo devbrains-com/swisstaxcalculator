@@ -8,7 +8,7 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 The calculations are verified against the official ESTV tax calculator (more than 5'000 reference cases) and every rule is based on the cantonal tax law:
 
-- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator intentionally differs from the ESTV calculator because the law is applied, each with a link to the legal text, the implementation and its E2E test.
+- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator differs from the ESTV calculator: where the law is applied (each with a link to the legal text, the implementation and its E2E test), and the measured differences not aligned yet (deductions of gross incomes, pension capital).
 - **[Legal references](docs/legal-references.md)**: register of all legal bases (articles, quotes, links to the official law collections) with the IDs referenced in the code, e.g. `[TI-LT-290]`.
 - **[Research notes](docs/tax-rules/)**: detailed research per canton with validations.
 
@@ -128,7 +128,9 @@ Cases where the law is applied and the ESTV calculator deviates from it are list
 ```
 yarn fixtures 2027              # full set (<year>.json)
 yarn fixtures 2027 --coverage   # coverage set (<year>-coverage.json)
-yarn fixtures 2027 --missing    # only query cases missing in the existing file
+yarn fixtures 2027 --missing    # only query cases missing in the existing file (resumes a checkpoint)
+yarn fixtures 2027 --detailed   # gross incomes (detailed/<year>.json, API_calculateDetailedTaxes)
+yarn fixtures 2027 --capital    # pension capital (capital/<year>.json, API_calculateManyCapitalTaxes)
 ```
 
 The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year). Progress is saved to `<file>.partial`, the fixture file is only replaced when all cases are complete. The tests check that every generated set contains all cases of the set.

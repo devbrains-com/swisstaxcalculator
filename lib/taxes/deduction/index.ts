@@ -69,7 +69,8 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   },
   {
     id: 'KKSparLedigMitBVGS3a_EK',
-    rule: (taxInput) => taxInput.relationship === 's',
+    // single and cohabiting persons (taxed individually)
+    rule: (taxInput) => ['s', 'c'].includes(taxInput.relationship),
     input: (taxInput) => [
       {
         amount: taxInput.persons[0].deductions?.insurancePremiums ?? 4560
@@ -107,7 +108,11 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   },
   {
     id: 'ZweitVerdiener_EK',
-    rule: (taxInput) => ['m', 'rp'].includes(taxInput.relationship),
+    // only if both spouses have an earned income (as the ESTV calculator)
+    rule: (taxInput) =>
+      ['m', 'rp'].includes(taxInput.relationship) &&
+      taxInput.persons.length === 2 &&
+      taxInput.persons.every((p) => p.income > 0),
     input: (taxInput) =>
       sortArray(taxInput.persons, (p) => p.income)
         .filter((_, index) => index === 0)
