@@ -299,7 +299,7 @@ export const calculateDeductionByDefinition = (
 
   if (deductionCanton || deductionBund || deductionDefinition.applyAlways) {
     deductionDefinition.input(taxInput, grossDeductions).forEach((deductionInput) => {
-      const amountOverride = deductionDefinition.applyAlways ? deductionInput.amount ?? 0 : 0;
+      const amountOverride = deductionDefinition.applyAlways ? (deductionInput.amount ?? 0) : 0;
 
       const amountCanton = deductionCanton
         ? calculateDeductionByFormat(deductionCanton, deductionInput.amount)

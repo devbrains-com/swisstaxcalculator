@@ -26,8 +26,12 @@ import {
   indexedRateDecimals,
   getQuotientChildCapThreshold,
   getSplittingMethod,
+  getSplittingRateDecimals,
+  getSplittingTaxRounding,
+  isTopRateThresholdInclusive,
   getTaxableAmountRounding,
-  getUniformRateAboveThreshold
+  isSteppedRateScale,
+  isTopRateAppliedToWholeIncome
 } from '../cantonRules';
 import { TaxTarif, TaxTarifGroup, TaxTarifGroupWithFallback, TaxTarifTableItem } from './types';
 import { TaxType } from '../types';
@@ -103,9 +107,10 @@ const calculateTaxesByTypeZurich = (amount: Dinero<number>, tarif: TaxTarif) => 
   for (let i = 0; i < tarif.table.length; i++) {
     const tarifItem = tarif.table[i];
     const tarifAmount = dineroChf(tarifItem.amount);
-    const usableIncome = greaterThanOrEqual(remainingIncome, tarifAmount)
-      ? tarifAmount
-      : remainingIncome;
+    // The last band is open (the ESTV export uses a finite width, e.g. 999'999'999)
+    const isLast = i === tarif.table.length - 1;
+    const usableIncome =
+      !isLast && greaterThanOrEqual(remainingIncome, tarifAmount) ? tarifAmount : remainingIncome;
 
     // console.log(tarifItem, dineroToNumber(taxes), tarifItem.percent, dineroToNumber(usableIncome));
 
@@ -347,13 +352,34 @@ export const calculateTaxesForTarif = async (
   taxableIncome = dineroChf(Math.floor(dineroToNumber(taxableIncome) / rounding) * rounding);
 
   // Rate of the rate determining income applied to the taxable income
+  // ([TG-StP-37] rate in percent rounded to the given decimals)
+  const rateDecimals = getSplittingRateDecimals(cantonId);
   const taxesByRate = (rateIncome: DineroChf) => {
     if (isZero(rateIncome) || isZero(taxableIncome)) return dineroChf(0);
     const taxesOfRateIncome = dineroToNumber(calculateTaxesAmount(rateIncome, tarifIncome));
+    let ratePercent = (taxesOfRateIncome / dineroToNumber(rateIncome)) * 100;
+    if (rateDecimals !== undefined) {
+      ratePercent = Math.round(ratePercent * 10 ** rateDecimals) / 10 ** rateDecimals;
+    }
+    const taxes = (ratePercent * dineroToNumber(taxableIncome)) / 100;
+    // [TG-StP-37] rounding of the resulting tax (5 Rappen)
+    const taxRounding = getSplittingTaxRounding(cantonId);
     return dineroChf(
-      (taxesOfRateIncome * dineroToNumber(taxableIncome)) / dineroToNumber(rateIncome)
+      taxRounding ? Math.round(Math.round(taxes * 1e6) / 1e6 / taxRounding) * taxRounding : taxes
     );
   };
+
+  // [FR-LICD-37] stepped rate scale (rate of the single tarif, 50 % rate for families)
+  if (isSteppedRateScale(cantonId, tarifType)) {
+    const [singleTarif] = await getTaxTarifTable(cantonId, year, tarifType, ['LEDIG_ALLEINE']);
+    const income = dineroToNumber(taxableIncome);
+    const ratePercent = getSteppedScaleRate(
+      singleTarif,
+      income,
+      isGroupEligableForSplitting(tarifGroupUsed)
+    );
+    return dineroChf((income * ratePercent) / 100);
+  }
 
   // [VS-LF] indexed rate determining income (compensation of the cold progression), official
   // method: truncated rate determining income, rate rounded to 4 decimals
@@ -371,12 +397,18 @@ export const calculateTaxesForTarif = async (
     return dineroChf((income * Math.round(ratePercent * factor)) / factor / 100);
   }
 
-  // [SH-StG-38] uniform rate on the whole income above a threshold of the rate determining income
-  const uniformRate = getUniformRateAboveThreshold(cantonId, tarifType);
-  const taxesByUniformRate = (rateIncome: DineroChf) =>
-    uniformRate && dineroToNumber(rateIncome) > uniformRate.threshold
-      ? multiplyDineroPercent(taxableIncome, uniformRate.percent, 5)
-      : undefined;
+  // [SH-StG-38] [SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] the top rate applies to the whole
+  // income above the last bracket of the tarif
+  const topBracket = isTopRateAppliedToWholeIncome(cantonId, tarifType)
+    ? getTopBracket(tarifIncome)
+    : undefined;
+  const inclusive = isTopRateThresholdInclusive(cantonId);
+  const taxesByUniformRate = (rateIncome: DineroChf) => {
+    if (!topBracket) return undefined;
+    const value = dineroToNumber(rateIncome);
+    const above = inclusive ? value >= topBracket.threshold : value > topBracket.threshold;
+    return above ? multiplyDineroPercent(taxableIncome, topBracket.percent, 5) : undefined;
+  };
 
   const children = options.children ?? 0;
   const splitting = getEffectiveSplitting(cantonId, tarifIncome, tarifGroupUsed, children);
@@ -390,7 +422,10 @@ export const calculateTaxesForTarif = async (
 
   switch (getSplittingMethod(cantonId)) {
     case 'exact':
-      return multiplyBySplitting(calculateTaxesAmount(dividedIncome, tarifIncome));
+      return (
+        taxesByUniformRate(dividedIncome) ??
+        multiplyBySplitting(calculateTaxesAmount(dividedIncome, tarifIncome))
+      );
     case 'rate': {
       let rateIncome = roundForCalc(dividedIncome);
 
@@ -410,8 +445,70 @@ export const calculateTaxesForTarif = async (
       return taxesByUniformRate(rateIncome) ?? taxesByRate(rateIncome);
     }
     default:
-      return multiplyBySplitting(calculateTaxesAmount(roundForCalc(dividedIncome), tarifIncome));
+      return (
+        taxesByUniformRate(roundForCalc(dividedIncome)) ??
+        multiplyBySplitting(calculateTaxesAmount(roundForCalc(dividedIncome), tarifIncome))
+      );
   }
+};
+
+/**
+ * [FR-LICD-37] Rate (percent) of the stepped scale for the income rounded down to 100: within a
+ * band [b, next b) the rate is r(b) + floor((x - b) / 100) * step, step = linear increase per
+ * 100 CHF rounded up to 4 decimals. Families: rate of 50 % of the income, at least the minimal rate.
+ */
+const getSteppedScaleRate = (singleTarif: TaxTarif, amount: number, family: boolean) => {
+  // Bands start at the first row with a rate (rows with equal rates at the start are merged)
+  const bands: { amount: number; percent: number }[] = [];
+  for (const row of singleTarif.table.filter((r) => r.percent > 0)) {
+    const last = bands[bands.length - 1];
+    if (last && bands.length === 1 && last.percent === row.percent) bands[0] = row;
+    else bands.push(row);
+  }
+  if (bands.length === 0) return 0;
+
+  const rateOf = (value: number) => {
+    const x = Math.floor(value / 100) * 100;
+    if (x < bands[0].amount) return 0;
+    for (let i = 0; i < bands.length - 1; i++) {
+      const band = bands[i];
+      const next = bands[i + 1];
+      if (x < next.amount) {
+        const linearStep = (next.percent - band.percent) / ((next.amount - band.amount) / 100);
+        const step = Math.ceil(Math.round(linearStep * 1e8) / 1e4) / 1e4;
+        const rate = band.percent + Math.floor((x - band.amount) / 100) * step;
+        return Math.round(rate * 1e4) / 1e4;
+      }
+    }
+    return bands[bands.length - 1].percent;
+  };
+
+  if (!family) return rateOf(amount);
+  const x = Math.floor(amount / 100) * 100;
+  if (x >= bands[0].amount && x < 2 * bands[0].amount) return bands[0].percent;
+  return rateOf(Math.floor(x / 2 / 100) * 100);
+};
+
+/**
+ * Start and rate of the open top bracket of a tarif: BUND tables: first row of the trailing rows
+ * with the top rate; ZUERICH tables: sum of all bands before the open top band.
+ */
+const getTopBracket = (tarif: TaxTarif) => {
+  const rows = tarif.table;
+  const last = rows[rows.length - 1];
+  if (!last) return undefined;
+  const isBund =
+    tarif.tableType === 'BUND' || (tarif.tableType === 'ZUERICH' && rows.some((r) => r.taxes > 0));
+  if (isBund) {
+    let index = rows.length - 1;
+    while (index > 0 && rows[index - 1].percent === last.percent) index--;
+    return { threshold: rows[index].amount, percent: last.percent };
+  }
+  if (tarif.tableType === 'ZUERICH') {
+    const threshold = rows.slice(0, -1).reduce((acc, r) => acc + r.amount, 0);
+    return { threshold, percent: last.percent };
+  }
+  return undefined;
 };
 
 /** Splitting divisor of the tarif for the tax payer (0 if no splitting is applied) */
@@ -431,7 +528,8 @@ export const calculateProgressionForTarif = async (
   year: number,
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
-  taxableIncome: DineroChf
+  taxableIncome: DineroChf,
+  options: { children?: number; locationId?: number } = {}
 ): Promise<ProgressionResult> => {
   const [tarif, tarifGroupUsed] = await getTaxTarifTable(cantonId, year, tarifType, tarifGroup);
 
@@ -467,6 +565,38 @@ export const calculateProgressionForTarif = async (
   }
 
   const scaledIncome = dineroToNumber(taxableIncome);
+
+  // The tax per bracket is calculated with the tax function itself, so the progression always
+  // matches the calculated taxes (canton rules like rate methods, indexation, top rates, ...)
+  const taxesOf = async (amount: number) =>
+    dineroToNumber(
+      await calculateTaxesForTarif(
+        cantonId,
+        year,
+        tarifGroup,
+        tarifType,
+        dineroChf(amount),
+        options
+      )
+    );
+  brackets = await Promise.all(
+    brackets.map(async (bracket) => {
+      const isOpen = bracket.upperBound <= bracket.lowerBound;
+      const upper = isOpen ? bracket.lowerBound + 100000 : bracket.upperBound;
+      const [taxesLower, taxesUpper] = await Promise.all([
+        taxesOf(bracket.lowerBound),
+        taxesOf(upper)
+      ]);
+      const userUpper = isOpen ? scaledIncome : Math.min(scaledIncome, bracket.upperBound);
+      const taxesUser = scaledIncome > bracket.lowerBound ? await taxesOf(userUpper) : taxesLower;
+      return {
+        ...bracket,
+        percent: ((taxesUpper - taxesLower) / (upper - bracket.lowerBound)) * 100,
+        taxInBracket: Math.max(0, taxesUser - taxesLower)
+      };
+    })
+  );
+
   const currentBracketIndex = findCurrentBracketIndex(brackets, scaledIncome);
   const currentBracket = brackets[currentBracketIndex];
   const nextBracket = brackets[currentBracketIndex + 1];
@@ -718,20 +848,25 @@ const buildProgressionBund = (income: number, tarif: TaxTarif): ProgressionBrack
 };
 
 const buildProgressionFreiburg = (income: number, tarif: TaxTarif): ProgressionBracket[] => {
-  // Freiburg applies a single interpolated rate to the whole income → one bar
-  // at effective rate. There are no discrete "next brackets" that matter —
-  // the rate rises continuously with income.
-  const totalTax = dineroToNumber(calculateTaxesByTypeFreiburg(dineroChf(income), tarif));
-  const effectivePercent = income > 0 ? (totalTax / income) * 100 : 0;
-  return [
-    {
-      lowerBound: 0,
-      upperBound: 0,
-      percent: effectivePercent,
-      amountInBracket: Math.max(0, income),
-      taxInBracket: totalTax
-    }
-  ];
+  // Freiburg-type tarifs apply an interpolated rate to the whole income: one bracket per tarif
+  // row with the average marginal rate within the row (tax at the bounds)
+  const taxesOf = (amount: number) =>
+    dineroToNumber(calculateTaxesByTypeFreiburg(dineroChf(amount), tarif));
+  return tarif.table.map((row, i) => {
+    const nextRow = tarif.table[i + 1];
+    const lower = row.amount;
+    const upper = nextRow ? nextRow.amount : lower;
+    const userIn = userAmountInBracket(lower, upper, income);
+    const width = upper > lower ? upper - lower : 100000;
+    const percent = ((taxesOf(lower + width) - taxesOf(lower)) / width) * 100;
+    return {
+      lowerBound: lower,
+      upperBound: upper,
+      percent,
+      amountInBracket: userIn,
+      taxInBracket: userIn > 0 ? taxesOf(lower + userIn) - taxesOf(lower) : 0
+    };
+  });
 };
 
 const buildProgressionFormel = (income: number, tarif: TaxTarif): ProgressionBracket[] => {

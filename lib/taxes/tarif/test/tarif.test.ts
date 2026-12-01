@@ -74,7 +74,7 @@ describe('tarif', () => {
     { amount: 5001, expected: 50.02 },
     { amount: 9999, expected: 149.98 },
     { amount: 10000, expected: 150 },
-    { amount: 11000, expected: 150 } // Amount over last tarif item
+    { amount: 11000, expected: 170 } // The last band is open (rate of the last band)
   ])('calculate taxes amount type zürich', ({ amount, expected }) => {
     const tarif: TaxTarif = {
       group: 'LEDIG_ALLEINE',
@@ -130,32 +130,26 @@ describe('tarif', () => {
       table: [
         { formula: '', taxes: 0, percent: 0, amount: 0 },
         {
-          formula:
-            '-0.827429* $wert$ + 0.089718* $wert$ * (log $wert$ - 1) + 829.418770',
+          formula: '-0.827429* $wert$ + 0.089718* $wert$ * (log $wert$ - 1) + 829.418770',
           taxes: 0,
           percent: 0,
           amount: 16716
         },
         {
-          formula:
-            '-0.328481* $wert$ + 0.043109 * $wert$ * (log $wert$ - 1) + (-1248.266121)',
+          formula: '-0.328481* $wert$ + 0.043109 * $wert$ * (log $wert$ - 1) + (-1248.266121)',
           taxes: 0,
           percent: 0,
           amount: 44577
         },
         {
-          formula:
-            '0.051162* $wert$ + 0.010441 * $wert$ * (log $wert$ - 1) + (-4888.819148)',
+          formula: '0.051162* $wert$ + 0.010441 * $wert$ * (log $wert$ - 1) + (-4888.819148)',
           taxes: 0,
           percent: 0,
           amount: 111442
         }
       ]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBeCloseTo(
-      expected,
-      1
-    );
+    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBeCloseTo(expected, 1);
   });
 
   test('calculate taxes amount type formel clamps negative values to zero', () => {
@@ -170,20 +164,20 @@ describe('tarif', () => {
     expect(dineroToNumber(calculateTaxesAmount(dineroChf(1000), tarif))).toBe(0);
   });
 
-  test.each<{ formula: string }>([
-    { formula: 'log ($wert$ - $wert$)' },
-    { formula: '0 / 0' }
-  ])('calculate taxes amount type formel returns zero for non-finite result: $formula', ({ formula }) => {
-    const tarif: TaxTarif = {
-      group: 'LEDIG_ALLEINE',
-      taxType: 'EINKOMMENSSTEUER',
-      tableType: 'FORMEL',
-      splitting: 0,
-      table: [{ formula, taxes: 0, percent: 0, amount: 0 }]
-    };
+  test.each<{ formula: string }>([{ formula: 'log ($wert$ - $wert$)' }, { formula: '0 / 0' }])(
+    'calculate taxes amount type formel returns zero for non-finite result: $formula',
+    ({ formula }) => {
+      const tarif: TaxTarif = {
+        group: 'LEDIG_ALLEINE',
+        taxType: 'EINKOMMENSSTEUER',
+        tableType: 'FORMEL',
+        splitting: 0,
+        table: [{ formula, taxes: 0, percent: 0, amount: 0 }]
+      };
 
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(1000), tarif))).toBe(0);
-  });
+      expect(dineroToNumber(calculateTaxesAmount(dineroChf(1000), tarif))).toBe(0);
+    }
+  );
 
   test.each<{ formula: string }>([
     { formula: '$notwert$ + 1' },
@@ -272,10 +266,7 @@ describe('tarif', () => {
       const amountSum = brackets.reduce((s, b) => s + b.amountInBracket, 0);
       const taxSum = brackets.reduce((s, b) => s + b.taxInBracket, 0);
       expect(amountSum).toBeCloseTo(7000, 6);
-      expect(taxSum).toBeCloseTo(
-        dineroToNumber(calculateTaxesAmount(dineroChf(7000), tarif)),
-        6
-      );
+      expect(taxSum).toBeCloseTo(dineroToNumber(calculateTaxesAmount(dineroChf(7000), tarif)), 6);
     });
 
     test('BUND: bands sum to income and tax matches calculateTaxesAmount', () => {
@@ -303,7 +294,7 @@ describe('tarif', () => {
       expect(taxSum).toBeCloseTo(150, 6);
     });
 
-    test('FREIBURG: single bar at effective rate equals actual tax', () => {
+    test('FREIBURG: one bracket per tarif row, taxes sum to the actual tax', () => {
       const tarif: TaxTarif = {
         group: 'LEDIG_ALLEINE',
         taxType: 'EINKOMMENSSTEUER',
@@ -317,9 +308,9 @@ describe('tarif', () => {
       };
       const income = 7000;
       const brackets = buildProgressionBrackets(income, tarif);
-      expect(brackets).toHaveLength(1);
-      expect(brackets[0].amountInBracket).toBe(income);
-      expect(brackets[0].taxInBracket).toBeCloseTo(
+      expect(brackets).toHaveLength(3);
+      expect(brackets.reduce((acc, b) => acc + b.amountInBracket, 0)).toBe(income);
+      expect(brackets.reduce((acc, b) => acc + b.taxInBracket, 0)).toBeCloseTo(
         dineroToNumber(calculateTaxesAmount(dineroChf(income), tarif)),
         6
       );
@@ -334,15 +325,13 @@ describe('tarif', () => {
         table: [
           { formula: '', taxes: 0, percent: 0, amount: 0 },
           {
-            formula:
-              '-0.827429* $wert$ + 0.089718* $wert$ * (log $wert$ - 1) + 829.418770',
+            formula: '-0.827429* $wert$ + 0.089718* $wert$ * (log $wert$ - 1) + 829.418770',
             taxes: 0,
             percent: 0,
             amount: 16716
           },
           {
-            formula:
-              '-0.328481* $wert$ + 0.043109 * $wert$ * (log $wert$ - 1) + (-1248.266121)',
+            formula: '-0.328481* $wert$ + 0.043109 * $wert$ * (log $wert$ - 1) + (-1248.266121)',
             taxes: 0,
             percent: 0,
             amount: 44577

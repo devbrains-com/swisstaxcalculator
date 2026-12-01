@@ -11,6 +11,7 @@ import {
   getTaxesFromResult
 } from '../estv/fixtures';
 import { isKnownEstvDeviation } from './estvKnownDeviations';
+import { getChildTaxCredit } from '../cantonRules';
 
 // E2E test against reference results of the official ESTV calculator.
 // Fixtures are generated with "yarn fixtures <year>" (see lib/taxes/estv/generateFixtures.ts).
@@ -34,17 +35,38 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
   } catch (err) {
     return [{ case: `${name}: ${(err as Error).message}`, component: 'error', ours: 0, estv: 0 }];
   }
+  // ESTV reports the tax credit (TaxCredit, negative) without limiting it to the tax amount;
+  // non-refundable credits (TG) are limited to the cantonal, municipal and church taxes
+  const e = fixture.estv;
+  const credit = getChildTaxCredit(fixture.location.CantonID, year);
+  const cantonalTaxes =
+    e.taxesIncomeCanton +
+    e.taxesIncomeCity +
+    e.taxesIncomeChurch +
+    e.taxesFortuneCanton +
+    e.taxesFortuneCity +
+    e.taxesFortuneChurch;
+  const estvCredit = -(e.taxCredit ?? 0);
+  const expected: Record<string, number> = {
+    ...e,
+    taxesCredit: credit?.refundable ? estvCredit : Math.min(estvCredit, cantonalTaxes)
+  };
   return estvFixtureComponents
-    .filter((component) => ours[component] !== fixture.estv[component])
+    .filter((component) => (ours[component] ?? 0) !== expected[component])
     .filter(
       (component) =>
-        !isKnownEstvDeviation(year, fixture, component, ours[component] - fixture.estv[component])
+        !isKnownEstvDeviation(
+          year,
+          fixture,
+          component,
+          (ours[component] ?? 0) - expected[component]
+        )
     )
     .map((component) => ({
       case: name,
       component,
-      ours: ours[component],
-      estv: fixture.estv[component]
+      ours: ours[component] ?? 0,
+      estv: expected[component]
     }));
 };
 

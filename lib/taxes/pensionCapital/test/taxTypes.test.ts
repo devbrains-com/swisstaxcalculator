@@ -26,11 +26,11 @@ describe('taxes pension capital', () => {
   });
 
   test('get definition for bund -> definition', () => {
-    expect(getPensionCreditDefinition(0)).toMatchObject({ cantonId: 0 });
+    expect(getPensionCreditDefinition(0, 2022)).toMatchObject({ cantonId: 0 });
   });
 
   test('get definition for unknown -> throws', () => {
-    expect(() => getPensionCreditDefinition(-1)).toThrowError();
+    expect(() => getPensionCreditDefinition(-1, 2022)).toThrowError();
   });
 
   test.each<{

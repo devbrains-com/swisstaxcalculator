@@ -4,6 +4,16 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 <br>
 
+## ⚖️ Legal basis and differences to the ESTV calculator
+
+The calculations are verified against the official ESTV tax calculator (more than 5'000 reference cases) and every rule is based on the cantonal tax law:
+
+- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator intentionally differs from the ESTV calculator because the law is applied, each with a link to the legal text, the implementation and its E2E test.
+- **[Legal references](docs/legal-references.md)**: register of all legal bases (articles, quotes, links to the official law collections) with the IDs referenced in the code, e.g. `[TI-LT-290]`.
+- **[Research notes](docs/tax-rules/)**: detailed research per canton with validations.
+
+<br>
+
 ## 👋 Get started
 
 - Clone the repository
@@ -149,6 +159,7 @@ Request body (`TaxInput`):
 | `locationId` | `number` | yes | BFS ID of the municipality (`BfsID` from `/api/locations`). |
 | `relationship` | `'s' \| 'm' \| 'rp' \| 'c'` | yes | Single, married, registered partnership, cohabitation. `m`/`rp` require `persons.length === 2`; `s`/`c` require `1`. |
 | `children` | `number` | yes | Number of dependent children (affects deductions and the tarif group). |
+| `childrenUnder18` | `number` | no | Number of the children under 18 (default: all children), e.g. for the TG child tax credit. |
 | `fortune` | `number` | yes | Net fortune in CHF. For `calculationType: 'capital'` this field carries the capital amount. |
 | `persons` | `TaxInputPerson[]` | yes | 1 or 2 persons (see below). |
 | `deductions` | `TaxDeductionGeneralInput` | no | Shared household deductions (see below). |
@@ -186,7 +197,9 @@ Request body (`TaxInput`):
   "taxesFortuneChurch": 0,
   "taxesIncomeBund": 0,
   "taxesPersonnel": 0,
-  "taxesTotal": 0,
+  "taxesTotal": 0,      // sum of all taxes above (before tax credits)
+  "taxesCredit": 0,     // tax credits, e.g. per child in SH and TG (shown separately by law)
+  "taxesTotalNet": 0,   // taxes to pay: taxesTotal - taxesCredit
   "details": {
     "grossNetDetails": [{ "person": { /* ... */ }, "grossIncome": 0, "ahvIvEo": 0, "alv": 0, "nbu": 0, "pk": 0, "netIncome": 0 }],
     "netIncomeCanton": 0,
@@ -201,7 +214,7 @@ Request body (`TaxInput`):
 }
 ```
 
-All monetary amounts are in CHF. `taxesTotal` is the sum of all line items above it.
+All monetary amounts are in CHF. `taxesTotal` is the sum of all tax line items, `taxesTotalNet` the amount to pay after tax credits.
 
 #### Progression (optional)
 

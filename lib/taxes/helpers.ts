@@ -10,7 +10,21 @@ export const isMarriedOrHasChildren = (taxInput: TaxInput) =>
 export const isSingle = (taxInput: TaxInput) =>
   taxInput.relationship === 's' || taxInput.relationship === 'c';
 
+const isNonNegativeInteger = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
 export const validateTaxInput = (taxInput: TaxInput) => {
+  if (!isNonNegativeInteger(taxInput.children)) {
+    throw new Error('Invalid number of children');
+  }
+  if (
+    taxInput.childrenUnder18 !== undefined &&
+    (!isNonNegativeInteger(taxInput.childrenUnder18) ||
+      taxInput.childrenUnder18 > taxInput.children)
+  ) {
+    throw new Error('Invalid number of children under 18');
+  }
+
   const personsCount = taxInput.persons.length;
   if (personsCount < 1 || personsCount > 2) {
     throw new Error('Invalid number of persons');

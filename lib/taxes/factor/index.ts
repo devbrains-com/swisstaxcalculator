@@ -20,9 +20,11 @@ import {
   getChildTaxReduction,
   getChurchTaxBase,
   getFamilyTaxRebate,
+  getLowIncomeFortuneTaxReduction,
   getMaximumFortuneTaxBurden,
   getMaximumIncomeTaxBurden,
   isFamilyTaxRebateEligible,
+  isSimpleIncomeTaxRoundedDownToFranc,
   getMinimumCantonIncomeTax
 } from '../cantonRules';
 
@@ -76,6 +78,11 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
   let { incomeBase, incomeBaseCity } = base;
+  // [AG-StGV-29] simple cantonal income tax rounded down to the franc
+  if (isSimpleIncomeTaxRoundedDownToFranc(cantonId)) {
+    incomeBase = dineroChf(Math.floor(dineroToNumber(incomeBase)));
+    incomeBaseCity = dineroChf(Math.floor(dineroToNumber(incomeBaseCity)));
+  }
   if (childReduction?.target === 'simple' && children > 0) {
     incomeBase = subtractMin0(incomeBase, childReduction.amount * children);
     incomeBaseCity = subtractMin0(incomeBaseCity, childReduction.amount * children);
@@ -111,16 +118,27 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
   let taxesIncomeCity = dineroRound(incomeCity);
 
   // Fortune taxes
+  // [BS-StG-51] reduction of the fortune tax for low incomes
+  const fortuneFactor =
+    1 -
+    getLowIncomeFortuneTaxReduction(
+      cantonId,
+      dineroToNumber(base.taxableIncome),
+      dineroToNumber(base.taxableFortune),
+      isFamily
+    );
   let taxesFortuneCanton = dineroRound(
     dineroAddMany(
       percentOf(
         base.fortuneBase,
-        getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton)
+        getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton) * fortuneFactor
       ),
       dineroChf(getAdditionalCantonFortuneTax(cantonId, year, dineroToNumber(base.taxableFortune)))
     )
   );
-  let taxesFortuneCity = dineroRound(percentOf(base.fortuneBaseCity, factor.FortuneRateCity));
+  let taxesFortuneCity = dineroRound(
+    percentOf(base.fortuneBaseCity, factor.FortuneRateCity * fortuneFactor)
+  );
 
   // Church taxes per person (the church rate of each person applies to its share)
   const churchTaxes = (type: 'income' | 'fortune') =>
@@ -195,14 +213,32 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
     }
   }
 
-  // [LU-StG-62] maximum burden of the fortune taxes
+  // [LU-StG-62] maximum burden of the fortune taxes: whole francs that never exceed the cap
+  // (proportional shares rounded down, remaining francs by the largest remainder)
   const maximumFortuneBurden = getMaximumFortuneTaxBurden(cantonId, year);
   if (maximumFortuneBurden) {
-    const cap = (dineroToNumber(base.taxableFortune) * maximumFortuneBurden.perMille) / 1000;
-    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = applyCap(
-      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch],
-      cap
+    const cap = Math.floor(
+      (dineroToNumber(base.taxableFortune) * maximumFortuneBurden.perMille) / 1000
     );
+    const values = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch].map(dineroToNumber);
+    const total = values.reduce((acc, v) => acc + v, 0);
+    if (total > cap) {
+      const shares = values.map((v) => (v * cap) / total);
+      const allocated = shares.map(Math.floor);
+      let remaining = cap - allocated.reduce((acc, v) => acc + v, 0);
+      shares
+        .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+        .sort((a, b) => b.remainder - a.remainder)
+        .forEach(({ index }) => {
+          if (remaining > 0) {
+            allocated[index]++;
+            remaining--;
+          }
+        });
+      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = allocated.map((v) =>
+        dineroChf(v)
+      );
+    }
   }
 
   return {

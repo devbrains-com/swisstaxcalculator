@@ -2,6 +2,7 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import { TaxTarif, TaxTarifGroup, TaxTarifGroupWithFallback } from './types';
 import { dataParsedBasePath } from '../constants';
+import { getTarifThresholdCorrection } from '../cantonRules';
 import { TaxType } from '../types';
 
 const taxTarifsByYearAndCanton = new Map<number, Map<number, Map<TaxType, TaxTarif[]>>>();
@@ -59,8 +60,22 @@ export const getTaxTarifTable = async (
   if (!tarifTables || tarifTables.length === 0)
     throw new Error(`No tarifs found for cantonId: ${cantonId}, tarifType: ${taxType}`);
 
-  const tarifTable = findTarifTableForGroup(tarifTables, tarifGroup);
-  if (tarifTable) return tarifTable;
+  const found = findTarifTableForGroup(tarifTables, tarifGroup);
+  if (found) {
+    // [TI-LT-35] correction of the tarif thresholds of the ESTV export
+    const correction = getTarifThresholdCorrection(cantonId, year, taxType);
+    if (correction === 0) return found;
+    const [tarif, group] = found;
+    return [
+      {
+        ...tarif,
+        table: tarif.table.map((row) =>
+          row.amount > 0 ? { ...row, amount: row.amount + correction } : row
+        )
+      },
+      group
+    ];
+  }
 
   throw new Error(
     `Tarif not found for cantonId: ${cantonId}, tarifType: ${taxType}, tarifGroup: ${tarifGroup}`

@@ -13,9 +13,16 @@ const loadDeductionsIfRequired = async (cantonId: number, year: number) => {
   if (taxDeductionsByYearAndCanton.get(year)?.has(cantonId)) return;
 
   const resolvedPath = path.resolve(`${dataParsedBasePath}${year}/deductions/${cantonId}.json`);
-  const deductionsRaw: TaxDeductionTable[] = JSON.parse(
-    (await readFile(new URL(resolvedPath, import.meta.url))).toString()
-  );
+  let content: string;
+  try {
+    content = (await readFile(new URL(resolvedPath, import.meta.url))).toString();
+  } catch {
+    throw new Error(
+      `Deductions for tax year ${year} (canton ${cantonId}) are not available. ` +
+        'Use incomeType "taxable" or a tax year released by ESTV.'
+    );
+  }
+  const deductionsRaw: TaxDeductionTable[] = JSON.parse(content);
 
   let taxDeductionsByCanton = taxDeductionsByYearAndCanton.get(year);
 

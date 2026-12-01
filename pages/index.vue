@@ -290,9 +290,15 @@
                 )
               }}
             </div>
+            <template v-if="taxes.taxesCredit > 0">
+              <div class="">Steuergutschrift</div>
+              <div class="font-numerictab text-right">
+                {{ displayCurrencyShort(-taxes.taxesCredit) }}
+              </div>
+            </template>
             <div class="font-medium">Total Steuern</div>
             <div class="font-medium font-numerictab text-right">
-              {{ displayCurrencyShort(taxes.taxesTotal) }}
+              {{ displayCurrencyShort(taxes.taxesTotalNet ?? taxes.taxesTotal) }}
             </div>
 
             <a

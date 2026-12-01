@@ -30,6 +30,8 @@ export interface TaxInput {
   cantonId: number;
   year: number;
   children: number;
+  /** Number of the children under 18 (default: all children), e.g. for the TG child tax credit */
+  childrenUnder18?: number;
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
@@ -100,7 +102,12 @@ export interface TaxResult {
   taxesFortuneChurch: number;
   taxesIncomeBund: number;
   taxesPersonnel: number;
+  /** Sum of all taxes (before tax credits) */
   taxesTotal: number;
+  /** Tax credits deducted from the tax amount (e.g. per child in SH and TG) */
+  taxesCredit: number;
+  /** Taxes to pay: taxesTotal - taxesCredit */
+  taxesTotalNet: number;
   details: TaxDeductionResult;
   progression?: TaxProgressionResult;
 }
