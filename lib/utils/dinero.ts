@@ -6,6 +6,7 @@ import {
   dinero,
   down,
   halfEven,
+  halfUp,
   maximum,
   minimum,
   multiply,
@@ -26,13 +27,17 @@ export const transformNumber = ({ value }: { value: string; currency: Currency<n
 };
 
 export const dineroRound = (input: Dinero<number>, scale = 0) =>
+  transformScale(input, scale, halfUp);
+
+/** Banker's rounding, only used where results are not verified against ESTV yet */
+export const dineroRoundHalfEven = (input: Dinero<number>, scale = 0) =>
   transformScale(input, scale, halfEven);
 
 export const dineroRound100Down = (input: Dinero<number>) =>
   transformScale(transformScale(input, -2, down), 0, down);
 
 export const dineroRoundMin0 = (input: Dinero<number>, scale = 0) =>
-  transformScale(dineroMax(input, dineroChf(0)), scale, halfEven);
+  transformScale(dineroMax(input, dineroChf(0)), scale, halfUp);
 
 export const dineroChf = (amount: number, scale?: number) => {
   const scaleResult = scale ?? CHF.exponent;

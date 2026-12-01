@@ -17,7 +17,7 @@ import {
   CalculateIncomeTaxParams,
   CalculateTarifAndFlattaxTaxParams
 } from './types';
-import { calculateTaxesCantonAndCity } from '../factor';
+import { calculateTaxesCantonAndCityByFactors } from '../factor';
 import { calculateTaxesForTarif, getTaxTarifGroup } from '../tarif';
 import { TaxInput, TaxResult } from '../typesClient';
 
@@ -39,7 +39,12 @@ export const calculatePensionCapitalTaxes = async (taxInput: TaxInput) => {
     taxesBaseCanton
   );
   const { taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch } =
-    await calculateTaxesCantonAndCity(taxInput, taxesBaseCanton, taxesBaseChurch, dineroChf(0));
+    await calculateTaxesCantonAndCityByFactors(
+      taxInput,
+      taxesBaseCanton,
+      taxesBaseChurch,
+      dineroChf(0)
+    );
 
   const taxesTotal = dineroAddMany(
     taxesBund,

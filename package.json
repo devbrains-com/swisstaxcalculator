@@ -47,6 +47,7 @@
     "dev": "nuxt dev --experimental-json-modules",
     "generate": "nuxt generate",
     "importdata": "ts-node ./lib/taxes/dataImporter.ts",
+    "fixtures": "ts-node ./lib/taxes/estv/generateFixtures.ts",
     "lint": "eslint --ext .ts,.js,.vue,.json --ignore-path .gitignore --fix . && yarn checktypes",
     "postinstall": "nuxt prepare",
     "preview": "PORT=3001 nuxt preview",

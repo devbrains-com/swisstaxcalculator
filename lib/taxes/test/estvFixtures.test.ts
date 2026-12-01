@@ -1,0 +1,139 @@
+import { readFileSync, readdirSync, writeFileSync } from 'fs';
+import path from 'path';
+import { describe, expect, test } from 'vitest';
+import { calculateTaxesIncomeAndFortune } from '../income';
+import {
+  EstvFixtureCase,
+  EstvFixtureFile,
+  estvFixtureComponents,
+  fixtureCaseName,
+  getTaxInputForFixture,
+  getTaxesFromResult
+} from '../estv/fixtures';
+import { isKnownEstvDeviation } from './estvKnownDeviations';
+
+// E2E test against reference results of the official ESTV calculator.
+// Fixtures are generated with "yarn fixtures <year>" (see lib/taxes/estv/generateFixtures.ts).
+const fixturesPath = path.resolve('./data/fixtures/');
+const fixtureFiles = readdirSync(fixturesPath).filter((f) => f.endsWith('.json'));
+
+interface Mismatch {
+  case: string;
+  component: string;
+  ours: number;
+  estv: number;
+}
+
+const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mismatch[]> => {
+  const name = fixtureCaseName(fixture);
+  let ours;
+  try {
+    ours = getTaxesFromResult(
+      await calculateTaxesIncomeAndFortune(getTaxInputForFixture(fixture, year))
+    );
+  } catch (err) {
+    return [{ case: `${name}: ${(err as Error).message}`, component: 'error', ours: 0, estv: 0 }];
+  }
+  return estvFixtureComponents
+    .filter((component) => ours[component] !== fixture.estv[component])
+    .filter(
+      (component) =>
+        !isKnownEstvDeviation(year, fixture, component, ours[component] - fixture.estv[component])
+    )
+    .map((component) => ({
+      case: name,
+      component,
+      ours: ours[component],
+      estv: fixture.estv[component]
+    }));
+};
+
+for (const file of fixtureFiles) {
+  const fixtures: EstvFixtureFile = JSON.parse(
+    readFileSync(path.join(fixturesPath, file)).toString()
+  );
+  const cantons = [...new Set(fixtures.cases.map((c) => c.location.Canton))].sort();
+  const report: Record<string, Mismatch[]> = {};
+
+  describe(`ESTV fixtures ${file}`, () => {
+    test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
+      const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
+      const mismatches = (
+        await Promise.all(cases.map((c) => compareCase(c, c.year ?? fixtures.year)))
+      ).flat();
+      report[canton] = mismatches;
+      expect(mismatches).toEqual([]);
+    });
+
+    // Set ESTV_REPORT=<file> to write all mismatches as JSON (useful when fixing deviations)
+    if (process.env.ESTV_REPORT) {
+      test('write report', () => {
+        writeFileSync(process.env.ESTV_REPORT as string, JSON.stringify(report, null, 1));
+      });
+    }
+  });
+}
+
+// Reference cases checked by users with the official ESTV calculator (total taxes)
+describe('ESTV reported reference cases', () => {
+  test.each([
+    {
+      name: 'Bern',
+      bfsId: 351,
+      cantonId: 4,
+      relationship: 'm',
+      income: 120000,
+      fortune: 500000,
+      total: 26241
+    },
+    {
+      name: 'Bern',
+      bfsId: 351,
+      cantonId: 4,
+      relationship: 's',
+      income: 80000,
+      fortune: 200000,
+      total: 17228
+    },
+    {
+      name: 'Luzern',
+      bfsId: 1061,
+      cantonId: 12,
+      relationship: 's',
+      income: 80000,
+      fortune: 200000,
+      total: 11024
+    },
+    {
+      name: 'Luzern',
+      bfsId: 1061,
+      cantonId: 12,
+      relationship: 'm',
+      income: 120000,
+      fortune: 500000,
+      total: 16587
+    }
+  ] as const)(
+    '$name 2026, $relationship, $income / $fortune -> $total',
+    async ({ bfsId, cantonId, relationship, income, fortune, total }) => {
+      const person = { age: 40, confession: 'other' as const, incomeType: 'taxable' as const };
+      const result = await calculateTaxesIncomeAndFortune({
+        calculationType: 'incomeAndWealth',
+        relationship,
+        locationId: bfsId,
+        cantonId,
+        year: 2026,
+        children: 0,
+        fortune,
+        persons:
+          relationship === 'm'
+            ? [
+                { ...person, income },
+                { ...person, income: 0 }
+              ]
+            : [{ ...person, income }]
+      });
+      expect(result.taxesTotal).toEqual(total);
+    }
+  );
+});
