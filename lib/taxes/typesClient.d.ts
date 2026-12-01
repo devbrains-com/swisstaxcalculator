@@ -100,7 +100,12 @@ export interface TaxResult {
   taxesFortuneChurch: number;
   taxesIncomeBund: number;
   taxesPersonnel: number;
+  /** Sum of all taxes (before tax credits) */
   taxesTotal: number;
+  /** Tax credits deducted from the tax amount (e.g. per child in SH and TG) */
+  taxesCredit: number;
+  /** Taxes to pay: taxesTotal - taxesCredit */
+  taxesTotalNet: number;
   details: TaxDeductionResult;
   progression?: TaxProgressionResult;
 }

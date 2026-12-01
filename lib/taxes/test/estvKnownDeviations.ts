@@ -49,6 +49,48 @@ const deviations: KnownDeviation[] = [
     matches: (f, component, diff) =>
       f.scenario.fortune > 0 && fortuneComponents.includes(component) && diff < 0
   },
+  ...(['SG', 'NW', 'AR', 'SZ'] as const).map(
+    (canton): KnownDeviation => ({
+      years: [2022, 2023, 2024, 2025, 2026, 2027],
+      canton,
+      reason:
+        '[SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] top rate on the whole income above the last bracket (ESTV: tarif table continued)',
+      matches: (f, component, diff) =>
+        f.scenario.income > 160000 && incomeComponents.includes(component) && Math.abs(diff) <= 40
+    })
+  ),
+  {
+    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    canton: 'AG',
+    reason: '[AG-StGV-29] simple cantonal income tax rounded down to the franc (ESTV: not rounded)',
+    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 1
+  },
+  {
+    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    canton: 'FR',
+    reason: '[FR-LICD-37] stepped rate scale of the official barème (ESTV: linear interpolation)',
+    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 30
+  },
+  {
+    years: [2026, 2027],
+    canton: 'TI',
+    reason: '[TI-LT-35] tarif thresholds of Art. 35 LT (ESTV export shifted by +100 CHF)',
+    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 40
+  },
+  {
+    years: [2026, 2027],
+    canton: 'SO',
+    reason: '[SO-StG-44] 10.5% of the whole income above 319900 (ESTV: tarif table continued)',
+    matches: (f, component, diff) =>
+      f.scenario.income > 319900 && incomeComponents.includes(component) && Math.abs(diff) <= 5
+  },
+  {
+    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    canton: 'GR',
+    reason:
+      '[ROUND] [GR-StG-64] fortune not rounded, 1.7 per mille of the whole fortune (ESTV: rounded to 1000)',
+    matches: (_f, component, diff) => fortuneComponents.includes(component) && Math.abs(diff) <= 2
+  },
   {
     years: [2026],
     canton: 'SH',

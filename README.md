@@ -186,7 +186,9 @@ Request body (`TaxInput`):
   "taxesFortuneChurch": 0,
   "taxesIncomeBund": 0,
   "taxesPersonnel": 0,
-  "taxesTotal": 0,
+  "taxesTotal": 0,      // sum of all taxes above (before tax credits)
+  "taxesCredit": 0,     // tax credits, e.g. per child in SH and TG (shown separately by law)
+  "taxesTotalNet": 0,   // taxes to pay: taxesTotal - taxesCredit
   "details": {
     "grossNetDetails": [{ "person": { /* ... */ }, "grossIncome": 0, "ahvIvEo": 0, "alv": 0, "nbu": 0, "pk": 0, "netIncome": 0 }],
     "netIncomeCanton": 0,
@@ -201,7 +203,7 @@ Request body (`TaxInput`):
 }
 ```
 
-All monetary amounts are in CHF. `taxesTotal` is the sum of all line items above it.
+All monetary amounts are in CHF. `taxesTotal` is the sum of all tax line items, `taxesTotalNet` the amount to pay after tax credits.
 
 #### Progression (optional)
 

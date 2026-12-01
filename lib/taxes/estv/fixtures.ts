@@ -33,6 +33,8 @@ export interface EstvFixtureTaxes {
   taxesFortuneChurch: number;
   taxesPersonnel: number;
   taxesTotal: number;
+  /** Tax credit as a positive amount (ESTV: negative TaxCredit) */
+  taxesCredit?: number;
 }
 
 export interface EstvFixtureCase {
@@ -59,7 +61,8 @@ export const estvFixtureComponents: (keyof EstvFixtureTaxes)[] = [
   'taxesFortuneCity',
   'taxesFortuneChurch',
   'taxesPersonnel',
-  'taxesTotal'
+  'taxesTotal',
+  'taxesCredit'
 ];
 
 const incomeFortuneLevels: [number, number][] = [
@@ -164,7 +167,8 @@ export const getTaxesFromResult = (result: TaxResult): EstvFixtureTaxes => ({
   taxesFortuneCity: result.taxesFortuneCity,
   taxesFortuneChurch: result.taxesFortuneChurch,
   taxesPersonnel: result.taxesPersonnel,
-  taxesTotal: result.taxesTotal
+  taxesTotal: result.taxesTotal,
+  taxesCredit: result.taxesCredit
 });
 
 export const fixtureCaseName = (fixture: EstvFixtureCase) => {

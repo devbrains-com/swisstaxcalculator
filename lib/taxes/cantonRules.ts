@@ -15,6 +15,10 @@ import { TaxConfession } from './typesClient';
 
 // Canton IDs as used by ESTV
 export const CANTON = {
+  AG: 1,
+  FR: 7,
+  AR: 3,
+  BS: 6,
   BL: 5,
   GE: 8,
   GL: 9,
@@ -23,9 +27,11 @@ export const CANTON = {
   LU: 12,
   NE: 13,
   NW: 14,
+  SG: 16,
   SH: 17,
   SO: 18,
   SZ: 19,
+  TG: 20,
   TI: 21,
   UR: 22,
   VD: 23,
@@ -67,14 +73,52 @@ export const getSplittingMethod = (cantonId: number): SplittingMethod =>
   splittingMethods[cantonId] ?? 'tax';
 
 /**
- * [SH-StG-38] SH Art. 38 Abs. 1 lit. n StG: "Für Einkommen über Fr. 210'100.00 beträgt der
- * Steuersatz einheitlich 9.9 Prozent" (for married couples: rate determining income = income / 1.9).
- * The ESTV calculator continues the tarif table instead (< 3 CHF difference at 1.2M).
+ * Income tarifs whose top rate applies to the WHOLE income once the (rate determining) income
+ * exceeds the last bracket (the ESTV calculator continues the tarif table instead, a few CHF):
+ * - [SH-StG-38] SH Art. 38 Abs. 1 lit. n: "Für Einkommen über Fr. 210'100.00 beträgt der
+ *   Steuersatz einheitlich 9.9 Prozent"
+ * - [SG-StG-50] SG Art. 50 Abs. 2: "beträgt die einfache Steuer für das ganze Einkommen 8,5 Prozent"
+ * - [NW-StG-40] NW Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–"
+ * - [AR-StG-39] AR Art. 39 Abs. 1 Ziff. 12: "2,60 Prozent des steuerbaren Einkommens"
+ * - [SZ-StG-36] SZ § 36 / § 36a: "beträgt die einfache Steuer für das ganze Einkommen 3.65 / 5 Prozent"
+ * The threshold (indexed yearly) and the rate are taken from the tarif of the year.
  */
-export const getUniformRateAboveThreshold = (cantonId: number, taxType: string) =>
-  cantonId === CANTON.SH && taxType === 'EINKOMMENSSTEUER'
-    ? { threshold: 210100, percent: 9.9 }
-    : undefined;
+const topRateOnWholeIncome = [
+  CANTON.SH,
+  CANTON.SG,
+  CANTON.NW,
+  CANTON.AR,
+  CANTON.SZ,
+  CANTON.SO
+] as number[];
+
+/**
+ * - [SO-StG-44] SO § 44 Abs. 1: "ab 319'900 beträgt die Steuer 10,50 % des gesamten Einkommens"
+ *   (the rate of income / 1.9 applies for married couples, § 44 Abs. 2)
+ * - [GR-StG-64] GR Art. 64 lit. h (fortune): 1.7 per mille of the whole fortune above the last bracket
+ */
+export const isTopRateAppliedToWholeIncome = (cantonId: number, taxType: string) =>
+  (taxType === 'EINKOMMENSSTEUER' && topRateOnWholeIncome.includes(cantonId)) ||
+  (taxType === 'VERMOEGENSSTEUER' && cantonId === CANTON.GR);
+
+/**
+ * [FR-LICD-37] FR Art. 37 LICD: the rate is "fixé par classes, selon un barème détaillé": within a
+ * band the rate increases per 100 CHF by a fixed step (the linear step rounded up to 4 decimals),
+ * verified with all 4'091 rows of the official barème 2023. Married couples and taxpayers with
+ * children (al. 3): "taux correspondant à 50 % ... Le taux minimal reste applicable".
+ */
+export const isSteppedRateScale = (cantonId: number, taxType: string) =>
+  cantonId === CANTON.FR && taxType === 'EINKOMMENSSTEUER';
+
+/**
+ * [TI-LT-35] TI 2026/2027: the ESTV export shifts all income tarif thresholds by +100 CHF compared
+ * to Art. 35 LT (e.g. "fino a 12'500 → 20.00"), the 2022-2025 exports are correct. Verified with the
+ * official TI calculator. Correction applied to the thresholds of the tarif rows.
+ */
+export const getTarifThresholdCorrection = (cantonId: number, year: number, taxType: string) =>
+  cantonId === CANTON.TI && taxType === 'EINKOMMENSSTEUER' && (year === 2026 || year === 2027)
+    ? -100
+    : 0;
 
 /** [VD-LI-43] VD quotient familial: the divisor of the tarif is increased by 0.5 per child */
 export const getAdditionalSplittingPerChild = (cantonId: number) =>
@@ -357,6 +401,46 @@ export const getMaximumFortuneTaxBurden = (cantonId: number, year: number) => {
 export const getStatutoryPersonalTax = (cantonId: number) =>
   cantonId === CANTON.TI ? { amount: 40, perPerson: true } : undefined;
 
+/**
+ * Tax credits per child, deducted from the total tax amount and shown separately (no payout of
+ * a remaining credit):
+ * - [SH-StG-192a] SH Art. 192a StG: 320 CHF per minor child or child in education (since 2020)
+ * - [TG-StG-188a] TG § 188a Abs. 2-3 StG, § 203a StG, StV § 46c: 100 CHF per minor child
+ *   (since 2020), "Sie sind separat auszuweisen"
+ * (The ESTV calculator reports them as TaxCredit, without deducting them from TotalTax.)
+ */
+const childTaxCredits: Record<number, Record<number, number>> = {
+  [CANTON.SH]: { 2020: 320 },
+  [CANTON.TG]: { 2020: 100 }
+};
+
+export const getChildTaxCredit = (cantonId: number, year: number) =>
+  childTaxCredits[cantonId] ? (byYear(childTaxCredits[cantonId], year) ?? 0) : 0;
+
+/**
+ * [BS-StG-51] BS § 51 Abs. 1 StG: for taxable incomes up to 14'000 CHF (20'000 CHF for married
+ * couples or with a deduction for children) the fortune tax is reduced by 75% (fortune up to
+ * 100'000), 50% (up to 200'000), 25% (up to 400'000).
+ */
+export const getLowIncomeFortuneTaxReduction = (
+  cantonId: number,
+  taxableIncome: number,
+  taxableFortune: number,
+  isFamily: boolean
+) => {
+  if (cantonId !== CANTON.BS || taxableIncome > (isFamily ? 20000 : 14000)) return 0;
+  if (taxableFortune <= 100000) return 0.75;
+  if (taxableFortune <= 200000) return 0.5;
+  if (taxableFortune <= 400000) return 0.25;
+  return 0;
+};
+
+/**
+ * [AG-StGV-29] AG StGV § 29 Abs. 1: "Bei der Einkommenssteuer sind die Beträge der einfachen
+ * Kantonssteuer auf den nächsten Franken abzurunden."
+ */
+export const isSimpleIncomeTaxRoundedDownToFranc = (cantonId: number) => cantonId === CANTON.AG;
+
 /* -------------------------------------------------------------------------------------------
  * Church taxes
  * ----------------------------------------------------------------------------------------- */
@@ -403,12 +487,13 @@ export const getChurchTaxBase = (
  * [ROUND] Rounding (down) of the taxable amounts before applying the tarif:
  * - income: 100 ([UR-StG-40-55] UR Art. 40, LU § 57 Abs. 3, SH Art. 38 Abs. 4, ...)
  * - fortune: 1'000 ([UR-StG-40-55] UR Art. 55, LU § 60 Abs. 2, SH Art. 49, VS art. 179, ...)
- * - no rounding of the income in SO, GR, GE and of the fortune in SO, GE: no legal source found,
- *   taken from the ESTV calculator (verified with non-round amounts for all cantons).
+ * - no rounding of the income in SO, GR, GE and of the fortune in SO, GR, GE: the laws contain no
+ *   rounding rule (ESTV does not round SO, GR income, SO, GE fortune; the official GR calculator
+ *   does not round the fortune either, ESTV does).
  * The rate determining income of the splitting methods is always rounded down to 100.
  */
 const incomeNotRounded = [CANTON.SO, CANTON.GR, CANTON.GE] as number[];
-const fortuneNotRounded = [CANTON.SO, CANTON.GE] as number[];
+const fortuneNotRounded = [CANTON.SO, CANTON.GR, CANTON.GE] as number[];
 
 export const getTaxableAmountRounding = (
   cantonId: number,

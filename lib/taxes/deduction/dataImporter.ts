@@ -30,39 +30,42 @@ export const importAndParseDeductions = (year: number) => {
   const deductions = loadDeudctionsJson(year);
   console.log(`Loaded ${deductions.length} deducion tables`);
 
-  const deductionsByCanton = deductions.reduce((acc, deductionRaw) => {
-    const cantonId = getCantonId(deductionRaw);
-    if (cantonId === -1) {
+  const deductionsByCanton = deductions.reduce(
+    (acc, deductionRaw) => {
+      const cantonId = getCantonId(deductionRaw);
+      if (cantonId === -1) {
+        return acc;
+      }
+
+      const deduction: TaxDeductionTable = {
+        type: deductionRaw.TaxType as TaxDeductionTableType,
+        target: deductionRaw.Target as TaxDeductionTableTarget,
+        items: deductionRaw.Table.map((item) => ({
+          id: item.Name.ID,
+          minimum: item.Minimum,
+          maximum: item.Maximum,
+          format: item.Format as TaxDeductionTableItemFormat,
+          amount: item.Amount,
+          percent: item.Percent,
+          name: {
+            de: item.Name.DE,
+            fr: item.Name.FR,
+            it: item.Name.IT,
+            en: item.Name.EN
+          }
+        })).filter((item) => item.format !== '')
+      };
+
+      if (!acc[cantonId]) acc[cantonId] = [];
+
+      if (!acc[cantonId].find((d) => d.type === deduction.type)) {
+        acc[cantonId].push(deduction);
+      }
+
       return acc;
-    }
-
-    const deduction: TaxDeductionTable = {
-      type: deductionRaw.TaxType as TaxDeductionTableType,
-      target: deductionRaw.Target as TaxDeductionTableTarget,
-      items: deductionRaw.Table.map((item) => ({
-        id: item.Name.ID,
-        minimum: item.Minimum,
-        maximum: item.Maximum,
-        format: item.Format as TaxDeductionTableItemFormat,
-        amount: item.Amount,
-        percent: item.Percent,
-        name: {
-          de: item.Name.DE,
-          fr: item.Name.FR,
-          it: item.Name.IT,
-          en: item.Name.EN
-        }
-      })).filter((item) => item.format !== '')
-    };
-
-    if (!acc[cantonId]) acc[cantonId] = [];
-
-    if (!acc[cantonId].find((d) => d.type === deduction.type)) {
-      acc[cantonId].push(deduction);
-    }
-
-    return acc;
-  }, {} as Record<number, TaxDeductionTable[]>);
+    },
+    {} as Record<number, TaxDeductionTable[]>
+  );
   for (const canton in deductionsByCanton) {
     const deduction = deductionsByCanton[canton];
     saveDeductionsJson(year, canton, deduction);

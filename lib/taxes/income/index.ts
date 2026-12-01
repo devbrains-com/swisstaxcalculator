@@ -21,7 +21,7 @@ import {
 import { getTaxFactors } from '../factor/provider';
 import { TaxesBase } from '../factor';
 import { hasMunicipalTarif } from '../tarif/provider';
-import { getTaxableAmountRounding } from '../cantonRules';
+import { getChildTaxCredit, getTaxableAmountRounding } from '../cantonRules';
 import { validateTaxInput } from '../helpers';
 import { calculateTaxesPersonnel } from '../personnel';
 import {
@@ -132,6 +132,23 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     taxesPersonnel
   );
 
+  // [SH-StG-192a] [TG-StG-188a] tax credit per child, deducted from the cantonal, municipal and
+  // church taxes (no payout of a remaining credit), shown separately
+  const cantonalTaxes = dineroToNumber(
+    dineroAddMany(
+      taxesIncomeCanton,
+      taxesIncomeCity,
+      taxesIncomeChurch,
+      taxesFortuneCanton,
+      taxesFortuneCity,
+      taxesFortuneChurch
+    )
+  );
+  const taxesCredit = Math.min(
+    getChildTaxCredit(taxInput.cantonId, taxInput.year) * taxInput.children,
+    cantonalTaxes
+  );
+
   const result: TaxResult = {
     input: taxInput,
     taxesIncomeCanton: dineroToNumber(taxesIncomeCanton),
@@ -143,6 +160,8 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     taxesIncomeBund: dineroToNumber(taxesIncomeBund),
     taxesPersonnel: dineroToNumber(taxesPersonnel),
     taxesTotal: dineroToNumber(taxesTotal),
+    taxesCredit,
+    taxesTotalNet: dineroToNumber(taxesTotal) - taxesCredit,
     details: {
       netIncomeCanton: grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0),
       netIncomeBund: grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0),

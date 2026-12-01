@@ -64,6 +64,8 @@ export const calculatePensionCapitalTaxes = async (taxInput: TaxInput) => {
     taxesIncomeBund: dineroToNumber(taxesBund),
     taxesPersonnel: 0,
     taxesTotal: dineroToNumber(taxesTotal),
+    taxesCredit: 0,
+    taxesTotalNet: dineroToNumber(taxesTotal),
     details: {
       netIncomeBund: taxInput.fortune,
       netIncomeCanton: taxInput.fortune,
