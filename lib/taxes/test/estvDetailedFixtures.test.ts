@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 import { calculateTaxes } from '..';
 import {
   EstvDetailedFixtureCase,
@@ -8,7 +8,8 @@ import {
   detailedCaseName,
   getTaxInputForDetailedFixture
 } from '../estv/detailedFixtures';
-import { isKnownEstvDetailedDeviation } from './estvKnownDeviations';
+import { Deltas, deltaOf, isDeltasUpdate, loadDeltas, pinnedDelta, saveDeltas } from './estvDeltas';
+import { getEstvDetailedJobs } from '../estv/generateFixtures';
 
 // E2E test of gross incomes (social security contributions, deductions, taxable amounts and taxes)
 // against the ESTV calculator. Fixtures: "yarn fixtures <year> --detailed".
@@ -37,7 +38,12 @@ interface Mismatch {
   estv: number;
 }
 
-const compareCase = async (fixture: EstvDetailedFixtureCase, year: number): Promise<Mismatch[]> => {
+const compareCase = async (
+  fixture: EstvDetailedFixtureCase,
+  year: number,
+  deltas: Deltas,
+  newDeltas: Deltas
+): Promise<Mismatch[]> => {
   const name = detailedCaseName(fixture);
   let result;
   try {
@@ -54,10 +60,18 @@ const compareCase = async (fixture: EstvDetailedFixtureCase, year: number): Prom
     ...fixture.estv,
     netIncome: fixture.estv.persons.reduce((acc, p) => acc + p.net, 0)
   } as unknown as Record<string, number>;
+  const nonMembers =
+    fixture.scenario.confession1 === 'other' && fixture.scenario.confession2 === 'other';
   return detailedComponents
     .filter((c) => {
-      const diff = Math.round((ours[c] - estv[c]) * 100) / 100;
-      return diff !== 0 && !isKnownEstvDetailedDeviation(year, fixture, c, diff);
+      const diff = deltaOf(ours[c], estv[c]);
+      // households without church members owe no church tax: no difference accepted
+      const allowed = !(nonMembers && c.includes('Church'));
+      if (isDeltasUpdate) {
+        if (diff !== 0 && allowed) (newDeltas[name] ??= {})[c] = diff;
+        return diff !== 0 && !allowed;
+      }
+      return diff !== pinnedDelta(deltas, name, c) || (diff !== 0 && !allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));
 };
@@ -71,12 +85,20 @@ for (const file of fixtureFiles) {
   );
   const cantons = [...new Set(fixtures.cases.map((c) => c.location.Canton))].sort();
   const report: Record<string, Mismatch[]> = {};
+  const deltas = loadDeltas('detailed', file);
+  const newDeltas: Deltas = {};
+  if (isDeltasUpdate) afterAll(() => saveDeltas('detailed', file, newDeltas));
 
   describe(`ESTV gross income fixtures ${file}`, () => {
+    test('contains all cases of the set', () => {
+      const expected = getEstvDetailedJobs(fixtures.year).map(detailedCaseName).sort();
+      expect(fixtures.cases.map(detailedCaseName).sort()).toEqual(expected);
+    });
+
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
       const mismatches = (
-        await Promise.all(cases.map((c) => compareCase(c, fixtures.year)))
+        await Promise.all(cases.map((c) => compareCase(c, fixtures.year, deltas, newDeltas)))
       ).flat();
       report[canton] = mismatches;
       expect(mismatches).toEqual([]);

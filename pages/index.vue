@@ -8,7 +8,7 @@
             <div class="grid grid-cols-2 gap-4">
               <FormKit
                 type="buttonSelect"
-                :name="nameof < TaxInput > ((x) => x.calculationType)"
+                :name="nameof<TaxInput>((x) => x.calculationType)"
                 label="Steuerart"
                 :options="getOptionsDe(taxInputData.calculationTypes)"
                 orientation="row"
@@ -16,15 +16,17 @@
                 outer-class="col-span-2"
               />
               <FormKit
+                v-model="year"
                 type="select"
-                :name="nameof < TaxInput > ((x) => x.year)"
+                :name="nameof<TaxInput>((x) => x.year)"
                 :options="taxInputData.years"
                 label="Steuerjahr"
                 :as-number="true"
               />
               <FormKit
+                v-model="locationId"
                 type="autocomplete"
-                :name="nameof < TaxInput > ((x) => x.locationId)"
+                :name="nameof<TaxInput>((x) => x.locationId)"
                 label="Steuergemeinde"
                 :options="taxLocations"
                 outer-class="col-span-2"
@@ -32,7 +34,7 @@
               />
               <FormKit
                 v-model="civilStatus"
-                :name="nameof < TaxInput > ((x) => x.relationship)"
+                :name="nameof<TaxInput>((x) => x.relationship)"
                 type="buttonSelect"
                 label="Zivilstand"
                 :options="getOptionsDe(taxInputData.relationships)"
@@ -43,7 +45,7 @@
               <FormKit
                 v-model="children"
                 label="Anzahl Kinder"
-                :name="nameof < TaxInput > ((x) => x.children)"
+                :name="nameof<TaxInput>((x) => x.children)"
                 type="select"
                 validation="required"
                 :as-number="true"
@@ -51,7 +53,7 @@
                 :step-next="true"
               />
 
-              <FormKit type="list" :name="nameof < TaxInput > ((x) => x.persons)">
+              <FormKit type="list" :name="nameof<TaxInput>((x) => x.persons)">
                 <FormKit v-for="person in personItems" :key="person" type="group">
                   <div
                     v-if="showSecondPerson"
@@ -62,14 +64,14 @@
                   <FormKit
                     :key="person"
                     type="hidden"
-                    :name="nameof < TaxInputPerson > ((x) => x.incomeType)"
+                    :name="nameof<TaxInputPerson>((x) => x.incomeType)"
                     value="gross"
                   />
                   <FormKit
                     :key="person"
                     type="numberSuffix"
                     suffix="Jahre"
-                    :name="nameof < TaxInputPerson > ((x) => x.age)"
+                    :name="nameof<TaxInputPerson>((x) => x.age)"
                     :step="1"
                     :min="18"
                     :max="150"
@@ -79,7 +81,7 @@
                   <FormKit
                     :key="person"
                     type="buttonSelect"
-                    :name="nameof < TaxInputPerson > ((x) => x.confession)"
+                    :name="nameof<TaxInputPerson>((x) => x.confession)"
                     validation-label="Konfession"
                     :options="getOptionsDe(taxInputData.confessions)"
                     outer-class="col-span-2"
@@ -91,7 +93,7 @@
                     :key="person"
                     type="numberSuffix"
                     suffix="CHF"
-                    :name="nameof < TaxInputPerson > ((x) => x.income)"
+                    :name="nameof<TaxInputPerson>((x) => x.income)"
                     :step="1"
                     :min="0"
                     :value="0"
@@ -102,7 +104,7 @@
                     :key="person"
                     type="numberSuffix"
                     suffix="CHF"
-                    :name="nameof < TaxInputPerson > ((x) => x.pkDeduction)"
+                    :name="nameof<TaxInputPerson>((x) => x.pkDeduction)"
                     :step="1"
                     :min="0"
                     :max="10000"
@@ -142,7 +144,7 @@
               <FormKit
                 type="numberSuffix"
                 suffix="CHF"
-                :name="nameof < TaxInput > ((x) => x.fortune)"
+                :name="nameof<TaxInput>((x) => x.fortune)"
                 outer-class="col-start-1"
                 :step="1"
                 :min="0"
@@ -385,11 +387,7 @@
         </div>
       </div>
 
-      <div
-        v-if="taxes?.progression"
-        id="progression"
-        class="mt-16 scroll-mt-6"
-      >
+      <div v-if="taxes?.progression" id="progression" class="mt-16 scroll-mt-6">
         <h2 class="text-xl mb-1">Steuerprogression</h2>
         <p class="text-sm text-normal-600 mb-6">
           Effektive Grenzsteuersätze inklusive Kantons-, Gemeinde- und Kirchensteuer-Multiplikator.
@@ -458,7 +456,24 @@ const getOptionsDe = (list: readonly ValueLabelItem<string>[]) => {
   return list.map((item) => ({ value: item.value, label: item.label.de }));
 };
 
-const taxLocationsResult = useLazyFetch(`/api/locations`, { server: false });
+// Municipalities of the selected tax year
+const year = ref<number>(defaultInput.year as number);
+const locationId = ref<number | undefined>(defaultInput.locationId);
+const taxLocationsResult = useLazyFetch(`/api/locations`, { query: { year }, server: false });
+
+// A municipality that does not exist in the selected year is cleared
+watch(
+  () => taxLocationsResult.data.value,
+  (list) => {
+    if (
+      list &&
+      locationId.value !== undefined &&
+      !list.some((x) => x.BfsID === Number(locationId.value))
+    ) {
+      locationId.value = undefined;
+    }
+  }
+);
 
 const taxLocations = computed(
   () =>
@@ -563,23 +578,29 @@ const submit = async (value: any, node?: FormKitNode) => {
   node?.setErrors([]);
 
   // Form values can be strings: the API requires numbers
-  const toNumber = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
-  const locationId = toNumber(value.locationId) as number;
+  const toNumber = (v: unknown) =>
+    v === undefined || v === null || v === '' ? undefined : Number(v);
+  const toAmounts = (amounts?: Record<string, unknown>) =>
+    amounts &&
+    Object.fromEntries(Object.entries(amounts).map(([key, amount]) => [key, toNumber(amount)]));
+  const selectedLocationId = toNumber(value.locationId) as number;
 
   // Add cantonId accordign to locationId
   const taxInput: Partial<TaxInput> = {
     ...value,
     year: toNumber(value.year),
-    locationId,
+    locationId: selectedLocationId,
     children: toNumber(value.children),
+    deductions: toAmounts(value.deductions),
     fortune: toNumber(value.fortune) ?? 0,
     persons: (value.persons ?? []).map((person: TaxInputPerson) => ({
       ...person,
       age: toNumber(person.age),
       income: toNumber(person.income) ?? 0,
-      pkDeduction: toNumber(person.pkDeduction)
+      pkDeduction: toNumber(person.pkDeduction),
+      deductions: toAmounts(person.deductions as Record<string, unknown> | undefined)
     })),
-    cantonId: taxLocationsResult.data.value?.find((x) => x.BfsID === locationId)?.CantonID,
+    cantonId: taxLocationsResult.data.value?.find((x) => x.BfsID === selectedLocationId)?.CantonID,
     includeProgression: true
   };
 
@@ -589,7 +610,7 @@ const submit = async (value: any, node?: FormKitNode) => {
       body: taxInput
     });
 
-    taxes.value = result;
+    taxes.value = result as TaxResult;
   } catch (error: any) {
     // Show error to the user
     node?.setErrors(['Es ist ein unerwarteter Fehler aufgetreten.', error.message]);

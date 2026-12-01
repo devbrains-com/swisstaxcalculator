@@ -1,0 +1,440 @@
+{
+ "Aesch (BL) (BL) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Aesch (BL) (BL) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeChurch": -1339
+ },
+ "Aeugst am Albis (ZH) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Aeugst am Albis (ZH) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Aeugst am Albis (ZH) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Aeugst am Albis (ZH) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Aigle (VD) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 2330,
+  "taxesIncomeCity": 992
+ },
+ "Aigle (VD) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 34869,
+  "taxesIncomeCity": 14847
+ },
+ "Aigle (VD) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 34869,
+  "taxesIncomeCity": 14847
+ },
+ "Aigle (VD) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 4901,
+  "taxesIncomeCity": 2087
+ },
+ "Aigle (VD) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 555,
+  "taxesIncomeCity": 236
+ },
+ "Aigle (VD) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 152476,
+  "taxesIncomeCity": 64925
+ },
+ "Aigle (VD) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 4901,
+  "taxesIncomeCity": 2087
+ },
+ "Aigle (VD) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 36508,
+  "taxesIncomeCity": 15546
+ },
+ "Aigle (VD) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 5808,
+  "taxesIncomeCity": 2473
+ },
+ "Aigle (VD) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": 5808,
+  "taxesIncomeCity": 2473
+ },
+ "Aigle (VD) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 686,
+  "taxesIncomeCity": 293
+ },
+ "Aigle (VD) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 154114,
+  "taxesIncomeCity": 65623
+ },
+ "Aire-la-Ville (GE) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 328
+ },
+ "Aire-la-Ville (GE) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 6410
+ },
+ "Aire-la-Ville (GE) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 6410
+ },
+ "Aire-la-Ville (GE) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 917
+ },
+ "Aire-la-Ville (GE) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 33
+ },
+ "Aire-la-Ville (GE) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 29038
+ },
+ "Aire-la-Ville (GE) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 917
+ },
+ "Aire-la-Ville (GE) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 6912
+ },
+ "Aire-la-Ville (GE) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 1104
+ },
+ "Aire-la-Ville (GE) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": 1104
+ },
+ "Aire-la-Ville (GE) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 112
+ },
+ "Aire-la-Ville (GE) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 29549
+ },
+ "Altdorf (UR) (UR) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCity": -1
+ },
+ "Altdorf (UR) (UR) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Basel (BS) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeChurch": 7641
+ },
+ "Basel (BS) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeChurch": 1340
+ },
+ "Beckenried (NW) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 1036,
+  "taxesIncomeCity": 710
+ },
+ "Beckenried (NW) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 13295,
+  "taxesIncomeCity": 9118
+ },
+ "Beckenried (NW) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 13295,
+  "taxesIncomeCity": 9118,
+  "taxesIncomeChurch": 1325
+ },
+ "Beckenried (NW) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 2576,
+  "taxesIncomeCity": 1766
+ },
+ "Beckenried (NW) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 391,
+  "taxesIncomeCity": 268
+ },
+ "Beckenried (NW) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 53836,
+  "taxesIncomeCity": 36922
+ },
+ "Beckenried (NW) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 2576,
+  "taxesIncomeCity": 1766
+ },
+ "Beckenried (NW) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 13293,
+  "taxesIncomeCity": 9117
+ },
+ "Beckenried (NW) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 2695,
+  "taxesIncomeCity": 1847
+ },
+ "Beckenried (NW) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": 2695,
+  "taxesIncomeCity": 1847,
+  "taxesIncomeChurch": 361
+ },
+ "Beckenried (NW) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 391,
+  "taxesIncomeCity": 268
+ },
+ "Beckenried (NW) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 53834,
+  "taxesIncomeCity": 36921
+ },
+ "Boécourt (JU) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeChurch": -2354
+ },
+ "Boécourt (JU) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Boécourt (JU) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeChurch": -545
+ },
+ "Brig-Glis (VS) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 701,
+  "taxesIncomeCity": 701
+ },
+ "Brig-Glis (VS) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 113543,
+  "taxesIncomeCity": 113543
+ },
+ "Brig-Glis (VS) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 113543,
+  "taxesIncomeCity": 113543
+ },
+ "Brig-Glis (VS) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 4749,
+  "taxesIncomeCity": 4873
+ },
+ "Brig-Glis (VS) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 20,
+  "taxesIncomeCity": 20
+ },
+ "Brig-Glis (VS) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 502440,
+  "taxesIncomeCity": 502440
+ },
+ "Brig-Glis (VS) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 4749,
+  "taxesIncomeCity": 4873
+ },
+ "Brig-Glis (VS) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 112555,
+  "taxesIncomeCity": 112555
+ },
+ "Brig-Glis (VS) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 4639,
+  "taxesIncomeCity": 4765
+ },
+ "Brig-Glis (VS) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": 4639,
+  "taxesIncomeCity": 4765
+ },
+ "Brig-Glis (VS) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 500000,
+  "taxesIncomeCity": 500000
+ },
+ "Châtillon (FR) (FR) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 212,
+  "taxesIncomeCity": 195
+ },
+ "Châtillon (FR) (FR) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1769,
+  "taxesIncomeCity": 325
+ },
+ "Châtillon (FR) (FR) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": -1769,
+  "taxesIncomeCity": 325,
+  "taxesIncomeChurch": 45
+ },
+ "Châtillon (FR) (FR) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 325
+ },
+ "Châtillon (FR) (FR) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 80,
+  "taxesIncomeCity": 65
+ },
+ "Châtillon (FR) (FR) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": -9300,
+  "taxesIncomeCity": 325
+ },
+ "Châtillon (FR) (FR) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 325
+ },
+ "Châtillon (FR) (FR) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -2269
+ },
+ "Châtillon (FR) (FR) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": -300
+ },
+ "Châtillon (FR) (FR) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": -300
+ },
+ "Châtillon (FR) (FR) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": -20
+ },
+ "Châtillon (FR) (FR) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": -9800
+ },
+ "Doppleschwand (LU) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": 186,
+  "taxesIncomeCity": 295
+ },
+ "Doppleschwand (LU) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 8691,
+  "taxesIncomeCity": 13785
+ },
+ "Doppleschwand (LU) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 8691,
+  "taxesIncomeCity": 13785,
+  "taxesIncomeChurch": 1798
+ },
+ "Doppleschwand (LU) m children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 1077,
+  "taxesIncomeCity": 1709
+ },
+ "Doppleschwand (LU) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 21,
+  "taxesIncomeCity": 33
+ },
+ "Doppleschwand (LU) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 34355,
+  "taxesIncomeCity": 54495
+ },
+ "Doppleschwand (LU) m children=2 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 1077,
+  "taxesIncomeCity": 1709
+ },
+ "Doppleschwand (LU) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 9056,
+  "taxesIncomeCity": 14364
+ },
+ "Doppleschwand (LU) s children=0 capital=250000 confession=other/other": {
+  "taxesIncomeCanton": 1442,
+  "taxesIncomeCity": 2287
+ },
+ "Doppleschwand (LU) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeCanton": 1442,
+  "taxesIncomeCity": 2287,
+  "taxesIncomeChurch": 398
+ },
+ "Doppleschwand (LU) s children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCanton": 309,
+  "taxesIncomeCity": 490
+ },
+ "Doppleschwand (LU) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 36772,
+  "taxesIncomeCity": 58328
+ },
+ "Egerkingen (SO) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Einsiedeln (SZ) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 7918,
+  "taxesIncomeCity": 12236
+ },
+ "Einsiedeln (SZ) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 7918,
+  "taxesIncomeCity": 12236,
+  "taxesIncomeChurch": 1799
+ },
+ "Einsiedeln (SZ) m children=0 capital=50000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Einsiedeln (SZ) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 55000,
+  "taxesIncomeCity": 85000
+ },
+ "Einsiedeln (SZ) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 13581,
+  "taxesIncomeCity": 20988
+ },
+ "Einsiedeln (SZ) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCanton": 55000,
+  "taxesIncomeCity": 85000
+ },
+ "Glarus Nord (GL) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Glarus Nord (GL) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2
+ },
+ "Glarus Nord (GL) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2,
+  "taxesIncomeChurch": -1
+ },
+ "Glarus Nord (GL) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2
+ },
+ "Gächlingen (SH) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Gächlingen (SH) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Gächlingen (SH) m children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Gächlingen (SH) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Gächlingen (SH) s children=0 capital=5000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Häggenschwil (SG) c children=1 capital=123456 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Häggenschwil (SG) m children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Häggenschwil (SG) m children=0 capital=1234567 confession=protestant/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) s children=0 capital=1234567 confession=other/other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2
+ },
+ "Vaz/Obervaz (GR) s children=0 capital=250000 confession=roman/other": {
+  "taxesIncomeChurch": -1
+ }
+}

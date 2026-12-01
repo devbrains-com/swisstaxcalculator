@@ -123,7 +123,7 @@ Rules which are not part of the ESTV export live in `./lib/taxes/cantonRules.ts`
 yarn test
 ```
 
-Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`. To refresh the fixtures (e.g. for a new tax year) run:
+Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`; the exact difference of every case is pinned in `lib/taxes/test/estvDeltas/` (default 0), so any change of a result fails. After an intended change: `ESTV_DELTAS_UPDATE=1 npx vitest run lib/taxes/test/estv`. To refresh the fixtures (e.g. for a new tax year) run:
 
 ```
 yarn fixtures 2027              # full set (<year>.json)

@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, calculateTaxesBatch } from '..';
 import { EstvFixtureCase } from '../estv/fixtures';
-import { calculateTaxesForTarif, getTaxTarifGroup } from '../tarif';
-import { getTaxTarifTable, loadTaxTarifs } from '../tarif/provider';
+import { calculateTaxesForTarif, getRateDeterminingIncome, getTaxTarifGroup } from '../tarif';
+import { getTaxTarifTable, hasMunicipalTarif, loadTaxTarifs } from '../tarif/provider';
+import { buildProgressionBrackets } from '../progression';
 import { TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxInput, TaxInputPerson } from '../typesClient';
 import { isKnownEstvDeviation } from './estvKnownDeviations';
@@ -195,6 +196,70 @@ describe('progression matches the calculated taxes', () => {
     );
   });
 
+  test.each([
+    {
+      name: 'VS indexation, single (Brig-Glis)',
+      locationId: 6002,
+      cantonId: 24,
+      persons: [person(100000)]
+    },
+    {
+      name: 'VS indexation, married (Brig-Glis)',
+      locationId: 6002,
+      cantonId: 24,
+      ...married(100000)
+    },
+    {
+      name: 'VD child cap, 4 children',
+      locationId: 5401,
+      cantonId: 23,
+      children: 4,
+      ...married(300000)
+    },
+    { name: 'SZ municipal tarif', locationId: 1301, cantonId: 19, ...married(250000) },
+    { name: 'ZH', locationId: 261, cantonId: 26, persons: [person(100000)] }
+  ] as (Partial<TaxInput> & { name: string })[])(
+    'bracket bounds are the taxable incomes where a tarif row starts: $name',
+    async ({ name: _, ...o }) => {
+      const taxInput = input({ includeProgression: true, ...o });
+      const result = await calculateTaxes(taxInput);
+      const p = result.progression!.cantonIncome!;
+      const group = getTaxTarifGroup(taxInput.relationship, taxInput.children);
+      const targets = hasMunicipalTarif(taxInput.cantonId, 2026, 'EINKOMMENSSTEUER')
+        ? (['KANTON', 'GEMEINDE'] as const)
+        : (['KANTON'] as const);
+      const rowStarts = targets.map((target) => {
+        const [tarif] = getTaxTarifTable(
+          taxInput.cantonId,
+          2026,
+          'EINKOMMENSSTEUER',
+          group,
+          target
+        );
+        const starts = buildProgressionBrackets(0, tarif).map((b) => b.lowerBound);
+        const rateIncome = (x: number) =>
+          getRateDeterminingIncome(taxInput.cantonId, 2026, group, 'EINKOMMENSSTEUER', x, {
+            children: taxInput.children,
+            locationId: taxInput.locationId,
+            target
+          });
+        return { starts, rateIncome };
+      });
+      for (const b of p.brackets.filter((b) => b.lowerBound > 0)) {
+        const crossesARow = rowStarts.some(({ starts, rateIncome }) =>
+          starts.some(
+            (start) => rateIncome(b.lowerBound) >= start && rateIncome(b.lowerBound - 1) < start
+          )
+        );
+        expect(crossesARow, `bound ${b.lowerBound}`).toBe(true);
+      }
+      // the next bound is the next row start above the income
+      const next = p.brackets[p.currentBracketIndex + 1];
+      if (next)
+        expect(p.amountToNextBracket).toBe(next.lowerBound - result.details.taxableIncomeCanton);
+    }
+  );
+
   test('VD: bracket bounds use the effective quotient (married, 2 children: 2.8)', async () => {
     const result = await calculateTaxes(
       input({
@@ -231,7 +296,12 @@ describe('money: exact decimal rounding on both sides of a boundary', () => {
     ['floor100(299.99999999999994) noise', () => floor100(299.99999999999994), 300],
     ['floor100(-0.000001)', () => floor100(-0.000001), -100],
     ['floor100(-1e-12) noise', () => floor100(-1e-12), 0],
-    ['floor100(-12345)', () => floor100(-12345), -12400]
+    ['floor100(-12345)', () => floor100(-12345), -12400],
+    ['chf(500000000000001) large integer', () => chf(500000000000001), 500000000000001],
+    ['chf(-500000000000001)', () => chf(-500000000000001), -500000000000001],
+    ['halfEven(4.999999999999994e-8, 7)', () => roundChfHalfEven(4.999999999999994e-8, 7), 0],
+    ['halfEven(5e-8, 7) tie', () => roundChfHalfEven(5e-8, 7), 0],
+    ['roundChf(1.5e-7, 7)', () => roundChf(1.5e-7, 7), 2e-7]
   ])('%s', (_, f, expected) => expect(f()).toBe(expected));
 });
 
@@ -306,6 +376,40 @@ describe('known ESTV deviations are not too broad', () => {
     expect(isKnownEstvDeviation(2026, nw, 'taxesIncomeChurch', 40, { taxesIncomeChurch: 40 })).toBe(
       false
     );
+  });
+
+  test('rules use their year and household thresholds', () => {
+    const fixture = (canton: string, scenario: object, estv: object) =>
+      ({
+        location: { TaxLocationID: 0, BfsID: 0, CantonID: 0, Canton: canton, BfsName: 'x' },
+        scenario: {
+          children: 0,
+          fortune: 0,
+          confession1: 'other',
+          confession2: 'other',
+          ...scenario
+        },
+        estv
+      }) as unknown as EstvFixtureCase;
+    // VS: church tax without a municipal rebate
+    const vs = fixture(
+      'VS',
+      { relationship: 'c', children: 2, income: 0, confession1: 'roman' },
+      { taxesIncomeCity: 0, taxesIncomeCanton: 0, taxesIncomeChurch: 0 }
+    );
+    expect(
+      isKnownEstvDeviation(2026, vs, 'taxesIncomeChurch', 3000, {
+        taxesIncomeChurch: 3000,
+        taxesIncomeCity: 0,
+        taxesIncomeCanton: 0
+      })
+    ).toBe(false);
+    // VD: below both child cap thresholds (4 children, 210'000)
+    const vd = fixture('VD', { relationship: 'm', children: 4, income: 210000 }, {});
+    expect(isKnownEstvDeviation(2026, vd, 'taxesIncomeCity', -1900, {})).toBe(false);
+    // NW 2026: below the threshold of 166'000 (single)
+    const nw = fixture('NW', { relationship: 's', income: 163000 }, {});
+    expect(isKnownEstvDeviation(2026, nw, 'taxesIncomeCanton', 40, {})).toBe(false);
   });
 
   test('LU fortune tax cap: the capped amount is accepted', () => {

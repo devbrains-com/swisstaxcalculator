@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
+import { Deltas, isDeltasUpdate, loadDeltas, pinnedDelta, saveDeltas } from './estvDeltas';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import {
   EstvFixtureCase,
@@ -26,7 +27,12 @@ interface Mismatch {
   estv: number;
 }
 
-const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mismatch[]> => {
+const compareCase = async (
+  fixture: EstvFixtureCase,
+  year: number,
+  deltas: Deltas,
+  newDeltas: Deltas
+): Promise<Mismatch[]> => {
   const name = fixtureCaseName(fixture);
   let ours;
   try {
@@ -54,7 +60,8 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
   };
   const diffOf = (component: string) =>
     ((ours as unknown as Record<string, number | undefined>)[component] ?? 0) - expected[component];
-  const isAccepted = (component: string) =>
+  // A difference must be explained by a documented rule and be the pinned difference of the case
+  const isExplained = (component: string) =>
     diffOf(component) === 0 ||
     isKnownEstvDeviation(
       year,
@@ -63,6 +70,14 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
       diffOf(component),
       ours as unknown as Record<string, number>
     );
+  const isAccepted = (component: string) => {
+    const diff = diffOf(component);
+    if (isDeltasUpdate) {
+      if (diff !== 0 && isExplained(component)) (newDeltas[name] ??= {})[component] = diff;
+      return isExplained(component);
+    }
+    return isExplained(component) && diff === pinnedDelta(deltas, name, component);
+  };
 
   // The total is accepted if all components are accepted and it is their sum
   const components = estvFixtureComponents.filter((c) => c !== 'taxesTotal' && c !== 'taxesCredit');
@@ -96,6 +111,9 @@ for (const file of fixtureFiles) {
   );
   const cantons = [...new Set(fixtures.cases.map((c) => c.location.Canton))].sort();
   const report: Record<string, Mismatch[]> = {};
+  const deltas = loadDeltas('simple', file);
+  const newDeltas: Deltas = {};
+  if (isDeltasUpdate) afterAll(() => saveDeltas('simple', file, newDeltas));
 
   describe(`ESTV fixtures ${file}`, () => {
     // Generated sets must contain every case of the set (an incomplete file must not pass)
@@ -114,7 +132,9 @@ for (const file of fixtureFiles) {
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
       const mismatches = (
-        await Promise.all(cases.map((c) => compareCase(c, c.year ?? fixtures.year)))
+        await Promise.all(
+          cases.map((c) => compareCase(c, c.year ?? fixtures.year, deltas, newDeltas))
+        )
       ).flat();
       report[canton] = mismatches;
       expect(mismatches).toEqual([]);

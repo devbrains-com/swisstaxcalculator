@@ -11,27 +11,31 @@ import { preloadTaxData } from '../data/preload';
 import { TaxesBase } from '../factor';
 import { hasMunicipalTarif } from '../tarif/provider';
 import { byYear, getChildTaxCredit, getTaxableAmountRounding } from '../cantonRules';
-import { validateTaxInput } from '../helpers';
+import { requireCalculationType, validateTaxInput } from '../helpers';
 import { calculateTaxesPersonnel } from '../personnel';
 import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
 import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
+import { assertTaxLocation } from '../location';
 import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
 /** Income and fortune taxes, loads the required data first */
 export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promise<TaxResult> => {
+  requireCalculationType(taxInput, 'incomeAndWealth');
   await preloadTaxData(taxInput);
   return calculateTaxesIncomeAndFortuneSync(taxInput);
 };
 
 /** Income and fortune taxes, synchronous (the data must be loaded with preloadTaxData) */
 export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResult => {
+  requireCalculationType(taxInput, 'incomeAndWealth');
   validateTaxInput(taxInput);
   return calculateIncomeAndFortune(taxInput);
 };
 
 /** Income and fortune taxes of a validated input (data loaded) */
 export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
+  assertTaxLocation(taxInput);
   const {
     taxableIncomeBund,
     taxableIncomeCanton,
@@ -188,7 +192,8 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
         'EINKOMMENSSTEUER',
         grossNetDetails,
         deductionsIncomeCanton,
-        deductionsIncomeBund
+        deductionsIncomeBund,
+        deductionsIncome
       );
       deductionsIncome.push(...deductionResultIncome);
 

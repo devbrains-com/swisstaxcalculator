@@ -436,6 +436,48 @@ const computeTopBracket = (tarif: TaxTarif) => {
 };
 
 /** Splitting divisor of the tarif for the tax payer (0 if no splitting is applied) */
+/**
+ * Income that determines the row of the tarif for a taxable income, with the transformations of
+ * calculateTaxesForTarif (FR family rate, VS indexation, splitting, VD child cap). Non-decreasing
+ * in the taxable income; used to place the tarif bounds on the axis of the taxable income.
+ */
+export const getRateDeterminingIncome = (
+  cantonId: number,
+  year: number,
+  tarifGroup: TaxTarifGroupWithFallback,
+  tarifType: TaxType,
+  taxableIncome: number,
+  options: { children?: number; target?: 'KANTON' | 'GEMEINDE'; locationId?: number } = {}
+) => {
+  const [tarif, tarifGroupUsed] = getTaxTarifTable(
+    cantonId,
+    year,
+    tarifType,
+    tarifGroup,
+    options.target
+  );
+  if (isSteppedRateScale(cantonId, tarifType)) {
+    return isGroupEligableForSplitting(tarifGroupUsed) ? taxableIncome / 2 : taxableIncome;
+  }
+  const indexation =
+    tarifType === 'EINKOMMENSSTEUER' && options.locationId !== undefined
+      ? getIncomeIndexation(cantonId, year, options.locationId, options.target ?? 'KANTON')
+      : undefined;
+  if (indexation !== undefined) return getIndexedRateIncome(taxableIncome, indexation);
+  const children = options.children ?? 0;
+  const splitting = getEffectiveSplitting(cantonId, tarif, tarifGroupUsed, children);
+  if (splitting <= 0) return taxableIncome;
+  const cap =
+    tarifType === 'EINKOMMENSSTEUER' && getSplittingMethod(cantonId) === 'rate'
+      ? getQuotientChildCapThreshold(cantonId, year, children)
+      : undefined;
+  if (cap !== undefined && taxableIncome > cap) {
+    const base = splitting - getAdditionalSplittingPerChild(cantonId) * children;
+    return taxableIncome / base - Math.round(cap * (1 / base - 1 / splitting));
+  }
+  return taxableIncome / splitting;
+};
+
 /** Divisor of the income (splitting incl. additional parts per child, VD), 0 without splitting */
 export const getEffectiveSplitting = (
   cantonId: number,

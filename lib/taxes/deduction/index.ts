@@ -1,5 +1,4 @@
 import { greaterThan } from '~/lib/utils/money';
-import { sortArray } from '~/lib/utils/array';
 import {
   chf,
   roundChf,
@@ -108,15 +107,27 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   },
   {
     id: 'ZweitVerdiener_EK',
-    // only if both spouses have an earned income (as the ESTV calculator)
+    // only if both spouses have an earned income (as the ESTV calculator); qualifying income: net
+    // income less the professional expenses of the spouse with the lower net income
     rule: (taxInput) =>
       ['m', 'rp'].includes(taxInput.relationship) &&
       taxInput.persons.length === 2 &&
       taxInput.persons.every((p) => p.income > 0),
-    input: (taxInput) =>
-      sortArray(taxInput.persons, (p) => p.income)
-        .filter((_, index) => index === 0)
-        .map((p) => ({ amount: p.income }))
+    input: (_, grossDeductions, previous) => {
+      const earners = grossDeductions.filter((g) => g.netIncome > 0);
+      if (earners.length < 2) return [];
+      const lowerIndex = earners[0].netIncome <= earners[1].netIncome ? 0 : 1;
+      const professional = previous.find(
+        (d) => d.id === 'HauptErw_EK' && d.target === `P${lowerIndex + 1}`
+      );
+      const netIncome = earners[lowerIndex].netIncome;
+      return [
+        {
+          amountCanton: Math.max(0, netIncome - (professional?.amountCanton ?? 0)),
+          amountBund: Math.max(0, netIncome - (professional?.amountBund ?? 0))
+        }
+      ];
+    }
   },
   {
     id: 'SozLedig_EK',
@@ -291,7 +302,8 @@ export const calculateDeductionByDefinition = (
   taxType: TaxType,
   grossDeductions: TaxGrossNetDetail[],
   deductionTableCanton?: TaxDeductionTableExtended,
-  deductionTableBund?: TaxDeductionTableExtended
+  deductionTableBund?: TaxDeductionTableExtended,
+  previous: TaxDeductionResultItem[] = []
 ): TaxDeductionResultItem[] => {
   if (!deductionDefinition.rule(taxInput, taxType)) return [];
 
@@ -301,15 +313,15 @@ export const calculateDeductionByDefinition = (
   const deductions: TaxDeductionResultItem[] = [];
 
   if (deductionCanton || deductionBund || deductionDefinition.applyAlways) {
-    deductionDefinition.input(taxInput, grossDeductions).forEach((deductionInput) => {
-      const amountOverride = deductionDefinition.applyAlways ? (deductionInput.amount ?? 0) : 0;
-
+    deductionDefinition.input(taxInput, grossDeductions, previous).forEach((deductionInput) => {
+      const inputCanton = deductionInput.amountCanton ?? deductionInput.amount;
+      const inputBund = deductionInput.amountBund ?? deductionInput.amount;
       const amountCanton = deductionCanton
-        ? calculateDeductionByFormat(deductionCanton, deductionInput.amount)
-        : chf(amountOverride);
+        ? calculateDeductionByFormat(deductionCanton, inputCanton)
+        : chf(deductionDefinition.applyAlways ? (inputCanton ?? 0) : 0);
       const amountBund = deductionBund
-        ? calculateDeductionByFormat(deductionBund, deductionInput.amount)
-        : chf(amountOverride);
+        ? calculateDeductionByFormat(deductionBund, inputBund)
+        : chf(deductionDefinition.applyAlways ? (inputBund ?? 0) : 0);
 
       const deduction: TaxDeductionResultItem = {
         id: deductionDefinition.id,

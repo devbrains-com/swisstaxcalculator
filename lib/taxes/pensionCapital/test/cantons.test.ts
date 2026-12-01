@@ -11,7 +11,12 @@ describe('pension capital', () => {
     { relationship: 'c', taxesIncomeBund: 2712 }
   ])('for Direkte Bundessteuer, $relationship', async ({ relationship, taxesIncomeBund }) => {
     const result = await calculatePensionCapitalTaxes(
-      await getTaxInputForTest({ cityId: 66, relationship, fortune: 200000 })
+      await getTaxInputForTest({
+        cityId: 66,
+        relationship,
+        fortune: 200000,
+        calculationType: 'capital'
+      })
     );
 
     expect(result).toMatchObject({
@@ -166,6 +171,7 @@ describe('pension capital', () => {
     }) => {
       const result = await calculatePensionCapitalTaxes(
         await getTaxInputForTest({
+          calculationType: 'capital',
           cityId,
           relationship,
           confession,

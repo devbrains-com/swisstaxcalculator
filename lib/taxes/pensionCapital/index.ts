@@ -2,7 +2,7 @@ import { isZero } from '~/lib/utils/money';
 import { roundChf, chf, sum, floor100, Chf, multiplyFactor } from '~/lib/utils/money';
 import { getPensionCreditDefinition } from './provider';
 import { preloadTaxData } from '../data/preload';
-import { validateTaxInput } from '../helpers';
+import { requireCalculationType, validateTaxInput } from '../helpers';
 import {
   PensionCreditTaxDefinition,
   CalculateRentIncomeTaxesBaseParams,
@@ -11,22 +11,26 @@ import {
 } from './types';
 import { calculateTaxesCantonAndCityByFactors } from '../factor';
 import { calculateTaxesForTarif, getTaxTarifGroup } from '../tarif';
+import { assertTaxLocation } from '../location';
 import { TaxInput, TaxResult } from '../typesClient';
 
 /** Pension capital taxes, loads the required data first */
 export const calculatePensionCapitalTaxes = async (taxInput: TaxInput): Promise<TaxResult> => {
+  requireCalculationType(taxInput, 'capital');
   await preloadTaxData(taxInput);
   return calculatePensionCapitalTaxesSync(taxInput);
 };
 
 /** Pension capital taxes, synchronous (the data must be loaded with preloadTaxData) */
 export const calculatePensionCapitalTaxesSync = (taxInput: TaxInput): TaxResult => {
+  requireCalculationType(taxInput, 'capital');
   validateTaxInput(taxInput);
   return calculatePensionCapital(taxInput);
 };
 
 /** Pension capital taxes of a validated input (data loaded) */
 export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
+  assertTaxLocation(taxInput);
   const definitionCanton = getPensionCreditDefinition(taxInput.cantonId, taxInput.year);
   const definitionBund = getPensionCreditDefinition(0, taxInput.year);
 

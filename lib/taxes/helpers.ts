@@ -33,6 +33,22 @@ const relationships = ['s', 'm', 'rp', 'c'];
 const confessions = ['protestant', 'roman', 'christ', 'other'];
 const incomeTypes = ['gross', 'net', 'taxable'];
 
+/** Specialized entry points: the input must be of their calculation type */
+export const requireCalculationType = (taxInput: TaxInput, type: TaxInput['calculationType']) => {
+  if (taxInput?.calculationType !== type) fail(`Calculation type must be ${type}`);
+};
+
+/** Optional deduction amounts: an object of non-negative numbers */
+const validateAmounts = (amounts: unknown, name: string) => {
+  if (amounts === undefined) return;
+  if (typeof amounts !== 'object' || amounts === null || Array.isArray(amounts)) {
+    fail(`Invalid ${name}`);
+  }
+  Object.entries(amounts as Record<string, unknown>).forEach(([key, value]) => {
+    if (value !== undefined && (!isFiniteNumber(value) || value < 0)) fail(`Invalid ${name}: ${key}`);
+  });
+};
+
 /**
  * Validates an input before any data is read: the data caches are keyed by year and canton (a
  * string "2026" must not be accepted as the year 2026), the household must be consistent and all
@@ -83,6 +99,14 @@ export const validateTaxInput = (taxInput: TaxInput) => {
       fail(`Invalid pension fund deduction of ${name}`);
     }
   });
+
+  validateAmounts(taxInput.deductions, 'deductions');
+  taxInput.persons.forEach((person, index) =>
+    validateAmounts(person.deductions, `deductions of person ${index + 1}`)
+  );
+  if (taxInput.includeProgression !== undefined && typeof taxInput.includeProgression !== 'boolean') {
+    fail('Invalid includeProgression');
+  }
 
   // A taxable income already contains the deductions of the household; mixed with gross / net
   // incomes the deductions of the household can not be determined

@@ -2,6 +2,7 @@ import { loadTaxDeductionTables } from '../deduction/provider';
 import { loadTaxFactors } from '../factor/provider';
 import { loadPersonnelTaxes } from '../personnel/provider';
 import { loadTaxTarifs } from '../tarif/provider';
+import { loadLocations } from '../location';
 import { validateTaxInput } from '../helpers';
 import { TaxInput } from '../typesClient';
 
@@ -38,6 +39,7 @@ export const preloadValidatedTaxData = async (taxInput: TaxInput) => {
     loadTaxTarifs(cantonId, year),
     loadTaxTarifs(0, year),
     loadTaxFactors(year, cantonId),
+    loadLocations(year),
     ...(needsPersonalTaxes(taxInput) ? [loadPersonnelTaxes(year)] : []),
     ...(needsDeductions(taxInput)
       ? [loadTaxDeductionTables(cantonId, year), loadTaxDeductionTables(0, year)]

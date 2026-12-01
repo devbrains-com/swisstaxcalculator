@@ -1,9 +1,13 @@
+import { TaxDeductionResultItem } from '../types';
 import { TaxLocationRaw, TaxType } from '../types';
 import { TaxInput, TaxGrossNetDetail } from '../typesClient';
 
 export interface TaxDeductionDefinitionInput {
   target?: string;
   amount?: number;
+  /** Amounts differing between canton and federal tax (default: amount) */
+  amountCanton?: number;
+  amountBund?: number;
   multiplier?: number;
   min?: number;
 }
@@ -13,7 +17,9 @@ export interface TaxDeductionDefinition {
   rule: (taxInput: TaxInput, taxType: TaxType) => boolean;
   input: (
     taxInput: TaxInput,
-    grossDeductions: TaxGrossNetDetail[]
+    grossDeductions: TaxGrossNetDetail[],
+    /** Deductions calculated before (definitions are calculated in order) */
+    previous: TaxDeductionResultItem[]
   ) => TaxDeductionDefinitionInput[];
   applyAlways?: boolean;
   name?: string;

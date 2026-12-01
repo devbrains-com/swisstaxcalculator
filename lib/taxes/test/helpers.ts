@@ -14,6 +14,7 @@ export const getTaxInputForTest = async ({
   income = 0,
   income2 = 0,
   incomeType = 'gross',
+  calculationType = 'incomeAndWealth',
   confession = 'other',
   confession2 = 'other',
   fortune = 0
@@ -27,6 +28,7 @@ export const getTaxInputForTest = async ({
   fortune?: number;
   cityId?: number;
   incomeType?: TaxIncomeType;
+  calculationType?: TaxInput['calculationType'];
 }): Promise<TaxInput> => {
   const year = 2022;
   const person1: TaxInputPerson = { age: 37, confession, income, incomeType };
@@ -34,7 +36,7 @@ export const getTaxInputForTest = async ({
   const persons = ['m', 'rp'].includes(relationship) ? [person1, person2] : [person1];
   const cantonId = await getCantonIdByCityId(cityId, year);
   return {
-    calculationType: 'incomeAndWealth',
+    calculationType,
     children,
     fortune,
     locationId: cityId,

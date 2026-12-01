@@ -1,6 +1,6 @@
 # Differences to the ESTV tax calculator
 
-Reference: [ESTV calculator](https://swisstaxcalculator.estv.admin.ch) · ESTV reference cases: [`data/fixtures/`](../data/fixtures/) · tests: [`estvDifferences.test.ts`](../lib/taxes/test/estvDifferences.test.ts) (one test per row, same number), accepted deviations: [`estvKnownDeviations.ts`](../lib/taxes/test/estvKnownDeviations.ts) · legal register: [`legal-references.md`](legal-references.md)
+Reference: [ESTV calculator](https://swisstaxcalculator.estv.admin.ch) · ESTV reference cases: [`data/fixtures/`](../data/fixtures/) · tests: [`estvDifferences.test.ts`](../lib/taxes/test/estvDifferences.test.ts) (one test per row, same number), accepted deviations: rules [`estvKnownDeviations.ts`](../lib/taxes/test/estvKnownDeviations.ts), exact difference per case [`estvDeltas/`](../lib/taxes/test/estvDeltas/) · legal register: [`legal-references.md`](legal-references.md)
 
 Examples: tax year 2026, taxable income / taxable fortune in CHF, values measured with this calculator ("Ours") and from the ESTV reference cases ("ESTV").
 
@@ -68,26 +68,25 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 
 ## Gross incomes: deductions not aligned with ESTV (2026)
 
-Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtures/detailed/2026.json`](../data/fixtures/detailed/2026.json): first municipality per canton, 7 households (single 30'000 / 80'000 / 200'000, single parent 70'000 with 1 child, married 90'000 + 40'000 with 2 children, married 250'000 single earner, cohabiting 60'000 with 1 child), gross salaries, fortune 300'000. Pension fund contributions (BVG) of ESTV used as input. Test: [`estvDetailedFixtures.test.ts`](../lib/taxes/test/estvDetailedFixtures.test.ts), differences pinned in [`estvKnownDeviations.ts`](../lib/taxes/test/estvKnownDeviations.ts).
+Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtures/detailed/2026.json`](../data/fixtures/detailed/2026.json): first municipality per canton, 7 households (single 30'000 / 80'000 / 200'000, single parent 70'000 with 1 child, married 90'000 + 40'000 with 2 children, married 250'000 single earner, cohabiting 60'000 with 1 child), gross salaries, fortune 300'000. Pension fund contributions (BVG) of ESTV used as input. Test: [`estvDetailedFixtures.test.ts`](../lib/taxes/test/estvDetailedFixtures.test.ts), every difference pinned per case and component in [`estvDeltas/detailed/`](../lib/taxes/test/estvDeltas/detailed/).
 
 | Item | Result |
 | --- | --- |
 | Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases |
 | Federal taxable income | equal in all 182 cases |
-| ZH | equal in all cases |
+| ZH, GL | equal in all cases |
 | Cause of the cantonal differences | canton specific deductions of the ESTV data not mapped (e.g. age dependent child deductions, deductions for single persons / own household, renter deductions VD / ZG, low income deductions, FR / GE / VD insurance deductions, FR child deduction reduced by income) |
 
 | Canton | Cases with other taxable income (of 7) | Taxable amounts, ours − ESTV | Taxes affected |
 | --- | --- | --- | --- |
 | AG | 4 | taxable income canton +3'000 … +18'600 | canton, municipality |
 | AI | 7 | taxable income canton +2'388 … +19'830 | canton, municipality, church |
-| AR | 7 | taxable income canton +2'400 … +19'020 | canton, municipality, church |
+| AR | 7 | taxable income canton +2'400 … +19'360 | canton, municipality, church |
 | BE | 7 | taxable income canton +2'400 … +7'646 | canton, municipality, church |
-| BL | 0 | – | church (±1, row 21) |
+| BL | 0 | – | church +1 (married, both reformed, 250'000: 1'549 / 1'548; cause not established) |
 | BS | 2 | taxable income canton −13'063 … +19'500; taxable fortune −75'000 | canton, municipality, fortune canton, fortune municipality |
 | FR | 7 | taxable income canton +4'560 … +25'720; taxable fortune +5'000 | canton, municipality, church, fortune taxes |
 | GE | 7 | taxable income canton +4'560 … +11'520 | canton, municipality, church |
-| GL | 1 | taxable income canton −400 | canton, municipality |
 | GR | 3 | taxable income canton +9'940 … +27'480 | canton, municipality |
 | JU | 7 | taxable income canton +4'100 … +28'440 | canton, municipality, church |
 | LU | 4 | taxable income canton +2'000 … +4'445 | canton, municipality, fortune taxes |
@@ -107,7 +106,7 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 
 ## Pension capital: not aligned with ESTV (2026)
 
-Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 12 cases (single / married, capital 50'000 / 250'000 / 1'234'567 / 5'000'000, church members, children, cohabiting). Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), differences pinned in [`estvKnownDeviations.ts`](../lib/taxes/test/estvKnownDeviations.ts). Rules: [`pensionCapital/provider.ts`](../lib/taxes/pensionCapital/provider.ts) (definitions as of 2022).
+Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 12 cases (single / married, capital 50'000 / 250'000 / 1'234'567 / 5'000'000, church members, children, cohabiting). Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case and component in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/). Rules: [`pensionCapital/provider.ts`](../lib/taxes/pensionCapital/provider.ts) (definitions as of 2022).
 
 | Canton | Cases with differences (of 12) | Taxes, ours − ESTV | Example (ours / ESTV) |
 | --- | --- | --- | --- |

@@ -1,0 +1,2678 @@
+{
+ "Aarau (AG) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeChurch": -1
+ },
+ "Aarau (AG) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeChurch": -1
+ },
+ "Aigle (VD) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": -568,
+  "taxesIncomeCity": -254
+ },
+ "Aigle (VD) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": -568,
+  "taxesIncomeCity": -254
+ },
+ "Aigle (VD) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -121,
+  "taxesIncomeCity": -55
+ },
+ "Aigle (VD) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -121,
+  "taxesIncomeCity": -55
+ },
+ "Aigle (VD) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -121,
+  "taxesIncomeCity": -55
+ },
+ "Aigle (VD) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -170
+ },
+ "Aigle (VD) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -170
+ },
+ "Aigle (VD) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -170
+ },
+ "Aigle (VD) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Aigle (VD) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Aigle (VD) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": -470,
+  "taxesIncomeCity": -210
+ },
+ "Aigle (VD) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": -470,
+  "taxesIncomeCity": -210
+ },
+ "Alpthal (SZ) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Alpthal (SZ) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCity": 1
+ },
+ "Altdorf (UR) (UR) m children=0 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Altdorf (UR) (UR) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Arbedo-Castione (TI) c children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 12,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 12,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) m children=0 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=0 fortune=0 confession=roman/other": {
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=120000 fortune=500000 confession=roman/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=25000 fortune=30000 confession=roman/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=250000 fortune=1500000 confession=roman/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Arbedo-Castione (TI) s children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 12,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 12,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 13,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Arbedo-Castione (TI) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Arbon (TG) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Arbon (TG) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Beckenried (NW) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7
+ },
+ "Beckenried (NW) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Beckenried (NW) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7
+ },
+ "Beckenried (NW) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Beckenried (NW) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Beckenried (NW) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 2
+ },
+ "Beckenried (NW) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 2
+ },
+ "Beckenried (NW) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 1
+ },
+ "Beckenried (NW) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7
+ },
+ "Beckenried (NW) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Beckenried (NW) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7
+ },
+ "Beckenried (NW) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Beckenried (NW) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Beckenried (NW) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Boulens (VD) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Boulens (VD) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Boulens (VD) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": -568,
+  "taxesIncomeCity": -276
+ },
+ "Boulens (VD) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": -568,
+  "taxesIncomeCity": -276
+ },
+ "Boulens (VD) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -184
+ },
+ "Boulens (VD) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -184
+ },
+ "Boulens (VD) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": -380,
+  "taxesIncomeCity": -184
+ },
+ "Boulens (VD) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Boulens (VD) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": 1
+ },
+ "Boulens (VD) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": -470,
+  "taxesIncomeCity": -228
+ },
+ "Boulens (VD) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": -470,
+  "taxesIncomeCity": -228
+ },
+ "Brig-Glis (VS) c children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Brig-Glis (VS) c children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Brig-Glis (VS) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 4270,
+  "taxesIncomeCity": 3319
+ },
+ "Brig-Glis (VS) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 4270,
+  "taxesIncomeCity": 3319
+ },
+ "Brig-Glis (VS) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Brig-Glis (VS) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Brig-Glis (VS) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 680
+ },
+ "Brig-Glis (VS) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 680
+ },
+ "Brig-Glis (VS) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Brig-Glis (VS) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Brig-Glis (VS) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2066,
+  "taxesIncomeCity": 1868
+ },
+ "Brig-Glis (VS) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2066,
+  "taxesIncomeCity": 1868
+ },
+ "Brig-Glis (VS) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) s children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Brig-Glis (VS) s children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Brig-Glis (VS) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": -1
+ },
+ "Brig-Glis (VS) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": -1
+ },
+ "Châtillon (FR) (FR) c children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) c children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) c children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=0 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=2 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=2 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=120000 fortune=500000 confession=roman/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) rp children=0 income=25000 fortune=30000 confession=roman/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) rp children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=250000 fortune=1500000 confession=roman/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) s children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) s children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) s children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) s children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "Châtillon (FR) (FR) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Châtillon (FR) (FR) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) c children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) c children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "Chénens (FR) c children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=0 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=0 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=2 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=2 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=2 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=2 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) rp children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) rp children=0 income=120000 fortune=500000 confession=roman/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) rp children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) rp children=0 income=25000 fortune=30000 confession=roman/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) rp children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) rp children=0 income=250000 fortune=1500000 confession=roman/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) s children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) s children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "Chénens (FR) s children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) s children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) s children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Chénens (FR) s children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) s children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Chénens (FR) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Chénens (FR) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Chénens (FR) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Doppleschwand (LU) c children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesFortuneCanton": -20,
+  "taxesFortuneCity": -32,
+  "taxesFortuneChurch": -5
+ },
+ "Doppleschwand (LU) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesFortuneCanton": -472,
+  "taxesFortuneCity": -748,
+  "taxesFortuneChurch": -130
+ },
+ "Doppleschwand (LU) c children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesFortuneCanton": -2,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCanton": -59,
+  "taxesFortuneCity": -94,
+  "taxesFortuneChurch": -16
+ },
+ "Doppleschwand (LU) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesFortuneCanton": -8,
+  "taxesFortuneCity": -13,
+  "taxesFortuneChurch": -2
+ },
+ "Doppleschwand (LU) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesFortuneCanton": -20,
+  "taxesFortuneCity": -32,
+  "taxesFortuneChurch": -5
+ },
+ "Doppleschwand (LU) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesFortuneCanton": -472,
+  "taxesFortuneCity": -748,
+  "taxesFortuneChurch": -130
+ },
+ "Doppleschwand (LU) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesFortuneCanton": -2,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCanton": -59,
+  "taxesFortuneCity": -94,
+  "taxesFortuneChurch": -16
+ },
+ "Doppleschwand (LU) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesFortuneCanton": -8,
+  "taxesFortuneCity": -13,
+  "taxesFortuneChurch": -2
+ },
+ "Doppleschwand (LU) m children=0 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesFortuneCanton": -14,
+  "taxesFortuneCity": -21,
+  "taxesFortuneChurch": -3
+ },
+ "Doppleschwand (LU) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesFortuneCanton": -318,
+  "taxesFortuneCity": -505,
+  "taxesFortuneChurch": -77
+ },
+ "Doppleschwand (LU) m children=0 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesFortuneCanton": -40,
+  "taxesFortuneCity": -63,
+  "taxesFortuneChurch": -10
+ },
+ "Doppleschwand (LU) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesFortuneCanton": -6,
+  "taxesFortuneCity": -9,
+  "taxesFortuneChurch": -1
+ },
+ "Doppleschwand (LU) m children=2 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesFortuneCanton": -14,
+  "taxesFortuneCity": -21,
+  "taxesFortuneChurch": -3
+ },
+ "Doppleschwand (LU) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesFortuneCanton": -318,
+  "taxesFortuneCity": -505,
+  "taxesFortuneChurch": -77
+ },
+ "Doppleschwand (LU) m children=2 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesFortuneCanton": -40,
+  "taxesFortuneCity": -63,
+  "taxesFortuneChurch": -10
+ },
+ "Doppleschwand (LU) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesFortuneCanton": -6,
+  "taxesFortuneCity": -9,
+  "taxesFortuneChurch": -1
+ },
+ "Doppleschwand (LU) s children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesFortuneCanton": -20,
+  "taxesFortuneCity": -32,
+  "taxesFortuneChurch": -5
+ },
+ "Doppleschwand (LU) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesFortuneCanton": -472,
+  "taxesFortuneCity": -748,
+  "taxesFortuneChurch": -130
+ },
+ "Doppleschwand (LU) s children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesFortuneCanton": -2,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCanton": -59,
+  "taxesFortuneCity": -94,
+  "taxesFortuneChurch": -16
+ },
+ "Doppleschwand (LU) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesFortuneCanton": -8,
+  "taxesFortuneCity": -13,
+  "taxesFortuneChurch": -2
+ },
+ "Doppleschwand (LU) s children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesFortuneCanton": -20,
+  "taxesFortuneCity": -32,
+  "taxesFortuneChurch": -5
+ },
+ "Doppleschwand (LU) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesFortuneCanton": -472,
+  "taxesFortuneCity": -748,
+  "taxesFortuneChurch": -130
+ },
+ "Doppleschwand (LU) s children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesFortuneCanton": -2,
+  "taxesFortuneCity": -2
+ },
+ "Doppleschwand (LU) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCanton": -59,
+  "taxesFortuneCity": -94,
+  "taxesFortuneChurch": -16
+ },
+ "Doppleschwand (LU) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesFortuneCanton": -8,
+  "taxesFortuneCity": -13,
+  "taxesFortuneChurch": -2
+ },
+ "Egerkingen (SO) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Egerkingen (SO) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Egerkingen (SO) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Einsiedeln (SZ) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Einsiedeln (SZ) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCity": 1
+ },
+ "Ennetmoos (NW) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7
+ },
+ "Ennetmoos (NW) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 2
+ },
+ "Ennetmoos (NW) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7
+ },
+ "Ennetmoos (NW) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Ennetmoos (NW) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Ennetmoos (NW) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Ennetmoos (NW) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Ennetmoos (NW) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 2
+ },
+ "Ennetmoos (NW) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7
+ },
+ "Ennetmoos (NW) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 10,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 2
+ },
+ "Ennetmoos (NW) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7
+ },
+ "Ennetmoos (NW) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesIncomeChurch": 1
+ },
+ "Ennetmoos (NW) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13
+ },
+ "Ennetmoos (NW) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 19,
+  "taxesIncomeCity": 13,
+  "taxesIncomeChurch": 3
+ },
+ "Gächlingen (SH) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 4
+ },
+ "Gächlingen (SH) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 4
+ },
+ "Gächlingen (SH) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 4
+ },
+ "Gächlingen (SH) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 4
+ },
+ "Gächlingen (SH) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Gächlingen (SH) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Herisau (AR) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Herisau (AR) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Herisau (AR) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Herisau (AR) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Herisau (AR) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Herisau (AR) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Häggenschwil (SG) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5
+ },
+ "Häggenschwil (SG) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "Häggenschwil (SG) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -2
+ },
+ "Häggenschwil (SG) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "Häggenschwil (SG) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -2
+ },
+ "Häggenschwil (SG) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "Häggenschwil (SG) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -2
+ },
+ "Häggenschwil (SG) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "Häggenschwil (SG) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5
+ },
+ "Häggenschwil (SG) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5,
+  "taxesIncomeChurch": -1
+ },
+ "Häggenschwil (SG) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "Häggenschwil (SG) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9,
+  "taxesIncomeChurch": -2
+ },
+ "Hüniken (SO) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Hüniken (SO) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Hüniken (SO) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Hüniken (SO) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Hüniken (SO) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hüniken (SO) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Isenthal (UR) m children=0 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Isenthal (UR) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesPersonnel": -30
+ },
+ "Kaisten (AG) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Kaisten (AG) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Kaisten (AG) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Kaisten (AG) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "La Punt Chamues-ch (GR) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) rp children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) rp children=0 income=250000 fortune=1500000 confession=roman/other": {
+  "taxesFortuneCity": 1,
+  "taxesFortuneChurch": 1
+ },
+ "La Punt Chamues-ch (GR) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesFortuneCity": 1
+ },
+ "La Punt Chamues-ch (GR) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneCity": 1
+ },
+ "Manno (TI) c children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) m children=0 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=0 fortune=0 confession=christ/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=120000 fortune=500000 confession=christ/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=120000 fortune=500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=25000 fortune=30000 confession=christ/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=25000 fortune=30000 confession=roman/protestant": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=250000 fortune=1500000 confession=christ/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=250000 fortune=1500000 confession=roman/protestant": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=0 fortune=0 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=0 fortune=0 confession=roman/other": {
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=120000 fortune=500000 confession=other/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=120000 fortune=500000 confession=roman/other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=25000 fortune=30000 confession=other/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=25000 fortune=30000 confession=roman/other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=250000 fortune=1500000 confession=other/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=250000 fortune=1500000 confession=roman/other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 40
+ },
+ "Manno (TI) s children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=0 fortune=0 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 8,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 9,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 14,
+  "taxesIncomeCity": 10,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 20
+ },
+ "Manno (TI) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 11,
+  "taxesIncomeCity": 7,
+  "taxesPersonnel": 20
+ },
+ "Quarten (SG) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "Quarten (SG) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "Quarten (SG) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "Quarten (SG) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -2
+ },
+ "Quarten (SG) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -1
+ },
+ "Quarten (SG) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "Quarten (SG) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -2
+ },
+ "Quarten (SG) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -1
+ },
+ "Quarten (SG) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "Quarten (SG) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -2
+ },
+ "Quarten (SG) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "Quarten (SG) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -1
+ },
+ "Quarten (SG) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "Quarten (SG) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "Quarten (SG) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "Quarten (SG) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -2
+ },
+ "Rüdlingen (SH) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) c children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "Rüdlingen (SH) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) s children=0 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "Rüdlingen (SH) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Rüdlingen (SH) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Teufen (AR) (AR) c children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Teufen (AR) (AR) c children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Teufen (AR) (AR) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=0 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=0 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=2 income=1200000 fortune=12000000 confession=christ/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=2 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) m children=2 income=1200000 fortune=12000000 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) rp children=0 income=1200000 fortune=12000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) rp children=0 income=1200000 fortune=12000000 confession=roman/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) s children=0 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Teufen (AR) (AR) s children=0 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "Teufen (AR) (AR) s children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Teufen (AR) (AR) s children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "Vaz/Obervaz (GR) c children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneChurch": 1
+ },
+ "Vaz/Obervaz (GR) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneChurch": 1
+ },
+ "Vaz/Obervaz (GR) s children=0 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneChurch": 1
+ },
+ "Vaz/Obervaz (GR) s children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesFortuneChurch": 1
+ },
+ "Vouvry (VS) c children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Vouvry (VS) c children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Vouvry (VS) c children=2 income=120000 fortune=500000 confession=other": {
+  "taxesIncomeCanton": 4270,
+  "taxesIncomeCity": 4388
+ },
+ "Vouvry (VS) c children=2 income=120000 fortune=500000 confession=roman": {
+  "taxesIncomeCanton": 4270,
+  "taxesIncomeCity": 4388,
+  "taxesIncomeChurch": 176
+ },
+ "Vouvry (VS) c children=2 income=1200000 fortune=12000000 confession=other": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Vouvry (VS) c children=2 income=1200000 fortune=12000000 confession=roman": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900,
+  "taxesIncomeChurch": 196
+ },
+ "Vouvry (VS) c children=2 income=25000 fortune=30000 confession=other": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 680
+ },
+ "Vouvry (VS) c children=2 income=25000 fortune=30000 confession=roman": {
+  "taxesIncomeCanton": 200,
+  "taxesIncomeCity": 680,
+  "taxesIncomeChurch": 28
+ },
+ "Vouvry (VS) c children=2 income=250000 fortune=1500000 confession=other": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Vouvry (VS) c children=2 income=250000 fortune=1500000 confession=roman": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900,
+  "taxesIncomeChurch": 196
+ },
+ "Vouvry (VS) c children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": 2066,
+  "taxesIncomeCity": 2526
+ },
+ "Vouvry (VS) c children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": 2066,
+  "taxesIncomeCity": 2526,
+  "taxesIncomeChurch": 101
+ },
+ "Vouvry (VS) m children=0 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) m children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) m children=0 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) m children=2 income=80000 fortune=200000 confession=christ/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) m children=2 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) m children=2 income=80000 fortune=200000 confession=roman/protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) rp children=0 income=80000 fortune=200000 confession=other/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) rp children=0 income=80000 fortune=200000 confession=roman/other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) s children=0 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Vouvry (VS) s children=0 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCity": -1
+ },
+ "Vouvry (VS) s children=2 income=80000 fortune=200000 confession=other": {
+  "taxesIncomeCanton": -1
+ },
+ "Vouvry (VS) s children=2 income=80000 fortune=200000 confession=roman": {
+  "taxesIncomeCanton": -1
+ }
+}

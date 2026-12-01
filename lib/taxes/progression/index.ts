@@ -1,10 +1,10 @@
 import {
   calculateTaxesByTypeFreiburg,
   calculateTaxesForTarif,
-  getEffectiveSplitting
+  getRateDeterminingIncome
 } from '../tarif';
 import { evaluateFormula } from '../tarif/formula';
-import { getTaxTarifTable } from '../tarif/provider';
+import { getTaxTarifTable, hasMunicipalTarif } from '../tarif/provider';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
 import { getTaxTarifGroup } from '../tarif';
@@ -15,6 +15,19 @@ import {
   TaxProgressionResult
 } from '../typesClient';
 import { Chf, chf } from '~/lib/utils/money';
+
+/** Smallest (whole franc) taxable income whose rate determining income reaches the bound */
+const taxableIncomeReaching = (rateIncomeOf: (x: number) => number, bound: number) => {
+  let high = Math.max(1, bound);
+  while (rateIncomeOf(high) < bound && high < 1e13) high *= 2;
+  let low = 0;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (rateIncomeOf(middle) >= bound) high = middle;
+    else low = middle;
+  }
+  return high;
+};
 
 /** Bracket bounds are evaluated several times (upper bound = next lower bound) */
 const memoizeByAmount = (taxFunction: (amount: number) => number) => {
@@ -43,42 +56,36 @@ export const calculateProgressionForTarif = (
   /** Tax function of the brackets (default: simple tax of the tarif) */
   taxFunction?: (amount: number) => number
 ): ProgressionResult => {
-  const [tarif, tarifGroupUsed] = getTaxTarifTable(cantonId, year, tarifType, tarifGroup);
-
-  // Bracket bounds of the tarif on the axis of the taxable income: divided by the effective
-  // splitting of the calculation (incl. additional parts per child, VD)
-  const splitting = getEffectiveSplitting(cantonId, tarif, tarifGroupUsed, options.children ?? 0);
-  const applySplitting = splitting > 0 ? splitting : 1;
-
-  // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
-  let effectiveTableType = tarif.tableType;
-  if (tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)) {
-    effectiveTableType = 'BUND';
-  }
-
-  let brackets = buildProgressionBrackets(
-    taxableIncome / applySplitting,
-    tarif,
-    effectiveTableType
-  );
-  if (applySplitting > 1) {
-    brackets = brackets.map((b) => ({
-      ...b,
-      lowerBound: b.lowerBound * applySplitting,
-      upperBound: b.upperBound * applySplitting
-    }));
-  }
-
-  // Income below the first bound of the tarif (e.g. VD: first row at 1'600)
-  if (brackets.length > 0 && brackets[0].lowerBound > 0) {
-    brackets.unshift({
-      lowerBound: 0,
-      upperBound: brackets[0].lowerBound,
-      percent: 0,
-      amountInBracket: 0,
-      taxInBracket: 0
+  // Bounds of the tarif rows (canton and, if separate, municipal tarif) placed on the axis of
+  // the taxable income with the transformations of the calculation (splitting, VD child cap, VS
+  // indexation, FR family rate): smallest taxable income whose rate determining income reaches
+  // the bound
+  const targets: ('KANTON' | 'GEMEINDE')[] =
+    cantonId !== 0 && hasMunicipalTarif(cantonId, year, tarifType)
+      ? ['KANTON', 'GEMEINDE']
+      : ['KANTON'];
+  const bounds = new Set<number>([0]);
+  for (const target of targets) {
+    const [tarif] = getTaxTarifTable(cantonId, year, tarifType, tarifGroup, target);
+    // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
+    const tableType =
+      tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)
+        ? 'BUND'
+        : tarif.tableType;
+    const rateIncomeOf = (x: number) =>
+      getRateDeterminingIncome(cantonId, year, tarifGroup, tarifType, x, { ...options, target });
+    buildProgressionBrackets(0, tarif, tableType).forEach((b) => {
+      if (b.lowerBound > 0) bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound));
     });
   }
+  const sortedBounds = [...bounds].sort((a, b) => a - b);
+  let brackets: ProgressionBracket[] = sortedBounds.map((lower, index) => ({
+    lowerBound: lower,
+    upperBound: sortedBounds[index + 1] ?? lower, // last bracket: open-ended
+    percent: 0,
+    amountInBracket: 0,
+    taxInBracket: 0
+  }));
 
   const scaledIncome = taxableIncome;
 

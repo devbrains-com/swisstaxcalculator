@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
-import { describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 import { calculateTaxes } from '..';
 import {
   EstvCapitalFixtureCase,
@@ -10,7 +10,9 @@ import {
   getCapitalTaxesFromResult,
   getTaxInputForCapitalFixture
 } from '../estv/capitalFixtures';
-import { capitalUnsupportedCantons, isKnownEstvCapitalDeviation } from './estvKnownDeviations';
+import { capitalUnsupported } from './estvKnownDeviations';
+import { Deltas, deltaOf, isDeltasUpdate, loadDeltas, pinnedDelta, saveDeltas } from './estvDeltas';
+import { getEstvCapitalJobs } from '../estv/generateFixtures';
 
 // E2E test of the pension capital taxes against the ESTV capital payment calculator.
 // Fixtures: "yarn fixtures <year> --capital" (data/fixtures/capital/<year>.json)
@@ -24,7 +26,12 @@ interface Mismatch {
   estv: number;
 }
 
-const compareCase = async (fixture: EstvCapitalFixtureCase, year: number): Promise<Mismatch[]> => {
+const compareCase = async (
+  fixture: EstvCapitalFixtureCase,
+  year: number,
+  deltas: Deltas,
+  newDeltas: Deltas
+): Promise<Mismatch[]> => {
   const name = capitalCaseName(fixture);
   let ours: Record<string, number>;
   try {
@@ -35,10 +42,18 @@ const compareCase = async (fixture: EstvCapitalFixtureCase, year: number): Promi
     return [{ case: `${name}: ${(err as Error).message}`, component: 'error', ours: 0, estv: 0 }];
   }
   const estv = fixture.estv as unknown as Record<string, number>;
+  const nonMembers =
+    fixture.scenario.confession1 === 'other' && fixture.scenario.confession2 === 'other';
   return estvCapitalComponents
     .filter((c) => {
-      const diff = ours[c] - estv[c];
-      return diff !== 0 && !isKnownEstvCapitalDeviation(year, fixture, c, diff);
+      const diff = deltaOf(ours[c], estv[c]);
+      // households without church members owe no church tax: no difference accepted
+      const allowed = !(nonMembers && c.includes('Church'));
+      if (isDeltasUpdate) {
+        if (diff !== 0 && allowed) (newDeltas[name] ??= {})[c] = diff;
+        return diff !== 0 && !allowed;
+      }
+      return diff !== pinnedDelta(deltas, name, c) || (diff !== 0 && !allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));
 };
@@ -51,17 +66,30 @@ for (const file of fixtureFiles) {
   );
   const cantons = [...new Set(fixtures.cases.map((c) => c.location.Canton))].sort();
   const report: Record<string, Mismatch[]> = {};
+  const deltas = loadDeltas('capital', file);
+  const newDeltas: Deltas = {};
+  if (isDeltasUpdate) afterAll(() => saveDeltas('capital', file, newDeltas));
 
   describe(`ESTV capital fixtures ${file}`, () => {
+    test('contains all cases of the set', () => {
+      const expected = getEstvCapitalJobs(fixtures.year).map(capitalCaseName).sort();
+      expect(fixtures.cases.map(capitalCaseName).sort()).toEqual(expected);
+    });
+
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
       const mismatches = (
-        await Promise.all(cases.map((c) => compareCase(c, fixtures.year)))
+        await Promise.all(cases.map((c) => compareCase(c, fixtures.year, deltas, newDeltas)))
       ).flat();
       report[canton] = mismatches;
-      if (capitalUnsupportedCantons.includes(canton)) {
-        // documented as not supported: every case fails (update the docs when this changes)
-        expect(mismatches.filter((m) => m.component === 'error')).toHaveLength(cases.length);
+      const unsupported = capitalUnsupported.find(
+        (u) => u.canton === canton && u.years.includes(fixtures.year)
+      );
+      if (unsupported) {
+        // documented as not supported: every case fails with the documented error
+        expect(mismatches.map((m) => m.case.split(': ')[1])).toEqual(
+          cases.map(() => unsupported.error)
+        );
         return;
       }
       expect(mismatches).toEqual([]);

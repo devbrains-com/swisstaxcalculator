@@ -1,0 +1,899 @@
+{
+ "Allschwil (BL) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeChurch": 1
+ },
+ "Andermatt (UR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1
+ },
+ "Andermatt (UR) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3,
+  "taxesFortuneCity": -1
+ },
+ "Andermatt (UR) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "Andermatt (UR) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesPersonnel": 30
+ },
+ "Andermatt (UR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "Andermatt (UR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": 30
+ },
+ "Andermatt (UR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1
+ },
+ "Andermatt (UR) rp children=0 income=0 fortune=0 confession=christ/christ": {
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": 30
+ },
+ "Andermatt (UR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "Andermatt (UR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1,
+  "taxesFortuneCity": -1
+ },
+ "Andermatt (UR) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "Andermatt (UR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "Andermatt (UR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "Andermatt (UR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1,
+  "taxesFortuneCity": -1
+ },
+ "Bellinzona (TI) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) c children=3 income=0 fortune=0 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) m children=1 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=0 income=0 fortune=0 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Bellinzona (TI) s children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Bellinzona (TI) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Bex (VD) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -548,
+  "taxesIncomeCity": -261
+ },
+ "Bex (VD) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -144,
+  "taxesIncomeCity": -69
+ },
+ "Bex (VD) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -199,
+  "taxesIncomeCity": -94
+ },
+ "Biberstein (AG) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesIncomeCanton": -1
+ },
+ "Buochs (NW) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -7,
+  "taxesIncomeChurch": -1
+ },
+ "Buochs (NW) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13
+ },
+ "Buochs (NW) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13,
+  "taxesIncomeChurch": -1
+ },
+ "Buochs (NW) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13,
+  "taxesIncomeChurch": -2
+ },
+ "Buochs (NW) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13
+ },
+ "Buochs (NW) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13
+ },
+ "Buochs (NW) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13
+ },
+ "Buochs (NW) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -13,
+  "taxesIncomeChurch": -2
+ },
+ "Cugy (FR) (FR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Cugy (FR) (FR) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Cugy (FR) (FR) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "Cugy (FR) (FR) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "Cugy (FR) (FR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Cugy (FR) (FR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "Cugy (FR) (FR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "Cugy (FR) (FR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Dozwil (TG) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 1
+ },
+ "Dozwil (TG) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Dozwil (TG) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Dozwil (TG) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Eggerberg (VS) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Eggerberg (VS) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": 861,
+  "taxesIncomeCity": 1345
+ },
+ "Eggerberg (VS) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCanton": 4618,
+  "taxesIncomeCity": 4900
+ },
+ "Eggerberg (VS) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -1
+ },
+ "Eggerberg (VS) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Eggerberg (VS) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -1
+ },
+ "Entlebuch (LU) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesFortuneCanton": -4,
+  "taxesFortuneCity": -5,
+  "taxesFortuneChurch": -1
+ },
+ "Entlebuch (LU) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -2
+ },
+ "Entlebuch (LU) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesFortuneCanton": -215,
+  "taxesFortuneCity": -292,
+  "taxesFortuneChurch": -56
+ },
+ "Gersau (SZ) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 1
+ },
+ "Gersau (SZ) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Gersau (SZ) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 1
+ },
+ "Gersau (SZ) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 1
+ },
+ "Hundwil (AR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "Hundwil (AR) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hundwil (AR) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hundwil (AR) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Hundwil (AR) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "La Verrerie (FR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "La Verrerie (FR) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "La Verrerie (FR) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "La Verrerie (FR) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "La Verrerie (FR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "La Verrerie (FR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "La Verrerie (FR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "La Verrerie (FR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "La Verrerie (FR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Lantsch/Lenz (GR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesFortuneCanton": 1
+ },
+ "Lantsch/Lenz (GR) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesFortuneChurch": 1
+ },
+ "Lantsch/Lenz (GR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesFortuneCanton": 1
+ },
+ "Lantsch/Lenz (GR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesFortuneCanton": 1
+ },
+ "Lantsch/Lenz (GR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1,
+  "taxesFortuneChurch": 1
+ },
+ "Lantsch/Lenz (GR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Lantsch/Lenz (GR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesFortuneCanton": 1
+ },
+ "Löhningen (SH) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "Löhningen (SH) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "Löhningen (SH) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "Löhningen (SH) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Löhningen (SH) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Muolen (SG) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1
+ },
+ "Muolen (SG) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -6,
+  "taxesIncomeChurch": -1
+ },
+ "Muolen (SG) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -6,
+  "taxesIncomeChurch": -1
+ },
+ "Muolen (SG) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -6
+ },
+ "Muolen (SG) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -6,
+  "taxesIncomeChurch": -1
+ },
+ "Obersaxen Mundaun (GR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1,
+  "taxesFortuneChurch": 1
+ },
+ "Obersaxen Mundaun (GR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Obersaxen Mundaun (GR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "Unteriberg (SZ) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 1
+ },
+ "Unteriberg (SZ) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Unteriberg (SZ) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Unteriberg (SZ) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeChurch": 1
+ },
+ "Verzasca (TI) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) c children=3 income=0 fortune=0 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) m children=1 income=0 fortune=0 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=0 income=0 fortune=0 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesPersonnel": 40
+ },
+ "Verzasca (TI) s children=0 income=0 fortune=0 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesPersonnel": 20
+ },
+ "Verzasca (TI) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesPersonnel": 20
+ },
+ "Waldkirch (SG) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1
+ },
+ "Waldkirch (SG) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -7,
+  "taxesIncomeChurch": -1
+ },
+ "Waldkirch (SG) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -7
+ },
+ "Waldkirch (SG) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -7
+ },
+ "Waldkirch (SG) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -7,
+  "taxesIncomeChurch": -1
+ },
+ "Wassen (UR) c children=0 income=14000 fortune=77777 confession=christ": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "Wassen (UR) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1
+ },
+ "Wassen (UR) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5,
+  "taxesIncomeChurch": -1
+ },
+ "Wassen (UR) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesPersonnel": 30
+ },
+ "Wassen (UR) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) m children=1 income=123456 fortune=250000 confession=other/other": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5
+ },
+ "Wassen (UR) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1,
+  "taxesPersonnel": 30
+ },
+ "Wassen (UR) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4
+ },
+ "Wassen (UR) rp children=0 income=0 fortune=0 confession=christ/christ": {
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5,
+  "taxesPersonnel": 30
+ },
+ "Wassen (UR) rp children=1 income=14000 fortune=77777 confession=other/other": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "Wassen (UR) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1
+ },
+ "Wassen (UR) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -5,
+  "taxesPersonnel": -30
+ },
+ "Wassen (UR) s children=1 income=14000 fortune=77777 confession=roman": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "Wassen (UR) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4
+ },
+ "Wassen (UR) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1,
+  "taxesFortuneCity": -1
+ },
+ "Wigoltingen (TG) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Wigoltingen (TG) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Wigoltingen (TG) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCity": -1
+ },
+ "Wigoltingen (TG) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCity": -1
+ },
+ "Wigoltingen (TG) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "Wigoltingen (TG) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCity": -1
+ },
+ "Wigoltingen (TG) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "Wilchingen (SH) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 3
+ },
+ "Wilchingen (SH) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "Wilchingen (SH) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "Wilchingen (SH) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Wilchingen (SH) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "Wolfenschiessen (NW) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -1
+ },
+ "Wolfenschiessen (NW) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15
+ },
+ "Wolfenschiessen (NW) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15,
+  "taxesIncomeChurch": -1
+ },
+ "Wolfenschiessen (NW) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15,
+  "taxesIncomeChurch": -2
+ },
+ "Wolfenschiessen (NW) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15
+ },
+ "Wolfenschiessen (NW) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15
+ },
+ "Wolfenschiessen (NW) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15
+ },
+ "Wolfenschiessen (NW) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -16,
+  "taxesIncomeCity": -15,
+  "taxesIncomeChurch": -2
+ },
+ "Wolfhalden (AR) c children=0 income=312345 fortune=3300000 confession=protestant": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "Wolfhalden (AR) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Wolfhalden (AR) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Wolfhalden (AR) rp children=3 income=1250000 fortune=15000000 confession=other/other": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Wolfhalden (AR) s children=3 income=1250000 fortune=15000000 confession=roman": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "Yvonand (VD) m children=3 income=312345 fortune=3300000 confession=roman/protestant": {
+  "taxesIncomeCanton": -548,
+  "taxesIncomeCity": -269
+ },
+ "Yvonand (VD) rp children=1 income=312345 fortune=3300000 confession=christ/christ": {
+  "taxesIncomeCanton": -144,
+  "taxesIncomeCity": -70
+ },
+ "Yvonand (VD) s children=1 income=312345 fortune=3300000 confession=other": {
+  "taxesIncomeCanton": -199,
+  "taxesIncomeCity": -97
+ },
+ "Zermatt (VS) c children=1 income=1250000 fortune=15000000 confession=christ": {
+  "taxesIncomeCanton": 4900,
+  "taxesIncomeCity": 4900
+ },
+ "Zermatt (VS) c children=1 income=47350 fortune=654321 confession=other": {
+  "taxesIncomeCanton": 861,
+  "taxesIncomeCity": 795
+ },
+ "Zermatt (VS) c children=3 income=123456 fortune=250000 confession=roman": {
+  "taxesIncomeCanton": 4618,
+  "taxesIncomeCity": 3450
+ },
+ "Zermatt (VS) m children=0 income=47350 fortune=654321 confession=christ/christ": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Zermatt (VS) rp children=3 income=47350 fortune=654321 confession=roman/protestant": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Zermatt (VS) s children=3 income=47350 fortune=654321 confession=protestant": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "Zullwil (SO) m children=0 income=1250000 fortune=15000000 confession=other/roman": {
+  "taxesPersonnel": 20
+ },
+ "Zullwil (SO) m children=3 income=14000 fortune=77777 confession=other/roman": {
+  "taxesPersonnel": 20
+ },
+ "Zullwil (SO) rp children=0 income=123456 fortune=250000 confession=other/roman": {
+  "taxesPersonnel": 20
+ },
+ "Zurzach (AG) s children=0 income=123456 fortune=250000 confession=christ": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ }
+}

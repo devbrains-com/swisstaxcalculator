@@ -21,6 +21,14 @@ const snap = (value: number) => (value === 0 ? 0 : Number(value.toPrecision(15))
  */
 const boundary = (scaled: number) => Math.max(1e-7, Math.abs(scaled) * 1e-12);
 
+/**
+ * Values without digits below the scale: integers, and values too large to have such digits
+ * (scaling them would exceed the exact integer range, e.g. 500'000'000'000'001 * 100)
+ */
+const isExactAtScale = (value: number, scale: number) =>
+  scale >= 0 &&
+  (Number.isInteger(value) || Math.abs(value) * 10 ** scale > Number.MAX_SAFE_INTEGER);
+
 type RoundingMode = 'halfUp' | 'halfEven' | 'floor';
 
 /**
@@ -58,8 +66,16 @@ const roundDecimal = (value: number, scale: number, mode: RoundingMode): number 
     // outside of the plain decimal range (< 1e-6 or >= 1e21): no exact decimal rounding needed
     const factor = 10 ** scale;
     const scaled = value * factor;
+    const floor = Math.floor(scaled);
+    const fraction = scaled - floor;
     const rounded =
-      mode === 'floor' ? Math.floor(scaled) : mode === 'halfUp' ? Math.round(scaled) : scaled;
+      mode === 'floor'
+        ? floor
+        : mode === 'halfUp'
+          ? Math.round(scaled)
+          : fraction === 0.5
+            ? floor + (floor % 2 === 0 ? 0 : 1)
+            : Math.round(scaled);
     return rounded / factor;
   }
   const [integerPart, fractionPart = ''] = text.split('.');
@@ -87,6 +103,7 @@ const roundDecimal = (value: number, scale: number, mode: RoundingMode): number 
 
 /** Half up (towards +infinity on .5), as dinero.js halfUp */
 const roundHalfUp = (value: number, scale: number) => {
+  if (isExactAtScale(value, scale)) return value;
   const factor = 10 ** scale;
   const scaled = value * factor;
   if (Math.abs(scaled - Math.floor(scaled) - 0.5) >= boundary(scaled)) {
@@ -97,6 +114,7 @@ const roundHalfUp = (value: number, scale: number) => {
 
 /** Half to even, as dinero.js halfEven */
 const roundHalfEven = (value: number, scale: number) => {
+  if (isExactAtScale(value, scale)) return value;
   const factor = 10 ** scale;
   const scaled = value * factor;
   if (Math.abs(scaled - Math.floor(scaled) - 0.5) >= boundary(scaled)) {
@@ -107,6 +125,7 @@ const roundHalfEven = (value: number, scale: number) => {
 
 /** Rounds down to 10^-scale; exact for decimal values close to a boundary */
 const floorDecimal = (value: number, scale: number) => {
+  if (scale >= 0 && isExactAtScale(value, scale)) return value;
   if (Math.abs(value) < 1e-9) return 0;
   const factor = 10 ** scale;
   const scaled = value * factor;
