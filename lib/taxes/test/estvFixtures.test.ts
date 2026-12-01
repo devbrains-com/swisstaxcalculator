@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
 import { afterAll, describe, expect, test } from 'vitest';
-import { Deltas, isDeltasUpdate, loadDeltas, pinnedDelta, saveDeltas } from './estvDeltas';
+import { createDeltaCheck } from './estvDeltas';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import {
   EstvFixtureCase,
   EstvFixtureFile,
   estvFixtureComponents,
+  estvCaseKey,
   fixtureCaseName,
   getTaxInputForFixture,
   getTaxesFromResult
@@ -30,10 +31,10 @@ interface Mismatch {
 const compareCase = async (
   fixture: EstvFixtureCase,
   year: number,
-  deltas: Deltas,
-  newDeltas: Deltas
+  check: ReturnType<typeof createDeltaCheck>
 ): Promise<Mismatch[]> => {
   const name = fixtureCaseName(fixture);
+  const key = estvCaseKey(year, fixture);
   let ours;
   try {
     ours = getTaxesFromResult(
@@ -70,14 +71,8 @@ const compareCase = async (
       diffOf(component),
       ours as unknown as Record<string, number>
     );
-  const isAccepted = (component: string) => {
-    const diff = diffOf(component);
-    if (isDeltasUpdate) {
-      if (diff !== 0 && isExplained(component)) (newDeltas[name] ??= {})[component] = diff;
-      return isExplained(component);
-    }
-    return isExplained(component) && diff === pinnedDelta(deltas, name, component);
-  };
+  const isAccepted = (component: string) =>
+    check.accept(key, component, diffOf(component), isExplained(component));
 
   // The total is accepted if all components are accepted and it is their sum
   const components = estvFixtureComponents.filter((c) => c !== 'taxesTotal' && c !== 'taxesCredit');
@@ -111,9 +106,8 @@ for (const file of fixtureFiles) {
   );
   const cantons = [...new Set(fixtures.cases.map((c) => c.location.Canton))].sort();
   const report: Record<string, Mismatch[]> = {};
-  const deltas = loadDeltas('simple', file);
-  const newDeltas: Deltas = {};
-  if (isDeltasUpdate) afterAll(() => saveDeltas('simple', file, newDeltas));
+  const check = createDeltaCheck('simple', file, cantons);
+  afterAll(() => check.save());
 
   describe(`ESTV fixtures ${file}`, () => {
     // Generated sets must contain every case of the set (an incomplete file must not pass)
@@ -122,21 +116,19 @@ for (const file of fixtureFiles) {
     );
     if (set) {
       test('contains all cases of the set', () => {
-        const expected = getEstvFixtureJobs(fixtures.year, set).map((job) =>
-          fixtureCaseName(job as EstvFixtureCase)
-        );
-        expect(fixtures.cases.map(fixtureCaseName).sort()).toEqual(expected.sort());
+        const key = (c: Parameters<typeof estvCaseKey>[1]) => estvCaseKey(fixtures.year, c);
+        const expected = getEstvFixtureJobs(fixtures.year, set).map(key);
+        expect(fixtures.cases.map(key).sort()).toEqual(expected.sort());
       });
     }
 
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);
       const mismatches = (
-        await Promise.all(
-          cases.map((c) => compareCase(c, c.year ?? fixtures.year, deltas, newDeltas))
-        )
+        await Promise.all(cases.map((c) => compareCase(c, c.year ?? fixtures.year, check)))
       ).flat();
       report[canton] = mismatches;
+      check.groupDone(canton, mismatches.length === 0);
       expect(mismatches).toEqual([]);
     });
 

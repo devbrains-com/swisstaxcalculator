@@ -113,18 +113,30 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
       ['m', 'rp'].includes(taxInput.relationship) &&
       taxInput.persons.length === 2 &&
       taxInput.persons.every((p) => p.income > 0),
-    input: (_, grossDeductions, previous) => {
+    input: (taxInput, grossDeductions, previous) => {
       const earners = grossDeductions.filter((g) => g.netIncome > 0);
       if (earners.length < 2) return [];
-      const lowerIndex = earners[0].netIncome <= earners[1].netIncome ? 0 : 1;
-      const professional = previous.find(
-        (d) => d.id === 'HauptErw_EK' && d.target === `P${lowerIndex + 1}`
-      );
-      const netIncome = earners[lowerIndex].netIncome;
+      // qualifying income per spouse and jurisdiction: net income less professional expenses
+      const qualifying = (target: 'amountCanton' | 'amountBund') =>
+        earners.map((earner, index) => {
+          const professional = previous.find(
+            (d) => d.id === 'HauptErw_EK' && d.target === `P${index + 1}`
+          );
+          return Math.max(0, earner.netIncome - (professional?.[target] ?? 0));
+        });
+      const lowerCanton = Math.min(...qualifying('amountCanton'));
+      const lowerBund = Math.min(...qualifying('amountBund'));
+      // BE: percentage of the earned income of both spouses (as the ESTV calculator, verified with
+      // the ESTV gross income set)
+      const baseCanton =
+        taxInput.cantonId === 4 ? earners.reduce((acc, e) => acc + e.netIncome, 0) : lowerCanton;
       return [
         {
-          amountCanton: Math.max(0, netIncome - (professional?.amountCanton ?? 0)),
-          amountBund: Math.max(0, netIncome - (professional?.amountBund ?? 0))
+          amountCanton: baseCanton,
+          amountBund: lowerBund,
+          // the deduction can not exceed the qualifying income of the second earner
+          maxCanton: taxInput.cantonId === 4 ? undefined : lowerCanton,
+          maxBund: lowerBund
         }
       ];
     }
@@ -323,6 +335,15 @@ export const calculateDeductionByDefinition = (
         ? calculateDeductionByFormat(deductionBund, inputBund)
         : chf(deductionDefinition.applyAlways ? (inputBund ?? 0) : 0);
 
+      const cappedCanton =
+        deductionInput.maxCanton !== undefined
+          ? Math.min(amountCanton, deductionInput.maxCanton)
+          : amountCanton;
+      const cappedBund =
+        deductionInput.maxBund !== undefined
+          ? Math.min(amountBund, deductionInput.maxBund)
+          : amountBund;
+
       const deduction: TaxDeductionResultItem = {
         id: deductionDefinition.id,
         name:
@@ -331,8 +352,8 @@ export const calculateDeductionByDefinition = (
           deductionBund?.name.de ??
           'Unbekannter Abzug',
         target: deductionInput.target ?? '',
-        amountCanton: getAmount(amountCanton, deductionInput),
-        amountBund: getAmount(amountBund, deductionInput)
+        amountCanton: getAmount(cappedCanton, deductionInput),
+        amountBund: getAmount(cappedBund, deductionInput)
       };
 
       if (
@@ -360,19 +381,34 @@ const getAmount = (amount: Chf, deductionInput: TaxDeductionDefinitionInput) => 
   return amount;
 };
 
+/**
+ * Amount of a deduction by its format. Percentages are rounded down to the franc (as the ESTV
+ * calculator, verified with the ESTV gross income set, e.g. NW / AI professional expenses).
+ */
 export const calculateDeductionByFormat = (deduction: TaxDeductionTableItem, amount = 0) => {
   const amountDinero = chf(amount);
   switch (deduction.format) {
     case 'MAXIMUM':
       return Math.min(amountDinero, chf(deduction.maximum));
     case 'PERCENT':
-      return roundChf(multiplyPercent(amountDinero, deduction.percent, 5));
+      return Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9);
     case 'PERCENT,MINIMUM,MAXIMUM':
       return Math.min(
         Math.max(
-          roundChf(multiplyPercent(amountDinero, deduction.percent, 5)),
+          Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9),
           chf(deduction.minimum)
         ),
+        chf(deduction.maximum)
+      );
+    case 'PERCENT,MAXIMUM':
+      return Math.min(
+        Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9),
+        chf(deduction.maximum)
+      );
+    case 'STANDARDIZED,PERCENT,MAXIMUM':
+      // fixed amount plus a percentage of the income, limited (AR professional expenses)
+      return Math.min(
+        chf(deduction.amount) + Math.floor(multiplyPercent(amountDinero, deduction.percent, 5) + 1e-9),
         chf(deduction.maximum)
       );
     case 'STANDARDIZED':

@@ -260,7 +260,38 @@ describe('progression matches the calculated taxes', () => {
     }
   );
 
-  test('VD: bracket bounds use the effective quotient (married, 2 children: 2.8)', async () => {
+  test.each([
+    { name: 'FR married', locationId: 2196, cantonId: 7, ...married(50000) },
+    { name: 'BL single', locationId: 2761, cantonId: 5, persons: [person(50000)] },
+    { name: 'BL married', locationId: 2761, cantonId: 5, ...married(50000) },
+    {
+      name: 'VD married, 2 children',
+      locationId: 5401,
+      cantonId: 23,
+      children: 2,
+      ...married(50000)
+    }
+  ] as (Partial<TaxInput> & { name: string })[])(
+    'rate tarifs: the first positive bound is the first income with a simple tax: $name',
+    async ({ name: _, ...o }) => {
+      const taxInput = input({ includeProgression: true, ...o });
+      const result = await calculateTaxes(taxInput);
+      const group = getTaxTarifGroup(taxInput.relationship, taxInput.children);
+      const tax = (x: number) =>
+        calculateTaxesForTarif(taxInput.cantonId, 2026, group, 'EINKOMMENSSTEUER', chf(x), {
+          children: taxInput.children,
+          locationId: taxInput.locationId
+        });
+      let first = 1;
+      while (tax(first) <= 0) first += 1;
+      const bounds = result.progression!.cantonIncome!.brackets.map((b) => b.lowerBound);
+      expect(tax(first - 1)).toBe(0);
+      expect(bounds).toContain(first);
+      expect(bounds.filter((b) => b > 0 && b < first)).toEqual([]);
+    }
+  );
+
+  test('VD: bracket bounds after the rounding of the divided income (married, 2 children)', async () => {
     const result = await calculateTaxes(
       input({
         locationId: 5401,
@@ -271,8 +302,9 @@ describe('progression matches the calculated taxes', () => {
       })
     );
     const bounds = result.progression!.cantonIncome!.brackets.map((b) => b.lowerBound);
-    // tarif row 1'600 of the divided income -> 4'480 taxable income
-    expect(bounds).toContain(1600 * 2.8);
+    // tarif row 1'600: 4'500 / 2.8 = 1'607 -> 1'600 (4'480 / 2.8 = 1'600, but 4'400 after rounding)
+    expect(bounds).toContain(4500);
+    expect(bounds).not.toContain(4480);
   });
 });
 
@@ -301,7 +333,12 @@ describe('money: exact decimal rounding on both sides of a boundary', () => {
     ['chf(-500000000000001)', () => chf(-500000000000001), -500000000000001],
     ['halfEven(4.999999999999994e-8, 7)', () => roundChfHalfEven(4.999999999999994e-8, 7), 0],
     ['halfEven(5e-8, 7) tie', () => roundChfHalfEven(5e-8, 7), 0],
-    ['roundChf(1.5e-7, 7)', () => roundChf(1.5e-7, 7), 2e-7]
+    ['roundChf(1.5e-7, 7)', () => roundChf(1.5e-7, 7), 2e-7],
+    [
+      'halfEven(2.8891047642907353e-7, 22) exponent notation',
+      () => roundChfHalfEven(2.8891047642907353e-7, 22),
+      2.889104764290735e-7
+    ]
   ])('%s', (_, f, expected) => expect(f()).toBe(expected));
 });
 
@@ -378,7 +415,8 @@ describe('known ESTV deviations are not too broad', () => {
     );
   });
 
-  test('rules use their year and household thresholds', () => {
+  test('rules use their year and household thresholds', async () => {
+    await loadTaxTarifs(14, 2026);
     const fixture = (canton: string, scenario: object, estv: object) =>
       ({
         location: { TaxLocationID: 0, BfsID: 0, CantonID: 0, Canton: canton, BfsName: 'x' },

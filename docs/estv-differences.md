@@ -74,32 +74,32 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 | --- | --- |
 | Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases |
 | Federal taxable income | equal in all 182 cases |
-| ZH, GL | equal in all cases |
+| GL, ZH | equal in all cases |
 | Cause of the cantonal differences | canton specific deductions of the ESTV data not mapped (e.g. age dependent child deductions, deductions for single persons / own household, renter deductions VD / ZG, low income deductions, FR / GE / VD insurance deductions, FR child deduction reduced by income) |
 
 | Canton | Cases with other taxable income (of 7) | Taxable amounts, ours − ESTV | Taxes affected |
 | --- | --- | --- | --- |
 | AG | 4 | taxable income canton +3'000 … +18'600 | canton, municipality |
-| AI | 7 | taxable income canton +2'388 … +19'830 | canton, municipality, church |
-| AR | 7 | taxable income canton +2'400 … +19'360 | canton, municipality, church |
-| BE | 7 | taxable income canton +2'400 … +7'646 | canton, municipality, church |
-| BL | 0 | – | church +1 (married, both reformed, 250'000: 1'549 / 1'548; cause not established) |
+| AI | 3 | taxable income canton +6'000 … +12'000 | canton, municipality |
+| AR | 3 | taxable income canton +7'400 … +14'800 | canton, municipality |
+| BE | 7 | taxable income canton +2'400 … +5'300 | canton, municipality, church |
+| BL | 0 | – | church (married, both reformed, 250'000: 1'549 / 1'548; cause not established) |
 | BS | 2 | taxable income canton −13'063 … +19'500; taxable fortune −75'000 | canton, municipality, fortune canton, fortune municipality |
-| FR | 7 | taxable income canton +4'560 … +25'720; taxable fortune +5'000 | canton, municipality, church, fortune taxes |
+| FR | 7 | taxable income canton +4'560 … +25'720; taxable fortune +5'000 | canton, municipality, fortune canton, fortune municipality, church, fortune church |
 | GE | 7 | taxable income canton +4'560 … +11'520 | canton, municipality, church |
 | GR | 3 | taxable income canton +9'940 … +27'480 | canton, municipality |
-| JU | 7 | taxable income canton +4'100 … +28'440 | canton, municipality, church |
-| LU | 4 | taxable income canton +2'000 … +4'445 | canton, municipality, fortune taxes |
-| NE | 4 | taxable income canton +2'100 … +14'600 | canton, municipality |
-| NW | 7 | taxable income canton +1'388 … +9'065 | canton, municipality, church |
+| JU | 4 | taxable income canton +4'920 … +20'240 | canton, municipality, church |
+| LU | 4 | taxable income canton +2'000 … +4'445 | canton, municipality, fortune canton, fortune municipality, fortune church |
+| NE | 4 | taxable income canton +2'100 … +13'400 | canton, municipality |
+| NW | 1 | taxable income canton +3'200 | canton, municipality |
 | OW | 7 | taxable income canton +10'000 … +15'700 | canton, municipality, church |
-| SG | 7 | taxable income canton +2'400 … +26'400 | canton, municipality, church |
+| SG | 3 | taxable income canton +7'600 … +21'600 | canton, municipality |
 | SH | 3 | taxable income canton +1'200 … +2'850 | canton, municipality |
 | SO | 3 | taxable income canton +700 … +1'400 | canton, municipality |
-| SZ | 7 | taxable income canton +5'554 … +33'800 | canton, municipality, church |
+| SZ | 3 | taxable income canton +10'000 … +22'000 | canton, municipality |
 | TG | 3 | taxable income canton +7'400 … +14'800 | canton, municipality |
 | TI | 0 | – | canton, municipality, personal tax (rows 1, 2) |
-| UR | 2 | taxable income canton −15'300 … +15'300 | canton, municipality, church, fortune canton |
+| UR | 2 | taxable income canton −15'300 … +15'300 | canton, municipality, fortune canton, church |
 | VD | 7 | taxable income canton +4'560 … +23'323 | canton, municipality |
 | VS | 4 | taxable income canton +7'860 … +21'010 | canton, municipality |
 | ZG | 7 | taxable income canton +2'082 … +45'799 | canton, municipality, church |

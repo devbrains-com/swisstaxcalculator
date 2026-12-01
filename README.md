@@ -282,8 +282,8 @@ Set `"includeProgression": true` to receive a bracket-wise breakdown of the effe
 
 Notes:
 - The `overall` progression is projected onto the canton-taxable-income axis; Bund thresholds are shifted by `taxableIncomeCanton − taxableIncomeBund` so both systems line up.
-- Canton `FREIBURG` tarifs are continuous (no discrete steps) and return a single-bracket progression at the effective rate for the given income.
-- Minor rounding differences (a few CHF) can exist between `sum(brackets.taxInBracket)` and the corresponding headline tax number because the underlying calculation rounds down to the nearest 100 CHF at intermediate steps.
+- The tax of each bracket is calculated with the tax functions of the result, so `sum(brackets.taxInBracket)` equals the corresponding tax of the result (including minimum taxes, reductions and caps; `bund` includes the federal child reduction).
+- Bracket bounds are the taxable incomes where a row of the tarif starts, after the rounding, splitting, indexation (VS) and child quotient (VD) of the calculation; cantons with a separate municipal tarif (SZ, VS) show the bounds of both tarifs. FR: the rows of the stepped rate scale (families: rate of 50 % of the income).
 
 #### Example
 
@@ -310,13 +310,14 @@ curl -X POST https://swisstaxcalculator.vercel.app/api/taxes \
 
 #### Errors
 
-`500` responses include the usual Nitro error envelope (`{ statusCode, statusMessage, message, ... }`). Common causes:
-- Unknown `cantonId` / `locationId` / `year` combination (no factors or tarifs on disk).
-- Invalid person count for the given `relationship` (see `validateTaxInput`).
+Errors use the Nitro error envelope (`{ statusCode, statusMessage, message, ... }`):
+- `400`: invalid input with the reason in `statusMessage`, e.g. unsupported `year`, a municipality that does not exist in the year / canton, an invalid person count for the `relationship`, non-numeric amounts, taxable incomes combined with gross / net incomes (see `validateTaxInput`). Batch: `Input <index>: ...`.
+- `413`: batch too large.
+- `500`: internal error (no details).
 
 ### `GET /api/locations`
 
-Returns the list of Swiss municipalities for the default tax year, one entry per BFS ID:
+`GET /api/locations?year=2026` returns the municipalities of a tax year (default: the latest year), one entry per BFS ID; municipalities change between years (mergers):
 
 ```jsonc
 [{ "TaxLocationID": 891400000, "BfsID": 1, "BfsName": "Aeugst am Albis", "CantonID": 26, "Canton": "ZH" }, ...]

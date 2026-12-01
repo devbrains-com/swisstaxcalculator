@@ -7,7 +7,7 @@ import {
   EstvFixtureLocation,
   EstvFixtureScenario,
   estvFixtureExtraCases,
-  fixtureCaseName,
+  estvCaseKey,
   getEstvCoverageScenarios,
   getEstvFixtureScenarios,
   isTwoPersonRelationship
@@ -24,7 +24,6 @@ import {
 import {
   EstvDetailedFixtureCase,
   EstvDetailedScenario,
-  detailedCaseName,
   getEstvDetailedScenarios,
   queryEstvDetailed
 } from './detailedFixtures';
@@ -223,7 +222,7 @@ export const generateEstvFixtures = (
     year,
     source: `https://swisstaxcalculator.estv.admin.ch API_calculateSimpleTaxes (${set} set)`,
     jobs: getEstvFixtureJobs(year, set),
-    caseName: (c) => fixtureCaseName(c as EstvFixtureCase),
+    caseName: (c) => estvCaseKey(year, c),
     query: (job) => queryEstv(year, job.location, job.scenario),
     onlyMissing
   });
@@ -254,7 +253,7 @@ export const generateEstvCapitalFixtures = (year: number, onlyMissing = false) =
     year,
     source: 'https://swisstaxcalculator.estv.admin.ch API_calculateManyCapitalTaxes (capital set)',
     jobs: getEstvCapitalJobs(year),
-    caseName: capitalCaseName,
+    caseName: (c) => estvCaseKey(year, c),
     query: (job) => queryEstvCapital(year, job.location, job.scenario),
     onlyMissing
   });
@@ -276,7 +275,7 @@ export const generateEstvDetailedFixtures = (year: number, onlyMissing = false) 
     source:
       'https://swisstaxcalculator.estv.admin.ch API_calculateDetailedTaxes (gross income set)',
     jobs: getEstvDetailedJobs(year),
-    caseName: detailedCaseName,
+    caseName: (c) => estvCaseKey(year, c),
     query: (job) => queryEstvDetailed(year, job.location, job.scenario),
     onlyMissing
   });

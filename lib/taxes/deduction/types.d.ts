@@ -8,6 +8,9 @@ export interface TaxDeductionDefinitionInput {
   /** Amounts differing between canton and federal tax (default: amount) */
   amountCanton?: number;
   amountBund?: number;
+  /** Upper limit of the resulting deduction */
+  maxCanton?: number;
+  maxBund?: number;
   multiplier?: number;
   min?: number;
 }
@@ -57,6 +60,9 @@ export type TaxDeductionTableItemFormat =
   | 'STANDARDIZED'
   | 'MAXIMUM'
   | 'PERCENT,MINIMUM,MAXIMUM'
+  | 'PERCENT,MAXIMUM'
+  | 'STANDARDIZED,PERCENT,MAXIMUM'
+  | 'MINIMUM,MAXIMUM'
   | '';
 
 export interface TaxDeductionTableRaw {

@@ -1,3 +1,5 @@
+import { getTaxTarifTable } from '../tarif/provider';
+import { getTaxTarifGroup, getTopBracket } from '../tarif';
 import { getQuotientChildCapThreshold } from '../cantonRules';
 import { EstvFixtureCase } from '../estv/fixtures';
 
@@ -34,6 +36,13 @@ const fortuneTaxes = (f: EstvFixtureCase) =>
 /** [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, 3.0 per mille since 2024 */
 const luFortuneTaxCap = (f: EstvFixtureCase) =>
   (Math.floor(f.scenario.fortune / 1000) * 1000 * ((f.year ?? 0) <= 2023 ? 3.5 : 3.0)) / 1000;
+
+/** Start of the top bracket of the income tarif (the data of the year is loaded by the test) */
+const topRateThreshold = (cantonId: number, year: number, f: EstvFixtureCase) => {
+  const group = getTaxTarifGroup(f.scenario.relationship, f.scenario.children);
+  const [tarif] = getTaxTarifTable(cantonId, year, 'EINKOMMENSSTEUER', group);
+  return getTopBracket(tarif)?.threshold ?? Infinity;
+};
 
 /** Rate determining income above the threshold of the top rate */
 const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number) =>
@@ -168,8 +177,8 @@ const deviations: KnownDeviation[] = [
     years: allYears,
     canton: 'NW',
     components: income,
-    // threshold 160'300 (2022-2025) / 166'000 (2026), the sign of the difference depends on the year
-    applies: (f) => rateIncomeAbove(f, (f.year ?? 0) >= 2026 ? 166000 : 160300, 1.85),
+    // threshold of the top rate of the tarif of the year (e.g. 166'000 in 2026)
+    applies: (f) => rateIncomeAbove(f, topRateThreshold(14, f.year ?? 2026, f), 1.85),
     min: -40,
     max: 40
   },
@@ -272,7 +281,8 @@ const deviations: KnownDeviation[] = [
         const estv = f.estv as unknown as Record<string, number>;
         const cityOurs = ours.taxesIncomeCity ?? 0;
         const rebateShare = cityOurs > 0 ? (cityOurs - estv.taxesIncomeCity) / cityOurs : 0;
-        return diff >= 0 && diff <= value * rebateShare + 1;
+        // rounding tolerance only if there is a rebate
+        return diff === 0 || (rebateShare > 0 && diff >= 0 && diff <= value * rebateShare + 1);
       }
       return diff <= Math.min(Math.max(0.41 * value, Math.min(value, 680)), 4900) + 1;
     }

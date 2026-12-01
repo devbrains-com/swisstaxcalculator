@@ -38,3 +38,45 @@ export const pinnedDelta = (deltas: Deltas, caseName: string, component: string)
 
 /** Rounded to Rappen (amounts are francs, taxable amounts may have Rappen) */
 export const deltaOf = (ours: number, estv: number) => Math.round((ours - estv) * 100) / 100;
+
+/**
+ * Checks the differences of a reference set against the pinned ones. Update mode pins the
+ * differences of the run, but writes the file only after a complete run of the set (all groups
+ * tested, no failure), so a filtered or failing run can not replace the pins of other cases.
+ * A difference can only be pinned if it is allowed: explained by a documented rule and not of a
+ * component documented as equal to ESTV.
+ */
+export const createDeltaCheck = (suite: string, file: string, groups: string[]) => {
+  const pinned = loadDeltas(suite, file);
+  const fresh: Deltas = {};
+  const completed = new Set<string>();
+  let failed = false;
+
+  return {
+    /** true if the difference is accepted */
+    accept(key: string, component: string, diff: number, allowed: boolean) {
+      if (diff !== 0 && !allowed) return false;
+      if (isDeltasUpdate) {
+        if (diff !== 0) (fresh[key] ??= {})[component] = diff;
+        return true;
+      }
+      return diff === pinnedDelta(pinned, key, component);
+    },
+    groupDone(group: string, ok: boolean) {
+      completed.add(group);
+      if (!ok) failed = true;
+    },
+    /** afterAll: writes the pins of a complete, successful update run */
+    save() {
+      if (!isDeltasUpdate) return;
+      const complete = groups.every((g) => completed.has(g));
+      if (!complete || failed) {
+        throw new Error(
+          `Deltas ${suite}/${file} not written: ${failed ? 'failing' : 'incomplete'} run ` +
+            '(run the whole suite with ESTV_DELTAS_UPDATE=1 and review the diff of the pins)'
+        );
+      }
+      saveDeltas(suite, file, fresh);
+    }
+  };
+};

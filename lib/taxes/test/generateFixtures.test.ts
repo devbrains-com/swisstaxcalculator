@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import path from 'path';
 import { afterAll, expect, test } from 'vitest';
 import { runEstvJobs } from '../estv/generateFixtures';
@@ -27,6 +27,7 @@ const run = (query: (scenario: number) => number, onlyMissing = false) =>
 const cases = () => JSON.parse(readFileSync(filePath).toString()).cases as Case[];
 
 test('an interrupted run is resumed from its checkpoint, the file is replaced when complete', async () => {
+  rmSync(path.dirname(filePath), { recursive: true, force: true });
   let calls = 0;
   await expect(
     run((i) => {
@@ -45,6 +46,13 @@ test('an interrupted run is resumed from its checkpoint, the file is replaced wh
 });
 
 test('--missing keeps the existing cases, a checkpoint of another mode is not used', async () => {
+  rmSync(path.dirname(filePath), { recursive: true, force: true });
+  await run((i) => i); // complete file
+  // checkpoint of an interrupted refresh with other results
+  writeFileSync(
+    `${filePath}.partial`,
+    JSON.stringify({ mode: 'refresh', cases: cases().map((c) => ({ ...c, estv: 999 })) })
+  );
   let calls = 0;
   await run((i) => (calls++, i + 1000), true);
   expect(calls).toBe(0);

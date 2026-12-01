@@ -1,51 +1,51 @@
 {
- "Aigle (VD) m children=1 income=300000 fortune=0 confession=other/other": {
-  "taxesIncomeCanton": -150,
-  "taxesIncomeCity": -67
+ "2022 Brig-Glis (VS 6002) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":90000,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
  },
- "Aigle (VD) m children=2 income=300000 fortune=0 confession=other/other": {
+ "2024 Vouvry (VS 6159) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":800000,\"income\":150000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2025 Aigle (VD 5401) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":300000,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": -306,
   "taxesIncomeCity": -136
  },
- "Aigle (VD) m children=3 income=260000 fortune=0 confession=other/other": {
-  "taxesIncomeCanton": -526,
-  "taxesIncomeCity": -236
+ "2025 Brig-Glis (VS 6002) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":90000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
  },
- "Aigle (VD) m children=3 income=300000 fortune=0 confession=other/other": {
-  "taxesIncomeCanton": -514,
-  "taxesIncomeCity": -231
- },
- "Aigle (VD) s children=1 income=260000 fortune=0 confession=other": {
+ "2026 Aigle (VD 5401) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":260000,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": -179,
   "taxesIncomeCity": -80
  },
- "Altdorf (UR) (UR) s children=0 income=54321 fortune=98765 confession=roman": {
+ "2026 Aigle (VD 5401) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":300000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -150,
+  "taxesIncomeCity": -67
+ },
+ "2026 Aigle (VD 5401) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":260000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -526,
+  "taxesIncomeCity": -236
+ },
+ "2026 Aigle (VD 5401) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":300000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -514,
+  "taxesIncomeCity": -231
+ },
+ "2026 Altdorf (UR) (UR 1201) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":87654,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesFortuneCity": -1
+ },
+ "2026 Altdorf (UR) (UR 1201) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":98765,\"income\":54321,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": -2,
   "taxesIncomeCity": -1,
   "taxesFortuneCanton": -1,
   "taxesFortuneCity": -1
  },
- "Altdorf (UR) (UR) s children=0 income=87654 fortune=654321 confession=other": {
-  "taxesIncomeCanton": -3,
-  "taxesIncomeCity": -3,
-  "taxesFortuneCity": -1
- },
- "Arbedo-Castione (TI) s children=0 income=87654 fortune=654321 confession=other": {
+ "2026 Arbedo-Castione (TI 5001) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":87654,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": 11,
   "taxesIncomeCity": 10,
   "taxesPersonnel": 20
  },
- "Brig-Glis (VS) m children=1 income=90000 fortune=250000 confession=roman/other": {
-  "taxesIncomeCanton": -1
- },
- "Brig-Glis (VS) s children=0 income=90000 fortune=250000 confession=other": {
-  "taxesIncomeCity": -1
- },
- "Gächlingen (SH) m children=0 income=700000 fortune=0 confession=other/other": {
+ "2026 Gächlingen (SH 2901) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":700000,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 2,
   "taxesIncomeCity": 3
- },
- "Vouvry (VS) m children=2 income=150000 fortune=800000 confession=roman/roman": {
-  "taxesIncomeCanton": -1
  }
 }

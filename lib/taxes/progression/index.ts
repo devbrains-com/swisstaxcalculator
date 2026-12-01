@@ -5,6 +5,7 @@ import {
 } from '../tarif';
 import { evaluateFormula } from '../tarif/formula';
 import { getTaxTarifTable, hasMunicipalTarif } from '../tarif/provider';
+import { isSteppedRateScale } from '../cantonRules';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
 import { getTaxTarifGroup } from '../tarif';
@@ -15,6 +16,53 @@ import {
   TaxProgressionResult
 } from '../typesClient';
 import { Chf, chf } from '~/lib/utils/money';
+
+/**
+ * Bounds of the tarif rows (canton and, if separate, municipal tarif) placed on the axis of the
+ * taxable income with the transformations of the calculation (rounding, splitting, VD child cap,
+ * VS indexation, FR family rate): smallest taxable income whose rate determining income reaches
+ * the bound. Cached: they only depend on the tarif and the household.
+ */
+const taxableBounds = new Map<string, number[]>();
+const getTaxableBounds = (
+  cantonId: number,
+  year: number,
+  tarifGroup: TaxTarifGroupWithFallback,
+  tarifType: TaxType,
+  options: { children?: number; locationId?: number }
+) => {
+  const key = `${cantonId}|${year}|${tarifGroup.join(',')}|${tarifType}|${options.children ?? 0}|${options.locationId ?? ''}`;
+  let cached = taxableBounds.get(key);
+  if (cached) return cached;
+  const targets: ('KANTON' | 'GEMEINDE')[] =
+    cantonId !== 0 && hasMunicipalTarif(cantonId, year, tarifType)
+      ? ['KANTON', 'GEMEINDE']
+      : ['KANTON'];
+  const bounds = new Set<number>([0]);
+  for (const target of targets) {
+    // [FR-LICD-37] the stepped scale always uses the rows of the single tarif
+    const [tarif] = getTaxTarifTable(
+      cantonId,
+      year,
+      tarifType,
+      isSteppedRateScale(cantonId, tarifType) ? ['LEDIG_ALLEINE'] : tarifGroup,
+      target
+    );
+    // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
+    const tableType =
+      tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)
+        ? 'BUND'
+        : tarif.tableType;
+    const rateIncomeOf = (x: number) =>
+      getRateDeterminingIncome(cantonId, year, tarifGroup, tarifType, x, { ...options, target });
+    buildProgressionBrackets(0, tarif, tableType).forEach((b) => {
+      if (b.lowerBound > 0) bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound));
+    });
+  }
+  cached = [...bounds].sort((a, b) => a - b);
+  taxableBounds.set(key, cached);
+  return cached;
+};
 
 /** Smallest (whole franc) taxable income whose rate determining income reaches the bound */
 const taxableIncomeReaching = (rateIncomeOf: (x: number) => number, bound: number) => {
@@ -56,29 +104,7 @@ export const calculateProgressionForTarif = (
   /** Tax function of the brackets (default: simple tax of the tarif) */
   taxFunction?: (amount: number) => number
 ): ProgressionResult => {
-  // Bounds of the tarif rows (canton and, if separate, municipal tarif) placed on the axis of
-  // the taxable income with the transformations of the calculation (splitting, VD child cap, VS
-  // indexation, FR family rate): smallest taxable income whose rate determining income reaches
-  // the bound
-  const targets: ('KANTON' | 'GEMEINDE')[] =
-    cantonId !== 0 && hasMunicipalTarif(cantonId, year, tarifType)
-      ? ['KANTON', 'GEMEINDE']
-      : ['KANTON'];
-  const bounds = new Set<number>([0]);
-  for (const target of targets) {
-    const [tarif] = getTaxTarifTable(cantonId, year, tarifType, tarifGroup, target);
-    // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
-    const tableType =
-      tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)
-        ? 'BUND'
-        : tarif.tableType;
-    const rateIncomeOf = (x: number) =>
-      getRateDeterminingIncome(cantonId, year, tarifGroup, tarifType, x, { ...options, target });
-    buildProgressionBrackets(0, tarif, tableType).forEach((b) => {
-      if (b.lowerBound > 0) bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound));
-    });
-  }
-  const sortedBounds = [...bounds].sort((a, b) => a - b);
+  const sortedBounds = getTaxableBounds(cantonId, year, tarifGroup, tarifType, options);
   let brackets: ProgressionBracket[] = sortedBounds.map((lower, index) => ({
     lowerBound: lower,
     upperBound: sortedBounds[index + 1] ?? lower, // last bracket: open-ended

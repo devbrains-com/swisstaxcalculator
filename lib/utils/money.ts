@@ -60,27 +60,11 @@ const roundDecimal = (value: number, scale: number, mode: RoundingMode): number 
     const result = scale >= 0 ? magnitude / factor : magnitude * 10 ** -scale;
     return negative && result !== 0 ? -result : result;
   }
-  const decimal = abs;
-  const text = String(decimal);
-  if (text.includes('e')) {
-    // outside of the plain decimal range (< 1e-6 or >= 1e21): no exact decimal rounding needed
-    const factor = 10 ** scale;
-    const scaled = value * factor;
-    const floor = Math.floor(scaled);
-    const fraction = scaled - floor;
-    const rounded =
-      mode === 'floor'
-        ? floor
-        : mode === 'halfUp'
-          ? Math.round(scaled)
-          : fraction === 0.5
-            ? floor + (floor % 2 === 0 ? 0 : 1)
-            : Math.round(scaled);
-    return rounded / factor;
-  }
-  const [integerPart, fractionPart = ''] = text.split('.');
+  // exact decimal digits of the shortest representation (also in exponent notation)
+  const [mantissa, exponent = '0'] = String(abs).split('e');
+  const [integerPart, fractionPart = ''] = mantissa.split('.');
   const digits = BigInt(integerPart + fractionPart);
-  const shift = fractionPart.length - scale;
+  const shift = fractionPart.length - Number(exponent) - scale;
   let quotient: bigint;
   if (shift <= 0) {
     quotient = digits * 10n ** BigInt(-shift);

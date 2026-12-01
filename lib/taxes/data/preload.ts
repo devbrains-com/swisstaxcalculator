@@ -2,7 +2,7 @@ import { loadTaxDeductionTables } from '../deduction/provider';
 import { loadTaxFactors } from '../factor/provider';
 import { loadPersonnelTaxes } from '../personnel/provider';
 import { loadTaxTarifs } from '../tarif/provider';
-import { loadLocations } from '../location';
+import { assertTaxLocation, loadLocations } from '../location';
 import { validateTaxInput } from '../helpers';
 import { TaxInput } from '../typesClient';
 
@@ -35,11 +35,13 @@ export const preloadValidatedTaxData = async (taxInput: TaxInput) => {
   const key = preloadKey(taxInput);
   if (preloaded.has(key)) return;
   const { year, cantonId } = taxInput;
+  // the municipality is checked before canton specific data is required (invalid input: 400)
+  await loadLocations(year);
+  assertTaxLocation(taxInput);
   await Promise.all([
     loadTaxTarifs(cantonId, year),
     loadTaxTarifs(0, year),
     loadTaxFactors(year, cantonId),
-    loadLocations(year),
     ...(needsPersonalTaxes(taxInput) ? [loadPersonnelTaxes(year)] : []),
     ...(needsDeductions(taxInput)
       ? [loadTaxDeductionTables(cantonId, year), loadTaxDeductionTables(0, year)]
