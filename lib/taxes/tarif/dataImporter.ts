@@ -31,32 +31,41 @@ export const importAndParseTarifs = (year: number) => {
   const tarifs = loadTarifsJson(year);
   console.log(`Loaded ${tarifs.length} tarif tables`);
 
-  const tarifsByCanton = tarifs.reduce((acc, tarifRaw) => {
-    const canton = getCantonID(tarifRaw);
-    if (canton === -1) return acc;
+  const tarifsByCanton = tarifs.reduce(
+    (acc, tarifRaw) => {
+      const canton = getCantonID(tarifRaw);
+      if (canton === -1) return acc;
 
-    if (!acc[canton]) {
-      acc[canton] = [];
-    }
-    if (!acc[canton].find((t) => t.group === tarifRaw.Group && t.taxType === tarifRaw.TaxType)) {
-      const tarif = {
-        tableType: tarifRaw.TableType as TaxTarifTableType,
-        taxType: tarifRaw.TaxType as TaxType,
-        group: tarifRaw.Group,
-        splitting: tarifRaw.Splitting,
-        table: tarifRaw.Table.map((tableItem) => ({
-          formula: tableItem.Formula,
-          taxes: tableItem.Taxes,
-          percent: tableItem.Percent,
-          amount: tableItem.Amount
-        }))
-      };
+      if (!acc[canton]) {
+        acc[canton] = [];
+      }
+      const target = tarifRaw.Target === 'GEMEINDE' ? 'GEMEINDE' : undefined;
+      if (
+        !acc[canton].find(
+          (t) => t.group === tarifRaw.Group && t.taxType === tarifRaw.TaxType && t.target === target
+        )
+      ) {
+        const tarif: TaxTarif = {
+          ...(target ? { target } : {}),
+          tableType: tarifRaw.TableType as TaxTarifTableType,
+          taxType: tarifRaw.TaxType as TaxType,
+          group: tarifRaw.Group,
+          splitting: tarifRaw.Splitting,
+          table: tarifRaw.Table.map((tableItem) => ({
+            formula: tableItem.Formula,
+            taxes: tableItem.Taxes,
+            percent: tableItem.Percent,
+            amount: tableItem.Amount
+          }))
+        };
 
-      acc[canton].push(tarif);
-    }
+        acc[canton].push(tarif);
+      }
 
-    return acc;
-  }, {} as Record<number, TaxTarif[]>);
+      return acc;
+    },
+    {} as Record<number, TaxTarif[]>
+  );
   for (const canton in tarifsByCanton) {
     const tarifs = tarifsByCanton[canton];
     saveTarifsJson(year, canton, tarifs);

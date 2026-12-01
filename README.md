@@ -89,6 +89,38 @@ To import more tax years manually, copy the raw files into `./data/raw/<year>/` 
 2. deductions.json: https://swisstaxcalculator.estv.admin.ch/#/taxdata/deductions (API_exportManyDeductions)
 3. factors.json: https://swisstaxcalculator.estv.admin.ch/#/taxdata/tax-rates (API_exportManySimpleRates)
 
+### Personal taxes (Personal-/Kopfsteuer)
+
+ESTV does not export the personal taxes. The canton rules are documented in the ESTV brochure [Personalsteuer – Kopfsteuer](https://www.estv2.admin.ch/stp/sm/personalsteuer-de-fr.pdf), but SO, TI, VD and VS let each municipality (or church parish) set the amount. The values are therefore probed with the official calculator per location and stored in `./data/raw/<year>/personalTaxes.json`:
+
+```
+yarn importdata 2026 --download-personal-taxes
+```
+
+Only cantons with a personal tax are probed (one location for cantons with a flat amount, every location in SO, TI, VD and VS), sequentially with a pause between requests. Years without probed data use the nearest available year.
+
+### Canton specific rules
+
+Rules which are not part of the ESTV export live in `./lib/taxes/cantonRules.ts`, each with its legal basis: splitting methods, VS indexation of the rate determining income (per municipality: `./lib/taxes/cantonData/vsCommunalIndexation.ts`, from vs.ch), VS family rebate and minimum tax, VD quotient familial with child cap, LU/VD maximum burden, GE income reduction and supplementary fortune tax, child reductions of the tax amount (BL, NE, VS), church tax bases (BL, JU, UR, VS) and the rounding of the taxable amounts. Every rule references its legal basis in the register [docs/legal-references.md](docs/legal-references.md). Where the law is unambiguous it is applied, even if the official ESTV calculator deviates; rules without a legal source found are taken from the ESTV calculator. All deviations are listed in the register.
+
+<br>
+
+## ✅ E2E tests against the ESTV calculator
+
+`./data/fixtures/<year>.json` (and `<year>-targeted.json` with non-round amounts for all cantons, other tax years and special cases) contains reference results of the official ESTV calculator (`API_calculateSimpleTaxes`) for two municipalities per canton and 96 scenarios each (single, married, cohabitation, registered partnership; with and without children; different incomes, fortunes and confessions). `lib/taxes/test/estvFixtures.test.ts` compares every tax component per canton, so the tests run offline:
+
+```
+yarn test
+```
+
+Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`. To refresh the fixtures (e.g. for a new tax year) run:
+
+```
+yarn fixtures 2027
+```
+
+The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year).
+
 <br>
 
 ## 🚀 Blazing fast execution

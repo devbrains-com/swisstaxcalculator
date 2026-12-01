@@ -1,51 +1,33 @@
 /* eslint-disable no-console */
-import https from 'https';
 import fs from 'fs';
 import path from 'path';
 import { dataRawBasePath } from './constants';
-
-const API_BASE =
-  'https://swisstaxcalculator.estv.admin.ch/delegate/ost-integration/v1/lg-proxy/operation/c3b67379_ESTV';
+import {
+  estvCalculateSimpleTaxes,
+  estvConfession,
+  estvPost,
+  estvRelationship
+} from './estv/client';
+import { PersonnelTaxRaw } from './personnel/types';
+import { TaxFactorsRaw } from './factor/types';
+import { TaxConfession } from './typesClient';
 
 const endpoints = {
-  tarifs: { path: '/API_exportManyTaxScales', body: (year: number) => ({ TaxYear: year, TaxGroupID: 88 }) },
-  factors: { path: '/API_exportManySimpleRates', body: (year: number) => ({ TaxYear: year, TaxGroupID: 99 }) },
-  deductions: { path: '/API_exportManyDeductions', body: (year: number) => ({ TaxYear: year, TaxGroupID: 88 }) }
+  tarifs: {
+    path: '/API_exportManyTaxScales',
+    body: (year: number) => ({ TaxYear: year, TaxGroupID: 88 })
+  },
+  factors: {
+    path: '/API_exportManySimpleRates',
+    body: (year: number) => ({ TaxYear: year, TaxGroupID: 99 })
+  },
+  deductions: {
+    path: '/API_exportManyDeductions',
+    body: (year: number) => ({ TaxYear: year, TaxGroupID: 88 })
+  }
 };
 
-const fetchJson = (urlPath: string, body: object): Promise<string> => {
-  const url = `${API_BASE}${urlPath}`;
-  const postData = JSON.stringify(body);
-
-  return new Promise((resolve, reject) => {
-    const req = https.request(
-      url,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Content-Length': Buffer.byteLength(postData)
-        }
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk) => chunks.push(chunk));
-        res.on('end', () => {
-          const data = Buffer.concat(chunks).toString();
-          if (res.statusCode !== 200) {
-            reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 200)}`));
-            return;
-          }
-          resolve(data);
-        });
-      }
-    );
-    req.on('error', reject);
-    req.write(postData);
-    req.end();
-  });
-};
+const fetchJson = (urlPath: string, body: object): Promise<string> => estvPost(urlPath, body);
 
 const downloadFile = async (year: number, name: string, endpoint: typeof endpoints.tarifs) => {
   console.log(`  Downloading ${name}.json for ${year}...`);
@@ -89,6 +71,84 @@ const warnIfYearNotReleased = async (year: number) => {
   }
 };
 
+// Cantons levying a personal tax (Personal-/Kopfsteuer), see the ESTV brochure
+// https://www.estv2.admin.ch/stp/sm/personalsteuer-de-fr.pdf
+// Flat amount for the whole canton: probing one location is enough
+const personalTaxCantonsFlat = ['ZH', 'LU', 'UR', 'NW', 'SH', 'GE', 'NE'];
+// Amount set by each municipality (or church parish): every location is probed
+const personalTaxCantonsPerMunicipality = ['SO', 'TI', 'VD', 'VS'];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// ESTV does not export the personal taxes, so they are probed with the official calculator
+// (single person per confession and a married couple). Requests are sent sequentially with
+// a pause to stay well below the rate limit of the ESTV API.
+export const downloadPersonalTaxes = async (year: number) => {
+  console.log(`  Probing personal taxes for ${year}...`);
+  const factorsRaw = JSON.parse(
+    fs.readFileSync(path.resolve(`${dataRawBasePath}${year}/factors.json`)).toString()
+  ) as { response: TaxFactorsRaw[] };
+  const locations = factorsRaw.response.map((f) => f.Location);
+
+  const probe = async (taxLocationId: number, relationship: number, confession: number) => {
+    await sleep(200);
+    const result = await estvCalculateSimpleTaxes({
+      TaxYear: year,
+      TaxLocationID: taxLocationId,
+      Relationship: relationship,
+      Confession1: confession,
+      Confession2: relationship === estvRelationship.m ? confession : 0,
+      Children: [],
+      TaxableIncomeCanton: 50000,
+      TaxableIncomeFed: 50000,
+      TaxableFortune: 0
+    });
+    return result.PersonalTax;
+  };
+
+  const confessions = Object.keys(estvConfession) as TaxConfession[];
+  const probeLocation = async (taxLocationId: number) => {
+    const single = {} as Record<TaxConfession, number>;
+    for (const confession of confessions) {
+      single[confession] = await probe(
+        taxLocationId,
+        estvRelationship.s,
+        estvConfession[confession]
+      );
+    }
+    const marriedRoman = await probe(taxLocationId, estvRelationship.m, estvConfession.roman);
+    return { Single: single, MarriedRoman: marriedRoman };
+  };
+
+  const personalTaxes: PersonnelTaxRaw[] = [];
+  for (const canton of [...personalTaxCantonsFlat, ...personalTaxCantonsPerMunicipality]) {
+    const cantonLocations = locations.filter((l) => l.Canton === canton);
+    if (cantonLocations.length === 0) continue;
+    const perMunicipality = personalTaxCantonsPerMunicipality.includes(canton);
+    const flatResult = perMunicipality
+      ? undefined
+      : await probeLocation(cantonLocations[0].TaxLocationID);
+
+    for (const [index, location] of cantonLocations.entries()) {
+      const result = flatResult ?? (await probeLocation(location.TaxLocationID));
+      personalTaxes.push({
+        TaxLocationID: location.TaxLocationID,
+        BfsID: location.BfsID,
+        CantonID: location.CantonID,
+        ...result
+      });
+      if (perMunicipality && (index + 1) % 25 === 0)
+        console.log(`    ${canton}: ${index + 1}/${cantonLocations.length} locations`);
+    }
+    console.log(`    ${canton} done`);
+  }
+
+  fs.writeFileSync(
+    path.resolve(`${dataRawBasePath}${year}/personalTaxes.json`),
+    JSON.stringify({ response: personalTaxes })
+  );
+};
+
 export const downloadRawData = async (year: number) => {
   console.log(`Downloading raw data for ${year} from swisstaxcalculator.estv.admin.ch...`);
   await warnIfYearNotReleased(year);
@@ -96,6 +156,7 @@ export const downloadRawData = async (year: number) => {
   await downloadFile(year, 'tarifs', endpoints.tarifs);
   await downloadFile(year, 'factors', endpoints.factors);
   await downloadFile(year, 'deductions', endpoints.deductions);
+  await downloadPersonalTaxes(year);
 
   console.log(`Download complete for ${year}\n`);
 };

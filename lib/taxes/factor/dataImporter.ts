@@ -28,41 +28,44 @@ export const importAndParseFactors = (year: number) => {
   saveLocationsJson(year, 'locations', locations);
   console.log(`Saved ${locations.length} locations`);
 
-  const factorsByCanton = factors.reduce((acc, factorRaw) => {
-    factorRaw = correctFactors(factorRaw);
-    const cantonId = factorRaw.Location.CantonID;
+  const factorsByCanton = factors.reduce(
+    (acc, factorRaw) => {
+      factorRaw = correctFactors(factorRaw);
+      const cantonId = factorRaw.Location.CantonID;
 
-    if (!acc[cantonId]) {
-      acc[cantonId] = [];
-    }
-
-    // copy the raw data into a new object
-    const factors: TaxFactors = {
-      FortuneRateProtestant: factorRaw.FortuneRateProtestant,
-      ProfitTaxRateCanton: factorRaw.ProfitTaxRateCanton,
-      FortuneRateRoman: factorRaw.FortuneRateRoman,
-      CapitalTaxRateChurch: factorRaw.CapitalTaxRateChurch,
-      IncomeRateCanton: factorRaw.IncomeRateCanton,
-      ProfitTaxRateCity: factorRaw.ProfitTaxRateCity,
-      CapitalTaxRateCity: factorRaw.CapitalTaxRateCity,
-      FortuneRateCanton: factorRaw.FortuneRateCanton,
-      IncomeRateChrist: factorRaw.IncomeRateChrist,
-      CapitalTaxRateCanton: factorRaw.CapitalTaxRateCanton,
-      FortuneRateChrist: factorRaw.FortuneRateChrist,
-      IncomeRateProtestant: factorRaw.IncomeRateProtestant,
-      IncomeRateCity: factorRaw.IncomeRateCity,
-      IncomeRateRoman: factorRaw.IncomeRateRoman,
-      FortuneRateCity: factorRaw.FortuneRateCity,
-      ProfitTaxRateChurch: factorRaw.ProfitTaxRateChurch,
-      Location: {
-        BfsID: factorRaw.Location.BfsID
+      if (!acc[cantonId]) {
+        acc[cantonId] = [];
       }
-    };
 
-    acc[cantonId].push(factors);
+      // copy the raw data into a new object
+      const factors: TaxFactors = {
+        FortuneRateProtestant: factorRaw.FortuneRateProtestant,
+        ProfitTaxRateCanton: factorRaw.ProfitTaxRateCanton,
+        FortuneRateRoman: factorRaw.FortuneRateRoman,
+        CapitalTaxRateChurch: factorRaw.CapitalTaxRateChurch,
+        IncomeRateCanton: factorRaw.IncomeRateCanton,
+        ProfitTaxRateCity: factorRaw.ProfitTaxRateCity,
+        CapitalTaxRateCity: factorRaw.CapitalTaxRateCity,
+        FortuneRateCanton: factorRaw.FortuneRateCanton,
+        IncomeRateChrist: factorRaw.IncomeRateChrist,
+        CapitalTaxRateCanton: factorRaw.CapitalTaxRateCanton,
+        FortuneRateChrist: factorRaw.FortuneRateChrist,
+        IncomeRateProtestant: factorRaw.IncomeRateProtestant,
+        IncomeRateCity: factorRaw.IncomeRateCity,
+        IncomeRateRoman: factorRaw.IncomeRateRoman,
+        FortuneRateCity: factorRaw.FortuneRateCity,
+        ProfitTaxRateChurch: factorRaw.ProfitTaxRateChurch,
+        Location: {
+          BfsID: factorRaw.Location.BfsID
+        }
+      };
 
-    return acc;
-  }, {} as Record<number, TaxFactors[]>);
+      acc[cantonId].push(factors);
+
+      return acc;
+    },
+    {} as Record<number, TaxFactors[]>
+  );
   for (const canton in factorsByCanton) {
     saveFactorsJson(year, canton, factorsByCanton[canton]);
   }
@@ -70,24 +73,9 @@ export const importAndParseFactors = (year: number) => {
   console.log('Finished loading factors');
 };
 
-const correctFactors = (factors: TaxFactorsRaw) => {
-  // Correct Basel-Stadt to have only canton taxes
-  if (factors.Location.BfsID === 2701) {
-    factors.IncomeRateCanton += factors.IncomeRateCity;
-    factors.IncomeRateCity = 0;
-
-    factors.FortuneRateCanton += factors.FortuneRateCity;
-    factors.FortuneRateCity = 0;
-
-    factors.ProfitTaxRateCanton += factors.ProfitTaxRateCity;
-    factors.ProfitTaxRateCity = 0;
-
-    factors.CapitalTaxRateCanton += factors.CapitalTaxRateCity;
-    factors.CapitalTaxRateCity = 0;
-  }
-
-  return factors;
-};
+// Basel-Stadt: the canton also levies the municipal taxes of the city of Basel. The ESTV
+// data and calculator show them as canton and city part, so the factors are kept as they are.
+const correctFactors = (factors: TaxFactorsRaw) => factors;
 
 const loadFactorsJson = (year: number) => {
   const data = fs.readFileSync(path.resolve(`${dataRawBasePath}${year}/factors.json`));

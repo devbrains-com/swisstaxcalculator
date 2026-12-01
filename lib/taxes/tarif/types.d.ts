@@ -1,7 +1,7 @@
 import { taxTarifGroups } from '.';
 
 export type TaxTarifTableType = 'ZUERICH' | 'FLATTAX' | 'BUND' | 'FREIBURG' | 'FORMEL';
-export type TaxTarifTarget = 'BUND' | 'KANTON' | 'GEMEINDE';
+export type TaxTarifTarget = 'BUND' | 'KANTON' | 'GEMEINDE' | 'KIRCHE';
 
 // TODO: Splitting -> Bei Verheiratetentarif
 export interface TaxTarifTableItem {
@@ -12,6 +12,8 @@ export interface TaxTarifTableItem {
 }
 
 export interface TaxTarif {
+  /** GEMEINDE: separate tarif for the municipal taxes (SZ, VS), otherwise the cantonal tarif */
+  target?: 'GEMEINDE';
   tableType: TaxTarifTableType;
   taxType: TaxType;
   group: string;

@@ -46,23 +46,76 @@ export const getTaxTarifTable = async (
   cantonId: number,
   year: number,
   taxType: TaxType,
-  tarifGroup: TaxTarifGroupWithFallback
+  tarifGroup: TaxTarifGroupWithFallback,
+  target: 'KANTON' | 'GEMEINDE' = 'KANTON'
 ): Promise<[TaxTarif, TaxTarifGroup]> => {
   await loadTarifsIfRequired(cantonId, year);
 
-  const tarifTables = taxTarifsByYearAndCanton.get(year)?.get(cantonId)?.get(taxType);
-  if (!tarifTables)
+  const tarifTables = taxTarifsByYearAndCanton
+    .get(year)
+    ?.get(cantonId)
+    ?.get(taxType)
+    ?.filter((tarif) => (tarif.target ?? 'KANTON') === target);
+  if (!tarifTables || tarifTables.length === 0)
     throw new Error(`No tarifs found for cantonId: ${cantonId}, tarifType: ${taxType}`);
 
-  for (const group of tarifGroup) {
-    const tarifTable = tarifTables.find(
-      (tarif) => tarif.group === 'ALLE' || tarif.group.includes(group)
-    );
-
-    if (tarifTable) return [tarifTable, group];
-  }
+  const tarifTable = findTarifTableForGroup(tarifTables, tarifGroup);
+  if (tarifTable) return tarifTable;
 
   throw new Error(
     `Tarif not found for cantonId: ${cantonId}, tarifType: ${taxType}, tarifGroup: ${tarifGroup}`
   );
+};
+
+/** true if the canton has a separate tarif for the municipal taxes (e.g. SZ, VS) */
+export const hasMunicipalTarif = async (cantonId: number, year: number, taxType: TaxType) => {
+  await loadTarifsIfRequired(cantonId, year);
+  return !!taxTarifsByYearAndCanton
+    .get(year)
+    ?.get(cantonId)
+    ?.get(taxType)
+    ?.some((tarif) => tarif.target === 'GEMEINDE');
+};
+
+const childrenTokens = ['LEDIG_MIT_KINDER', 'LEDIG_OHNE_KINDER'];
+
+/**
+ * The ESTV group of a tarif is a list of conditions, e.g.
+ * - "LEDIG_ALLEINE,LEDIG_KONKUBINAT,LEDIG_OHNE_KINDER": single (alone or concubinage) without children
+ * - "LEDIG_ALLEINE,LEDIG_KONKUBINAT,VERHEIRATET,LEDIG_MIT_KINDER": married, or single with children
+ * - "LEDIG_KONKUBINAT,LEDIG_MIT_KINDER": concubinage with children (JU, VD)
+ * VERHEIRATET applies regardless of children, the single groups are restricted by the
+ * children condition if the group contains one.
+ */
+export const findTarifTableForGroup = (
+  tarifTables: TaxTarif[],
+  tarifGroup: TaxTarifGroupWithFallback
+): [TaxTarif, TaxTarifGroup] | undefined => {
+  const hasChildren = tarifGroup.includes('LEDIG_MIT_KINDER');
+  const marital = tarifGroup.find((g) => g !== 'LEDIG_MIT_KINDER') ?? 'LEDIG_ALLEINE';
+  const childrenToken = hasChildren ? 'LEDIG_MIT_KINDER' : 'LEDIG_OHNE_KINDER';
+  // Group used for splitting: married or single with children
+  const groupUsed: TaxTarifGroup =
+    marital === 'VERHEIRATET' ? 'VERHEIRATET' : hasChildren ? 'LEDIG_MIT_KINDER' : marital;
+
+  const tokensOf = (tarif: TaxTarif) => tarif.group.split(',').map((t) => t.trim());
+
+  const exact = tarifTables.find((tarif) => {
+    if (tarif.group === 'ALLE') return true;
+    const tokens = tokensOf(tarif);
+    if (!tokens.includes(marital)) return false;
+    if (marital === 'VERHEIRATET') return true;
+    const tarifChildrenTokens = tokens.filter((t) => childrenTokens.includes(t));
+    return tarifChildrenTokens.length === 0 || tarifChildrenTokens.includes(childrenToken);
+  });
+  if (exact) return [exact, groupUsed];
+
+  // Fallback (e.g. VD has no explicit table for singles without children):
+  // use a table of the same marital status, without splitting
+  const fallback =
+    tarifTables.find((tarif) => tokensOf(tarif).includes(marital)) ??
+    tarifTables.find((tarif) => tokensOf(tarif).includes('LEDIG_ALLEINE'));
+  if (fallback) return [fallback, marital];
+
+  return undefined;
 };

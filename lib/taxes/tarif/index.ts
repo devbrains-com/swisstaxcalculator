@@ -19,6 +19,16 @@ import {
   dineroRound100Down
 } from '~/lib/utils/dinero';
 import { getTaxTarifTable } from './provider';
+import {
+  getAdditionalSplittingPerChild,
+  getIncomeIndexation,
+  getIndexedRateIncome,
+  indexedRateDecimals,
+  getQuotientChildCapThreshold,
+  getSplittingMethod,
+  getTaxableAmountRounding,
+  getUniformRateAboveThreshold
+} from '../cantonRules';
 import { TaxTarif, TaxTarifGroup, TaxTarifGroupWithFallback, TaxTarifTableItem } from './types';
 import { TaxType } from '../types';
 import { ProgressionBracket, ProgressionResult, TaxRelationship } from '../typesClient';
@@ -140,6 +150,9 @@ const calculateTaxesByTypeFreiburg = (amount: Dinero<number>, tarif: TaxTarif) =
     lastTarifItem = tarifItem;
   }
 
+  // Above the last row the maximum rate applies to the whole income
+  if (lastTarifItem) return multiplyDineroPercent(amount, lastTarifItem.percent, 5);
+
   throw new Error(
     `No Tarif found for income ${toDecimal(amount)}, ${tarif.taxType}, ${tarif.tableType}`
   );
@@ -156,10 +169,8 @@ const calculateTaxesByTypeBund = (amount: Dinero<number>, tarif: TaxTarif) => {
       break;
     }
   }
-  if (!lastTarif)
-    throw new Error(
-      `No Tarif found for income ${toDecimal(amount)}, ${tarif.taxType}, ${tarif.tableType}`
-    );
+  // Income below the first row of the tarif (e.g. VD starts at 100): no taxes
+  if (!lastTarif) return dineroChf(0);
 
   const tarifTaxes = dineroChf(lastTarif.taxes);
   const tarifAmount = dineroChf(lastTarif.amount);
@@ -291,9 +302,7 @@ const calculateTaxesByTypeFormel = (amount: Dinero<number>, tarif: TaxTarif) => 
   }
 
   if (!lastTarif) {
-    throw new Error(
-      `No Tarif found for income ${wert}, ${tarif.taxType}, ${tarif.tableType}`
-    );
+    throw new Error(`No Tarif found for income ${wert}, ${tarif.taxType}, ${tarif.tableType}`);
   }
 
   if (!lastTarif.formula || lastTarif.formula.trim() === '') {
@@ -312,32 +321,109 @@ export const calculateTaxesForTarif = async (
   year: number,
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
-  taxableIncome: DineroChf
+  taxableIncome: DineroChf,
+  options: { children?: number; target?: 'KANTON' | 'GEMEINDE'; locationId?: number } = {}
 ) => {
   const [tarifIncome, tarifGroupUsed] = await getTaxTarifTable(
     cantonId,
     year,
     tarifType,
-    tarifGroup
+    tarifGroup,
+    options.target
   );
-
-  // Apply splitting if tarif includes splitting
-  if (tarifIncome.splitting > 0 && isGroupEligableForSplitting(tarifGroupUsed)) {
-    taxableIncome = multiplyDineroFactor(taxableIncome, 1 / tarifIncome.splitting, 5);
-  }
 
   // FORMEL uses continuous formulas that expect the exact taxable income;
   // other types use discrete brackets where rounding to 100 is required.
-  const taxableIncomeForCalc =
-    tarifIncome.tableType === 'FORMEL' ? taxableIncome : dineroRound100Down(taxableIncome);
-  const taxes = calculateTaxesAmount(taxableIncomeForCalc, tarifIncome);
+  const roundForCalc = (amount: DineroChf) =>
+    tarifIncome.tableType === 'FORMEL' ? amount : dineroRound100Down(amount);
 
-  // Apply splitting if tarif includes splitting
-  if (tarifIncome.splitting > 0 && isGroupEligableForSplitting(tarifGroupUsed)) {
-    return multiplyDineroFactor(taxes, tarifIncome.splitting, 5);
+  // Taxable amount rounded down by the rules of the canton (FORMEL: exact amount)
+  const rounding =
+    tarifIncome.tableType === 'FORMEL'
+      ? 1
+      : tarifType === 'EINKOMMENSSTEUER' || tarifType === 'VERMOEGENSSTEUER'
+        ? getTaxableAmountRounding(cantonId, tarifType)
+        : 100;
+  taxableIncome = dineroChf(Math.floor(dineroToNumber(taxableIncome) / rounding) * rounding);
+
+  // Rate of the rate determining income applied to the taxable income
+  const taxesByRate = (rateIncome: DineroChf) => {
+    if (isZero(rateIncome) || isZero(taxableIncome)) return dineroChf(0);
+    const taxesOfRateIncome = dineroToNumber(calculateTaxesAmount(rateIncome, tarifIncome));
+    return dineroChf(
+      (taxesOfRateIncome * dineroToNumber(taxableIncome)) / dineroToNumber(rateIncome)
+    );
+  };
+
+  // [VS-LF] indexed rate determining income (compensation of the cold progression), official
+  // method: truncated rate determining income, rate rounded to 4 decimals
+  const indexation =
+    tarifType === 'EINKOMMENSSTEUER' && options.locationId !== undefined
+      ? getIncomeIndexation(cantonId, year, options.locationId, options.target ?? 'KANTON')
+      : undefined;
+  if (indexation !== undefined) {
+    const income = dineroToNumber(taxableIncome);
+    const rateIncome = getIndexedRateIncome(income, indexation);
+    if (rateIncome <= 0) return dineroChf(0);
+    const ratePercent =
+      (dineroToNumber(calculateTaxesAmount(dineroChf(rateIncome), tarifIncome)) / rateIncome) * 100;
+    const factor = 10 ** indexedRateDecimals;
+    return dineroChf((income * Math.round(ratePercent * factor)) / factor / 100);
   }
 
-  return taxes;
+  // [SH-StG-38] uniform rate on the whole income above a threshold of the rate determining income
+  const uniformRate = getUniformRateAboveThreshold(cantonId, tarifType);
+  const taxesByUniformRate = (rateIncome: DineroChf) =>
+    uniformRate && dineroToNumber(rateIncome) > uniformRate.threshold
+      ? multiplyDineroPercent(taxableIncome, uniformRate.percent, 5)
+      : undefined;
+
+  const children = options.children ?? 0;
+  const splitting = getEffectiveSplitting(cantonId, tarifIncome, tarifGroupUsed, children);
+  if (splitting <= 0) {
+    return taxesByUniformRate(taxableIncome) ?? calculateTaxesAmount(taxableIncome, tarifIncome);
+  }
+
+  // Calculated with plain numbers: factors like 1 / 1.9 are not exact with a fixed precision
+  const dividedIncome = dineroChf(dineroToNumber(taxableIncome) / splitting);
+  const multiplyBySplitting = (taxes: DineroChf) => dineroChf(dineroToNumber(taxes) * splitting);
+
+  switch (getSplittingMethod(cantonId)) {
+    case 'exact':
+      return multiplyBySplitting(calculateTaxesAmount(dividedIncome, tarifIncome));
+    case 'rate': {
+      let rateIncome = roundForCalc(dividedIncome);
+
+      // [VD-LI-43] limited effect of the parts for children
+      const childCapThreshold =
+        tarifType === 'EINKOMMENSSTEUER'
+          ? getQuotientChildCapThreshold(cantonId, year, children)
+          : undefined;
+      const income = dineroToNumber(taxableIncome);
+      if (childCapThreshold !== undefined && income > childCapThreshold) {
+        const base = splitting - getAdditionalSplittingPerChild(cantonId) * children;
+        rateIncome = roundForCalc(
+          dineroChf(income / base - Math.round(childCapThreshold * (1 / base - 1 / splitting)))
+        );
+      }
+
+      return taxesByUniformRate(rateIncome) ?? taxesByRate(rateIncome);
+    }
+    default:
+      return multiplyBySplitting(calculateTaxesAmount(roundForCalc(dividedIncome), tarifIncome));
+  }
+};
+
+/** Splitting divisor of the tarif for the tax payer (0 if no splitting is applied) */
+const getEffectiveSplitting = (
+  cantonId: number,
+  tarif: TaxTarif,
+  tarifGroupUsed: TaxTarifGroup,
+  children = 0
+) => {
+  if (!(tarif.splitting > 0 && isGroupEligableForSplitting(tarifGroupUsed))) return 0;
+  if (tarif.taxType !== 'EINKOMMENSSTEUER') return tarif.splitting;
+  return tarif.splitting + getAdditionalSplittingPerChild(cantonId) * children;
 };
 
 export const calculateProgressionForTarif = async (
@@ -423,9 +509,7 @@ export const scaleProgression = (
   nextBracketPercent:
     progression.nextBracketPercent !== null ? progression.nextBracketPercent * factor : null,
   previousBracketPercent:
-    progression.previousBracketPercent !== null
-      ? progression.previousBracketPercent * factor
-      : null
+    progression.previousBracketPercent !== null ? progression.previousBracketPercent * factor : null
 });
 
 /**
@@ -637,9 +721,7 @@ const buildProgressionFreiburg = (income: number, tarif: TaxTarif): ProgressionB
   // Freiburg applies a single interpolated rate to the whole income → one bar
   // at effective rate. There are no discrete "next brackets" that matter —
   // the rate rises continuously with income.
-  const totalTax = dineroToNumber(
-    calculateTaxesByTypeFreiburg(dineroChf(income), tarif)
-  );
+  const totalTax = dineroToNumber(calculateTaxesByTypeFreiburg(dineroChf(income), tarif));
   const effectivePercent = income > 0 ? (totalTax / income) * 100 : 0;
   return [
     {

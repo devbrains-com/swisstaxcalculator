@@ -19,6 +19,9 @@ import {
   getChurchFortuneFactor
 } from '../factor';
 import { getTaxFactors } from '../factor/provider';
+import { TaxesBase } from '../factor';
+import { hasMunicipalTarif } from '../tarif/provider';
+import { getTaxableAmountRounding } from '../cantonRules';
 import { validateTaxInput } from '../helpers';
 import { calculateTaxesPersonnel } from '../personnel';
 import {
@@ -50,11 +53,7 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 
   const { taxesIncomeBund } = await calculateTaxesBund(taxInput, taxableIncomeBund, true);
 
-  const { taxesIncomeBase, taxesFortuneBase } = await calculateTaxesBase(
-    taxInput,
-    taxableIncomeCanton,
-    taxableFortuneCanton
-  );
+  const taxesBase = await calculateTaxesBase(taxInput, taxableIncomeCanton, taxableFortuneCanton);
 
   const {
     taxesIncomeCanton,
@@ -63,14 +62,9 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     taxesFortuneCanton,
     taxesFortuneCity,
     taxesFortuneChurch
-  } = await calculateTaxesCantonAndCity(
-    taxInput,
-    taxesIncomeBase,
-    taxesIncomeBase,
-    taxesFortuneBase
-  );
+  } = await calculateTaxesCantonAndCity(taxInput, taxesBase);
 
-  const taxesPersonnel = calculateTaxesPersonnel(taxInput);
+  const taxesPersonnel = await calculateTaxesPersonnel(taxInput);
 
   let progression: TaxProgressionResult | undefined;
   if (taxInput.includeProgression) {
@@ -79,15 +73,11 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 
     // Average church factor across persons (mirrors calculateTaxesCantonAndCity)
     const avgChurchIncome =
-      taxInput.persons.reduce(
-        (acc, p) => acc + getChurchIncomeFactor(p.confession, factors),
-        0
-      ) / taxInput.persons.length;
+      taxInput.persons.reduce((acc, p) => acc + getChurchIncomeFactor(p.confession, factors), 0) /
+      taxInput.persons.length;
     const avgChurchFortune =
-      taxInput.persons.reduce(
-        (acc, p) => acc + getChurchFortuneFactor(p.confession, factors),
-        0
-      ) / taxInput.persons.length;
+      taxInput.persons.reduce((acc, p) => acc + getChurchFortuneFactor(p.confession, factors), 0) /
+      taxInput.persons.length;
 
     // Steuerfuss as a multiplier (factors are expressed as percent of base tarif)
     const cantonIncomeFactor =
@@ -267,24 +257,69 @@ const calculateTaxesBase = async (
   taxInput: TaxInput,
   taxableIncomeCanton: DineroChf,
   taxableFortuneCanton: DineroChf
-) => {
+): Promise<TaxesBase> => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  const taxesIncomeBase = await calculateTaxesForTarif(
-    taxInput.cantonId,
-    taxInput.year,
-    tarifGroup,
-    'EINKOMMENSSTEUER',
-    taxableIncomeCanton
-  );
-  const taxesFortuneBase = await calculateTaxesForTarif(
-    taxInput.cantonId,
-    taxInput.year,
-    tarifGroup,
-    'VERMOEGENSSTEUER',
-    taxableFortuneCanton
+  const calculate = (
+    taxType: 'EINKOMMENSSTEUER' | 'VERMOEGENSSTEUER',
+    amount: DineroChf,
+    target: 'KANTON' | 'GEMEINDE'
+  ) =>
+    calculateTaxesForTarif(taxInput.cantonId, taxInput.year, tarifGroup, taxType, amount, {
+      children: taxInput.children,
+      target,
+      locationId: taxInput.locationId
+    });
+
+  // Rounding of the taxable fortune (used for the tarif, church and additional fortune taxes)
+  const fortuneRounding = getTaxableAmountRounding(taxInput.cantonId, 'VERMOEGENSSTEUER');
+  taxableFortuneCanton = dineroChf(
+    Math.floor(dineroToNumber(taxableFortuneCanton) / fortuneRounding) * fortuneRounding
   );
 
-  return { taxesIncomeBase, taxesFortuneBase };
+  const incomeBase = await calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'KANTON');
+  const fortuneBase = await calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'KANTON');
+
+  // Some cantons (SZ, VS) have a separate tarif for the municipal taxes
+  const incomeBaseCity = (await hasMunicipalTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    'EINKOMMENSSTEUER'
+  ))
+    ? await calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'GEMEINDE')
+    : incomeBase;
+  const fortuneBaseCity = (await hasMunicipalTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    'VERMOEGENSSTEUER'
+  ))
+    ? await calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'GEMEINDE')
+    : fortuneBase;
+
+  return {
+    incomeBase,
+    incomeBaseCity,
+    fortuneBase,
+    fortuneBaseCity,
+    taxableIncome: taxableIncomeCanton,
+    taxableFortune: taxableFortuneCanton
+  };
+};
+
+// [FED-DBG-36-2BIS] Federal tax reduction per child (art. 36 para. 2bis DBG), indexed by the
+// ordinances on the compensation of the cold progression (2023: AS 2022 575, 2024: AS 2023 493,
+// 2025: AS 2024 479, 2027: ordinance of 11.9.2026). 2022: ESTV Kreisschreiben Nr. 30.
+const bundTaxReductionPerChild: Record<number, number> = {
+  2022: 251,
+  2023: 255,
+  2024: 259,
+  2025: 263,
+  2027: 264
+};
+
+export const getBundTaxReductionPerChild = (year: number) => {
+  const knownYears = Object.keys(bundTaxReductionPerChild).map(Number);
+  const applicableYear = Math.max(...knownYears.filter((y) => y <= year));
+  return bundTaxReductionPerChild[applicableYear] ?? bundTaxReductionPerChild[2022];
 };
 
 const calculateTaxesBund = async (
@@ -303,9 +338,15 @@ const calculateTaxesBund = async (
     )
   );
 
-  if (includeChildrenDeduction) {
-    // Deduct 251 CHF per Child
-    taxesIncomeBund = subtract(taxesIncomeBund, dineroChf(251 * taxInput.children));
+  if (includeChildrenDeduction && taxInput.children > 0) {
+    // Elterntarif: reduction of the tax amount per child (art. 36 para. 2bis DBG),
+    // the tax cannot become negative
+    taxesIncomeBund = dineroRoundMin0(
+      subtract(
+        taxesIncomeBund,
+        dineroChf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children)
+      )
+    );
   }
 
   return { taxesIncomeBund };
