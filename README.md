@@ -159,6 +159,7 @@ Request body (`TaxInput`):
 | `locationId` | `number` | yes | BFS ID of the municipality (`BfsID` from `/api/locations`). |
 | `relationship` | `'s' \| 'm' \| 'rp' \| 'c'` | yes | Single, married, registered partnership, cohabitation. `m`/`rp` require `persons.length === 2`; `s`/`c` require `1`. |
 | `children` | `number` | yes | Number of dependent children (affects deductions and the tarif group). |
+| `childrenUnder18` | `number` | no | Number of the children under 18 (default: all children), e.g. for the TG child tax credit. |
 | `fortune` | `number` | yes | Net fortune in CHF. For `calculationType: 'capital'` this field carries the capital amount. |
 | `persons` | `TaxInputPerson[]` | yes | 1 or 2 persons (see below). |
 | `deductions` | `TaxDeductionGeneralInput` | no | Shared household deductions (see below). |

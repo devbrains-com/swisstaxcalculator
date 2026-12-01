@@ -57,7 +57,9 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 ### [UR-StG-59] UR Kopfsteuer
 
 - UR StG Art. 59 / Art. 1: Einwohnergemeinde 70 CHF (the spouse living in undivided marriage is
-  exempt), members of a recognised church additionally 30 CHF.
+  exempt), members of a recognised church additionally 30 CHF (once per household). Recognised
+  churches: roman catholic and evangelical reformed (Kantonsverfassung Art. 7); the ESTV calculator
+  also charges christ catholics.
 - https://rechtsbuch.ur.ch/app/de/texts_of_law/3.2211
 - Code: personal tax data (`data/parsed/<year>/personalTaxes.json`)
 
@@ -71,6 +73,19 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - GE LCP art. 374–375: 25 CHF per household (https://silgeneve.ch/legis/data/rsg_d3_05.htm).
 - NE: no personal tax; the 10 CHF shown by ESTV for church members is the base amount of the
   contribution ecclésiastique (no legal text found, taken from ESTV).
+
+### Personal tax: adults only
+
+- The personal tax is due by adults (TI LT Art. 290 cpv. 1 "hanno compiuto il 18.mo anno di età",
+  LU StG § 230 Abs. 2, ESTV brochure "volljährig"): persons under 18 do not pay it.
+- Code: `lib/taxes/cantonRules.ts` (`personalTaxMinimumAge`), `lib/taxes/personnel/index.ts`
+
+### [TI-LT-38] TI pension capital
+
+- LT TI Art. 38 cpv. 2 (in force since 1.1.2024): rate of the corresponding annual pension, "ritenuto
+  un'aliquota minima del 2 per cento e un'aliquota massima del 3 per cento".
+  https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086
+- Code: `lib/taxes/pensionCapital/provider.ts` (`pensionCreditTaxDefinitionOverrides`)
 
 ## Rounding of the taxable amounts
 
@@ -140,7 +155,8 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 
 - SG StG Art. 50 Abs. 2: "Für steuerbare Einkommen über Fr. 264 500.– (2026) beträgt die einfache
   Steuer für das ganze Einkommen 8,5 Prozent" (https://www.gesetzessammlung.sg.ch).
-- NW StG Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–" (2026).
+- NW StG Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–" (2026,
+  https://gesetze.nw.ch/app/de/texts_of_law/521.1); "ab": the threshold is inclusive (also SO).
 - AR StG Art. 39 Abs. 1 Ziff. 12: above 260'800 (single) / 417'200 (married) "2,60 Prozent des
   steuerbaren Einkommens".
 - SZ StG § 36 Abs. 1 / § 36a: "beträgt die einfache Steuer für das ganze Einkommen 3.65 Prozent"
@@ -188,8 +204,13 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - TG StG § 188a Abs. 2–3: "eine Steuergutschrift von Fr. 100", no payout of a remaining credit;
   § 203a: allocated in proportion to the Steuerfüsse; StV § 46c: "Sie sind separat auszuweisen"
   (since 2020; https://www.rechtsbuch.tg.ch/app/de/texts_of_law/640.1).
-- Shown as `taxesCredit` (limited to the cantonal, municipal and church taxes), `taxesTotalNet` =
-  `taxesTotal` − `taxesCredit`. The ESTV calculator reports them as TaxCredit.
+- SH: granted in full even if the tax is lower ("auch dann ungekürzt gewährt, wenn der
+  Steuerbetrag ... weniger als 320 Franken beträgt", Bericht und Antrag zur Teilrevision StG,
+  https://sh.ch/CMS/get/file/4c2bc9ac-cf2b-46c5-b25a-726e8ce0cc22), i.e. refundable.
+- TG: minor children only (input `childrenUnder18`, default all children), limited to the cantonal,
+  municipal and church taxes.
+- Shown as `taxesCredit`, `taxesTotalNet` = `taxesTotal` − `taxesCredit`. The ESTV calculator reports
+  them as TaxCredit.
 - Code: `lib/taxes/cantonRules.ts` (`getChildTaxCredit`), `lib/taxes/income/index.ts`
 
 ### [BS-StG-51] BS fortune tax reduction for low incomes
@@ -289,10 +310,12 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
   additionnels communaux, est diminué de 12%."
 - LCACant (D 3 25) art. 2 al. 1: 47.5 centimes additionnels cantonaux; al. 2: 1 centime additionnel
   (aide et soins à domicile) on the cantonal income and fortune taxes.
-- Cantonal income tax = simple tax × (1 + 0.475 + 0.01) × (1 − 0.12) = simple tax × 1.3068;
-  cantonal fortune tax = simple tax × 1.485.
+- Cantonal income tax = simple tax × (1.475 × 0.88 + 0.01) = simple tax × 1.308, as calculated by
+  the cantonal tax administration (PL 12247-A, annexe 2: "Centime additionnel cantonal
+  supplémentaire (aide à domicile) + 0,01 x IBR … Impôt cantonal sur le revenu = 1,308 x IBR",
+  https://ge.ch/grandconseil/data/texte/PL12247A.pdf); cantonal fortune tax = simple tax × 1.485.
 - https://www.estv2.admin.ch/stp/kb/ge-fr.pdf, https://silgeneve.ch/legis/data/rsg_d3_08.htm
-- ESTV calculator deviation: does not reduce the centime for the aide à domicile (× 1.308).
+- Identical to the ESTV calculator.
 - Code: `lib/taxes/cantonRules.ts` (`getCantonIncomeTaxRate`, `getCantonFortuneTaxRate`)
 
 ### [GE-LIPP-59] GE supplementary fortune tax
@@ -307,12 +330,14 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 
 - LI VD art. 43: parts 1 (single), 1.8 (married), 1.3 (single parent with own household), + 0.5 per
   child; al. 3: the effect of the parts for children is limited.
-- VD "Instructions générales 2025" (code 820): above 212'900 (1 child), 236'500 (2), 260'100 (3),
-  283'700 (4), 307'300 (5) the rate determining income is income / base part minus a maximum
-  deductible amount (married: 25'713, 46'925, 65'682, 82'953, 99'257; single parent: 45'491,
-  79'097, 107'184; base 1.0: 70'967, 118'250, 156'060) = round(L(n) × (1/base − 1/(base + 0.5 n))).
-- https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2025.pdf
-- The 2026 instructions are not published yet, the 2025 values are used.
+- VD "Instructions générales" (code 820): above the threshold L(n) the rate determining income is
+  income / base part minus a maximum deductible amount = round(L(n) × (1/base − 1/(base + 0.5 n))),
+  2025 example: married 25'713, 46'925, 65'682, 82'953, 99'257 for 1–5 children.
+  L(n) = first + step × (n − 1): 2022 201'100 / 22'300, 2023 206'600 / 22'900, 2024 210'100 /
+  23'300, 2025 212'900 / 23'600.
+- https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2022.pdf (…_2023,
+  …_2024, …_2025.pdf)
+- The 2026 / 2027 instructions are not published yet, the 2025 values are used provisionally.
 - ESTV calculator deviation: applies thresholds of 200'900 + 22'300 per child (2025, 2026).
 - Code: `lib/taxes/cantonRules.ts` (`getQuotientChildCapThreshold`)
 
@@ -359,14 +384,14 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 | [SH-StG-38] | uniform 9.9 % above 210'100 | tarif table continued |
 | [VS-LF] art. 32 al. 3 lit. c | no family rebate for cohabiting couples | rebate granted with children |
 | [VS-LF] calculation method | truncation per step, rate with 4 decimals | exact division |
-| [GE-LDIRPP-1] | 12 % reduction including the centime for the aide à domicile | centime not reduced |
 | [VD-LI-43] | 212'900 + 23'600 per child (2025) | 200'900 + 22'300 per child |
 | [SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] [SO-StG-44] | top rate on the whole income | tarif table continued |
 | [GR-StG-64] [ROUND] | fortune not rounded, 1.7 ‰ of the whole fortune | rounded to 1'000 |
 | [FR-LICD-37] | stepped rate scale, minimal rate for families | linear interpolation |
 | [TI-LT-35] | thresholds of Art. 35 LT | ESTV export 2026/2027 shifted by +100 CHF |
 | [AG-StGV-29] | simple tax rounded down to the franc | not rounded |
-| [TG-StP-37] | rate of half the income rounded to 4 decimals | not rounded |
+| [TG-StP-37] | rate of half the income rounded to 4 decimals, tax to 5 Rappen | not rounded |
+| [UR-StG-59] | no church personal tax for christ catholics | +30 |
 
 ## Known data issues of the ESTV export
 

@@ -66,6 +66,8 @@ const splittingMethods: Record<number, SplittingMethod> = {
   [CANTON.SZ]: 'rate',
   [CANTON.VD]: 'rate',
   [CANTON.TG]: 'rate',
+  // [SG-StG-50] Art. 50 Abs. 3: rate of half the income applied to the whole income
+  [CANTON.SG]: 'rate',
   [CANTON.GR]: 'exact',
   [CANTON.SO]: 'exact'
 };
@@ -81,6 +83,10 @@ export const getSplittingMethod = (cantonId: number): SplittingMethod =>
  */
 export const getSplittingRateDecimals = (cantonId: number) =>
   cantonId === CANTON.TG ? 4 : undefined;
+
+/** [TG-StP-37] the resulting simple tax is rounded to 5 Rappen (example 120'000: 5'750.05) */
+export const getSplittingTaxRounding = (cantonId: number) =>
+  cantonId === CANTON.TG ? 0.05 : undefined;
 
 /**
  * Income tarifs whose top rate applies to the WHOLE income once the (rate determining) income
@@ -112,6 +118,13 @@ export const isTopRateAppliedToWholeIncome = (cantonId: number, taxType: string)
   (taxType === 'VERMOEGENSSTEUER' && cantonId === CANTON.GR);
 
 /**
+ * Whether the threshold of the top rate is inclusive: NW "ab Fr. 166'000", SO "ab 319'900";
+ * SH, SG, AR, SZ and GR: "über".
+ */
+export const isTopRateThresholdInclusive = (cantonId: number) =>
+  cantonId === CANTON.NW || cantonId === CANTON.SO;
+
+/**
  * [FR-LICD-37] FR Art. 37 LICD: the rate is "fixé par classes, selon un barème détaillé": within a
  * band the rate increases per 100 CHF by a fixed step (the linear step rounded up to 4 decimals),
  * verified with all 4'091 rows of the official barème 2023. Married couples and taxpayers with
@@ -138,12 +151,17 @@ export const getAdditionalSplittingPerChild = (cantonId: number) =>
  * [VD-LI-43] VD LI art. 43 al. 3: the reduction of the rate determining income through the 0.5
  * parts per child is limited. Above the threshold L(n) = first + step * (n - 1) the rate
  * determining income is income / base - round(L(n) * (1 / base - 1 / (base + 0.5 n))), rounded
- * down to 100. Values of the VD "Instructions générales 2025" (code 820): 212'900, 236'500,
- * 260'100, ... The 2026 instructions are not published yet, the 2025 values are used for all years.
- * (The ESTV calculator applies 200'900 + 22'300 per child.)
+ * down to 100. Values of the VD "Instructions générales" (code 820) of each year:
+ * 2022: 201'100 / 22'300, 2023: 206'600 / 22'900, 2024: 210'100 / 23'300, 2025: 212'900 / 23'600
+ * (https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_<year>.pdf).
+ * 2026 / 2027: instructions not published yet, provisionally the 2025 values.
+ * (The ESTV calculator applies 200'900 + 22'300 per child in 2025 and 2026.)
  */
 const vdQuotientChildCaps: Record<number, { first: number; step: number }> = {
-  2022: { first: 212900, step: 23600 }
+  2022: { first: 201100, step: 22300 },
+  2023: { first: 206600, step: 22900 },
+  2024: { first: 210100, step: 23300 },
+  2025: { first: 212900, step: 23600 }
 };
 
 export const getQuotientChildCapThreshold = (cantonId: number, year: number, children: number) => {
@@ -215,9 +233,9 @@ const vdCantonalFortuneFactors: Record<number, number> = { 2022: 1, 2027: 0.88 }
 
 // [GE-LDIRPP-1] GE: art. 2 LCACant: 47.5 cantonal centimes additionnels (ESTV factor 147.5) and
 // 1 centime additionnel for the aide à domicile on income and fortune (not part of the ESTV
-// factors); art. 1 LDIRPP: "L'impôt direct sur le revenu ..., à l'exception des centimes
-// additionnels communaux, est diminué de 12%" (applies to the aide à domicile centime as well;
-// the ESTV calculator does not reduce it).
+// factors); art. 1 LDIRPP: reduction of 12% of the income tax. The cantonal tax administration
+// calculates 1.475 x 0.88 + 0.01 = 1.308 x simple tax (PL 12247-A, annexe 2,
+// https://ge.ch/grandconseil/data/texte/PL12247A.pdf), as the ESTV calculator.
 const geIncomeTaxReduction: Record<number, number> = { 2022: 0.12 };
 const geCentimeAideADomicile = 1;
 
@@ -227,9 +245,7 @@ export const getCantonIncomeTaxRate = (cantonId: number, year: number, rateCanto
     case CANTON.VD:
       return rateCanton * (byYear(vdCantonalIncomeFactors, year) ?? 1);
     case CANTON.GE:
-      return (
-        (rateCanton + geCentimeAideADomicile) * (1 - (byYear(geIncomeTaxReduction, year) ?? 0))
-      );
+      return rateCanton * (1 - (byYear(geIncomeTaxReduction, year) ?? 0)) + geCentimeAideADomicile;
     default:
       return rateCanton;
   }
@@ -412,20 +428,43 @@ export const getStatutoryPersonalTax = (cantonId: number) =>
   cantonId === CANTON.TI ? { amount: 40, perPerson: true } : undefined;
 
 /**
- * Tax credits per child, deducted from the total tax amount and shown separately (no payout of
- * a remaining credit):
- * - [SH-StG-192a] SH Art. 192a StG: 320 CHF per minor child or child in education (since 2020)
- * - [TG-StG-188a] TG § 188a Abs. 2-3 StG, § 203a StG, StV § 46c: 100 CHF per minor child
- *   (since 2020), "Sie sind separat auszuweisen"
+ * The personal tax is due by adults only (TI Art. 290 cpv. 1: "hanno compiuto il 18.mo anno di
+ * età", LU § 230 Abs. 2, ESTV brochure "volljährig").
+ */
+export const personalTaxMinimumAge = 18;
+
+/**
+ * [UR-StG-59] UR: the church personal tax is due by members of a recognised church; Kantonsverfassung
+ * UR Art. 7 recognises the roman catholic and the evangelical reformed church only.
+ */
+export const getPersonalTaxChurches = (cantonId: number): TaxConfession[] | undefined =>
+  cantonId === CANTON.UR ? ['roman', 'protestant'] : undefined;
+
+/**
+ * Tax credits per child, deducted from the total tax amount and shown separately:
+ * - [SH-StG-192a] SH Art. 192a StG: 320 CHF per minor child or child in education (since 2020),
+ *   granted in full even if the tax is lower ("auch dann ungekürzt gewährt, wenn der
+ *   Steuerbetrag ... weniger als 320 Franken beträgt", Bericht und Antrag zur Teilrevision StG)
+ * - [TG-StG-188a] TG § 188a Abs. 2-3 StG, § 203a StG, StV § 46c: 100 CHF per MINOR child
+ *   (since 2020), no payout of a remaining credit, "Sie sind separat auszuweisen"
  * (The ESTV calculator reports them as TaxCredit, without deducting them from TotalTax.)
  */
-const childTaxCredits: Record<number, Record<number, number>> = {
-  [CANTON.SH]: { 2020: 320 },
-  [CANTON.TG]: { 2020: 100 }
+const childTaxCredits: Record<
+  number,
+  { amounts: Record<number, number>; minorsOnly: boolean; refundable: boolean }
+> = {
+  [CANTON.SH]: { amounts: { 2020: 320 }, minorsOnly: false, refundable: true },
+  [CANTON.TG]: { amounts: { 2020: 100 }, minorsOnly: true, refundable: false }
 };
 
-export const getChildTaxCredit = (cantonId: number, year: number) =>
-  childTaxCredits[cantonId] ? (byYear(childTaxCredits[cantonId], year) ?? 0) : 0;
+export const getChildTaxCredit = (cantonId: number, year: number) => {
+  const credit = childTaxCredits[cantonId];
+  if (!credit) return undefined;
+  const amount = byYear(credit.amounts, year);
+  return amount
+    ? { amount, minorsOnly: credit.minorsOnly, refundable: credit.refundable }
+    : undefined;
+};
 
 /**
  * [BS-StG-51] BS § 51 Abs. 1 StG: for taxable incomes up to 14'000 CHF (20'000 CHF for married

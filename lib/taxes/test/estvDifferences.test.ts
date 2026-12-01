@@ -93,13 +93,6 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
     expect(await simpleTax(7, 2024, 'VERHEIRATET', 8000)).toBe(80);
   });
 
-  test('4. [GE-LDIRPP-1] GE cantonal income tax = simple tax x 1.485 x 0.88', async () => {
-    // Aire-la-Ville, single 80'000: simple tax 7'337.44 x 1.3068 = 9'589 (ESTV x 1.308 = 9'597)
-    const result = await calculate({ bfsId: 6601, cantonId: 8, income: 80000 });
-    expect(result.taxesIncomeCanton).toBe(round(7337.44 * 1.485 * 0.88));
-    expect(result.taxesIncomeCanton).not.toBe(9597);
-  });
-
   test('5. [VS-LF] VS no family rebate for cohabiting couples', async () => {
     // Brig-Glis, 80'000: cohabiting with 2 children = single tax without rebate, minus the
     // child reduction of 300 per child (art. 31a LF); married couples get the rebate
@@ -143,6 +136,17 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
       income: 250000
     });
     expect(singleParent.taxesIncomeCanton).toBe(33812); // simple 22'723.06 x 155 % x 0.96
+    // Instructions générales 2022: threshold 201'100 + 22'300 per child: married, 4 children,
+    // 300'000: 300'000 / 1.8 - round(268'000 x (1/1.8 - 1/3.8)) -> 88'300
+    const married2022 = await calculate({
+      bfsId: 5401,
+      cantonId: 23,
+      year: 2022,
+      relationship: 'm',
+      children: 4,
+      income: 300000
+    });
+    expect(married2022.taxesIncomeCanton).toBe(39280); // simple 25'342.02 x 155 %
   });
 
   test('8. [LU-StG-62] LU fortune taxes max. 3.0 per mille', async () => {
@@ -182,12 +186,29 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
     // [AR-StG-39] Herisau 1.2M: 2.6 % (ESTV canton 102'958)
     { canton: 'AR', bfsId: 3001, cantonId: 3, income: 1200000, percent: 2.6, rate: 330 },
     // [SO-StG-44] Egerkingen 1.2M: 10.5 % (ESTV canton 131'041)
-    { canton: 'SO', bfsId: 2401, cantonId: 18, income: 1200000, percent: 10.5, rate: 104 }
+    { canton: 'SO', bfsId: 2401, cantonId: 18, income: 1200000, percent: 10.5, rate: 104 },
+    // [SZ-StG-36] Einsiedeln married 1.2M, municipal tarif: 3.65 % (ESTV municipal 74'459)
+    {
+      canton: 'SZ',
+      bfsId: 1301,
+      cantonId: 19,
+      income: 1200000,
+      percent: 3.65,
+      rate: 170,
+      relationship: 'm' as const,
+      component: 'taxesIncomeCity' as const
+    }
   ])(
     '11. $canton top rate on the whole income ($percent %)',
-    async ({ bfsId, cantonId, income, percent, rate }) => {
-      const result = await calculate({ bfsId, cantonId, income });
-      expect(result.taxesIncomeCanton).toBe(round((((income * percent) / 100) * rate) / 100));
+    async ({ bfsId, cantonId, income, percent, rate, ...rest }) => {
+      const { relationship, component } = rest as {
+        relationship?: TaxRelationship;
+        component?: 'taxesIncomeCity';
+      };
+      const result = await calculate({ bfsId, cantonId, income, relationship });
+      expect(result[component ?? 'taxesIncomeCanton']).toBe(
+        round((((income * percent) / 100) * rate) / 100)
+      );
     }
   );
 
@@ -239,12 +260,11 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
   });
 
   test('15. [BS-StG-51] BS fortune tax reduction for low incomes', async () => {
-    // Basel, single, fortune 80'000: income 10'000 (<= 14'000) -> fortune tax reduced by 75 %
-    const low = await calculate({ bfsId: 2701, cantonId: 6, income: 10000, fortune: 80000 });
-    const high = await calculate({ bfsId: 2701, cantonId: 6, income: 30000, fortune: 80000 });
-    const lowTotal = low.taxesFortuneCanton + low.taxesFortuneCity;
-    const highTotal = high.taxesFortuneCanton + high.taxesFortuneCity;
-    expect(Math.abs(lowTotal - highTotal * 0.25)).toBeLessThanOrEqual(1);
+    // Basel, single, income 10'000 (<= 14'000), fortune 80'000: simple tax 0.45 % x 80'000 = 360,
+    // canton 50 % + municipality 50 % = 180 + 180, reduced by 75 % -> 45 + 45
+    const result = await calculate({ bfsId: 2701, cantonId: 6, income: 10000, fortune: 80000 });
+    expect(result.taxesFortuneCanton).toBe(45);
+    expect(result.taxesFortuneCity).toBe(45);
   });
 
   test('16. [PERS-ESTV] personal tax of the official municipal lists', async () => {
@@ -257,9 +277,9 @@ describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => 
   });
 
   test('17. [TG-StP-37] TG married: rate of half the income with 4 decimals', async () => {
-    // StP 37 Nr. 1 Ziff. 4.2, example 120'000: rate 4.7917 % -> 5'750.05 (published rounded to
-    // 5 Rappen); ESTV does not round the rate (5'750.00)
+    // StP 37 Nr. 1 Ziff. 4.2, example 120'000: rate 4.7917 % -> 5'750.05 (rounded to 5 Rappen);
+    // ESTV does not round the rate
     const simple = await simpleTax(20, 2026, 'VERHEIRATET', 120000);
-    expect(simple).toBe(5750.04);
+    expect(simple).toBe(5750.05);
   });
 });

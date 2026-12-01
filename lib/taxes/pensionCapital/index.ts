@@ -22,8 +22,8 @@ import { calculateTaxesForTarif, getTaxTarifGroup } from '../tarif';
 import { TaxInput, TaxResult } from '../typesClient';
 
 export const calculatePensionCapitalTaxes = async (taxInput: TaxInput) => {
-  const definitionCanton = getPensionCreditDefinition(taxInput.cantonId);
-  const definitionBund = getPensionCreditDefinition(0);
+  const definitionCanton = getPensionCreditDefinition(taxInput.cantonId, taxInput.year);
+  const definitionBund = getPensionCreditDefinition(0, taxInput.year);
 
   const taxesBund = dineroRound(
     await calculateTaxesPensionCapitalByDefinition(taxInput, definitionBund)

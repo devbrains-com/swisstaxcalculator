@@ -1,142 +1,226 @@
 import { EstvFixtureCase } from '../estv/fixtures';
 
 /**
- * Known deviations from the ESTV calculator, which are accepted for now.
- * Every entry needs a reason, keep the conditions as narrow as possible.
+ * Accepted deviations from the ESTV calculator: cases where the law is applied and the ESTV
+ * calculator deviates from it (docs/estv-differences.md). Every entry is limited to the affected
+ * components, the condition under which the rule applies, the expected sign of the difference
+ * (ours - ESTV) and its maximum size, so that other errors are not hidden.
  */
 interface KnownDeviation {
+  id: string;
   years: number[];
   canton: string;
-  reason: string;
-  matches: (fixture: EstvFixtureCase, component: string, diff: number) => boolean;
+  components: string[];
+  /** Whether the rule applies to the case */
+  applies: (fixture: EstvFixtureCase) => boolean;
+  /** Allowed difference ours - ESTV (inclusive) */
+  min: number;
+  max: number;
 }
 
-// All 2026 fixture cases currently match the ESTV calculator to the franc
-const incomeComponents = [
-  'taxesIncomeCanton',
-  'taxesIncomeCity',
-  'taxesIncomeChurch',
-  'taxesTotal'
-];
-const fortuneComponents = [
-  'taxesFortuneCanton',
-  'taxesFortuneCity',
-  'taxesFortuneChurch',
-  'taxesTotal'
-];
+const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch', 'taxesTotal'];
+const fortune = ['taxesFortuneCanton', 'taxesFortuneCity', 'taxesFortuneChurch', 'taxesTotal'];
+const allYears = [2022, 2023, 2024, 2025, 2026, 2027];
 
-// Deviations where the law is applied and the ESTV calculator deviates from it,
-// see docs/legal-references.md "Deviations of the ESTV calculator from the law"
+const isFamily = (f: EstvFixtureCase) =>
+  ['m', 'rp'].includes(f.scenario.relationship) || f.scenario.children > 0;
+const isMarried = (f: EstvFixtureCase) => ['m', 'rp'].includes(f.scenario.relationship);
+const fortuneTaxes = (f: EstvFixtureCase) =>
+  f.estv.taxesFortuneCanton + f.estv.taxesFortuneCity + f.estv.taxesFortuneChurch;
+
+/** Rate determining income above the threshold of the top rate */
+const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number) =>
+  (isFamily(f) ? f.scenario.income / divisor : f.scenario.income) >= threshold;
+
 const deviations: KnownDeviation[] = [
   {
-    years: [2026],
+    id: 'TI-LT-290 (single: 40 instead of 20)',
+    years: allYears,
     canton: 'TI',
-    reason: '[TI-LT-290] 40 CHF personal tax per person (ESTV: 20 in most municipalities)',
-    matches: (_f, component) => ['taxesPersonnel', 'taxesTotal'].includes(component)
+    components: ['taxesPersonnel'],
+    applies: (f) => !isMarried(f),
+    min: 20,
+    max: 20
   },
   {
-    years: [2026],
-    canton: 'UR',
-    reason: '[UR-StG-40-55] income rounded down to 100, fortune to 1000 (ESTV: no rounding)',
-    matches: (f, component) =>
-      (f.scenario.income % 100 !== 0 && incomeComponents.includes(component)) ||
-      (f.scenario.fortune % 1000 !== 0 && fortuneComponents.includes(component))
+    id: 'TI-LT-290 (married: 2 x 40 instead of 2 x 20)',
+    years: allYears,
+    canton: 'TI',
+    components: ['taxesPersonnel'],
+    applies: isMarried,
+    min: 40,
+    max: 40
   },
   {
-    years: [2026],
-    canton: 'LU',
-    reason: '[LU-StG-62] fortune taxes max. 3.0 per mille (not applied by ESTV)',
-    matches: (f, component, diff) =>
-      f.scenario.fortune > 0 && fortuneComponents.includes(component) && diff < 0
-  },
-  ...(['SG', 'NW', 'AR', 'SZ'] as const).map(
-    (canton): KnownDeviation => ({
-      years: [2022, 2023, 2024, 2025, 2026, 2027],
-      canton,
-      reason:
-        '[SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] top rate on the whole income above the last bracket (ESTV: tarif table continued)',
-      matches: (f, component, diff) =>
-        f.scenario.income > 160000 && incomeComponents.includes(component) && Math.abs(diff) <= 40
-    })
-  ),
-  {
-    years: [2022, 2023, 2024, 2025, 2026, 2027],
-    canton: 'AG',
-    reason: '[AG-StGV-29] simple cantonal income tax rounded down to the franc (ESTV: not rounded)',
-    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 1
-  },
-  {
-    years: [2022, 2023, 2024, 2025, 2026, 2027],
-    canton: 'FR',
-    reason: '[FR-LICD-37] stepped rate scale of the official barème (ESTV: linear interpolation)',
-    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 30
-  },
-  {
+    id: 'TI-LT-290 / TI-LT-35 (total)',
     years: [2026, 2027],
     canton: 'TI',
-    reason: '[TI-LT-35] tarif thresholds of Art. 35 LT (ESTV export shifted by +100 CHF)',
-    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 40
+    components: ['taxesTotal'],
+    applies: () => true,
+    min: 0,
+    max: 70
   },
   {
+    id: 'TI-LT-35',
+    years: [2026, 2027],
+    canton: 'TI',
+    components: ['taxesIncomeCanton', 'taxesIncomeCity'],
+    applies: () => true,
+    min: 0,
+    max: 15
+  },
+  {
+    id: 'UR-StG-40-55 (income)',
+    years: allYears,
+    canton: 'UR',
+    components: income,
+    applies: (f) => f.scenario.income % 100 !== 0,
+    min: -10,
+    max: 0
+  },
+  {
+    id: 'UR-StG-40-55 (fortune)',
+    years: allYears,
+    canton: 'UR',
+    components: fortune,
+    applies: (f) => f.scenario.fortune % 1000 !== 0,
+    min: -2,
+    max: 0
+  },
+  {
+    id: 'UR-StG-59 (christ catholic: no church personal tax)',
+    years: allYears,
+    canton: 'UR',
+    components: ['taxesPersonnel', 'taxesTotal'],
+    applies: (f) => f.scenario.confession1 === 'christ',
+    min: -30,
+    max: -30
+  },
+  {
+    id: 'LU-StG-62 (fortune)',
+    years: allYears,
+    canton: 'LU',
+    components: fortune,
+    applies: (f) => fortuneTaxes(f) > (f.scenario.fortune * 3) / 1000,
+    min: -Infinity,
+    max: 0
+  },
+  {
+    id: 'SH-StG-38',
+    years: allYears,
+    canton: 'SH',
+    components: income,
+    applies: (f) => rateIncomeAbove(f, 210100, 1.9),
+    min: 0,
+    max: 6
+  },
+  {
+    id: 'SG-StG-50',
+    years: allYears,
+    canton: 'SG',
+    components: income,
+    applies: (f) => rateIncomeAbove(f, 264500, 2),
+    min: -25,
+    max: 0
+  },
+  {
+    id: 'NW-StG-40',
+    years: allYears,
+    canton: 'NW',
+    components: income,
+    applies: (f) => rateIncomeAbove(f, 166000, 1.85),
+    min: 0,
+    max: 40
+  },
+  {
+    id: 'AR-StG-39',
+    years: allYears,
+    canton: 'AR',
+    components: income,
+    applies: (f) => f.scenario.income >= (isFamily(f) ? 417200 : 260800),
+    min: -5,
+    max: 5
+  },
+  {
+    id: 'SZ-StG-36',
+    years: allYears,
+    canton: 'SZ',
+    components: income,
+    applies: (f) => rateIncomeAbove(f, 258800, isMarried(f) ? 1.9 : 1),
+    min: 0,
+    max: 2
+  },
+  {
+    id: 'SO-StG-44',
     years: [2026, 2027],
     canton: 'SO',
-    reason: '[SO-StG-44] 10.5% of the whole income above 319900 (ESTV: tarif table continued)',
-    matches: (f, component, diff) =>
-      f.scenario.income > 319900 && incomeComponents.includes(component) && Math.abs(diff) <= 5
+    components: income,
+    applies: (f) => rateIncomeAbove(f, 319900, 1.9),
+    min: -5,
+    max: 0
   },
   {
-    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    id: 'GR-StG-64',
+    years: allYears,
     canton: 'GR',
-    reason:
-      '[ROUND] [GR-StG-64] fortune not rounded, 1.7 per mille of the whole fortune (ESTV: rounded to 1000)',
-    matches: (_f, component, diff) => fortuneComponents.includes(component) && Math.abs(diff) <= 2
+    components: fortune,
+    applies: (f) => f.scenario.fortune > 677980 || f.scenario.fortune % 1000 !== 0,
+    min: 0,
+    max: 2
   },
   {
-    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    id: 'AG-StGV-29',
+    years: allYears,
+    canton: 'AG',
+    components: income,
+    applies: () => true,
+    min: -1,
+    max: 0
+  },
+  {
+    id: 'TG-StP-37',
+    years: allYears,
     canton: 'TG',
-    reason: '[TG-StP-37] rate of half the income rounded to 4 decimals (ESTV: not rounded)',
-    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 1
+    components: income,
+    applies: isFamily,
+    min: -1,
+    max: 1
   },
   {
-    years: [2026],
-    canton: 'SH',
-    reason: '[SH-StG-38] uniform rate of 9.9% above 210100 (ESTV: tarif table continued)',
-    matches: (f, component, diff) => {
-      const family = ['m', 'rp'].includes(f.scenario.relationship) || f.scenario.children > 0;
-      const rateIncome = family ? f.scenario.income / 1.9 : f.scenario.income;
-      return rateIncome > 210100 && incomeComponents.includes(component) && Math.abs(diff) <= 6;
-    }
+    id: 'FR-LICD-37',
+    years: allYears,
+    canton: 'FR',
+    components: income,
+    applies: () => true,
+    min: 0,
+    max: 10
   },
   {
-    years: [2022, 2023, 2024, 2025, 2026, 2027],
-    canton: 'GE',
-    reason: '[GE-LDIRPP-1] 12% reduction including the aide à domicile centime (ESTV: not reduced)',
-    matches: (_f, component, diff) =>
-      ['taxesIncomeCanton', 'taxesTotal'].includes(component) && diff < 0
-  },
-  {
-    years: [2026],
+    id: 'VS-LF (cohabiting couples: no family rebate)',
+    years: allYears,
     canton: 'VS',
-    reason: '[VS-LF] no family rebate for cohabiting couples (art. 32 al. 3 lit. c LF)',
-    matches: (f, component) =>
-      f.scenario.relationship === 'c' &&
-      f.scenario.children > 0 &&
-      incomeComponents.includes(component)
+    components: income,
+    applies: (f) => f.scenario.relationship === 'c' && f.scenario.children > 0,
+    min: 0,
+    max: 12000
   },
   {
-    years: [2022, 2024, 2025, 2026],
+    id: 'VS-LF (official calculation method)',
+    years: allYears,
     canton: 'VS',
-    reason:
-      '[VS-LF] official calculation method: truncated rate income, rate with 4 decimals (±1 CHF)',
-    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 1
+    components: income,
+    applies: (f) => !(f.scenario.relationship === 'c' && f.scenario.children > 0),
+    min: -1,
+    max: 1
   },
   {
+    id: 'VD-LI-43',
     years: [2025, 2026],
     canton: 'VD',
-    reason:
-      '[VD-LI-43] child cap thresholds of the VD instructions (212900 + 23600 per child; ESTV: 200900 + 22300)',
-    matches: (f, component) =>
-      f.scenario.children > 0 && f.scenario.income > 200900 && incomeComponents.includes(component)
+    components: income,
+    applies: (f) => f.scenario.children > 0 && f.scenario.income > 200900,
+    min: -2000,
+    max: 1
   }
 ];
 
@@ -150,5 +234,8 @@ export const isKnownEstvDeviation = (
     (d) =>
       d.years.includes(year) &&
       d.canton === fixture.location.Canton &&
-      d.matches(fixture, component, diff)
+      d.components.includes(component) &&
+      d.applies(fixture) &&
+      diff >= d.min &&
+      diff <= d.max
   );

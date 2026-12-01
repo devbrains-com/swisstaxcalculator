@@ -172,7 +172,7 @@ Sources (État de Vaud, DGAIC, "Arrêtés d'imposition <year>" tables, column 9;
 - 2024: same folder, `Arr%C3%AAt%C3%A9s_d_imposition_2024.xlsx`
 - 2025: https://www.vd.ch/fileadmin/user_upload/themes/territoire/communes/finances_communales/Arr%C3%AAt%C3%A9s_d_imposition_2025-mis_%C3%A0_jour_apr%C3%A8s_r%C3%A9f%C3%A9rendum.xls
 - 2026: `fichiers_xls/Arr%C3%AAt%C3%A9s_d_imposition_2026.xls`
-- 2027: `fichiers_xls/Arr%C3%AAt%C3%A9s_d_imposition_2027.xls` (saved 26.11.2026). Names marked `**` are not final yet. The 10 communes that merge on 1.1.2027 are missing from it: Gimel/Saint-Oyens/Saubraz, Lucens/Curtilles, Mathod/Suscévaz, L'Abbaye/Le Chenit/Le Lieu. Our staged 2027 locations still list them, so their 2026 values (all 0) were used.
+- 2027: `fichiers_xls/Arr%C3%AAt%C3%A9s_d_imposition_2027.xls` (saved 26.11.2026). Names marked `**` are not final yet. The 10 communes that merge on 1.1.2027 are missing from it: Gimel/Saint-Oyens/Saubraz, Lucens/Curtilles, Mathod/Suscévaz, L'Abbaye/Le Chenit/Le Lieu. Our staged 2027 locations still list them, so their 2026 values were used (0, except Mathod and Suscévaz: 10).
 - **2022: no table found** on vd.ch or web.archive.org (the 2022 news item links to a dead page). The 2022 values were inferred from the 2023 table: 52 communes whose arrêté was adopted in 2021 or earlier and was still valid in 2023 (so the same arrêté applied in 2022) are "inferred". For the other 248, the 2023 value was reused (marked * below). ESTV 2022 spot checks agree: Moudon 10, Froideville 10, Orzens 10, Lausanne 0.
 
 The 270 or so other communes levy no impôt personnel in any year. Couples: the amount is per household in effect (2 × 50%), so MarriedRoman = Single, as in the probe.

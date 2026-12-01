@@ -27,6 +27,8 @@ import {
   getQuotientChildCapThreshold,
   getSplittingMethod,
   getSplittingRateDecimals,
+  getSplittingTaxRounding,
+  isTopRateThresholdInclusive,
   getTaxableAmountRounding,
   isSteppedRateScale,
   isTopRateAppliedToWholeIncome
@@ -105,9 +107,10 @@ const calculateTaxesByTypeZurich = (amount: Dinero<number>, tarif: TaxTarif) => 
   for (let i = 0; i < tarif.table.length; i++) {
     const tarifItem = tarif.table[i];
     const tarifAmount = dineroChf(tarifItem.amount);
-    const usableIncome = greaterThanOrEqual(remainingIncome, tarifAmount)
-      ? tarifAmount
-      : remainingIncome;
+    // The last band is open (the ESTV export uses a finite width, e.g. 999'999'999)
+    const isLast = i === tarif.table.length - 1;
+    const usableIncome =
+      !isLast && greaterThanOrEqual(remainingIncome, tarifAmount) ? tarifAmount : remainingIncome;
 
     // console.log(tarifItem, dineroToNumber(taxes), tarifItem.percent, dineroToNumber(usableIncome));
 
@@ -358,7 +361,12 @@ export const calculateTaxesForTarif = async (
     if (rateDecimals !== undefined) {
       ratePercent = Math.round(ratePercent * 10 ** rateDecimals) / 10 ** rateDecimals;
     }
-    return dineroChf((ratePercent * dineroToNumber(taxableIncome)) / 100);
+    const taxes = (ratePercent * dineroToNumber(taxableIncome)) / 100;
+    // [TG-StP-37] rounding of the resulting tax (5 Rappen)
+    const taxRounding = getSplittingTaxRounding(cantonId);
+    return dineroChf(
+      taxRounding ? Math.round(Math.round(taxes * 1e6) / 1e6 / taxRounding) * taxRounding : taxes
+    );
   };
 
   // [FR-LICD-37] stepped rate scale (rate of the single tarif, 50 % rate for families)
@@ -394,10 +402,13 @@ export const calculateTaxesForTarif = async (
   const topBracket = isTopRateAppliedToWholeIncome(cantonId, tarifType)
     ? getTopBracket(tarifIncome)
     : undefined;
-  const taxesByUniformRate = (rateIncome: DineroChf) =>
-    topBracket && dineroToNumber(rateIncome) > topBracket.threshold
-      ? multiplyDineroPercent(taxableIncome, topBracket.percent, 5)
-      : undefined;
+  const inclusive = isTopRateThresholdInclusive(cantonId);
+  const taxesByUniformRate = (rateIncome: DineroChf) => {
+    if (!topBracket) return undefined;
+    const value = dineroToNumber(rateIncome);
+    const above = inclusive ? value >= topBracket.threshold : value > topBracket.threshold;
+    return above ? multiplyDineroPercent(taxableIncome, topBracket.percent, 5) : undefined;
+  };
 
   const children = options.children ?? 0;
   const splitting = getEffectiveSplitting(cantonId, tarifIncome, tarifGroupUsed, children);
@@ -517,7 +528,8 @@ export const calculateProgressionForTarif = async (
   year: number,
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
-  taxableIncome: DineroChf
+  taxableIncome: DineroChf,
+  options: { children?: number; locationId?: number } = {}
 ): Promise<ProgressionResult> => {
   const [tarif, tarifGroupUsed] = await getTaxTarifTable(cantonId, year, tarifType, tarifGroup);
 
@@ -553,6 +565,38 @@ export const calculateProgressionForTarif = async (
   }
 
   const scaledIncome = dineroToNumber(taxableIncome);
+
+  // The tax per bracket is calculated with the tax function itself, so the progression always
+  // matches the calculated taxes (canton rules like rate methods, indexation, top rates, ...)
+  const taxesOf = async (amount: number) =>
+    dineroToNumber(
+      await calculateTaxesForTarif(
+        cantonId,
+        year,
+        tarifGroup,
+        tarifType,
+        dineroChf(amount),
+        options
+      )
+    );
+  brackets = await Promise.all(
+    brackets.map(async (bracket) => {
+      const isOpen = bracket.upperBound <= bracket.lowerBound;
+      const upper = isOpen ? bracket.lowerBound + 100000 : bracket.upperBound;
+      const [taxesLower, taxesUpper] = await Promise.all([
+        taxesOf(bracket.lowerBound),
+        taxesOf(upper)
+      ]);
+      const userUpper = isOpen ? scaledIncome : Math.min(scaledIncome, bracket.upperBound);
+      const taxesUser = scaledIncome > bracket.lowerBound ? await taxesOf(userUpper) : taxesLower;
+      return {
+        ...bracket,
+        percent: ((taxesUpper - taxesLower) / (upper - bracket.lowerBound)) * 100,
+        taxInBracket: Math.max(0, taxesUser - taxesLower)
+      };
+    })
+  );
+
   const currentBracketIndex = findCurrentBracketIndex(brackets, scaledIncome);
   const currentBracket = brackets[currentBracketIndex];
   const nextBracket = brackets[currentBracketIndex + 1];
@@ -804,20 +848,25 @@ const buildProgressionBund = (income: number, tarif: TaxTarif): ProgressionBrack
 };
 
 const buildProgressionFreiburg = (income: number, tarif: TaxTarif): ProgressionBracket[] => {
-  // Freiburg applies a single interpolated rate to the whole income → one bar
-  // at effective rate. There are no discrete "next brackets" that matter —
-  // the rate rises continuously with income.
-  const totalTax = dineroToNumber(calculateTaxesByTypeFreiburg(dineroChf(income), tarif));
-  const effectivePercent = income > 0 ? (totalTax / income) * 100 : 0;
-  return [
-    {
-      lowerBound: 0,
-      upperBound: 0,
-      percent: effectivePercent,
-      amountInBracket: Math.max(0, income),
-      taxInBracket: totalTax
-    }
-  ];
+  // Freiburg-type tarifs apply an interpolated rate to the whole income: one bracket per tarif
+  // row with the average marginal rate within the row (tax at the bounds)
+  const taxesOf = (amount: number) =>
+    dineroToNumber(calculateTaxesByTypeFreiburg(dineroChf(amount), tarif));
+  return tarif.table.map((row, i) => {
+    const nextRow = tarif.table[i + 1];
+    const lower = row.amount;
+    const upper = nextRow ? nextRow.amount : lower;
+    const userIn = userAmountInBracket(lower, upper, income);
+    const width = upper > lower ? upper - lower : 100000;
+    const percent = ((taxesOf(lower + width) - taxesOf(lower)) / width) * 100;
+    return {
+      lowerBound: lower,
+      upperBound: upper,
+      percent,
+      amountInBracket: userIn,
+      taxInBracket: userIn > 0 ? taxesOf(lower + userIn) - taxesOf(lower) : 0
+    };
+  });
 };
 
 const buildProgressionFormel = (income: number, tarif: TaxTarif): ProgressionBracket[] => {

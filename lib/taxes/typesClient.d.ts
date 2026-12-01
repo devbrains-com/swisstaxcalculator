@@ -30,6 +30,8 @@ export interface TaxInput {
   cantonId: number;
   year: number;
   children: number;
+  /** Number of the children under 18 (default: all children), e.g. for the TG child tax credit */
+  childrenUnder18?: number;
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;

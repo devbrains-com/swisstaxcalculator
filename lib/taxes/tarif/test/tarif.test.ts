@@ -74,7 +74,7 @@ describe('tarif', () => {
     { amount: 5001, expected: 50.02 },
     { amount: 9999, expected: 149.98 },
     { amount: 10000, expected: 150 },
-    { amount: 11000, expected: 150 } // Amount over last tarif item
+    { amount: 11000, expected: 170 } // The last band is open (rate of the last band)
   ])('calculate taxes amount type zürich', ({ amount, expected }) => {
     const tarif: TaxTarif = {
       group: 'LEDIG_ALLEINE',
@@ -294,7 +294,7 @@ describe('tarif', () => {
       expect(taxSum).toBeCloseTo(150, 6);
     });
 
-    test('FREIBURG: single bar at effective rate equals actual tax', () => {
+    test('FREIBURG: one bracket per tarif row, taxes sum to the actual tax', () => {
       const tarif: TaxTarif = {
         group: 'LEDIG_ALLEINE',
         taxType: 'EINKOMMENSSTEUER',
@@ -308,9 +308,9 @@ describe('tarif', () => {
       };
       const income = 7000;
       const brackets = buildProgressionBrackets(income, tarif);
-      expect(brackets).toHaveLength(1);
-      expect(brackets[0].amountInBracket).toBe(income);
-      expect(brackets[0].taxInBracket).toBeCloseTo(
+      expect(brackets).toHaveLength(3);
+      expect(brackets.reduce((acc, b) => acc + b.amountInBracket, 0)).toBe(income);
+      expect(brackets.reduce((acc, b) => acc + b.taxInBracket, 0)).toBeCloseTo(
         dineroToNumber(calculateTaxesAmount(dineroChf(income), tarif)),
         6
       );

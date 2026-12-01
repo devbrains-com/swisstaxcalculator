@@ -1,10 +1,27 @@
 import { PensionCreditTaxDefinition } from './types';
 
-export const getPensionCreditDefinition = (cantonId: number) => {
+export const getPensionCreditDefinition = (cantonId: number, year: number) => {
   const definition = pensionCreditTaxDefinitions[cantonId];
   if (!definition) throw new Error(`No pension credit definition found for canton ${cantonId}`);
 
-  return definition;
+  const overrides = Object.entries(pensionCreditTaxDefinitionOverrides[cantonId] ?? {})
+    .filter(([from]) => Number(from) <= year)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([, override]) => override);
+  return Object.assign({}, definition, ...overrides) as PensionCreditTaxDefinition;
+};
+
+/**
+ * Changes of the definitions from a given year:
+ * - [TI-LT-38] TI LT Art. 38 cpv. 2 (in force since 1.1.2024, BU 2024, 186): rate of the
+ *   corresponding annual pension, "aliquota minima del 2 per cento e un'aliquota massima del 3 per
+ *   cento" (https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086)
+ */
+const pensionCreditTaxDefinitionOverrides: Record<
+  number,
+  Record<number, Partial<PensionCreditTaxDefinition>>
+> = {
+  21: { 2024: { maxTaxFactor: 0.03 } }
 };
 
 /* As of year 2022 */

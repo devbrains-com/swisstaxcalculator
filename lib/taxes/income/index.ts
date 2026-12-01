@@ -98,14 +98,16 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
         taxInput.year,
         tarifGroup,
         'EINKOMMENSSTEUER',
-        taxableIncomeCanton
+        taxableIncomeCanton,
+        { children: taxInput.children, locationId: taxInput.locationId }
       ),
       calculateProgressionForTarif(
         taxInput.cantonId,
         taxInput.year,
         tarifGroup,
         'VERMOEGENSSTEUER',
-        taxableFortuneCanton
+        taxableFortuneCanton,
+        { children: taxInput.children, locationId: taxInput.locationId }
       )
     ]);
 
@@ -132,8 +134,8 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     taxesPersonnel
   );
 
-  // [SH-StG-192a] [TG-StG-188a] tax credit per child, deducted from the cantonal, municipal and
-  // church taxes (no payout of a remaining credit), shown separately
+  // [SH-StG-192a] [TG-StG-188a] tax credit per child, shown separately. SH: granted in full
+  // (refundable), TG: minor children only, limited to the cantonal, municipal and church taxes
   const cantonalTaxes = dineroToNumber(
     dineroAddMany(
       taxesIncomeCanton,
@@ -144,10 +146,15 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
       taxesFortuneChurch
     )
   );
-  const taxesCredit = Math.min(
-    getChildTaxCredit(taxInput.cantonId, taxInput.year) * taxInput.children,
-    cantonalTaxes
-  );
+  const childCredit = getChildTaxCredit(taxInput.cantonId, taxInput.year);
+  let taxesCredit = 0;
+  if (childCredit) {
+    const eligibleChildren = childCredit.minorsOnly
+      ? (taxInput.childrenUnder18 ?? taxInput.children)
+      : taxInput.children;
+    taxesCredit = childCredit.amount * eligibleChildren;
+    if (!childCredit.refundable) taxesCredit = Math.min(taxesCredit, cantonalTaxes);
+  }
 
   const result: TaxResult = {
     input: taxInput,
@@ -179,24 +186,25 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 };
 
 const calculateTaxableAmount = async (taxInput: TaxInput) => {
-  const deductionsIncomeCanton = await getTaxDecutionTable(
-    taxInput.cantonId,
-    taxInput.year,
-    'EINKOMMENSSTEUER'
-  );
-  const deductionsFortuneCanton = await getTaxDecutionTable(
-    taxInput.cantonId,
-    taxInput.year,
-    'VERMOEGENSSTEUER'
-  );
-  const deductionsIncomeBund = await getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER');
-
   const grossNetDetails = calculateGrossNetDetails(taxInput);
 
   const deductionsIncome: TaxDeductionResultItem[] = [];
   const deductionsFortune: TaxDeductionResultItem[] = [];
 
   if (!taxInput.persons.find((p) => p.incomeType === 'taxable')) {
+    // Deductions are only required for gross / net incomes
+    const deductionsIncomeCanton = await getTaxDecutionTable(
+      taxInput.cantonId,
+      taxInput.year,
+      'EINKOMMENSSTEUER'
+    );
+    const deductionsFortuneCanton = await getTaxDecutionTable(
+      taxInput.cantonId,
+      taxInput.year,
+      'VERMOEGENSSTEUER'
+    );
+    const deductionsIncomeBund = await getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER');
+
     taxDeductionDefinitions.forEach((definition) => {
       const deductionResultIncome = calculateDeductionByDefinition(
         definition,

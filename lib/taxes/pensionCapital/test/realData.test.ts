@@ -6,11 +6,11 @@ import { getPensionCreditDefinition } from '../provider';
 
 describe('pension capital', () => {
   test('get definition throws error if canton not found', () => {
-    expect(() => getPensionCreditDefinition(-1)).toThrowError();
+    expect(() => getPensionCreditDefinition(-1, 2022)).toThrowError();
   });
 
   test('get definition returns a definition', () => {
-    expect(getPensionCreditDefinition(0)).toBeTruthy();
+    expect(getPensionCreditDefinition(0, 2022)).toBeTruthy();
   });
 
   test.each<{
