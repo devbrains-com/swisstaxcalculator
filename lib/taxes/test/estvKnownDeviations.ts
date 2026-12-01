@@ -92,6 +92,12 @@ const deviations: KnownDeviation[] = [
     matches: (_f, component, diff) => fortuneComponents.includes(component) && Math.abs(diff) <= 2
   },
   {
+    years: [2022, 2023, 2024, 2025, 2026, 2027],
+    canton: 'TG',
+    reason: '[TG-StP-37] rate of half the income rounded to 4 decimals (ESTV: not rounded)',
+    matches: (_f, component, diff) => incomeComponents.includes(component) && Math.abs(diff) <= 1
+  },
+  {
     years: [2026],
     canton: 'SH',
     reason: '[SH-StG-38] uniform rate of 9.9% above 210100 (ESTV: tarif table continued)',

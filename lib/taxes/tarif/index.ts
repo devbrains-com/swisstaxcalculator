@@ -26,6 +26,7 @@ import {
   indexedRateDecimals,
   getQuotientChildCapThreshold,
   getSplittingMethod,
+  getSplittingRateDecimals,
   getTaxableAmountRounding,
   isSteppedRateScale,
   isTopRateAppliedToWholeIncome
@@ -348,12 +349,16 @@ export const calculateTaxesForTarif = async (
   taxableIncome = dineroChf(Math.floor(dineroToNumber(taxableIncome) / rounding) * rounding);
 
   // Rate of the rate determining income applied to the taxable income
+  // ([TG-StP-37] rate in percent rounded to the given decimals)
+  const rateDecimals = getSplittingRateDecimals(cantonId);
   const taxesByRate = (rateIncome: DineroChf) => {
     if (isZero(rateIncome) || isZero(taxableIncome)) return dineroChf(0);
     const taxesOfRateIncome = dineroToNumber(calculateTaxesAmount(rateIncome, tarifIncome));
-    return dineroChf(
-      (taxesOfRateIncome * dineroToNumber(taxableIncome)) / dineroToNumber(rateIncome)
-    );
+    let ratePercent = (taxesOfRateIncome / dineroToNumber(rateIncome)) * 100;
+    if (rateDecimals !== undefined) {
+      ratePercent = Math.round(ratePercent * 10 ** rateDecimals) / 10 ** rateDecimals;
+    }
+    return dineroChf((ratePercent * dineroToNumber(taxableIncome)) / 100);
   };
 
   // [FR-LICD-37] stepped rate scale (rate of the single tarif, 50 % rate for families)

@@ -209,6 +209,15 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - ESTV calculator deviation: not rounded (max. 1 CHF).
 - Code: `lib/taxes/cantonRules.ts` (`isSimpleIncomeTaxRoundedDownToFranc`)
 
+### [TG-StP-37] TG rate for married couples and single parents
+
+- TG StG § 37 Abs. 2 (rate of the income divided by 2.0) and Steuerpraxis StP 37 Nr. 1 Ziff. 4.2
+  (official practice of the TG tax administration): the rate is rounded to 4 decimals and applied
+  to the taxable income (example 120'000: 4.7917 % → 5'750.05).
+- https://steuerpraxis.tg.ch/steuerpraxis/2026-09/stp-37-nr-1-berechnung-einkommenssteuer
+- ESTV calculator deviation: rate not rounded (≤ 1 CHF).
+- Code: `lib/taxes/cantonRules.ts` (`getSplittingRateDecimals`)
+
 ### [BL-StG-34] BL child reduction of the tax amount
 
 - BL StG § 34 Abs. 4: 750 CHF per child are deducted from the cantonal income tax; the municipal tax
@@ -357,6 +366,7 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 | [FR-LICD-37] | stepped rate scale, minimal rate for families | linear interpolation |
 | [TI-LT-35] | thresholds of Art. 35 LT | ESTV export 2026/2027 shifted by +100 CHF |
 | [AG-StGV-29] | simple tax rounded down to the franc | not rounded |
+| [TG-StP-37] | rate of half the income rounded to 4 decimals | not rounded |
 
 ## Known data issues of the ESTV export
 

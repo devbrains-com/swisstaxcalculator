@@ -4,6 +4,16 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 <br>
 
+## ⚖️ Legal basis and differences to the ESTV calculator
+
+The calculations are verified against the official ESTV tax calculator (more than 5'000 reference cases) and every rule is based on the cantonal tax law:
+
+- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator intentionally differs from the ESTV calculator because the law is applied, each with a link to the legal text, the implementation and its E2E test.
+- **[Legal references](docs/legal-references.md)**: register of all legal bases (articles, quotes, links to the official law collections) with the IDs referenced in the code, e.g. `[TI-LT-290]`.
+- **[Research notes](docs/tax-rules/)**: detailed research per canton with validations.
+
+<br>
+
 ## 👋 Get started
 
 - Clone the repository

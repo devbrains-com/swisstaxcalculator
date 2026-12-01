@@ -65,12 +65,22 @@ const splittingMethods: Record<number, SplittingMethod> = {
   [CANTON.SH]: 'rate',
   [CANTON.SZ]: 'rate',
   [CANTON.VD]: 'rate',
+  [CANTON.TG]: 'rate',
   [CANTON.GR]: 'exact',
   [CANTON.SO]: 'exact'
 };
 
 export const getSplittingMethod = (cantonId: number): SplittingMethod =>
   splittingMethods[cantonId] ?? 'tax';
+
+/**
+ * [TG-StP-37] TG Steuerpraxis StP 37 Nr. 1 Ziff. 4.2 (official practice of the TG tax
+ * administration): for married couples and single parents the rate of half the income (StG § 37
+ * Abs. 2) is "in Prozent auf 4 Dezimalstellen gerundet" and applied to the taxable income.
+ * https://steuerpraxis.tg.ch/steuerpraxis/2026-09/stp-37-nr-1-berechnung-einkommenssteuer
+ */
+export const getSplittingRateDecimals = (cantonId: number) =>
+  cantonId === CANTON.TG ? 4 : undefined;
 
 /**
  * Income tarifs whose top rate applies to the WHOLE income once the (rate determining) income
