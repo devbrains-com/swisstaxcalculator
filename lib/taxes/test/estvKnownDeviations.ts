@@ -1,5 +1,5 @@
 import { getTaxTarifTable } from '../tarif/provider';
-import { getTaxTarifGroup, getTopBracket } from '../tarif';
+import { getRateDeterminingIncome, getTaxTarifGroup, getTopBracket } from '../tarif';
 import { getQuotientChildCapThreshold } from '../cantonRules';
 import { EstvFixtureCase } from '../estv/fixtures';
 
@@ -178,7 +178,21 @@ const deviations: KnownDeviation[] = [
     canton: 'NW',
     components: income,
     // threshold of the top rate of the tarif of the year (e.g. 166'000 in 2026)
-    applies: (f) => rateIncomeAbove(f, topRateThreshold(14, f.year ?? 2026, f), 1.85),
+    applies: (f) => {
+      const year = f.year ?? 2026;
+      const group = getTaxTarifGroup(f.scenario.relationship, f.scenario.children);
+      const rateIncome = getRateDeterminingIncome(
+        14,
+        year,
+        group,
+        'EINKOMMENSSTEUER',
+        f.scenario.income,
+        {
+          children: f.scenario.children
+        }
+      );
+      return rateIncome >= topRateThreshold(14, year, f);
+    },
     min: -40,
     max: 40
   },

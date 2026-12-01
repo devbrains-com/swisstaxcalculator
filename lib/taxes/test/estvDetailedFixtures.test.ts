@@ -39,9 +39,66 @@ interface Mismatch {
   estv: number;
 }
 
-/** Documented as equal to ESTV (docs/estv-differences.md): no difference can be pinned */
-const equalComponents = ['netIncome', 'taxableIncomeBund', 'taxesIncomeBund'];
-const alignedCantons = ['ZH', 'GL'];
+/**
+ * Components with differences per canton as documented in docs/estv-differences.md ("Gross
+ * incomes"); all other components (net income, federal taxable income and tax, GL, ZH) must be
+ * equal to ESTV and can not be pinned
+ */
+const documented: Record<string, string[]> = {
+  AG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  AI: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  AR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  BE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  BL: ['taxesIncomeChurch'],
+  BS: [
+    'taxableFortuneCanton',
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesFortuneCity',
+    'taxesIncomeCanton',
+    'taxesIncomeCity'
+  ],
+  FR: [
+    'taxableFortuneCanton',
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesFortuneChurch',
+    'taxesFortuneCity',
+    'taxesIncomeCanton',
+    'taxesIncomeChurch',
+    'taxesIncomeCity'
+  ],
+  GE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  GR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  JU: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  LU: [
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesFortuneChurch',
+    'taxesFortuneCity',
+    'taxesIncomeCanton',
+    'taxesIncomeCity'
+  ],
+  NE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  NW: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  OW: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  SG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  SH: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  SO: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  SZ: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  TG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  TI: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesPersonnel'],
+  UR: [
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesIncomeCanton',
+    'taxesIncomeChurch',
+    'taxesIncomeCity'
+  ],
+  VD: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  VS: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  ZG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity']
+};
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;
 
@@ -73,8 +130,7 @@ const compareCase = async (
     .filter((c) => {
       const allowed =
         !(nonMembers && c.includes('Church')) &&
-        !equalComponents.includes(c) &&
-        !alignedCantons.includes(fixture.location.Canton);
+        (documented[fixture.location.Canton] ?? []).includes(c);
       return !check.accept(key, c, deltaOf(ours[c], estv[c]), allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));
@@ -96,7 +152,9 @@ for (const file of fixtureFiles) {
     test('contains all cases of the set', () => {
       const key = (c: Parameters<typeof estvCaseKey>[1]) => estvCaseKey(fixtures.year, c);
       const expected = getEstvDetailedJobs(fixtures.year).map(key).sort();
-      expect(fixtures.cases.map(key).sort()).toEqual(expected);
+      const actual = fixtures.cases.map(key).sort();
+      check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
+      expect(actual).toEqual(expected);
     });
 
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {

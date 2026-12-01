@@ -233,7 +233,7 @@ export const estvCaseKey = (
   year: number,
   c: { location: EstvFixtureLocation; scenario: object; year?: number }
 ) =>
-  `${c.year ?? year} ${c.location.BfsName} (${c.location.Canton} ${c.location.BfsID}) ${stableJson(c.scenario)}`;
+  `${c.year ?? year} ${c.location.BfsName} (${c.location.Canton} ${c.location.BfsID} ${c.location.TaxLocationID}) ${stableJson(c.scenario)}`;
 
 export const fixtureCaseName = (fixture: EstvFixtureCase) => {
   const s = fixture.scenario;

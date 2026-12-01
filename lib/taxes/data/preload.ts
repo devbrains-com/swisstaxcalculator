@@ -53,6 +53,8 @@ export const preloadValidatedTaxData = async (taxInput: TaxInput) => {
 /** Loads all data required to calculate the taxes of the input (once per year and canton) */
 export const preloadTaxData = async (taxInput: TaxInput) => {
   validateTaxInput(taxInput);
+  await loadLocations(taxInput.year);
+  assertTaxLocation(taxInput);
   await preloadValidatedTaxData(taxInput);
 };
 

@@ -17,6 +17,8 @@ export interface TaxDeductionDefinitionInput {
 
 export interface TaxDeductionDefinition {
   id: string;
+  /** Id of the item in the ESTV deduction table (default: id) */
+  tableId?: string;
   rule: (taxInput: TaxInput, taxType: TaxType) => boolean;
   input: (
     taxInput: TaxInput,

@@ -6,6 +6,7 @@ import {
   preloadValidatedTaxData
 } from './data/preload';
 import { TaxInputError, validateTaxInput } from './helpers';
+import { assertTaxLocation, loadLocations } from './location';
 import { calculateIncomeAndFortune } from './income';
 import { calculatePensionCapital } from './pensionCapital';
 import { TaxInput, TaxResult } from './typesClient';
@@ -27,6 +28,8 @@ export const calculateTaxesSync = (taxInput: TaxInput): TaxResult => {
 /** Calculates the taxes, loads the required data first */
 export const calculateTaxes = async (taxInput: TaxInput): Promise<TaxResult> => {
   validateTaxInput(taxInput);
+  await loadLocations(taxInput.year);
+  assertTaxLocation(taxInput);
   if (!isValidatedTaxDataPreloaded(taxInput)) await preloadValidatedTaxData(taxInput);
   return calculateValidated(taxInput);
 };
@@ -51,6 +54,15 @@ export const calculateTaxesBatch = async (taxInputs: TaxInput[]): Promise<TaxRes
     }
     const key = preloadKey(input);
     if (!keys.has(key)) keys.set(key, input);
+  });
+  // the municipality of every input is checked (independent of the data already loaded)
+  await Promise.all([...new Set(taxInputs.map((input) => input.year))].map(loadLocations));
+  taxInputs.forEach((input, index) => {
+    try {
+      assertTaxLocation(input);
+    } catch (err) {
+      throw withIndex(index, err);
+    }
   });
   await Promise.all([...keys.values()].map(preloadValidatedTaxData));
   return taxInputs.map((input, index) => {

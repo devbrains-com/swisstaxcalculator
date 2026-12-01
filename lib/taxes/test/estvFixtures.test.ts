@@ -90,6 +90,9 @@ const compareCase = async (
     }));
 };
 
+/** Number of cases of the sets that are not generated from a job list */
+const expectedCaseCounts: Record<string, number> = { '2026-targeted.json': 48 };
+
 // The generated reference sets that must exist (a deleted file must not remove its tests)
 const expectedFixtureFiles = [
   ...[2022, 2023, 2024, 2025, 2026].map((year) => `${year}-coverage.json`),
@@ -110,17 +113,28 @@ for (const file of fixtureFiles) {
   afterAll(() => check.save());
 
   describe(`ESTV fixtures ${file}`, () => {
-    // Generated sets must contain every case of the set (an incomplete file must not pass)
+    // Generated sets must contain every case of the set (an incomplete file must not pass);
+    // other sets: their expected number of distinct cases
     const set = (['full', 'coverage'] as const).find(
       (set) => estvFixtureFileName(fixtures.year, set) === file
     );
-    if (set) {
-      test('contains all cases of the set', () => {
-        const key = (c: Parameters<typeof estvCaseKey>[1]) => estvCaseKey(fixtures.year, c);
-        const expected = getEstvFixtureJobs(fixtures.year, set).map(key);
-        expect(fixtures.cases.map(key).sort()).toEqual(expected.sort());
-      });
-    }
+    test('contains all cases of the set', () => {
+      const key = (c: Parameters<typeof estvCaseKey>[1]) => estvCaseKey(fixtures.year, c);
+      const actual = fixtures.cases.map(key).sort();
+      if (set) {
+        const expected = getEstvFixtureJobs(fixtures.year, set).map(key).sort();
+        check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
+        expect(actual).toEqual(expected);
+      } else {
+        const count = expectedCaseCounts[file];
+        const ok = count !== undefined && new Set(actual).size === count && actual.length === count;
+        check.inventory(ok);
+        expect({ distinct: new Set(actual).size, cases: actual.length }).toEqual({
+          distinct: count,
+          cases: count
+        });
+      }
+    });
 
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {
       const cases = fixtures.cases.filter((c) => c.location.Canton === canton);

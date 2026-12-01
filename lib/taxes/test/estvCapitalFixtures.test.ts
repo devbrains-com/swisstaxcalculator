@@ -28,8 +28,29 @@ interface Mismatch {
   error?: string;
 }
 
-/** Cantons documented as equal to ESTV (docs/estv-differences.md): no difference can be pinned */
-const alignedCantons = ['AG', 'AI', 'AR', 'BE', 'NE', 'OW', 'TG', 'TI'];
+/**
+ * Components with differences per canton as documented in docs/estv-differences.md ("Pension
+ * capital"); all other components must be equal to ESTV and can not be pinned
+ */
+const documented: Record<string, string[]> = {
+  BL: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  BS: ['taxesIncomeChurch'],
+  FR: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  GE: ['taxesIncomeCanton'],
+  GL: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  GR: ['taxesIncomeChurch'],
+  JU: ['taxesIncomeCanton', 'taxesIncomeChurch'],
+  LU: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  NW: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  SG: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  SH: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  SO: ['taxesIncomeCity'],
+  SZ: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  UR: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  VD: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  VS: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  ZH: ['taxesIncomeCanton', 'taxesIncomeCity']
+};
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;
 
@@ -53,9 +74,10 @@ const compareCase = async (
     fixture.scenario.confession1 === 'other' && fixture.scenario.confession2 === 'other';
   return estvCapitalComponents
     .filter((c) => {
-      // households without church members owe no church tax; aligned cantons stay equal
+      // only documented components; households without church members owe no church tax
       const allowed =
-        !(nonMembers && c.includes('Church')) && !alignedCantons.includes(fixture.location.Canton);
+        !(nonMembers && c.includes('Church')) &&
+        (documented[fixture.location.Canton] ?? []).includes(c);
       return !check.accept(key, c, deltaOf(ours[c], estv[c]), allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));
@@ -76,7 +98,9 @@ for (const file of fixtureFiles) {
     test('contains all cases of the set', () => {
       const key = (c: Parameters<typeof estvCaseKey>[1]) => estvCaseKey(fixtures.year, c);
       const expected = getEstvCapitalJobs(fixtures.year).map(key).sort();
-      expect(fixtures.cases.map(key).sort()).toEqual(expected);
+      const actual = fixtures.cases.map(key).sort();
+      check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
+      expect(actual).toEqual(expected);
     });
 
     test.each(cantons)('%s matches the ESTV calculator', async (canton) => {

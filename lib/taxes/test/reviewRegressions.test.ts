@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { calculateTaxes, calculateTaxesBatch } from '..';
+import { calculateTaxes, calculateTaxesBatch, preloadTaxData } from '..';
 import { EstvFixtureCase } from '../estv/fixtures';
 import { calculateTaxesForTarif, getRateDeterminingIncome, getTaxTarifGroup } from '../tarif';
 import { getTaxTarifTable, hasMunicipalTarif, loadTaxTarifs } from '../tarif/provider';
@@ -63,6 +63,16 @@ describe('input validation', () => {
     ).rejects.toThrow('Taxable incomes can not be combined with gross or net incomes');
   });
 
+  test('an unknown municipality is an invalid input with its batch index, cold and warm', async () => {
+    const bad = input({ locationId: 999999 });
+    await expect(calculateTaxesBatch([bad])).rejects.toThrow('Input 0: Municipality 999999');
+    await calculateTaxes(input({ persons: [person(1000)] })); // warm cache of the canton
+    await expect(calculateTaxesBatch([input({}), bad])).rejects.toThrow(
+      'Input 1: Municipality 999999'
+    );
+    await expect(preloadTaxData(bad)).rejects.toThrow('Municipality 999999');
+  });
+
   test('batch errors name the failing input', async () => {
     await expect(calculateTaxesBatch([input({}), input({ year: 2019 })])).rejects.toThrow(
       'Input 1: Tax year 2019 is not supported'
@@ -114,6 +124,57 @@ describe('calculation', () => {
     expect(modified).toBe(marriedTarif);
     expect(modified).not.toBe(single);
     expect(Object.isFrozen(getTaxTarifGroup('m', 0))).toBe(true);
+  });
+});
+
+describe('second earner deduction', () => {
+  const secondEarner = async (o: Partial<TaxInput>) => {
+    const result = await calculateTaxes(input({ relationship: 'm', ...o }));
+    const d = result.details.deductionsIncome.find((x) => x.id === 'ZweitVerdiener_EK');
+    return { canton: d?.amountCanton ?? 0, bund: d?.amountBund ?? 0 };
+  };
+  const net = (income: number, deductions?: TaxInputPerson['deductions']) => ({
+    ...person(income, 'net'),
+    deductions
+  });
+
+  test("BE official example: 200'000 / 13'000 with pillar 3a 7'000 -> 4'000 (canton and federal)", async () => {
+    // taxinfo BE: qualifying income 13'000 - 2'000 professional expenses - 7'000 pillar 3a
+    const both = [net(200000), net(13000, { pillar3a: 7000 })];
+    expect(await secondEarner({ locationId: 351, cantonId: 4, persons: both })).toEqual({
+      canton: 4000,
+      bund: 4000
+    });
+    // independent of the order of the persons
+    expect(
+      await secondEarner({ locationId: 351, cantonId: 4, persons: [both[1], both[0]] })
+    ).toEqual({ canton: 4000, bund: 4000 });
+  });
+
+  test('BE: limited to the qualifying income of the second earner', async () => {
+    const result = await secondEarner({
+      locationId: 351,
+      cantonId: 4,
+      persons: [net(90000), net(1000)]
+    });
+    expect(result).toEqual({ canton: 0, bund: 0 });
+  });
+
+  test('ZH: travel and meal costs reduce the qualifying income', async () => {
+    const result = await secondEarner({
+      persons: [net(90000), net(12000, { travelExpenses: 3200, mealCosts: 1600 })]
+    });
+    const expenses = await calculateTaxes(
+      input({
+        relationship: 'm',
+        persons: [net(90000), net(12000, { travelExpenses: 3200, mealCosts: 1600 })]
+      })
+    );
+    const ofP2 = (id: string) =>
+      expenses.details.deductionsIncome.find((d) => d.id === id && d.target === 'P2')?.amountBund ??
+      0;
+    const qualifying = 12000 - ofP2('HauptErw_EK') - ofP2('Fahrkosten_EK') - ofP2('Custom_Meal_EK');
+    expect(result.bund).toBe(qualifying);
   });
 });
 
@@ -248,7 +309,10 @@ describe('progression matches the calculated taxes', () => {
       for (const b of p.brackets.filter((b) => b.lowerBound > 0)) {
         const crossesARow = rowStarts.some(({ starts, rateIncome }) =>
           starts.some(
-            (start) => rateIncome(b.lowerBound) >= start && rateIncome(b.lowerBound - 1) < start
+            (start) =>
+              (rateIncome(b.lowerBound) >= start && rateIncome(b.lowerBound - 1) < start) ||
+              // uniform top rates: above the threshold
+              (rateIncome(b.lowerBound) > start && rateIncome(b.lowerBound - 1) <= start)
           )
         );
         expect(crossesARow, `bound ${b.lowerBound}`).toBe(true);
@@ -290,6 +354,18 @@ describe('progression matches the calculated taxes', () => {
       expect(bounds.filter((b) => b > 0 && b < first)).toEqual([]);
     }
   );
+
+  test("SZ: the uniform top rate starts above the threshold (single: 433'600 / 258'900)", async () => {
+    const result = await calculateTaxes(
+      input({ locationId: 1301, cantonId: 19, persons: [person(500000)], includeProgression: true })
+    );
+    const bounds = result.progression!.cantonIncome!.brackets.map((b) => b.lowerBound);
+    expect(bounds).toContain(433600);
+    expect(bounds).toContain(258900);
+    // 433'500: start of the cantonal top band (not a bound); 258'800 is the start of a regular
+    // cantonal row (7 %), the municipal uniform top rate starts above it
+    expect(bounds).not.toContain(433500);
+  });
 
   test('VD: bracket bounds after the rounding of the divided income (married, 2 children)', async () => {
     const result = await calculateTaxes(

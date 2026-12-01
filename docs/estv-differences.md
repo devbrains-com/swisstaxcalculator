@@ -75,6 +75,8 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 | Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases |
 | Federal taxable income | equal in all 182 cases |
 | GL, ZH | equal in all cases |
+| Pillar 3a (input) | maximum for persons with a pension fund (`S3aMax_mitVorsorge_EK`, 7'258 in 2026); the maximum without a pension fund (20 % of the income) is not modeled |
+| Second earner deduction | equal to ESTV in all cases (qualifying income: net income less professional expenses, travel, meals and pillar 3a of the spouse) |
 | Cause of the cantonal differences | canton specific deductions of the ESTV data not mapped (e.g. age dependent child deductions, deductions for single persons / own household, renter deductions VD / ZG, low income deductions, FR / GE / VD insurance deductions, FR child deduction reduced by income) |
 
 | Canton | Cases with other taxable income (of 7) | Taxable amounts, ours − ESTV | Taxes affected |

@@ -18,6 +18,15 @@ import {
 } from './types';
 import { TaxDeductionResultItem, TaxType } from '../types';
 
+/** Deductions of the earned income of a person (reduce the income of the second earner) */
+const earnedIncomeDeductions = [
+  'HauptErw_EK',
+  'NebenErw_EK',
+  'Fahrkosten_EK',
+  'Custom_Meal_EK',
+  'S3a_EK'
+];
+
 export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   {
     id: 'HauptErw_EK',
@@ -58,6 +67,9 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   },
   {
     id: 'S3a_EK',
+    // maximum of the ESTV data for persons with a pension fund (S3aMax_mitVorsorge_EK); the higher
+    // maximum without a pension fund (20 % of the income) is not modeled
+    tableId: 'S3aMax_mitVorsorge_EK',
     name: taxDeductionsPerson.pillar3a.label.de,
     rule: () => true,
     input: (taxInput, _) =>
@@ -104,42 +116,6 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     id: 'SozVerheiratet_EK',
     rule: (taxInput) => ['m', 'rp'].includes(taxInput.relationship),
     input: () => [{}]
-  },
-  {
-    id: 'ZweitVerdiener_EK',
-    // only if both spouses have an earned income (as the ESTV calculator); qualifying income: net
-    // income less the professional expenses of the spouse with the lower net income
-    rule: (taxInput) =>
-      ['m', 'rp'].includes(taxInput.relationship) &&
-      taxInput.persons.length === 2 &&
-      taxInput.persons.every((p) => p.income > 0),
-    input: (taxInput, grossDeductions, previous) => {
-      const earners = grossDeductions.filter((g) => g.netIncome > 0);
-      if (earners.length < 2) return [];
-      // qualifying income per spouse and jurisdiction: net income less professional expenses
-      const qualifying = (target: 'amountCanton' | 'amountBund') =>
-        earners.map((earner, index) => {
-          const professional = previous.find(
-            (d) => d.id === 'HauptErw_EK' && d.target === `P${index + 1}`
-          );
-          return Math.max(0, earner.netIncome - (professional?.[target] ?? 0));
-        });
-      const lowerCanton = Math.min(...qualifying('amountCanton'));
-      const lowerBund = Math.min(...qualifying('amountBund'));
-      // BE: percentage of the earned income of both spouses (as the ESTV calculator, verified with
-      // the ESTV gross income set)
-      const baseCanton =
-        taxInput.cantonId === 4 ? earners.reduce((acc, e) => acc + e.netIncome, 0) : lowerCanton;
-      return [
-        {
-          amountCanton: baseCanton,
-          amountBund: lowerBund,
-          // the deduction can not exceed the qualifying income of the second earner
-          maxCanton: taxInput.cantonId === 4 ? undefined : lowerCanton,
-          maxBund: lowerBund
-        }
-      ];
-    }
   },
   {
     id: 'SozLedig_EK',
@@ -264,6 +240,44 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
         amount: taxInput.deductions?.maintenanceCostsRealEstate
       }
     ]
+  },
+  {
+    id: 'ZweitVerdiener_EK',
+    // calculated last: it depends on the other deductions of the spouses; only if both spouses
+    // have an earned income (as the ESTV calculator); qualifying income: net
+    // income less the professional expenses of the spouse with the lower net income
+    rule: (taxInput) =>
+      ['m', 'rp'].includes(taxInput.relationship) &&
+      taxInput.persons.length === 2 &&
+      taxInput.persons.every((p) => p.income > 0),
+    input: (taxInput, grossDeductions, previous) => {
+      const earners = grossDeductions.filter((g) => g.netIncome > 0);
+      if (earners.length < 2) return [];
+      // qualifying income per spouse and jurisdiction: net income less the expenses of the earned
+      // income (professional expenses, travel, meals, side income) and pillar 3a
+      const qualifying = (target: 'amountCanton' | 'amountBund') =>
+        earners.map((earner, index) => {
+          const expenses = previous
+            .filter((d) => earnedIncomeDeductions.includes(d.id) && d.target === `P${index + 1}`)
+            .reduce((acc, d) => acc + d[target], 0);
+          return Math.max(0, earner.netIncome - expenses);
+        });
+      const lowerCanton = Math.min(...qualifying('amountCanton'));
+      const lowerBund = Math.min(...qualifying('amountBund'));
+      // BE: percentage of the earned income of both spouses (as the ESTV calculator, verified with
+      // the ESTV gross income set)
+      const baseCanton =
+        taxInput.cantonId === 4 ? earners.reduce((acc, e) => acc + e.netIncome, 0) : lowerCanton;
+      return [
+        {
+          amountCanton: baseCanton,
+          amountBund: lowerBund,
+          // the deduction can not exceed the qualifying income of the second earner
+          maxCanton: lowerCanton,
+          maxBund: lowerBund
+        }
+      ];
+    }
   }
 ];
 
@@ -319,8 +333,9 @@ export const calculateDeductionByDefinition = (
 ): TaxDeductionResultItem[] => {
   if (!deductionDefinition.rule(taxInput, taxType)) return [];
 
-  const deductionCanton = deductionTableCanton?.itemsById.get(deductionDefinition.id);
-  const deductionBund = deductionTableBund?.itemsById.get(deductionDefinition.id);
+  const tableId = deductionDefinition.tableId ?? deductionDefinition.id;
+  const deductionCanton = deductionTableCanton?.itemsById.get(tableId);
+  const deductionBund = deductionTableBund?.itemsById.get(tableId);
 
   const deductions: TaxDeductionResultItem[] = [];
 

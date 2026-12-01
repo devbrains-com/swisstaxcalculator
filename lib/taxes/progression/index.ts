@@ -1,11 +1,18 @@
 import {
   calculateTaxesByTypeFreiburg,
   calculateTaxesForTarif,
-  getRateDeterminingIncome
+  getRateDeterminingIncome,
+  getTopBracket
 } from '../tarif';
 import { evaluateFormula } from '../tarif/formula';
 import { getTaxTarifTable, hasMunicipalTarif } from '../tarif/provider';
-import { isSteppedRateScale } from '../cantonRules';
+import {
+  getAdditionalSplittingPerChild,
+  getIncomeIndexation,
+  isSteppedRateScale,
+  isTopRateAppliedToWholeIncome,
+  isTopRateThresholdInclusive
+} from '../cantonRules';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
 import { getTaxTarifGroup } from '../tarif';
@@ -31,9 +38,16 @@ const getTaxableBounds = (
   tarifType: TaxType,
   options: { children?: number; locationId?: number }
 ) => {
-  const key = `${cantonId}|${year}|${tarifGroup.join(',')}|${tarifType}|${options.children ?? 0}|${options.locationId ?? ''}`;
+  // key of the values the bounds depend on: children only for additional parts per child (VD),
+  // the municipality only for its indexation (VS)
+  const children = getAdditionalSplittingPerChild(cantonId) > 0 ? (options.children ?? 0) : 0;
+  const indexed =
+    options.locationId !== undefined &&
+    getIncomeIndexation(cantonId, year, options.locationId, 'KANTON') !== undefined;
+  const key = `${cantonId}|${year}|${tarifGroup.join(',')}|${tarifType}|${children}|${indexed ? options.locationId : ''}`;
   let cached = taxableBounds.get(key);
   if (cached) return cached;
+  if (taxableBounds.size > 10000) taxableBounds.clear();
   const targets: ('KANTON' | 'GEMEINDE')[] =
     cantonId !== 0 && hasMunicipalTarif(cantonId, year, tarifType)
       ? ['KANTON', 'GEMEINDE']
@@ -55,8 +69,15 @@ const getTaxableBounds = (
         : tarif.tableType;
     const rateIncomeOf = (x: number) =>
       getRateDeterminingIncome(cantonId, year, tarifGroup, tarifType, x, { ...options, target });
+    // [SH-StG-38] [SZ-StG-36] ... uniform top rate: applies above the threshold (NW, SO: from it)
+    const top = isTopRateAppliedToWholeIncome(cantonId, tarifType)
+      ? getTopBracket(tarif)
+      : undefined;
+    const strictTop = top !== undefined && !isTopRateThresholdInclusive(cantonId);
     buildProgressionBrackets(0, tarif, tableType).forEach((b) => {
-      if (b.lowerBound > 0) bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound));
+      if (b.lowerBound <= 0) return;
+      const strict = strictTop && b.lowerBound === top?.threshold;
+      bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound, strict));
     });
   }
   cached = [...bounds].sort((a, b) => a - b);
@@ -65,13 +86,19 @@ const getTaxableBounds = (
 };
 
 /** Smallest (whole franc) taxable income whose rate determining income reaches the bound */
-const taxableIncomeReaching = (rateIncomeOf: (x: number) => number, bound: number) => {
+const taxableIncomeReaching = (
+  rateIncomeOf: (x: number) => number,
+  bound: number,
+  /** the rate determining income must exceed the bound (uniform top rates) */
+  strict = false
+) => {
+  const reaches = (x: number) => (strict ? rateIncomeOf(x) > bound : rateIncomeOf(x) >= bound);
   let high = Math.max(1, bound);
-  while (rateIncomeOf(high) < bound && high < 1e13) high *= 2;
+  while (!reaches(high) && high < 1e13) high *= 2;
   let low = 0;
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2);
-    if (rateIncomeOf(middle) >= bound) high = middle;
+    if (reaches(middle)) high = middle;
     else low = middle;
   }
   return high;

@@ -51,6 +51,7 @@ export const createDeltaCheck = (suite: string, file: string, groups: string[]) 
   const fresh: Deltas = {};
   const completed = new Set<string>();
   let failed = false;
+  let inventoryOk = false;
 
   return {
     /** true if the difference is accepted */
@@ -62,6 +63,11 @@ export const createDeltaCheck = (suite: string, file: string, groups: string[]) 
       }
       return diff === pinnedDelta(pinned, key, component);
     },
+    /** result of the inventory check of the set (required before pins are written) */
+    inventory(ok: boolean) {
+      inventoryOk = ok;
+      if (!ok) failed = true;
+    },
     groupDone(group: string, ok: boolean) {
       completed.add(group);
       if (!ok) failed = true;
@@ -69,7 +75,7 @@ export const createDeltaCheck = (suite: string, file: string, groups: string[]) 
     /** afterAll: writes the pins of a complete, successful update run */
     save() {
       if (!isDeltasUpdate) return;
-      const complete = groups.every((g) => completed.has(g));
+      const complete = inventoryOk && groups.every((g) => completed.has(g));
       if (!complete || failed) {
         throw new Error(
           `Deltas ${suite}/${file} not written: ${failed ? 'failing' : 'incomplete'} run ` +
