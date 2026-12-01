@@ -1,26 +1,25 @@
 import { describe, test, expect } from 'vitest';
-import { dineroToNumber, dineroChf } from '~/lib/utils/dinero';
+import { chf } from '~/lib/utils/money';
+import { getTaxTarifGroup, calculateTaxesAmount } from '..';
 import {
-  getTaxTarifGroup,
-  calculateTaxesAmount,
   buildProgressionBrackets,
   scaleProgression,
   combineOverallProgression
-} from '..';
+} from '../../progression';
 import { ProgressionResult } from '../../typesClient';
 import { TaxRelationship } from '../../typesClient';
-import { getTaxTarifTable } from '../provider';
+import { getTaxTarifTable, loadTaxTarifs } from '../provider';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../types';
 
 describe('tarif', () => {
   test('get tarif table by canton returns tarif', async () => {
-    expect(await getTaxTarifTable(0, 2022, 'EINKOMMENSSTEUER', ['LEDIG_ALLEINE'])).toBeTruthy();
+    await loadTaxTarifs(0, 2022);
+    expect(getTaxTarifTable(0, 2022, 'EINKOMMENSSTEUER', ['LEDIG_ALLEINE'])).toBeTruthy();
   });
 
   test('get tarif by canton throws if not found', async () => {
-    await expect(
-      getTaxTarifTable(-1, 2022, 'EINKOMMENSSTEUER', ['LEDIG_ALLEINE'])
-    ).rejects.toThrowError();
+    await expect(loadTaxTarifs(-1, 2022)).rejects.toThrowError();
+    expect(() => getTaxTarifTable(-1, 2022, 'EINKOMMENSSTEUER', ['LEDIG_ALLEINE'])).toThrowError();
   });
 
   test.each<{
@@ -64,7 +63,7 @@ describe('tarif', () => {
       splitting: 0,
       table: [{ percent, amount: 0, formula: '', taxes: 0 }]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBe(expected);
+    expect(calculateTaxesAmount(chf(amount), tarif)).toBeCloseTo(expected, 6);
   });
 
   test.each<{ amount: number; expected: number }>([
@@ -87,7 +86,7 @@ describe('tarif', () => {
         { percent: 2, amount: 5000, formula: '', taxes: 0 }
       ]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBe(expected);
+    expect(calculateTaxesAmount(chf(amount), tarif)).toBeCloseTo(expected, 6);
   });
 
   test.each<{ amount: number; expected: number }>([
@@ -113,7 +112,7 @@ describe('tarif', () => {
         { percent: 3, amount: 20000.123, formula: '', taxes: 200 }
       ]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBe(expected);
+    expect(calculateTaxesAmount(chf(amount), tarif)).toBeCloseTo(expected, 6);
   });
 
   test.each<{ amount: number; expected: number }>([
@@ -149,7 +148,7 @@ describe('tarif', () => {
         }
       ]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBeCloseTo(expected, 1);
+    expect(calculateTaxesAmount(chf(amount), tarif)).toBeCloseTo(expected, 1);
   });
 
   test('calculate taxes amount type formel clamps negative values to zero', () => {
@@ -161,7 +160,7 @@ describe('tarif', () => {
       table: [{ formula: '-2 * $wert$', taxes: 0, percent: 0, amount: 0 }]
     };
 
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(1000), tarif))).toBe(0);
+    expect(calculateTaxesAmount(chf(1000), tarif)).toBe(0);
   });
 
   test.each<{ formula: string }>([{ formula: 'log ($wert$ - $wert$)' }, { formula: '0 / 0' }])(
@@ -175,7 +174,7 @@ describe('tarif', () => {
         table: [{ formula, taxes: 0, percent: 0, amount: 0 }]
       };
 
-      expect(dineroToNumber(calculateTaxesAmount(dineroChf(1000), tarif))).toBe(0);
+      expect(calculateTaxesAmount(chf(1000), tarif)).toBe(0);
     }
   );
 
@@ -192,7 +191,7 @@ describe('tarif', () => {
       table: [{ formula, taxes: 0, percent: 0, amount: 0 }]
     };
 
-    expect(() => calculateTaxesAmount(dineroChf(1000), tarif)).toThrowError();
+    expect(() => calculateTaxesAmount(chf(1000), tarif)).toThrowError();
   });
 
   test.each<{ amount: number; expected: number }>([
@@ -231,7 +230,7 @@ describe('tarif', () => {
         }
       ]
     };
-    expect(dineroToNumber(calculateTaxesAmount(dineroChf(amount), tarif))).toBe(expected);
+    expect(calculateTaxesAmount(chf(amount), tarif)).toBeCloseTo(expected, 6);
   });
 
   describe('progression brackets', () => {
@@ -266,7 +265,7 @@ describe('tarif', () => {
       const amountSum = brackets.reduce((s, b) => s + b.amountInBracket, 0);
       const taxSum = brackets.reduce((s, b) => s + b.taxInBracket, 0);
       expect(amountSum).toBeCloseTo(7000, 6);
-      expect(taxSum).toBeCloseTo(dineroToNumber(calculateTaxesAmount(dineroChf(7000), tarif)), 6);
+      expect(taxSum).toBeCloseTo(calculateTaxesAmount(chf(7000), tarif), 6);
     });
 
     test('BUND: bands sum to income and tax matches calculateTaxesAmount', () => {
@@ -287,7 +286,7 @@ describe('tarif', () => {
       const taxSum = brackets.reduce((s, b) => s + b.taxInBracket, 0);
       expect(amountSum).toBeCloseTo(15000, 6);
       // Tax on 15000: base row at 10000 has taxes=100, percent=2 over 5000 excess = 200
-      expect(dineroToNumber(calculateTaxesAmount(dineroChf(15000), tarif))).toBe(200);
+      expect(calculateTaxesAmount(chf(15000), tarif)).toBe(200);
       // Progression bands reconstruct tax as band-widths × marginal rates.
       // 5000*1% + 5000*2% = 50 + 100 = 150. The base-tax offset (100 at threshold 10000)
       // is not tied to a band, so progression tax ≠ total tax for BUND. Document this:
@@ -311,7 +310,7 @@ describe('tarif', () => {
       expect(brackets).toHaveLength(3);
       expect(brackets.reduce((acc, b) => acc + b.amountInBracket, 0)).toBe(income);
       expect(brackets.reduce((acc, b) => acc + b.taxInBracket, 0)).toBeCloseTo(
-        dineroToNumber(calculateTaxesAmount(dineroChf(income), tarif)),
+        calculateTaxesAmount(chf(income), tarif),
         6
       );
     });

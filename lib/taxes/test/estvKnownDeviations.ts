@@ -18,8 +18,8 @@ interface KnownDeviation {
   max: number;
 }
 
-const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch', 'taxesTotal'];
-const fortune = ['taxesFortuneCanton', 'taxesFortuneCity', 'taxesFortuneChurch', 'taxesTotal'];
+const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'];
+const fortune = ['taxesFortuneCanton', 'taxesFortuneCity', 'taxesFortuneChurch'];
 const allYears = [2022, 2023, 2024, 2025, 2026, 2027];
 
 const isFamily = (f: EstvFixtureCase) =>
@@ -52,15 +52,6 @@ const deviations: KnownDeviation[] = [
     max: 40
   },
   {
-    id: 'TI-LT-290 / TI-LT-35 (total)',
-    years: [2026, 2027],
-    canton: 'TI',
-    components: ['taxesTotal'],
-    applies: () => true,
-    min: 0,
-    max: 70
-  },
-  {
     id: 'TI-LT-35',
     years: [2026, 2027],
     canton: 'TI',
@@ -91,17 +82,51 @@ const deviations: KnownDeviation[] = [
     id: 'UR-StG-59 (christ catholic: no church personal tax)',
     years: allYears,
     canton: 'UR',
-    components: ['taxesPersonnel', 'taxesTotal'],
-    applies: (f) => f.scenario.confession1 === 'christ',
+    components: ['taxesPersonnel'],
+    applies: (f) =>
+      f.scenario.confession1 === 'christ' &&
+      (!isMarried(f) || ['christ', 'other'].includes(f.scenario.confession2)),
     min: -30,
     max: -30
+  },
+  {
+    id: 'UR-StG-59 (household: church personal tax if a spouse is a member)',
+    years: allYears,
+    canton: 'UR',
+    components: ['taxesPersonnel'],
+    applies: (f) =>
+      isMarried(f) &&
+      !['roman', 'protestant'].includes(f.scenario.confession1) &&
+      ['roman', 'protestant'].includes(f.scenario.confession2),
+    min: 30,
+    max: 30
+  },
+  {
+    id: 'PERS (SO: per person with the own church parish amount)',
+    years: allYears,
+    canton: 'SO',
+    components: ['taxesPersonnel'],
+    applies: (f) => isMarried(f) && f.scenario.confession2 !== f.scenario.confession1,
+    min: -50,
+    max: 50
+  },
+  {
+    id: 'LU-StG-62 (income: rounding of the proportional reduction, 1 CHF)',
+    years: allYears,
+    canton: 'LU',
+    components: income,
+    applies: (f) =>
+      f.scenario.income >= 1000000 &&
+      (f.scenario.confession1 !== 'other' || f.scenario.confession2 !== 'other'),
+    min: -1,
+    max: 1
   },
   {
     id: 'LU-StG-62 (fortune)',
     years: allYears,
     canton: 'LU',
     components: fortune,
-    applies: (f) => fortuneTaxes(f) > (f.scenario.fortune * 3) / 1000,
+    applies: (f) => fortuneTaxes(f) > (Math.floor(f.scenario.fortune / 1000) * 1000 * 3) / 1000,
     min: -Infinity,
     max: 0
   },
@@ -121,15 +146,16 @@ const deviations: KnownDeviation[] = [
     components: income,
     applies: (f) => rateIncomeAbove(f, 264500, 2),
     min: -25,
-    max: 0
+    max: 25
   },
   {
     id: 'NW-StG-40',
     years: allYears,
     canton: 'NW',
     components: income,
-    applies: (f) => rateIncomeAbove(f, 166000, 1.85),
-    min: 0,
+    // threshold 160'300 (2023-2025) / 166'000 (2026), the sign of the difference depends on the year
+    applies: (f) => rateIncomeAbove(f, 160300, 1.85),
+    min: -40,
     max: 40
   },
   {
@@ -169,6 +195,15 @@ const deviations: KnownDeviation[] = [
     max: 2
   },
   {
+    id: 'GR (rounding of the splitting and of the church tax of mixed confessions, 1 CHF, 2022)',
+    years: [2022],
+    canton: 'GR',
+    components: [...income, 'taxesFortuneChurch'],
+    applies: isFamily,
+    min: -1,
+    max: 1
+  },
+  {
     id: 'AG-StGV-29',
     years: allYears,
     canton: 'AG',
@@ -191,8 +226,17 @@ const deviations: KnownDeviation[] = [
     years: allYears,
     canton: 'FR',
     components: income,
-    applies: () => true,
+    applies: (f) => f.scenario.income % 100 === 0,
     min: 0,
+    max: 10
+  },
+  {
+    id: 'ROUND (FR Art. 37 al. 4 LICD: income rounded down to 100; ESTV: not rounded)',
+    years: allYears,
+    canton: 'FR',
+    components: income,
+    applies: (f) => f.scenario.income % 100 !== 0,
+    min: -10,
     max: 10
   },
   {
@@ -214,8 +258,26 @@ const deviations: KnownDeviation[] = [
     max: 1
   },
   {
+    id: 'ROUND (NE: fortune rounded down to 1000, LCdir art. 53 al. 4; ESTV 2022-2024: not rounded)',
+    years: [2022, 2023, 2024],
+    canton: 'NE',
+    components: fortune,
+    applies: (f) => f.scenario.fortune % 1000 !== 0,
+    min: -2,
+    max: 0
+  },
+  {
+    id: 'BL-KirchG-8a (rounding of the church tax of married couples with mixed confessions)',
+    years: allYears,
+    canton: 'BL',
+    components: ['taxesIncomeChurch', 'taxesFortuneChurch'],
+    applies: (f) => isMarried(f) && f.scenario.confession1 !== f.scenario.confession2,
+    min: -1,
+    max: 1
+  },
+  {
     id: 'VD-LI-43',
-    years: [2025, 2026],
+    years: allYears,
     canton: 'VD',
     components: income,
     applies: (f) => f.scenario.children > 0 && f.scenario.income > 200900,

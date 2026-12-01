@@ -100,6 +100,51 @@ export const getEstvFixtureScenarios = (): EstvFixtureScenario[] => {
   return scenarios;
 };
 
+/**
+ * Coverage scenarios: 24 per location, rotating through all relationships, 0 / 1 / 3 children,
+ * low / non-round / very high incomes and fortunes and all confession combinations.
+ */
+export const getEstvCoverageScenarios = (): EstvFixtureScenario[] => {
+  const levels: [number, number][] = [
+    [0, 0],
+    [14000, 77777],
+    [47350, 654321],
+    [123456, 250000],
+    [312345, 3300000],
+    [1250000, 15000000]
+  ];
+  const childrenOptions = [0, 1, 3];
+  const singleConfessions: [TaxConfession, TaxConfession][] = [
+    ['other', 'other'],
+    ['roman', 'other'],
+    ['protestant', 'other'],
+    ['christ', 'other']
+  ];
+  const coupleConfessions: [TaxConfession, TaxConfession][] = [
+    ['other', 'other'],
+    ['roman', 'protestant'],
+    ['other', 'roman'],
+    ['christ', 'christ']
+  ];
+  const relationships: TaxRelationship[] = ['s', 'm', 'c', 'rp'];
+  return relationships.flatMap((relationship, r) =>
+    levels.map(([income, fortune], l) => {
+      const confessions = isTwoPersonRelationship(relationship)
+        ? coupleConfessions
+        : singleConfessions;
+      const [confession1, confession2] = confessions[(r + l) % confessions.length];
+      return {
+        relationship,
+        children: childrenOptions[(r + l) % childrenOptions.length],
+        income,
+        fortune,
+        confession1,
+        confession2
+      };
+    })
+  );
+};
+
 /** Additional reference cases, e.g. cases reported by users */
 export const estvFixtureExtraCases: { BfsName: string; scenario: EstvFixtureScenario }[] = [
   ...['Bern', 'Luzern'].flatMap((BfsName) => [

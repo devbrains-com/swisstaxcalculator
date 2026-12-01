@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { loadTaxTarifs } from '../tarif/provider';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import { calculateTaxesForTarif } from '../tarif';
 import { TaxConfession, TaxInput, TaxRelationship, TaxResult } from '../typesClient';
-import { dineroChf, dineroToNumber } from '~/lib/utils/dinero';
+import { chf } from '~/lib/utils/money';
 
 /**
  * E2E tests for every intended difference to the ESTV calculator, see docs/estv-differences.md.
@@ -54,20 +55,20 @@ const simpleTax = async (
   income: number,
   options: { locationId?: number; children?: number } = {}
 ) =>
-  dineroToNumber(
-    await calculateTaxesForTarif(
-      cantonId,
-      year,
-      [group],
-      'EINKOMMENSSTEUER',
-      dineroChf(income),
-      options
-    )
-  );
+  await calculateTaxesForTarif(cantonId, year, [group], 'EINKOMMENSSTEUER', chf(income), options);
 
 const round = (value: number) => Math.floor(value + 0.5);
 
 describe('Differences to the ESTV calculator (docs/estv-differences.md)', () => {
+  beforeAll(() =>
+    Promise.all([
+      loadTaxTarifs(21, 2026),
+      loadTaxTarifs(7, 2024),
+      loadTaxTarifs(24, 2026),
+      loadTaxTarifs(20, 2026)
+    ])
+  );
+
   test('1. [TI-LT-290] TI personal tax 40 CHF per person', async () => {
     // Arbedo-Castione, married: 2 x 40 CHF (ESTV: 2 x 20 CHF)
     const result = await calculate({ bfsId: 5001, cantonId: 21, relationship: 'm', income: 80000 });

@@ -1,45 +1,31 @@
-import { subtract, add } from 'dinero.js';
-import {
-  dineroAddMany,
-  dineroToNumber,
-  dineroRoundMin0,
-  dineroChf,
-  DineroChf,
-  dineroRound
-} from '~/lib/utils/dinero';
+import { subtract, add } from '~/lib/utils/money';
+import { sum, roundChfMin0, chf, Chf, roundChf, toAmount } from '~/lib/utils/money';
 import {
   calculateGrossNetDetails,
   taxDeductionDefinitions,
   calculateDeductionByDefinition
 } from '../deduction';
 import { getTaxDecutionTable } from '../deduction/provider';
-import {
-  calculateTaxesCantonAndCity,
-  getChurchIncomeFactor,
-  getChurchFortuneFactor
-} from '../factor';
-import { getTaxFactors } from '../factor/provider';
+import { calculateTaxesCantonAndCity } from '../factor';
+import { preloadTaxData } from '../data/preload';
 import { TaxesBase } from '../factor';
 import { hasMunicipalTarif } from '../tarif/provider';
-import { getChildTaxCredit, getTaxableAmountRounding } from '../cantonRules';
+import { byYear, getChildTaxCredit, getTaxableAmountRounding } from '../cantonRules';
 import { validateTaxInput } from '../helpers';
 import { calculateTaxesPersonnel } from '../personnel';
-import {
-  getTaxTarifGroup,
-  calculateTaxesForTarif,
-  calculateProgressionForTarif,
-  scaleProgression,
-  combineOverallProgression
-} from '../tarif';
+import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
+import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
-import {
-  TaxInput,
-  TaxResult,
-  TaxDeductionResultItemDisplay,
-  TaxProgressionResult
-} from '../typesClient';
+import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
+/** Income and fortune taxes, loads the required data first */
 export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promise<TaxResult> => {
+  await preloadTaxData(taxInput);
+  return calculateTaxesIncomeAndFortuneSync(taxInput);
+};
+
+/** Income and fortune taxes, synchronous (the data must be loaded with preloadTaxData) */
+export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResult => {
   validateTaxInput(taxInput);
 
   const {
@@ -49,11 +35,11 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     grossNetDetails,
     deductionsFortune,
     deductionsIncome
-  } = await calculateTaxableAmount(taxInput);
+  } = calculateTaxableAmount(taxInput);
 
-  const { taxesIncomeBund } = await calculateTaxesBund(taxInput, taxableIncomeBund, true);
+  const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
 
-  const taxesBase = await calculateTaxesBase(taxInput, taxableIncomeCanton, taxableFortuneCanton);
+  const taxesBase = calculateTaxesBase(taxInput, taxableIncomeCanton, taxableFortuneCanton);
 
   const {
     taxesIncomeCanton,
@@ -62,68 +48,20 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
     taxesFortuneCanton,
     taxesFortuneCity,
     taxesFortuneChurch
-  } = await calculateTaxesCantonAndCity(taxInput, taxesBase);
+  } = calculateTaxesCantonAndCity(taxInput, taxesBase);
 
-  const taxesPersonnel = await calculateTaxesPersonnel(taxInput);
+  const taxesPersonnel = calculateTaxesPersonnel(taxInput);
 
-  let progression: TaxProgressionResult | undefined;
-  if (taxInput.includeProgression) {
-    const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-    const factors = await getTaxFactors(taxInput);
-
-    // Average church factor across persons (mirrors calculateTaxesCantonAndCity)
-    const avgChurchIncome =
-      taxInput.persons.reduce((acc, p) => acc + getChurchIncomeFactor(p.confession, factors), 0) /
-      taxInput.persons.length;
-    const avgChurchFortune =
-      taxInput.persons.reduce((acc, p) => acc + getChurchFortuneFactor(p.confession, factors), 0) /
-      taxInput.persons.length;
-
-    // Steuerfuss as a multiplier (factors are expressed as percent of base tarif)
-    const cantonIncomeFactor =
-      (factors.IncomeRateCanton + factors.IncomeRateCity + avgChurchIncome) / 100;
-    const cantonFortuneFactor =
-      (factors.FortuneRateCanton + factors.FortuneRateCity + avgChurchFortune) / 100;
-
-    const [bund, cantonIncomeBase, cantonFortuneBase] = await Promise.all([
-      calculateProgressionForTarif(
-        0,
-        taxInput.year,
-        tarifGroup,
-        'EINKOMMENSSTEUER',
-        taxableIncomeBund
-      ),
-      calculateProgressionForTarif(
-        taxInput.cantonId,
-        taxInput.year,
-        tarifGroup,
-        'EINKOMMENSSTEUER',
+  const progression = taxInput.includeProgression
+    ? calculateTaxProgression(
+        taxInput,
+        taxableIncomeBund,
         taxableIncomeCanton,
-        { children: taxInput.children, locationId: taxInput.locationId }
-      ),
-      calculateProgressionForTarif(
-        taxInput.cantonId,
-        taxInput.year,
-        tarifGroup,
-        'VERMOEGENSSTEUER',
-        taxableFortuneCanton,
-        { children: taxInput.children, locationId: taxInput.locationId }
+        taxableFortuneCanton
       )
-    ]);
+    : undefined;
 
-    const cantonIncome = scaleProgression(cantonIncomeBase, cantonIncomeFactor);
-    const cantonFortune = scaleProgression(cantonFortuneBase, cantonFortuneFactor);
-    const overall = combineOverallProgression(
-      bund,
-      cantonIncome,
-      dineroToNumber(taxableIncomeBund),
-      dineroToNumber(taxableIncomeCanton)
-    );
-
-    progression = { bund, cantonIncome, cantonFortune, overall };
-  }
-
-  const taxesTotal = dineroAddMany(
+  const taxesTotal = sum(
     taxesIncomeCanton,
     taxesIncomeCity,
     taxesIncomeChurch,
@@ -136,15 +74,13 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 
   // [SH-StG-192a] [TG-StG-188a] tax credit per child, shown separately. SH: granted in full
   // (refundable), TG: minor children only, limited to the cantonal, municipal and church taxes
-  const cantonalTaxes = dineroToNumber(
-    dineroAddMany(
-      taxesIncomeCanton,
-      taxesIncomeCity,
-      taxesIncomeChurch,
-      taxesFortuneCanton,
-      taxesFortuneCity,
-      taxesFortuneChurch
-    )
+  const cantonalTaxes = sum(
+    taxesIncomeCanton,
+    taxesIncomeCity,
+    taxesIncomeChurch,
+    taxesFortuneCanton,
+    taxesFortuneCity,
+    taxesFortuneChurch
   );
   const childCredit = getChildTaxCredit(taxInput.cantonId, taxInput.year);
   let taxesCredit = 0;
@@ -158,26 +94,26 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 
   const result: TaxResult = {
     input: taxInput,
-    taxesIncomeCanton: dineroToNumber(taxesIncomeCanton),
-    taxesIncomeCity: dineroToNumber(taxesIncomeCity),
-    taxesIncomeChurch: dineroToNumber(taxesIncomeChurch),
-    taxesFortuneCanton: dineroToNumber(taxesFortuneCanton),
-    taxesFortuneCity: dineroToNumber(taxesFortuneCity),
-    taxesFortuneChurch: dineroToNumber(taxesFortuneChurch),
-    taxesIncomeBund: dineroToNumber(taxesIncomeBund),
-    taxesPersonnel: dineroToNumber(taxesPersonnel),
-    taxesTotal: dineroToNumber(taxesTotal),
+    taxesIncomeCanton: taxesIncomeCanton,
+    taxesIncomeCity: taxesIncomeCity,
+    taxesIncomeChurch: taxesIncomeChurch,
+    taxesFortuneCanton: taxesFortuneCanton,
+    taxesFortuneCity: taxesFortuneCity,
+    taxesFortuneChurch: taxesFortuneChurch,
+    taxesIncomeBund: taxesIncomeBund,
+    taxesPersonnel: taxesPersonnel,
+    taxesTotal: taxesTotal,
     taxesCredit,
-    taxesTotalNet: dineroToNumber(taxesTotal) - taxesCredit,
+    taxesTotalNet: toAmount(taxesTotal - taxesCredit),
     details: {
-      netIncomeCanton: grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0),
-      netIncomeBund: grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0),
+      netIncomeCanton: toAmount(grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0)),
+      netIncomeBund: toAmount(grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0)),
       grossNetDetails,
       deductionsIncome,
       deductionsFortune,
-      taxableFortuneCanton: dineroToNumber(taxableFortuneCanton),
-      taxableIncomeCanton: dineroToNumber(taxableIncomeCanton),
-      taxableIncomeBund: dineroToNumber(taxableIncomeBund)
+      taxableFortuneCanton: toAmount(taxableFortuneCanton),
+      taxableIncomeCanton: toAmount(taxableIncomeCanton),
+      taxableIncomeBund: toAmount(taxableIncomeBund)
     },
     progression
   };
@@ -185,7 +121,7 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
   return result;
 };
 
-const calculateTaxableAmount = async (taxInput: TaxInput) => {
+const calculateTaxableAmount = (taxInput: TaxInput) => {
   const grossNetDetails = calculateGrossNetDetails(taxInput);
 
   const deductionsIncome: TaxDeductionResultItem[] = [];
@@ -193,17 +129,17 @@ const calculateTaxableAmount = async (taxInput: TaxInput) => {
 
   if (!taxInput.persons.find((p) => p.incomeType === 'taxable')) {
     // Deductions are only required for gross / net incomes
-    const deductionsIncomeCanton = await getTaxDecutionTable(
+    const deductionsIncomeCanton = getTaxDecutionTable(
       taxInput.cantonId,
       taxInput.year,
       'EINKOMMENSSTEUER'
     );
-    const deductionsFortuneCanton = await getTaxDecutionTable(
+    const deductionsFortuneCanton = getTaxDecutionTable(
       taxInput.cantonId,
       taxInput.year,
       'VERMOEGENSSTEUER'
     );
-    const deductionsIncomeBund = await getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER');
+    const deductionsIncomeBund = getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER');
 
     taxDeductionDefinitions.forEach((definition) => {
       const deductionResultIncome = calculateDeductionByDefinition(
@@ -228,30 +164,24 @@ const calculateTaxableAmount = async (taxInput: TaxInput) => {
     });
   }
 
-  const taxableFortuneCanton = dineroRoundMin0(
+  const taxableFortuneCanton = roundChfMin0(
     subtract(
-      dineroChf(taxInput.fortune),
-      deductionsFortune.reduce((acc, item) => add(acc, item.amountCanton), dineroChf(0))
+      chf(taxInput.fortune),
+      deductionsFortune.reduce((acc, item) => add(acc, item.amountCanton), chf(0))
     )
   );
 
-  const taxableIncomeCanton = dineroRoundMin0(
+  const taxableIncomeCanton = roundChfMin0(
     subtract(
-      grossNetDetails.reduce(
-        (acc, item) => dineroAddMany(acc, dineroChf(item.netIncome)),
-        dineroChf(0)
-      ),
-      deductionsIncome.reduce((acc, item) => dineroAddMany(acc, item.amountCanton), dineroChf(0))
+      grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
+      deductionsIncome.reduce((acc, item) => sum(acc, item.amountCanton), chf(0))
     )
   );
 
-  const taxableIncomeBund = dineroRoundMin0(
+  const taxableIncomeBund = roundChfMin0(
     subtract(
-      grossNetDetails.reduce(
-        (acc, item) => dineroAddMany(acc, dineroChf(item.netIncome)),
-        dineroChf(0)
-      ),
-      deductionsIncome.reduce((acc, item) => dineroAddMany(acc, item.amountBund), dineroChf(0))
+      grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
+      deductionsIncome.reduce((acc, item) => sum(acc, item.amountBund), chf(0))
     )
   );
   return {
@@ -259,8 +189,8 @@ const calculateTaxableAmount = async (taxInput: TaxInput) => {
     deductionsIncome: deductionsIncome.map(
       (item): TaxDeductionResultItemDisplay => ({
         id: item.id,
-        amountCanton: dineroToNumber(item.amountCanton),
-        amountBund: dineroToNumber(item.amountBund),
+        amountCanton: toAmount(item.amountCanton),
+        amountBund: toAmount(item.amountBund),
         name: item.name,
         target: item.target
       })
@@ -268,8 +198,8 @@ const calculateTaxableAmount = async (taxInput: TaxInput) => {
     deductionsFortune: deductionsFortune.map(
       (item): TaxDeductionResultItemDisplay => ({
         id: item.id,
-        amountCanton: dineroToNumber(item.amountCanton),
-        amountBund: dineroToNumber(item.amountBund),
+        amountCanton: toAmount(item.amountCanton),
+        amountBund: toAmount(item.amountBund),
         name: item.name,
         target: item.target
       })
@@ -280,15 +210,15 @@ const calculateTaxableAmount = async (taxInput: TaxInput) => {
   };
 };
 
-const calculateTaxesBase = async (
+const calculateTaxesBase = (
   taxInput: TaxInput,
-  taxableIncomeCanton: DineroChf,
-  taxableFortuneCanton: DineroChf
-): Promise<TaxesBase> => {
+  taxableIncomeCanton: Chf,
+  taxableFortuneCanton: Chf
+): TaxesBase => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
   const calculate = (
     taxType: 'EINKOMMENSSTEUER' | 'VERMOEGENSSTEUER',
-    amount: DineroChf,
+    amount: Chf,
     target: 'KANTON' | 'GEMEINDE'
   ) =>
     calculateTaxesForTarif(taxInput.cantonId, taxInput.year, tarifGroup, taxType, amount, {
@@ -299,27 +229,18 @@ const calculateTaxesBase = async (
 
   // Rounding of the taxable fortune (used for the tarif, church and additional fortune taxes)
   const fortuneRounding = getTaxableAmountRounding(taxInput.cantonId, 'VERMOEGENSSTEUER');
-  taxableFortuneCanton = dineroChf(
-    Math.floor(dineroToNumber(taxableFortuneCanton) / fortuneRounding) * fortuneRounding
-  );
+  const taxableFortuneExact = taxableFortuneCanton;
+  taxableFortuneCanton = chf(Math.floor(taxableFortuneCanton / fortuneRounding) * fortuneRounding);
 
-  const incomeBase = await calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'KANTON');
-  const fortuneBase = await calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'KANTON');
+  const incomeBase = calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'KANTON');
+  const fortuneBase = calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'KANTON');
 
   // Some cantons (SZ, VS) have a separate tarif for the municipal taxes
-  const incomeBaseCity = (await hasMunicipalTarif(
-    taxInput.cantonId,
-    taxInput.year,
-    'EINKOMMENSSTEUER'
-  ))
-    ? await calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'GEMEINDE')
+  const incomeBaseCity = hasMunicipalTarif(taxInput.cantonId, taxInput.year, 'EINKOMMENSSTEUER')
+    ? calculate('EINKOMMENSSTEUER', taxableIncomeCanton, 'GEMEINDE')
     : incomeBase;
-  const fortuneBaseCity = (await hasMunicipalTarif(
-    taxInput.cantonId,
-    taxInput.year,
-    'VERMOEGENSSTEUER'
-  ))
-    ? await calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'GEMEINDE')
+  const fortuneBaseCity = hasMunicipalTarif(taxInput.cantonId, taxInput.year, 'VERMOEGENSSTEUER')
+    ? calculate('VERMOEGENSSTEUER', taxableFortuneCanton, 'GEMEINDE')
     : fortuneBase;
 
   return {
@@ -328,7 +249,8 @@ const calculateTaxesBase = async (
     fortuneBase,
     fortuneBaseCity,
     taxableIncome: taxableIncomeCanton,
-    taxableFortune: taxableFortuneCanton
+    taxableFortune: taxableFortuneCanton,
+    taxableFortuneExact
   };
 };
 
@@ -343,36 +265,24 @@ const bundTaxReductionPerChild: Record<number, number> = {
   2027: 264
 };
 
-export const getBundTaxReductionPerChild = (year: number) => {
-  const knownYears = Object.keys(bundTaxReductionPerChild).map(Number);
-  const applicableYear = Math.max(...knownYears.filter((y) => y <= year));
-  return bundTaxReductionPerChild[applicableYear] ?? bundTaxReductionPerChild[2022];
-};
+export const getBundTaxReductionPerChild = (year: number) =>
+  byYear(bundTaxReductionPerChild, year) ?? bundTaxReductionPerChild[2022];
 
-const calculateTaxesBund = async (
+const calculateTaxesBund = (
   taxInput: TaxInput,
-  taxableIncomeBund: DineroChf,
+  taxableIncomeBund: Chf,
   includeChildrenDeduction: boolean
 ) => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  let taxesIncomeBund = dineroRound(
-    await calculateTaxesForTarif(
-      0,
-      taxInput.year,
-      tarifGroup,
-      'EINKOMMENSSTEUER',
-      taxableIncomeBund
-    )
+  let taxesIncomeBund = roundChf(
+    calculateTaxesForTarif(0, taxInput.year, tarifGroup, 'EINKOMMENSSTEUER', taxableIncomeBund)
   );
 
   if (includeChildrenDeduction && taxInput.children > 0) {
     // Elterntarif: reduction of the tax amount per child (art. 36 para. 2bis DBG),
     // the tax cannot become negative
-    taxesIncomeBund = dineroRoundMin0(
-      subtract(
-        taxesIncomeBund,
-        dineroChf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children)
-      )
+    taxesIncomeBund = roundChfMin0(
+      subtract(taxesIncomeBund, chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children))
     );
   }
 

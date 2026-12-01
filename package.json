@@ -1,12 +1,10 @@
 {
   "dependencies": {
-    "@dinero.js/currencies": "^2.0.0-alpha.14",
     "@formkit/nuxt": "1.6.9",
     "@formkit/themes": "1.6.9",
     "@headlessui/vue": "^1.7.23",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/ui": "^0.7.2",
-    "dinero.js": "^2.0.0-alpha.14",
     "fs-extra": "^11.3.1",
     "nuxt": "^3.18.1",
     "nuxt-headlessui": "^1.2.1",
@@ -52,6 +50,9 @@
     "postinstall": "nuxt prepare",
     "preview": "PORT=3001 nuxt preview",
     "start": "node .output/server/index.mjs",
-    "test": "vitest"
+    "test": "vitest",
+    "bench": "BENCH=1 vitest run benchmark",
+    "bench:check": "node benchmark/check.mjs",
+    "bench:baseline": "node benchmark/check.mjs --update"
   }
 }

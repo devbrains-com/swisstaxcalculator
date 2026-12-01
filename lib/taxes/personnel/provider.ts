@@ -1,44 +1,30 @@
-import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
-import path from 'path';
 import { PersonnelTaxItem } from './types';
-import { dataParsedBasePath } from '../constants';
+import { LoadedByYearAndCanton, dataFileExists, memoize, readDataJson } from '../data/loader';
 import { getParsedTaxYears } from '../helpers';
 
-const personnelTaxesByYear = new Map<number, Map<number, PersonnelTaxItem>>();
-
-// Personal taxes are probed from the ESTV calculator and may not exist for every year:
-// fall back to the nearest year with data
+// Fall back to the nearest year with data if a year has no personal taxes
 const getPersonnelTaxYear = (year: number) => {
-  if (existsSync(path.resolve(`${dataParsedBasePath}${year}/personalTaxes.json`))) return year;
-  const years = getParsedTaxYears().filter((y) =>
-    existsSync(path.resolve(`${dataParsedBasePath}${y}/personalTaxes.json`))
-  );
+  if (dataFileExists(`${year}/personalTaxes.json`)) return year;
+  const years = getParsedTaxYears().filter((y) => dataFileExists(`${y}/personalTaxes.json`));
   if (years.length === 0) throw new Error('No personal taxes found');
   return years.reduce((best, y) => (Math.abs(y - year) < Math.abs(best - year) ? y : best));
 };
 
-const loadPersonnelTaxesIfRequired = async (year: number) => {
-  if (personnelTaxesByYear.has(year)) return;
+const loaded = new LoadedByYearAndCanton<Map<number, PersonnelTaxItem>>();
 
-  const resolvedPath = path.resolve(
-    `${dataParsedBasePath}${getPersonnelTaxYear(year)}/personalTaxes.json`
-  );
-  const personnelTaxes: Record<string, PersonnelTaxItem> = JSON.parse(
-    (await readFile(new URL(resolvedPath, import.meta.url))).toString()
-  );
-
-  personnelTaxesByYear.set(
-    year,
-    new Map(Object.entries(personnelTaxes).map(([bfsId, item]) => [Number(bfsId), item]))
-  );
-};
+export const loadPersonnelTaxes = (year: number) =>
+  memoize(`personalTaxes/${year}`, async () => {
+    const items = await readDataJson<Record<string, PersonnelTaxItem>>(
+      `${getPersonnelTaxYear(year)}/personalTaxes.json`
+    );
+    const byLocation = new Map(Object.entries(items).map(([bfsId, item]) => [Number(bfsId), item]));
+    loaded.set(year, 0, byLocation);
+    return byLocation;
+  });
 
 /**
  * Returns the personal tax definition for a location (BfsID).
  * Locations without personal tax are not stored and return undefined.
  */
-export const getPersonnelTax = async (year: number, locationId: number) => {
-  await loadPersonnelTaxesIfRequired(year);
-  return personnelTaxesByYear.get(year)?.get(locationId);
-};
+export const getPersonnelTax = (year: number, locationId: number) =>
+  loaded.get(year, 0, 'personalTaxes').get(locationId);

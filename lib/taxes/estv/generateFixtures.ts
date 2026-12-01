@@ -7,6 +7,7 @@ import {
   EstvFixtureLocation,
   EstvFixtureScenario,
   estvFixtureExtraCases,
+  getEstvCoverageScenarios,
   getEstvFixtureScenarios,
   isTwoPersonRelationship
 } from './fixtures';
@@ -18,7 +19,7 @@ export const estvFixturesBasePath = './data/fixtures/';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Requests are sent sequentially with a pause, the ESTV API blocks clients sending too many requests
-const REQUEST_DELAY_MS = 250;
+const REQUEST_DELAY_MS = 300;
 
 const queryEstv = async (
   year: number,
@@ -55,14 +56,25 @@ const queryEstv = async (
   };
 };
 
-/** Two locations per canton (first and middle one by BFS number) plus the extra cases */
-const getFixtureLocations = (locations: TaxLocation[]) => {
+const groupByCanton = (locations: TaxLocation[]) => {
   const byCanton = new Map<number, TaxLocation[]>();
   locations.forEach((l) => byCanton.set(l.CantonID, [...(byCanton.get(l.CantonID) ?? []), l]));
-  return [...byCanton.values()].flatMap((ls) => [ls[0], ls[Math.floor(ls.length / 2)]]);
+  return [...byCanton.values()];
 };
 
-export const generateEstvFixtures = async (year: number) => {
+/** Full set: two locations per canton (first and middle one by BFS number) */
+const getFixtureLocations = (locations: TaxLocation[]) =>
+  groupByCanton(locations).flatMap((ls) => [ls[0], ls[Math.floor(ls.length / 2)]]);
+
+/** Coverage set: two other locations per canton (second and last one by BFS number) */
+const getCoverageLocations = (locations: TaxLocation[]) =>
+  groupByCanton(locations).flatMap((ls) =>
+    ls.length > 2 ? [ls[1], ls[ls.length - 1]] : ls.slice(0, 2)
+  );
+
+export type EstvFixtureSet = 'full' | 'coverage';
+
+export const generateEstvFixtures = async (year: number, set: EstvFixtureSet = 'full') => {
   const locations: TaxLocation[] = JSON.parse(
     fs.readFileSync(path.resolve(`./data/parsed/${year}/locations.json`)).toString()
   );
@@ -74,31 +86,51 @@ export const generateEstvFixtures = async (year: number) => {
     BfsName: l.BfsName
   });
 
-  const jobs: { location: EstvFixtureLocation; scenario: EstvFixtureScenario }[] = [
-    ...getFixtureLocations(locations).flatMap((l) =>
-      getEstvFixtureScenarios().map((scenario) => ({ location: toFixtureLocation(l), scenario }))
-    ),
-    ...estvFixtureExtraCases.map(({ BfsName, scenario }) => {
-      const location = locations.find((l) => l.BfsName === BfsName);
-      if (!location) throw new Error(`Location ${BfsName} not found`);
-      return { location: toFixtureLocation(location), scenario };
-    })
-  ];
+  const jobs: { location: EstvFixtureLocation; scenario: EstvFixtureScenario }[] =
+    set === 'coverage'
+      ? getCoverageLocations(locations).flatMap((l) =>
+          getEstvCoverageScenarios().map((scenario) => ({
+            location: toFixtureLocation(l),
+            scenario
+          }))
+        )
+      : [
+          ...getFixtureLocations(locations).flatMap((l) =>
+            getEstvFixtureScenarios().map((scenario) => ({
+              location: toFixtureLocation(l),
+              scenario
+            }))
+          ),
+          ...estvFixtureExtraCases.map(({ BfsName, scenario }) => {
+            const location = locations.find((l) => l.BfsName === BfsName);
+            if (!location) throw new Error(`Location ${BfsName} not found`);
+            return { location: toFixtureLocation(location), scenario };
+          })
+        ];
 
-  console.log(`Querying ${jobs.length} ESTV reference cases for ${year}...`);
+  const fileName = set === 'coverage' ? `${year}-coverage.json` : `${year}.json`;
+  const save = (cases: EstvFixtureCase[]) =>
+    writeEstvFixtures(
+      {
+        year,
+        source: `https://swisstaxcalculator.estv.admin.ch API_calculateSimpleTaxes (${set} set)`,
+        generatedAt: new Date().toISOString().slice(0, 10),
+        cases
+      },
+      fileName
+    );
+
+  console.log(`Querying ${jobs.length} ESTV reference cases for ${year} (${set})...`);
   const cases: EstvFixtureCase[] = [];
   for (const [index, job] of jobs.entries()) {
     cases.push(await queryEstv(year, job.location, job.scenario));
-    if ((index + 1) % 100 === 0) console.log(`  ${index + 1}/${jobs.length}`);
+    if ((index + 1) % 100 === 0) {
+      console.log(`  ${index + 1}/${jobs.length}`);
+      save(cases); // intermediate save, a blocked API does not lose the progress
+    }
     await sleep(REQUEST_DELAY_MS);
   }
-
-  writeEstvFixtures({
-    year,
-    source: 'https://swisstaxcalculator.estv.admin.ch API_calculateSimpleTaxes',
-    generatedAt: new Date().toISOString().slice(0, 10),
-    cases
-  });
+  save(cases);
 };
 
 export const writeEstvFixtures = (
@@ -117,19 +149,21 @@ export const writeEstvFixtures = (
   console.log(`Saved ${cases.length} cases to ${estvFixturesBasePath}${fileName}`);
 };
 
-const years = process.argv
-  .slice(2)
+const args = process.argv.slice(2);
+const fixtureSet: EstvFixtureSet = args.includes('--coverage') ? 'coverage' : 'full';
+const years = args
+  .filter((a) => !a.startsWith('--'))
   .flatMap((a) => a.split(','))
   .map(Number)
   .filter((y) => !isNaN(y) && y > 0);
 
 if (require.main === module) {
   if (years.length === 0) {
-    console.log('Usage: yarn fixtures <year>[,<year>,...]');
+    console.log('Usage: yarn fixtures <year>[,<year>,...] [--coverage]');
     process.exit(1);
   }
   (async () => {
-    for (const year of years) await generateEstvFixtures(year);
+    for (const year of years) await generateEstvFixtures(year, fixtureSet);
   })().catch((err) => {
     console.error('Error:', err.message);
     process.exit(1);

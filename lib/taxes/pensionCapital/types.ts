@@ -1,4 +1,4 @@
-import { DineroChf } from '~/lib/utils/dinero';
+import { Chf } from '~/lib/utils/money';
 import { TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
 
@@ -11,14 +11,14 @@ export type PensionCreditTaxType =
 
 export interface CalculateTarifAndFlattaxTaxParams {
   tarifGroup: TaxTarifGroupWithFallback;
-  capital: DineroChf;
+  capital: Chf;
   cantonId: number;
   year: number;
 }
 
 export interface CalculateIncomeTaxParams {
   tarifGroup: TaxTarifGroupWithFallback;
-  capital: DineroChf;
+  capital: Chf;
   cantonId: number;
   year: number;
   incomeTaxFactor: number;
@@ -27,7 +27,7 @@ export interface CalculateIncomeTaxParams {
 export interface CalculateRentIncomeTaxesBaseParams {
   tarifGroup: TaxTarifGroupWithFallback;
   tarifType: TaxType;
-  capital: DineroChf;
+  capital: Chf;
   cantonId: number;
   year: number;
   rentIncomeFactor: number;

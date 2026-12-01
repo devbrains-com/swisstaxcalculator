@@ -1,4 +1,4 @@
-import { DineroChf } from '../utils/dinero';
+import { Chf } from '../utils/money';
 
 export type TaxType =
   | 'VERMOEGENSSTEUER'
@@ -11,8 +11,8 @@ export interface TaxDeductionResultItem {
   id: string;
   name: string;
   target: string;
-  amountCanton: DineroChf;
-  amountBund: DineroChf;
+  amountCanton: Chf;
+  amountBund: Chf;
 }
 
 // TODO Use groups and a list for that

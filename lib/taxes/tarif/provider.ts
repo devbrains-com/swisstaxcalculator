@@ -1,96 +1,80 @@
-import { readFile } from 'fs/promises';
-import path from 'path';
 import { TaxTarif, TaxTarifGroup, TaxTarifGroupWithFallback } from './types';
-import { dataParsedBasePath } from '../constants';
 import { getTarifThresholdCorrection } from '../cantonRules';
+import { LoadedByYearAndCanton, memoize, readDataJson } from '../data/loader';
 import { TaxType } from '../types';
 
-const taxTarifsByYearAndCanton = new Map<number, Map<number, Map<TaxType, TaxTarif[]>>>();
+type TarifTarget = 'KANTON' | 'GEMEINDE';
 
-const loadTarifsIfRequired = async (cantonId: number, year: number) => {
-  if (taxTarifsByYearAndCanton.get(year)?.has(cantonId)) return;
+interface CantonTarifs {
+  /** Tarifs by tax type and target */
+  byType: Map<string, TaxTarif[]>;
+  /** Resolved tarif per tax type and target, by tarif group (instance and joined groups) */
+  resolved: Map<string, Map<TaxTarifGroupWithFallback | string, [TaxTarif, TaxTarifGroup]>>;
+}
 
-  // Load tarifs from file
-  const resolvedPath = path.resolve(`${dataParsedBasePath}${year}/tarifs/${cantonId}.json`);
-  const tarifs: TaxTarif[] = JSON.parse(
-    (await readFile(new URL(resolvedPath, import.meta.url))).toString()
-  );
+const typeKey = (taxType: TaxType, target: TarifTarget) => `${taxType}|${target}`;
 
-  let taxTarifsByCanton = taxTarifsByYearAndCanton.get(year);
+const loaded = new LoadedByYearAndCanton<CantonTarifs>();
 
-  if (!taxTarifsByCanton) {
-    taxTarifsByCanton = new Map();
-    taxTarifsByYearAndCanton.set(year, taxTarifsByCanton);
-  }
-
-  tarifs.forEach((tarifRaw) => {
-    if (!taxTarifsByCanton) throw new Error('taxTarifsByCanton is undefined');
-
-    let tarifsByTaxType = taxTarifsByCanton.get(cantonId);
-
-    if (!tarifsByTaxType) {
-      tarifsByTaxType = new Map();
-      taxTarifsByCanton.set(cantonId, tarifsByTaxType);
-    }
-
-    let tarifs = tarifsByTaxType.get(tarifRaw.taxType);
-
-    if (!tarifs) {
-      tarifs = [];
-      tarifsByTaxType.set(tarifRaw.taxType, tarifs);
-    }
-    tarifs.push(tarifRaw);
+/** Loads the tarifs of a canton and year (thresholds corrected, see [TI-LT-35]) */
+export const loadTaxTarifs = (cantonId: number, year: number) =>
+  memoize(`tarifs/${year}/${cantonId}`, async (): Promise<CantonTarifs> => {
+    const tarifs = await readDataJson<TaxTarif[]>(`${year}/tarifs/${cantonId}.json`);
+    const byType = new Map<string, TaxTarif[]>();
+    tarifs.forEach((tarif) => {
+      const correction = getTarifThresholdCorrection(cantonId, year, tarif.taxType);
+      const corrected =
+        correction === 0
+          ? tarif
+          : {
+              ...tarif,
+              table: tarif.table.map((row) =>
+                row.amount > 0 ? { ...row, amount: row.amount + correction } : row
+              )
+            };
+      const key = typeKey(tarif.taxType, tarif.target ?? 'KANTON');
+      byType.set(key, [...(byType.get(key) ?? []), corrected]);
+    });
+    const cantonTarifs: CantonTarifs = { byType, resolved: new Map() };
+    loaded.set(year, cantonId, cantonTarifs);
+    return cantonTarifs;
   });
-};
 
-export const getTaxTarifTable = async (
+export const getTaxTarifTable = (
   cantonId: number,
   year: number,
   taxType: TaxType,
   tarifGroup: TaxTarifGroupWithFallback,
-  target: 'KANTON' | 'GEMEINDE' = 'KANTON'
-): Promise<[TaxTarif, TaxTarifGroup]> => {
-  await loadTarifsIfRequired(cantonId, year);
+  target: TarifTarget = 'KANTON'
+): [TaxTarif, TaxTarifGroup] => {
+  const cantonTarifs = loaded.get(year, cantonId, 'tarifs');
+  const key = typeKey(taxType, target);
+  let resolved = cantonTarifs.resolved.get(key);
+  if (!resolved) {
+    resolved = new Map();
+    cantonTarifs.resolved.set(key, resolved);
+  }
+  const cached = resolved.get(tarifGroup) ?? resolved.get(tarifGroup.join(','));
+  if (cached) return cached;
 
-  const tarifTables = taxTarifsByYearAndCanton
-    .get(year)
-    ?.get(cantonId)
-    ?.get(taxType)
-    ?.filter((tarif) => (tarif.target ?? 'KANTON') === target);
+  const tarifTables = cantonTarifs.byType.get(key);
   if (!tarifTables || tarifTables.length === 0)
     throw new Error(`No tarifs found for cantonId: ${cantonId}, tarifType: ${taxType}`);
 
   const found = findTarifTableForGroup(tarifTables, tarifGroup);
-  if (found) {
-    // [TI-LT-35] correction of the tarif thresholds of the ESTV export
-    const correction = getTarifThresholdCorrection(cantonId, year, taxType);
-    if (correction === 0) return found;
-    const [tarif, group] = found;
-    return [
-      {
-        ...tarif,
-        table: tarif.table.map((row) =>
-          row.amount > 0 ? { ...row, amount: row.amount + correction } : row
-        )
-      },
-      group
-    ];
+  if (!found) {
+    throw new Error(
+      `Tarif not found for cantonId: ${cantonId}, tarifType: ${taxType}, tarifGroup: ${tarifGroup}`
+    );
   }
-
-  throw new Error(
-    `Tarif not found for cantonId: ${cantonId}, tarifType: ${taxType}, tarifGroup: ${tarifGroup}`
-  );
+  resolved.set(tarifGroup, found);
+  resolved.set(tarifGroup.join(','), found);
+  return found;
 };
 
 /** true if the canton has a separate tarif for the municipal taxes (e.g. SZ, VS) */
-export const hasMunicipalTarif = async (cantonId: number, year: number, taxType: TaxType) => {
-  await loadTarifsIfRequired(cantonId, year);
-  return !!taxTarifsByYearAndCanton
-    .get(year)
-    ?.get(cantonId)
-    ?.get(taxType)
-    ?.some((tarif) => tarif.target === 'GEMEINDE');
-};
+export const hasMunicipalTarif = (cantonId: number, year: number, taxType: TaxType) =>
+  loaded.get(year, cantonId, 'tarifs').byType.has(typeKey(taxType, 'GEMEINDE'));
 
 const childrenTokens = ['LEDIG_MIT_KINDER', 'LEDIG_OHNE_KINDER'];
 

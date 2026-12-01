@@ -133,6 +133,29 @@ The ESTV API blocks clients that send too many requests, so the generator sends 
 
 <br>
 
+## ⚡ Batch processing and benchmark
+
+```ts
+import { calculateTaxes, calculateTaxesBatch, calculateTaxesSync, preloadTaxData } from '~/lib/taxes';
+
+await calculateTaxes(input); // single calculation, loads the data if required
+await calculateTaxesBatch(inputs); // loads the data of all years / cantons once, then synchronous
+await preloadTaxData(input); // explicit loading, afterwards:
+calculateTaxesSync(input); // synchronous calculation
+```
+
+About 100'000 calculations per second on one core (see [docs/architecture.md](docs/architecture.md)).
+
+```
+yarn bench            # benchmark, results in benchmark/results/latest.json
+yarn bench:check      # compare with benchmark/baseline.json (fails on > 20 % regression)
+yarn bench:baseline   # store the latest result as new baseline
+```
+
+`benchmark/golden.test.ts` guards refactorings: the results of 3'000 representative calculations must not change.
+
+<br>
+
 ## 🚀 Blazing fast execution
 
 The data is parsed into small chunks, mostly per canton to guarantee a fast loading time and minimal memory consumption. Once loaded, the data is held in memory until the service is stopped.
@@ -148,6 +171,8 @@ For **cloud functions**, the data has to be reloaded once the function was remov
 The Nuxt server exposes three JSON endpoints. Base URL is the deployment root (e.g. `https://swisstaxcalculator.vercel.app`).
 
 ### `POST /api/taxes` — calculate taxes
+
+The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch).
 
 Request body (`TaxInput`):
 

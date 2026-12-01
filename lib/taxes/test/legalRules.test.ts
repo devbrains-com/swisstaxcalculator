@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { loadTaxTarifs } from '../tarif/provider';
 import { calculateTaxes } from '..';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import { calculateTaxesForTarif } from '../tarif';
 import { TaxConfession, TaxInput, TaxRelationship } from '../typesClient';
-import { dineroChf, dineroToNumber } from '~/lib/utils/dinero';
+import { chf } from '~/lib/utils/money';
 
 /** Regression tests of legal rules (review of the canton rules, docs/legal-references.md) */
 
@@ -41,6 +42,15 @@ const input = (c: {
 };
 
 describe('Legal rules', () => {
+  beforeAll(() =>
+    Promise.all([
+      loadTaxTarifs(26, 2026),
+      loadTaxTarifs(14, 2026),
+      loadTaxTarifs(18, 2026),
+      loadTaxTarifs(16, 2026)
+    ])
+  );
+
   test('[SH-StG-192a] SH child credit is granted in full (refundable)', async () => {
     // Gächlingen, 1 child, no taxable income: credit 320 although the tax is 60 (personal tax)
     const result = await calculateTaxesIncomeAndFortune(
@@ -132,15 +142,7 @@ describe('Legal rules', () => {
 
   test('the top band of band tarifs is open (ZH)', async () => {
     const simple = async (amount: number) =>
-      dineroToNumber(
-        await calculateTaxesForTarif(
-          26,
-          2026,
-          ['LEDIG_ALLEINE'],
-          'EINKOMMENSSTEUER',
-          dineroChf(amount)
-        )
-      );
+      await calculateTaxesForTarif(26, 2026, ['LEDIG_ALLEINE'], 'EINKOMMENSSTEUER', chf(amount));
     const [one, two] = await Promise.all([simple(1e9), simple(2e9)]);
     // ZH top rate 13 % applies to the additional income
     expect(two - one).toBeCloseTo(0.13 * 1e9, 0);
@@ -148,14 +150,12 @@ describe('Legal rules', () => {
 
   test('[NW-StG-40] [SO-StG-44] inclusive thresholds of the top rate ("ab")', async () => {
     const simple = async (cantonId: number, amount: number) =>
-      dineroToNumber(
-        await calculateTaxesForTarif(
-          cantonId,
-          2026,
-          ['LEDIG_ALLEINE'],
-          'EINKOMMENSSTEUER',
-          dineroChf(amount)
-        )
+      await calculateTaxesForTarif(
+        cantonId,
+        2026,
+        ['LEDIG_ALLEINE'],
+        'EINKOMMENSSTEUER',
+        chf(amount)
       );
     expect(await simple(14, 166000)).toBeCloseTo(0.0275 * 166000, 2);
     expect(await simple(18, 319900)).toBeCloseTo(0.105 * 319900, 2);
@@ -163,8 +163,12 @@ describe('Legal rules', () => {
 
   test('[SG-StG-50] SG married: rate of half the income applied to the whole income', async () => {
     // SG official tarif 2026, married 120'100: simple tax 6'693.55
-    const simple = dineroToNumber(
-      await calculateTaxesForTarif(16, 2026, ['VERHEIRATET'], 'EINKOMMENSSTEUER', dineroChf(120100))
+    const simple = await calculateTaxesForTarif(
+      16,
+      2026,
+      ['VERHEIRATET'],
+      'EINKOMMENSSTEUER',
+      chf(120100)
     );
     expect(Math.abs(simple - 6693.55)).toBeLessThan(0.05);
   });
