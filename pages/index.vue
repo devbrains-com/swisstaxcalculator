@@ -20,6 +20,7 @@
                 :name="nameof < TaxInput > ((x) => x.year)"
                 :options="taxInputData.years"
                 label="Steuerjahr"
+                :as-number="true"
               />
               <FormKit
                 type="autocomplete"
@@ -561,10 +562,24 @@ const submit = async (value: any, node?: FormKitNode) => {
   // Reset errors
   node?.setErrors([]);
 
+  // Form values can be strings: the API requires numbers
+  const toNumber = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+  const locationId = toNumber(value.locationId) as number;
+
   // Add cantonId accordign to locationId
   const taxInput: Partial<TaxInput> = {
     ...value,
-    cantonId: taxLocationsResult.data.value?.find((x) => x.BfsID === value.locationId)?.CantonID,
+    year: toNumber(value.year),
+    locationId,
+    children: toNumber(value.children),
+    fortune: toNumber(value.fortune) ?? 0,
+    persons: (value.persons ?? []).map((person: TaxInputPerson) => ({
+      ...person,
+      age: toNumber(person.age),
+      income: toNumber(person.income) ?? 0,
+      pkDeduction: toNumber(person.pkDeduction)
+    })),
+    cantonId: taxLocationsResult.data.value?.find((x) => x.BfsID === locationId)?.CantonID,
     includeProgression: true
   };
 

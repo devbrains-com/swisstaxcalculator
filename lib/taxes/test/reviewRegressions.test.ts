@@ -6,7 +6,7 @@ import { getTaxTarifTable, loadTaxTarifs } from '../tarif/provider';
 import { TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxInput, TaxInputPerson } from '../typesClient';
 import { isKnownEstvDeviation } from './estvKnownDeviations';
-import { chf, floor100, toAmount } from '~/lib/utils/money';
+import { chf, floor100, roundChf, roundChfHalfEven, toAmount } from '~/lib/utils/money';
 
 /** Regression tests of the review of the synchronous core (PR #14) */
 
@@ -117,49 +117,122 @@ describe('calculation', () => {
 });
 
 describe('progression matches the calculated taxes', () => {
+  const total = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
+  const net = (income: number) => [person(income, 'net')];
+
   test.each([
-    { name: 'SZ municipal tarif (Einsiedeln)', locationId: 1301, cantonId: 19, income: 1200000 },
-    { name: 'AG splitting, odd income (Aarau)', locationId: 4001, cantonId: 1, income: 25100 },
-    { name: 'ZH (Zürich)', locationId: 261, cantonId: 26, income: 150000 }
-  ])('$name', async ({ locationId, cantonId, income }) => {
-    const result = await calculateTaxes(
-      input({ locationId, cantonId, ...married(income), fortune: 800000, includeProgression: true })
-    );
-    const income_ = result.progression!.cantonIncome!.brackets;
-    const fortune = result.progression!.cantonFortune!.brackets;
-    const total = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
-    expect(total(income_.map((b) => b.taxInBracket))).toBeCloseTo(
-      result.taxesIncomeCanton + result.taxesIncomeCity + result.taxesIncomeChurch,
+    {
+      name: 'SZ municipal tarif (Einsiedeln)',
+      locationId: 1301,
+      cantonId: 19,
+      ...married(1200000)
+    },
+    { name: 'AG splitting, odd income (Aarau)', locationId: 4001, cantonId: 1, ...married(25100) },
+    { name: 'ZH (Zürich)', locationId: 261, cantonId: 26, ...married(150000) },
+    {
+      name: 'ZH, 2 children (federal child reduction)',
+      locationId: 261,
+      cantonId: 26,
+      children: 2,
+      ...married(100000)
+    },
+    {
+      name: 'ZH, open top band (2 billion)',
+      locationId: 261,
+      cantonId: 26,
+      ...married(2000000000)
+    },
+    {
+      name: 'BL formula, church (Aesch)',
+      locationId: 2761,
+      cantonId: 5,
+      persons: [{ ...person(125000), confession: 'roman' as const }]
+    },
+    {
+      name: 'VD, 2 children (quotient 2.8)',
+      locationId: 5401,
+      cantonId: 23,
+      children: 2,
+      ...married(2800)
+    },
+    { name: 'VS minimum tax (Brig-Glis)', locationId: 6002, cantonId: 24, persons: [person(3000)] },
+    {
+      name: 'FR 2022 net income, minimum rules',
+      year: 2022,
+      locationId: 2196,
+      cantonId: 7,
+      persons: net(15000)
+    },
+    {
+      name: 'FR 2022 net income, 1 child',
+      year: 2022,
+      locationId: 2196,
+      cantonId: 7,
+      children: 1,
+      persons: net(9000)
+    }
+  ] as (Partial<TaxInput> & { name: string })[])('$name', async ({ name: _, ...o }) => {
+    const result = await calculateTaxes(input({ fortune: 800000, includeProgression: true, ...o }));
+    const p = result.progression!;
+    const incomeTaxes =
+      result.taxesIncomeCanton + result.taxesIncomeCity + result.taxesIncomeChurch;
+    expect(total(p.cantonIncome!.brackets.map((b) => b.taxInBracket))).toBeCloseTo(incomeTaxes, 6);
+    expect(total(p.cantonIncome!.brackets.map((b) => b.amountInBracket))).toBeCloseTo(
+      result.details.taxableIncomeCanton,
       6
     );
-    expect(total(income_.map((b) => b.amountInBracket))).toBeCloseTo(income, 6);
-    expect(total(fortune.map((b) => b.taxInBracket))).toBeCloseTo(
+    expect(total(p.cantonFortune!.brackets.map((b) => b.taxInBracket))).toBeCloseTo(
       result.taxesFortuneCanton + result.taxesFortuneCity + result.taxesFortuneChurch,
       6
     );
+    expect(total(p.bund!.brackets.map((b) => b.taxInBracket))).toBeCloseTo(
+      result.taxesIncomeBund,
+      6
+    );
+    expect(total(p.overall!.brackets.map((b) => b.taxInBracket))).toBeCloseTo(
+      incomeTaxes + result.taxesIncomeBund,
+      6
+    );
+  });
+
+  test('VD: bracket bounds use the effective quotient (married, 2 children: 2.8)', async () => {
+    const result = await calculateTaxes(
+      input({
+        locationId: 5401,
+        cantonId: 23,
+        children: 2,
+        ...married(2800),
+        includeProgression: true
+      })
+    );
+    const bounds = result.progression!.cantonIncome!.brackets.map((b) => b.lowerBound);
+    // tarif row 1'600 of the divided income -> 4'480 taxable income
+    expect(bounds).toContain(1600 * 2.8);
   });
 });
 
-describe('money', () => {
+describe('money: exact decimal rounding on both sides of a boundary', () => {
   test.each([
-    [10000000.075, 10000000.08],
-    [1.005, 1.01],
-    [652.4999999999999, 652.5],
-    [0.125, 0.13]
-  ])('toAmount(%d) = %d', (value, expected) => expect(toAmount(value)).toBe(expected));
-
-  test('chf rounds half up like toAmount', () => {
-    expect(chf(1.005)).toBe(1.01);
-    expect(chf(10000000.075)).toBe(10000000.08);
-  });
-
-  test.each([
-    [99.999999, 0],
-    [299.99999999999994, 300],
-    [-0.000001, -100],
-    [-1e-12, 0],
-    [12345, 12300]
-  ])('floor100(%d) = %d', (value, expected) => expect(floor100(value)).toBe(expected));
+    ['chf(10000000.07499999)', () => chf(10000000.07499999), 10000000.07],
+    ['chf(10000000.075)', () => chf(10000000.075), 10000000.08],
+    ['chf(-10000000.07500001)', () => chf(-10000000.07500001), -10000000.08],
+    ['chf(-10000000.075) half up', () => chf(-10000000.075), -10000000.07],
+    ['chf(1.005)', () => chf(1.005), 1.01],
+    ['roundChf(-2.5)', () => roundChf(-2.5), -2],
+    ['roundChf(652.4999999999999) noise', () => roundChf(652.4999999999999), 653],
+    ['halfEven(10000000.08500001)', () => roundChfHalfEven(10000000.08500001, 2), 10000000.09],
+    ['halfEven(2.5)', () => roundChfHalfEven(2.5), 2],
+    ['halfEven(3.5)', () => roundChfHalfEven(3.5), 4],
+    ['halfEven(-2.5)', () => roundChfHalfEven(-2.5), -2],
+    ['toAmount(10000000.075)', () => toAmount(10000000.075), 10000000.08],
+    ['toAmount(652.4999999999999)', () => toAmount(652.4999999999999), 652.5],
+    ['toAmount(0.1 + 0.2)', () => toAmount(0.1 + 0.2), 0.3],
+    ['floor100(99.999999)', () => floor100(99.999999), 0],
+    ['floor100(299.99999999999994) noise', () => floor100(299.99999999999994), 300],
+    ['floor100(-0.000001)', () => floor100(-0.000001), -100],
+    ['floor100(-1e-12) noise', () => floor100(-1e-12), 0],
+    ['floor100(-12345)', () => floor100(-12345), -12400]
+  ])('%s', (_, f, expected) => expect(f()).toBe(expected));
 });
 
 describe('known ESTV deviations are not too broad', () => {
@@ -181,6 +254,58 @@ describe('known ESTV deviations are not too broad', () => {
     const ours = { taxesFortuneCanton: 0, taxesFortuneCity: 0, taxesFortuneChurch: 0 };
     expect(isKnownEstvDeviation(2022, fixture, 'taxesFortuneCanton', -349, ours)).toBe(false);
     expect(isKnownEstvDeviation(2024, fixture, 'taxesFortuneCanton', -349, ours)).toBe(false);
+  });
+
+  test('LU fortune tax cap: a wrong allocation of the cap is not accepted', () => {
+    // sum 750 = cap 2024, but not the proportional shares (299 / 393 / 58)
+    const ours = { taxesFortuneCanton: 349, taxesFortuneCity: 401, taxesFortuneChurch: 0 };
+    expect(isKnownEstvDeviation(2024, fixture, 'taxesFortuneChurch', -68, ours)).toBe(false);
+    expect(isKnownEstvDeviation(2024, fixture, 'taxesFortuneCity', -57, ours)).toBe(false);
+  });
+
+  test('VS cohabiting: only the rebate is accepted', () => {
+    const vs = {
+      location: { TaxLocationID: 0, BfsID: 6191, CantonID: 24, Canton: 'VS', BfsName: 'Eggerberg' },
+      scenario: {
+        relationship: 'c',
+        children: 3,
+        income: 123456,
+        fortune: 0,
+        confession1: 'other',
+        confession2: 'other'
+      },
+      estv: { taxesIncomeCity: 9801 }
+    } as unknown as EstvFixtureCase;
+    expect(
+      isKnownEstvDeviation(2022, vs, 'taxesIncomeCity', 4680, { taxesIncomeCity: 14481 })
+    ).toBe(true);
+    expect(
+      isKnownEstvDeviation(2022, vs, 'taxesIncomeCity', 9801, { taxesIncomeCity: 19602 })
+    ).toBe(false);
+  });
+
+  test('no church tax deviation for households without church members', () => {
+    const nw = {
+      location: {
+        TaxLocationID: 0,
+        BfsID: 1501,
+        CantonID: 14,
+        Canton: 'NW',
+        BfsName: 'Beckenried'
+      },
+      scenario: {
+        relationship: 's',
+        children: 0,
+        income: 1250000,
+        fortune: 0,
+        confession1: 'other',
+        confession2: 'other'
+      },
+      estv: { taxesIncomeChurch: 0 }
+    } as unknown as EstvFixtureCase;
+    expect(isKnownEstvDeviation(2026, nw, 'taxesIncomeChurch', 40, { taxesIncomeChurch: 40 })).toBe(
+      false
+    );
   });
 
   test('LU fortune tax cap: the capped amount is accepted', () => {

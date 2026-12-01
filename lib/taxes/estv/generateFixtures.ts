@@ -14,6 +14,12 @@ import {
 } from './fixtures';
 import { estvCalculateSimpleTaxes, estvConfession, estvRelationship } from './client';
 import { TaxLocation } from '../typesClient';
+import {
+  EstvCapitalFixtureCase,
+  capitalCaseName,
+  getEstvCapitalScenarios,
+  queryEstvCapital
+} from './capitalFixtures';
 
 export const estvFixturesBasePath = './data/fixtures/';
 
@@ -129,9 +135,12 @@ export const generateEstvFixtures = async (
   const fileName = estvFixtureFileName(year, set);
   const filePath = path.resolve(`${estvFixturesBasePath}${fileName}`);
   const existing = new Map<string, EstvFixtureCase>();
-  if (onlyMissing && fs.existsSync(filePath)) {
-    const file: EstvFixtureFile = JSON.parse(fs.readFileSync(filePath).toString());
-    file.cases.forEach((c) => existing.set(fixtureCaseName(c), c));
+  if (onlyMissing) {
+    // existing cases and the checkpoint of an interrupted run
+    [filePath, `${filePath}.partial`].filter(fs.existsSync).forEach((file) => {
+      const content: EstvFixtureFile = JSON.parse(fs.readFileSync(file).toString());
+      content.cases.forEach((c) => existing.set(fixtureCaseName(c), c));
+    });
   }
 
   const jobs = getEstvFixtureJobs(year, set);
@@ -149,7 +158,11 @@ export const generateEstvFixtures = async (
     queried.set(fixtureCaseName(result), result);
     if ((index + 1) % 100 === 0) {
       console.log(`  ${index + 1}/${missing.length}`);
-      writeEstvFixtures({ ...header, cases: [...queried.values()] }, `${fileName}.partial`);
+      // checkpoint: existing and queried cases (resume with --missing)
+      writeEstvFixtures(
+        { ...header, cases: [...existing.values(), ...queried.values()] },
+        `${fileName}.partial`
+      );
     }
     await sleep(REQUEST_DELAY_MS);
   }
@@ -161,15 +174,63 @@ export const generateEstvFixtures = async (
     ...[...existing.entries()].filter(([name]) => jobNames.has(name)).map(([, c]) => c),
     ...queried.values()
   ];
-  writeEstvFixtures({ ...header, cases }, fileName);
-  fs.rmSync(path.resolve(`${estvFixturesBasePath}${fileName}.partial`), { force: true });
+  // the fixture file is replaced atomically when all cases are complete
+  writeEstvFixtures({ ...header, cases }, `${fileName}.partial`);
+  fs.renameSync(`${filePath}.partial`, filePath);
 };
+
+/** Locations of the capital set: first location per canton */
+export const getEstvCapitalJobs = (year: number) => {
+  const locations: TaxLocation[] = JSON.parse(
+    fs.readFileSync(path.resolve(`./data/parsed/${year}/locations.json`)).toString()
+  );
+  return groupByCanton(locations).flatMap(([l]) =>
+    getEstvCapitalScenarios().map((scenario) => ({
+      location: {
+        TaxLocationID: l.TaxLocationID,
+        BfsID: l.BfsID,
+        CantonID: l.CantonID,
+        Canton: l.Canton,
+        BfsName: l.BfsName
+      },
+      scenario
+    }))
+  );
+};
+
+/** Pension capital set (API_calculateManyCapitalTaxes), capital/<year>.json */
+export const generateEstvCapitalFixtures = async (year: number) => {
+  const fileName = `capital/${year}.json`;
+  const jobs = getEstvCapitalJobs(year);
+  const header = {
+    year,
+    source: 'https://swisstaxcalculator.estv.admin.ch API_calculateManyCapitalTaxes (capital set)',
+    generatedAt: new Date().toISOString().slice(0, 10)
+  };
+  console.log(`Querying ${jobs.length} ESTV capital cases for ${year}...`);
+  const cases: EstvCapitalFixtureCase[] = [];
+  for (const [index, job] of jobs.entries()) {
+    cases.push(await queryEstvCapital(year, job.location, job.scenario));
+    if ((index + 1) % 100 === 0) {
+      console.log(`  ${index + 1}/${jobs.length}`);
+      writeEstvFixtures({ ...header, cases } as unknown as EstvFixtureFile, `${fileName}.partial`);
+    }
+    await sleep(REQUEST_DELAY_MS);
+  }
+  writeEstvFixtures({ ...header, cases } as unknown as EstvFixtureFile, `${fileName}.partial`);
+  const filePath = path.resolve(`${estvFixturesBasePath}${fileName}`);
+  fs.renameSync(`${filePath}.partial`, filePath);
+};
+
+export { capitalCaseName };
 
 export const writeEstvFixtures = (
   fixtures: EstvFixtureFile,
   fileName = `${fixtures.year}.json`
 ) => {
-  fs.mkdirSync(path.resolve(estvFixturesBasePath), { recursive: true });
+  fs.mkdirSync(path.dirname(path.resolve(`${estvFixturesBasePath}${fileName}`)), {
+    recursive: true
+  });
   // One case per line keeps diffs readable when fixtures are refreshed
   const { cases, ...header } = fixtures;
   const content =
@@ -183,6 +244,7 @@ export const writeEstvFixtures = (
 
 const args = process.argv.slice(2);
 const fixtureSet: EstvFixtureSet = args.includes('--coverage') ? 'coverage' : 'full';
+const capitalSet = args.includes('--capital');
 const onlyMissing = args.includes('--missing');
 const years = args
   .filter((a) => !a.startsWith('--'))
@@ -192,11 +254,14 @@ const years = args
 
 if (require.main === module) {
   if (years.length === 0) {
-    console.log('Usage: yarn fixtures <year>[,<year>,...] [--coverage] [--missing]');
+    console.log('Usage: yarn fixtures <year>[,<year>,...] [--coverage | --capital] [--missing]');
     process.exit(1);
   }
   (async () => {
-    for (const year of years) await generateEstvFixtures(year, fixtureSet, onlyMissing);
+    for (const year of years) {
+      if (capitalSet) await generateEstvCapitalFixtures(year);
+      else await generateEstvFixtures(year, fixtureSet, onlyMissing);
+    }
   })().catch((err) => {
     console.error('Error:', err.message);
     process.exit(1);

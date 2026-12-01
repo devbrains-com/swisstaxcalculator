@@ -436,7 +436,8 @@ const computeTopBracket = (tarif: TaxTarif) => {
 };
 
 /** Splitting divisor of the tarif for the tax payer (0 if no splitting is applied) */
-const getEffectiveSplitting = (
+/** Divisor of the income (splitting incl. additional parts per child, VD), 0 without splitting */
+export const getEffectiveSplitting = (
   cantonId: number,
   tarif: TaxTarif,
   tarifGroupUsed: TaxTarifGroup,

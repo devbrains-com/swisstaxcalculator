@@ -27,7 +27,11 @@ export const calculateTaxesIncomeAndFortune = async (taxInput: TaxInput): Promis
 /** Income and fortune taxes, synchronous (the data must be loaded with preloadTaxData) */
 export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResult => {
   validateTaxInput(taxInput);
+  return calculateIncomeAndFortune(taxInput);
+};
 
+/** Income and fortune taxes of a validated input (data loaded) */
+export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
   const {
     taxableIncomeBund,
     taxableIncomeCanton,
@@ -35,7 +39,8 @@ export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResul
     grossNetDetails,
     deductionsFortune,
     deductionsIncome,
-    incomeBeforeSocialDeductions
+    incomeBeforeSocialDeductions,
+    socialDeductionsCanton
   } = calculateTaxableAmount(taxInput);
 
   const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
@@ -65,10 +70,17 @@ export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResul
         taxableIncomeCanton,
         taxableFortuneCanton,
         {
+          bund: (income) => calculateTaxesBund(taxInput, chf(income), true).taxesIncomeBund,
           income: (income) => {
             const t = calculateTaxesCantonAndCity(
               taxInput,
-              calculateTaxesBase(taxInput, chf(income), taxableFortuneCanton, undefined)
+              calculateTaxesBase(
+                taxInput,
+                chf(income),
+                taxableFortuneCanton,
+                // [FR-LICD-37] the social deductions are the same for every income of the chart
+                socialDeductionsCanton === undefined ? undefined : income + socialDeductionsCanton
+              )
             );
             return t.taxesIncomeCanton + t.taxesIncomeCity + t.taxesIncomeChurch;
           },
@@ -212,13 +224,18 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
       deductionsIncome.reduce((acc, item) => sum(acc, item.amountBund), chf(0))
     )
   );
-  // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net)
+  // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net
+  // incomes): net income less the other deductions, not limited to 0 by the social deductions
+  const isSocial = (item: TaxDeductionResultItem) => item.id.startsWith('Soz');
+  const socialDeductionsCanton = hasDeductions
+    ? deductionsIncome.filter(isSocial).reduce((acc, item) => add(acc, item.amountCanton), chf(0))
+    : undefined;
   const incomeBeforeSocialDeductions = hasDeductions
     ? roundChfMin0(
-        add(
-          taxableIncomeCanton,
+        subtract(
+          grossNetDetails.reduce((acc, item) => sum(acc, chf(item.netIncome)), chf(0)),
           deductionsIncome
-            .filter((item) => item.id.startsWith('Soz'))
+            .filter((item) => !isSocial(item))
             .reduce((acc, item) => add(acc, item.amountCanton), chf(0))
         )
       )
@@ -226,6 +243,7 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
 
   return {
     incomeBeforeSocialDeductions,
+    socialDeductionsCanton,
     grossNetDetails,
     deductionsIncome: deductionsIncome.map(
       (item): TaxDeductionResultItemDisplay => ({

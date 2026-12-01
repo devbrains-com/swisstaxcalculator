@@ -13,61 +13,82 @@ export const isSingle = (taxInput: TaxInput) =>
 const isNonNegativeInteger = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
-const calculationTypes = ['incomeAndWealth', 'capital'];
-const relationships = ['s', 'm', 'rp', 'c'];
+/** Invalid input of a calculation (HTTP 400); other errors are internal (HTTP 500) */
+export class TaxInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TaxInputError';
+  }
+}
 
-/**
- * Validates the identifiers of an input before any data is loaded (the data caches are keyed by
- * year and canton, a string "2026" must not be accepted as the year 2026).
- */
-export const validateTaxInputIdentity = (taxInput: TaxInput) => {
-  if (typeof taxInput !== 'object' || taxInput === null) throw new Error('Invalid tax input');
-  if (!calculationTypes.includes(taxInput.calculationType)) {
-    throw new Error('Invalid calculation type');
-  }
-  if (!relationships.includes(taxInput.relationship)) throw new Error('Invalid relationship');
-  if (!isNonNegativeInteger(taxInput.cantonId) || taxInput.cantonId < 1 || taxInput.cantonId > 26) {
-    throw new Error('Invalid canton');
-  }
-  if (!isNonNegativeInteger(taxInput.locationId)) throw new Error('Invalid location');
-  if (!isNonNegativeInteger(taxInput.year)) throw new Error('Invalid tax year');
-  if (!getParsedTaxYears().includes(taxInput.year)) {
-    throw new Error(`Tax year ${taxInput.year} is not supported`);
-  }
-  if (!Array.isArray(taxInput.persons)) throw new Error('Invalid persons');
+const fail = (message: string): never => {
+  throw new TaxInputError(message);
 };
 
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+const calculationTypes = ['incomeAndWealth', 'capital'];
+const relationships = ['s', 'm', 'rp', 'c'];
+const confessions = ['protestant', 'roman', 'christ', 'other'];
+const incomeTypes = ['gross', 'net', 'taxable'];
+
+/**
+ * Validates an input before any data is read: the data caches are keyed by year and canton (a
+ * string "2026" must not be accepted as the year 2026), the household must be consistent and all
+ * amounts numbers. Throws a TaxInputError.
+ */
 export const validateTaxInput = (taxInput: TaxInput) => {
-  validateTaxInputIdentity(taxInput);
-  if (!isNonNegativeInteger(taxInput.children)) {
-    throw new Error('Invalid number of children');
+  if (typeof taxInput !== 'object' || taxInput === null) fail('Invalid tax input');
+  if (!calculationTypes.includes(taxInput.calculationType)) fail('Invalid calculation type');
+  if (!relationships.includes(taxInput.relationship)) fail('Invalid relationship');
+  if (!isNonNegativeInteger(taxInput.cantonId) || taxInput.cantonId < 1 || taxInput.cantonId > 26) {
+    fail('Invalid canton');
   }
+  if (!isNonNegativeInteger(taxInput.locationId)) fail('Invalid location');
+  if (!isNonNegativeInteger(taxInput.year)) fail('Invalid tax year');
+  if (!getParsedTaxYears().includes(taxInput.year)) {
+    fail(`Tax year ${taxInput.year} is not supported`);
+  }
+  if (!isFiniteNumber(taxInput.fortune) || taxInput.fortune < 0) fail('Invalid fortune');
+  if (!isNonNegativeInteger(taxInput.children)) fail('Invalid number of children');
   if (
     taxInput.childrenUnder18 !== undefined &&
     (!isNonNegativeInteger(taxInput.childrenUnder18) ||
       taxInput.childrenUnder18 > taxInput.children)
   ) {
-    throw new Error('Invalid number of children under 18');
+    fail('Invalid number of children under 18');
   }
 
+  if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
-  if (personsCount < 1 || personsCount > 2) {
-    throw new Error('Invalid number of persons');
-  }
-
+  if (personsCount < 1 || personsCount > 2) fail('Invalid number of persons');
   if (personsCount === 1 && ['m', 'rp'].includes(taxInput.relationship)) {
-    throw new Error('Invalid relationship for single person');
+    fail('Invalid relationship for single person');
   }
-
   if (personsCount === 2 && ['s', 'c'].includes(taxInput.relationship)) {
-    throw new Error('Invalid relationship for two persons');
+    fail('Invalid relationship for two persons');
   }
+  taxInput.persons.forEach((person, index) => {
+    const name = `person ${index + 1}`;
+    if (typeof person !== 'object' || person === null) fail(`Invalid ${name}`);
+    if (!isFiniteNumber(person.age) || person.age < 0) fail(`Invalid age of ${name}`);
+    if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
+    if (!incomeTypes.includes(person.incomeType)) fail(`Invalid income type of ${name}`);
+    if (!isFiniteNumber(person.income) || person.income < 0) fail(`Invalid income of ${name}`);
+    if (
+      person.pkDeduction !== undefined &&
+      (!isFiniteNumber(person.pkDeduction) || person.pkDeduction < 0)
+    ) {
+      fail(`Invalid pension fund deduction of ${name}`);
+    }
+  });
 
   // A taxable income already contains the deductions of the household; mixed with gross / net
   // incomes the deductions of the household can not be determined
   const taxable = taxInput.persons.filter((person) => person.incomeType === 'taxable').length;
   if (taxInput.calculationType === 'incomeAndWealth' && taxable > 0 && taxable < personsCount) {
-    throw new Error('Taxable incomes can not be combined with gross or net incomes');
+    fail('Taxable incomes can not be combined with gross or net incomes');
   }
 };
 

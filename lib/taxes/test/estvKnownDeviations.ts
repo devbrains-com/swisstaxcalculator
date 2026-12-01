@@ -17,7 +17,7 @@ interface KnownDeviation {
   min: number;
   max: number;
   /** Additional check of our result (e.g. the expected amount of a cap) */
-  validate?: (fixture: EstvFixtureCase, ours: Record<string, number>) => boolean;
+  validate?: (fixture: EstvFixtureCase, ours: Record<string, number>, component: string) => boolean;
 }
 
 const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'];
@@ -136,8 +136,13 @@ const deviations: KnownDeviation[] = [
     applies: (f) => fortuneTaxes(f) > luFortuneTaxCap(f),
     min: -Infinity,
     max: 0,
-    validate: (f, ours) =>
-      Math.abs(fortune.reduce((acc, c) => acc + (ours[c] ?? 0), 0) - luFortuneTaxCap(f)) <= 1
+    // every component is its proportional share of the cap (±1 CHF rounding)
+    validate: (f, ours, c) =>
+      Math.abs(fortune.reduce((acc, k) => acc + (ours[k] ?? 0), 0) - luFortuneTaxCap(f)) <= 1 &&
+      Math.abs(
+        (ours[c] ?? 0) -
+          ((f.estv as unknown as Record<string, number>)[c] * luFortuneTaxCap(f)) / fortuneTaxes(f)
+      ) <= 1
   },
   {
     id: 'SH-StG-38',
@@ -255,7 +260,15 @@ const deviations: KnownDeviation[] = [
     components: income,
     applies: (f) => f.scenario.relationship === 'c' && f.scenario.children > 0,
     min: 0,
-    max: 12000
+    max: 4900,
+    // the difference is the rebate (35 % of the simple tax, at least 680, at most 4'900; up to
+    // 41 % of our cantonal / municipal tax with the coefficients); church: follows the reduced tax
+    validate: (f, ours, c) => {
+      const value = ours[c] ?? 0;
+      const diff = value - (f.estv as unknown as Record<string, number>)[c];
+      if (c === 'taxesIncomeChurch') return diff <= value;
+      return diff <= Math.min(Math.max(0.41 * value, Math.min(value, 680)), 4900) + 1;
+    }
   },
   {
     id: 'VS-LF (official calculation method)',
@@ -302,6 +315,7 @@ export const isKnownEstvDeviation = (
   diff: number,
   ours: Record<string, number>
 ) =>
+  !isChurchOfNonMembers(fixture, component) &&
   deviations.some(
     (d) =>
       d.years.includes(year) &&
@@ -310,5 +324,72 @@ export const isKnownEstvDeviation = (
       d.applies({ ...fixture, year }) &&
       diff >= d.min &&
       diff <= d.max &&
-      (d.validate?.({ ...fixture, year }, ours) ?? true)
+      (d.validate?.({ ...fixture, year }, ours, component) ?? true)
+  );
+
+/** A household without church members owes no church tax: no deviation is accepted */
+const isChurchOfNonMembers = (f: EstvFixtureCase, component: string) =>
+  component.includes('Church') &&
+  f.scenario.confession1 === 'other' &&
+  (!isMarried(f) || f.scenario.confession2 === 'other');
+
+/**
+ * Pension capital taxes: differences to the ESTV capital payment calculator, not aligned yet
+ * (docs/estv-differences.md, "Pension capital"). Pinned to the measured range of the 2026 capital
+ * set per canton and component, so any change is noticed and the documentation updated.
+ * [canton, component, min, max] of ours - ESTV
+ */
+const capitalNotAligned: [string, string, number, number][] = [
+  ['BL', 'taxesIncomeChurch', -1339, -1339],
+  ['BL', 'taxesIncomeCanton', -1, -1],
+  ['BL', 'taxesIncomeCity', -1, -1],
+  ['BS', 'taxesIncomeChurch', 1340, 7641],
+  ['FR', 'taxesIncomeCanton', -9800, 212],
+  ['FR', 'taxesIncomeCity', 65, 325],
+  ['FR', 'taxesIncomeChurch', 45, 45],
+  ['GE', 'taxesIncomeCanton', 33, 29549],
+  ['GL', 'taxesIncomeCanton', -1, -1],
+  ['GL', 'taxesIncomeCity', -2, -1],
+  ['GL', 'taxesIncomeChurch', -1, -1],
+  ['GR', 'taxesIncomeChurch', -1, -1],
+  ['JU', 'taxesIncomeCanton', -1, -1],
+  ['JU', 'taxesIncomeChurch', -2354, -545],
+  ['LU', 'taxesIncomeCanton', 21, 36772],
+  ['LU', 'taxesIncomeCity', 33, 58328],
+  ['LU', 'taxesIncomeChurch', 398, 1798],
+  ['NW', 'taxesIncomeCanton', 391, 53836],
+  ['NW', 'taxesIncomeCity', 268, 36922],
+  ['NW', 'taxesIncomeChurch', 361, 1325],
+  ['SG', 'taxesIncomeCanton', -2, -1],
+  ['SG', 'taxesIncomeCity', -2, -1],
+  ['SG', 'taxesIncomeChurch', -1, -1],
+  ['SH', 'taxesIncomeCanton', 1, 1],
+  ['SH', 'taxesIncomeCity', 1, 1],
+  ['SO', 'taxesIncomeCity', -1, -1],
+  ['SZ', 'taxesIncomeCity', -1, 85000],
+  ['SZ', 'taxesIncomeCanton', 7918, 55000],
+  ['SZ', 'taxesIncomeChurch', 1799, 1799],
+  ['UR', 'taxesIncomeCity', -1, -1],
+  ['UR', 'taxesIncomeCanton', -1, -1],
+  ['VD', 'taxesIncomeCanton', 555, 154114],
+  ['VD', 'taxesIncomeCity', 236, 65623],
+  ['VS', 'taxesIncomeCanton', 20, 502440],
+  ['VS', 'taxesIncomeCity', 20, 502440],
+  ['ZH', 'taxesIncomeCanton', 1, 3],
+  ['ZH', 'taxesIncomeCity', 1, 3]
+];
+
+/** Pension capital: cantons not supported (calculation fails) */
+export const capitalUnsupportedCantons = ['ZG'];
+
+export const isKnownEstvCapitalDeviation = (
+  year: number,
+  fixture: { location: { Canton: string } },
+  component: string,
+  diff: number
+) =>
+  year === 2026 &&
+  capitalNotAligned.some(
+    ([canton, c, min, max]) =>
+      canton === fixture.location.Canton && c === component && diff >= min && diff <= max
   );

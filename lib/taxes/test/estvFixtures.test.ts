@@ -80,6 +80,16 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
     }));
 };
 
+// The generated reference sets that must exist (a deleted file must not remove its tests)
+const expectedFixtureFiles = [
+  ...[2022, 2023, 2024, 2025, 2026].map((year) => `${year}-coverage.json`),
+  '2026.json',
+  '2026-targeted.json'
+];
+test.each(expectedFixtureFiles)('fixture file %s exists', (file) =>
+  expect(fixtureFiles).toContain(file)
+);
+
 for (const file of fixtureFiles) {
   const fixtures: EstvFixtureFile = JSON.parse(
     readFileSync(path.join(fixturesPath, file)).toString()

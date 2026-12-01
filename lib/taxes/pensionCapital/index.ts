@@ -2,6 +2,7 @@ import { isZero } from '~/lib/utils/money';
 import { roundChf, chf, sum, floor100, Chf, multiplyFactor } from '~/lib/utils/money';
 import { getPensionCreditDefinition } from './provider';
 import { preloadTaxData } from '../data/preload';
+import { validateTaxInput } from '../helpers';
 import {
   PensionCreditTaxDefinition,
   CalculateRentIncomeTaxesBaseParams,
@@ -20,6 +21,12 @@ export const calculatePensionCapitalTaxes = async (taxInput: TaxInput): Promise<
 
 /** Pension capital taxes, synchronous (the data must be loaded with preloadTaxData) */
 export const calculatePensionCapitalTaxesSync = (taxInput: TaxInput): TaxResult => {
+  validateTaxInput(taxInput);
+  return calculatePensionCapital(taxInput);
+};
+
+/** Pension capital taxes of a validated input (data loaded) */
+export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
   const definitionCanton = getPensionCreditDefinition(taxInput.cantonId, taxInput.year);
   const definitionBund = getPensionCreditDefinition(0, taxInput.year);
 

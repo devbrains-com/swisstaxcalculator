@@ -1,4 +1,4 @@
-import { calculateTaxes, calculateTaxesBatch } from '~~/lib/taxes';
+import { TaxInputError, calculateTaxes, calculateTaxesBatch } from '~~/lib/taxes';
 import { TaxInput } from '~~/lib/taxes/typesClient';
 
 /** Maximum number of inputs per batch request (progression charts count 20 times) */
@@ -23,6 +23,11 @@ export default defineEventHandler(async (event) => {
   try {
     return Array.isArray(body) ? await calculateTaxesBatch(body) : await calculateTaxes(body);
   } catch (err) {
-    throw createError({ statusCode: 400, statusMessage: (err as Error).message });
+    if (err instanceof TaxInputError) {
+      throw createError({ statusCode: 400, statusMessage: err.message });
+    }
+    // Internal errors (e.g. data files) are not exposed to the client
+    console.error(err);
+    throw createError({ statusCode: 500, statusMessage: 'Internal error' });
   }
 });

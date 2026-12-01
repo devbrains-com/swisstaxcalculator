@@ -2,7 +2,7 @@ import { loadTaxDeductionTables } from '../deduction/provider';
 import { loadTaxFactors } from '../factor/provider';
 import { loadPersonnelTaxes } from '../personnel/provider';
 import { loadTaxTarifs } from '../tarif/provider';
-import { validateTaxInputIdentity } from '../helpers';
+import { validateTaxInput } from '../helpers';
 import { TaxInput } from '../typesClient';
 
 /** Deductions are only required if no person has a taxable income */
@@ -21,13 +21,16 @@ export const preloadKey = (taxInput: TaxInput) =>
 
 /** true if the data of the input is loaded (calculateTaxesSync can be used) */
 export const isTaxDataPreloaded = (taxInput: TaxInput) => {
-  validateTaxInputIdentity(taxInput);
+  try {
+    validateTaxInput(taxInput);
+  } catch {
+    return false;
+  }
   return preloaded.has(preloadKey(taxInput));
 };
 
-/** Loads all data required to calculate the taxes of the input (once per year and canton) */
-export const preloadTaxData = async (taxInput: TaxInput) => {
-  validateTaxInputIdentity(taxInput);
+/** Loads the data of a validated input (once per key) */
+export const preloadValidatedTaxData = async (taxInput: TaxInput) => {
   const key = preloadKey(taxInput);
   if (preloaded.has(key)) return;
   const { year, cantonId } = taxInput;
@@ -42,3 +45,13 @@ export const preloadTaxData = async (taxInput: TaxInput) => {
   ]);
   preloaded.add(key);
 };
+
+/** Loads all data required to calculate the taxes of the input (once per year and canton) */
+export const preloadTaxData = async (taxInput: TaxInput) => {
+  validateTaxInput(taxInput);
+  await preloadValidatedTaxData(taxInput);
+};
+
+/** true if the data of a validated input is loaded */
+export const isValidatedTaxDataPreloaded = (taxInput: TaxInput) =>
+  preloaded.has(preloadKey(taxInput));
