@@ -51,21 +51,23 @@ const compareCase = async (fixture: EstvFixtureCase, year: number): Promise<Mism
     ...e,
     taxesCredit: credit?.refundable ? estvCredit : Math.min(estvCredit, cantonalTaxes)
   };
+  const diffOf = (component: string) =>
+    ((ours as unknown as Record<string, number | undefined>)[component] ?? 0) - expected[component];
+  const isAccepted = (component: string) =>
+    diffOf(component) === 0 || isKnownEstvDeviation(year, fixture, component, diffOf(component));
+
+  // The total is accepted if all components are accepted and it is their sum
+  const components = estvFixtureComponents.filter((c) => c !== 'taxesTotal' && c !== 'taxesCredit');
+  const totalAccepted =
+    components.every(isAccepted) &&
+    diffOf('taxesTotal') === components.reduce((acc, c) => acc + diffOf(c), 0);
+
   return estvFixtureComponents
-    .filter((component) => (ours[component] ?? 0) !== expected[component])
-    .filter(
-      (component) =>
-        !isKnownEstvDeviation(
-          year,
-          fixture,
-          component,
-          (ours[component] ?? 0) - expected[component]
-        )
-    )
+    .filter((component) => (component === 'taxesTotal' ? !totalAccepted : !isAccepted(component)))
     .map((component) => ({
       case: name,
       component,
-      ours: ours[component] ?? 0,
+      ours: (ours as unknown as Record<string, number | undefined>)[component] ?? 0,
       estv: expected[component]
     }));
 };
@@ -90,7 +92,10 @@ for (const file of fixtureFiles) {
     // Set ESTV_REPORT=<file> to write all mismatches as JSON (useful when fixing deviations)
     if (process.env.ESTV_REPORT) {
       test('write report', () => {
-        writeFileSync(process.env.ESTV_REPORT as string, JSON.stringify(report, null, 1));
+        writeFileSync(
+          (process.env.ESTV_REPORT as string).replace(/\.json$/, `-${file}`),
+          JSON.stringify(report, null, 1)
+        );
       });
     }
   });

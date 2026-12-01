@@ -40,8 +40,9 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   - SO municipal amounts from the official yearly "Statistische Mitteilung Steuern und Gebühren"
     (2022–2026), e.g. https://so.ch/fileadmin/internet/vwd/vwd-agem/pdf/Gemeindefinanzen/Statistik/2026/Statistische_Mitteilung_Steuern_und_Gebuehren_2026_V3.0.pdf;
   - VD "impôt personnel fixe" per commune from the official vd.ch tables (2023–2027);
-  - VS (24 CHF; Evolène 20 CHF from 2026), SO church parish amounts and the GE / NE church amounts
-    from the ESTV calculator (no official list).
+  - VS (24 CHF; Evolène 20 CHF from 2026), SO church parish amounts (probed per year 2022–2026; the
+    official municipal amounts match the ESTV calculator in all SO municipalities) and the GE / NE
+    church amounts from the ESTV calculator (no official list).
   - 2027 values not yet published reuse the 2026 values.
 - `yarn importdata <year> --download-personal-taxes` probes the ESTV calculator as a fallback.
 - Code: `lib/taxes/personnel/`, `lib/taxes/dataDownloader.ts`
@@ -358,7 +359,15 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 
 ## Rules taken from the ESTV calculator (no legal source found)
 
-- Splitting method per canton (tax / rate / exact), verified with the ESTV calculator.
+- Splitting: the taxable income (rounded by the canton rule) is divided by the divisor without
+  rounding the divided income again; rate method (rate of the divided income rounded down to 100,
+  applied to the whole income) in GL, NW, SH, SZ, VD, TG, SG, AI and NE (NE LCdir art. 40b: "taux
+  correspondant au 52 % de son montant"). Verified with incomes that are not multiples of 200.
+- BL formula tarif: the divided income is rounded to the franc; church fortune tax of reformed and
+  christ catholic members on the exact (not rounded) fortune.
+- FR barème 2011–2022: minimum simple income tax of 50 CHF below the tax threshold (the condition
+  "par l'effet des déductions sociales" is not known from the taxable income), 2014–2022.
+- GE, NE: household church personal tax by the confession of the first person.
 - Rounding: no rounding of the income in SO, GR, GE and of the fortune in SO, GE.
 - BL: reduction of the fortune by 7'500 CHF per child for the reformed / christ catholic church tax.
 - NE and GE: personal tax of 10 CHF for church members (church contributions).
@@ -391,9 +400,17 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 | [TI-LT-35] | thresholds of Art. 35 LT | ESTV export 2026/2027 shifted by +100 CHF |
 | [AG-StGV-29] | simple tax rounded down to the franc | not rounded |
 | [TG-StP-37] | rate of half the income rounded to 4 decimals, tax to 5 Rappen | not rounded |
+| [ROUND] FR | income rounded down to 100 (LICD Art. 37 al. 4) | not rounded |
+| [ROUND] NE | fortune rounded down to 1'000 (LCdir art. 53 al. 4) | not rounded in 2022–2024 |
+| [UR-StG-59] household | church personal tax if a spouse is a member | first person only |
+| [PERS] SO | church parish personal tax per person | first person for both spouses |
 | [UR-StG-59] | no church personal tax for christ catholics | +30 |
 
 ## Known data issues of the ESTV export
+
+- The ESTV calculator uses the current ESTV data of past years (e.g. corrected Steuerfüsse 2024);
+  `yarn importdata <year> --download` refreshes the raw data (re-imported for 2022–2026 on 1.12.2026).
+- "Moutier (simulation provisoire)" (JU) is no longer part of the ESTV data 2025.
 
 - 2027 (not yet released by ESTV): several staged tarifs are copies of older years (ZH = 2024,
   SZ = 2022, NW = 2023, BE / GL / SG / GE / NE / BL = 2025, SO = 2022–2025), NW factors 2027 show

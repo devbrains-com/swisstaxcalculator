@@ -1,16 +1,7 @@
-import { isZero } from 'dinero.js';
-import {
-  dineroRound,
-  dineroChf,
-  dineroAddMany,
-  dineroToNumber,
-  dineroMax,
-  dineroMin,
-  dineroRound100Down,
-  DineroChf,
-  multiplyDineroFactor
-} from '~/lib/utils/dinero';
+import { isZero } from '~/lib/utils/money';
+import { roundChf, chf, sum, floor100, Chf, multiplyFactor } from '~/lib/utils/money';
 import { getPensionCreditDefinition } from './provider';
+import { preloadTaxData } from '../data/preload';
 import {
   PensionCreditTaxDefinition,
   CalculateRentIncomeTaxesBaseParams,
@@ -21,51 +12,43 @@ import { calculateTaxesCantonAndCityByFactors } from '../factor';
 import { calculateTaxesForTarif, getTaxTarifGroup } from '../tarif';
 import { TaxInput, TaxResult } from '../typesClient';
 
-export const calculatePensionCapitalTaxes = async (taxInput: TaxInput) => {
+/** Pension capital taxes, loads the required data first */
+export const calculatePensionCapitalTaxes = async (taxInput: TaxInput): Promise<TaxResult> => {
+  await preloadTaxData(taxInput);
+  return calculatePensionCapitalTaxesSync(taxInput);
+};
+
+/** Pension capital taxes, synchronous (the data must be loaded with preloadTaxData) */
+export const calculatePensionCapitalTaxesSync = (taxInput: TaxInput): TaxResult => {
   const definitionCanton = getPensionCreditDefinition(taxInput.cantonId, taxInput.year);
   const definitionBund = getPensionCreditDefinition(0, taxInput.year);
 
-  const taxesBund = dineroRound(
-    await calculateTaxesPensionCapitalByDefinition(taxInput, definitionBund)
-  );
+  const taxesBund = roundChf(calculateTaxesPensionCapitalByDefinition(taxInput, definitionBund));
 
-  const taxesBaseCanton = await calculateTaxesPensionCapitalByDefinition(
-    taxInput,
-    definitionCanton
-  );
+  const taxesBaseCanton = calculateTaxesPensionCapitalByDefinition(taxInput, definitionCanton);
   const taxesBaseChurch = calculateTaxesBaseChurchByDefinition(
     taxInput,
     definitionCanton,
     taxesBaseCanton
   );
   const { taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch } =
-    await calculateTaxesCantonAndCityByFactors(
-      taxInput,
-      taxesBaseCanton,
-      taxesBaseChurch,
-      dineroChf(0)
-    );
+    calculateTaxesCantonAndCityByFactors(taxInput, taxesBaseCanton, taxesBaseChurch, chf(0));
 
-  const taxesTotal = dineroAddMany(
-    taxesBund,
-    taxesIncomeCanton,
-    taxesIncomeCity,
-    taxesIncomeChurch
-  );
+  const taxesTotal = sum(taxesBund, taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch);
 
   const result: TaxResult = {
     input: taxInput,
-    taxesIncomeCanton: dineroToNumber(taxesIncomeCanton),
-    taxesIncomeCity: dineroToNumber(taxesIncomeCity),
-    taxesIncomeChurch: dineroToNumber(taxesIncomeChurch),
+    taxesIncomeCanton: taxesIncomeCanton,
+    taxesIncomeCity: taxesIncomeCity,
+    taxesIncomeChurch: taxesIncomeChurch,
     taxesFortuneCanton: 0,
     taxesFortuneCity: 0,
     taxesFortuneChurch: 0,
-    taxesIncomeBund: dineroToNumber(taxesBund),
+    taxesIncomeBund: taxesBund,
     taxesPersonnel: 0,
-    taxesTotal: dineroToNumber(taxesTotal),
+    taxesTotal: taxesTotal,
     taxesCredit: 0,
-    taxesTotalNet: dineroToNumber(taxesTotal),
+    taxesTotalNet: taxesTotal,
     details: {
       netIncomeBund: taxInput.fortune,
       netIncomeCanton: taxInput.fortune,
@@ -83,35 +66,35 @@ export const calculatePensionCapitalTaxes = async (taxInput: TaxInput) => {
 export const calculateTaxesBaseChurchByDefinition = (
   taxInput: TaxInput,
   definition: PensionCreditTaxDefinition,
-  taxesBaseCanton: DineroChf
+  taxesBaseCanton: Chf
 ) => {
-  const capital = dineroChf(taxInput.fortune);
+  const capital = chf(taxInput.fortune);
   if (definition.taxFactorChurch) {
-    return multiplyDineroFactor(capital, definition.taxFactorChurch, 7);
+    return multiplyFactor(capital, definition.taxFactorChurch, 7);
   }
 
   return taxesBaseCanton;
 };
 
-export const calculateTaxesPensionCapitalByDefinition = async (
+export const calculateTaxesPensionCapitalByDefinition = (
   taxInput: TaxInput,
   definition: PensionCreditTaxDefinition
 ) => {
-  const taxes = await calculateTaxesPensionCapitalByType(taxInput, definition);
+  const taxes = calculateTaxesPensionCapitalByType(taxInput, definition);
   return calculateMinMaxTaxes(taxInput, taxes, definition);
 };
 
-export const calculateTaxesPensionCapitalByType = async (
+export const calculateTaxesPensionCapitalByType = (
   taxInput: TaxInput,
   definition: PensionCreditTaxDefinition
 ) => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  const capital = dineroChf(taxInput.fortune);
+  const capital = chf(taxInput.fortune);
 
   switch (definition.type) {
     case 'IncomeTaxFactor':
       if (!definition.incomeTaxFactor) throw new Error('IncomeTaxFactor must be defined');
-      return await calculatePensionCapitalIncomeTaxes({
+      return calculatePensionCapitalIncomeTaxes({
         tarifGroup,
         cantonId: definition.cantonId,
         year: taxInput.year,
@@ -120,7 +103,7 @@ export const calculateTaxesPensionCapitalByType = async (
       });
     case 'RentIncomeFactor':
       if (!definition.rentIncomeFactor) throw new Error('RentIncomeFactor must be defined');
-      return await calculatePensionCapitalRentIncomeTaxes({
+      return calculatePensionCapitalRentIncomeTaxes({
         tarifGroup,
         tarifType: 'EINKOMMENSSTEUER',
         cantonId: definition.cantonId,
@@ -130,7 +113,7 @@ export const calculateTaxesPensionCapitalByType = async (
       });
     case 'RentIncomeFactorOwn':
       if (!definition.rentIncomeFactor) throw new Error('RentIncomeFactor must be defined');
-      return await calculatePensionCapitalRentIncomeTaxes({
+      return calculatePensionCapitalRentIncomeTaxes({
         tarifGroup,
         tarifType: 'VORSORGESTEUER',
         cantonId: definition.cantonId,
@@ -140,7 +123,7 @@ export const calculateTaxesPensionCapitalByType = async (
       });
     case 'Flattax':
     case 'Tarif':
-      return await calculatePensionCapitalTarifOrFlatTaxes({
+      return calculatePensionCapitalTarifOrFlatTaxes({
         tarifGroup,
         cantonId: definition.cantonId,
         year: taxInput.year,
@@ -151,27 +134,21 @@ export const calculateTaxesPensionCapitalByType = async (
 
 export const calculateMinMaxTaxes = (
   taxInput: TaxInput,
-  taxes: DineroChf,
+  taxes: Chf,
   definition: PensionCreditTaxDefinition
 ) => {
   if (definition.minTaxFactor) {
-    taxes = dineroMax(
-      taxes,
-      multiplyDineroFactor(dineroChf(taxInput.fortune), definition.minTaxFactor, 7)
-    );
+    taxes = Math.max(taxes, multiplyFactor(chf(taxInput.fortune), definition.minTaxFactor, 7));
   }
 
   if (definition.maxTaxFactor) {
-    taxes = dineroMin(
-      taxes,
-      multiplyDineroFactor(dineroChf(taxInput.fortune), definition.maxTaxFactor, 7)
-    );
+    taxes = Math.min(taxes, multiplyFactor(chf(taxInput.fortune), definition.maxTaxFactor, 7));
   }
 
   return taxes;
 };
 
-const calculatePensionCapitalRentIncomeTaxes = async ({
+const calculatePensionCapitalRentIncomeTaxes = ({
   tarifGroup,
   tarifType,
   cantonId,
@@ -180,13 +157,13 @@ const calculatePensionCapitalRentIncomeTaxes = async ({
   rentIncomeFactor
 }: CalculateRentIncomeTaxesBaseParams) => {
   // Round down to 100 CHF already here to have get the correct percentage
-  const capitalReduced = dineroRound100Down(multiplyDineroFactor(capital, rentIncomeFactor, 7));
+  const capitalReduced = floor100(multiplyFactor(capital, rentIncomeFactor, 7));
 
   if (isZero(capitalReduced)) {
-    return dineroChf(0);
+    return chf(0);
   }
 
-  const taxesReduced = await calculateTaxesForTarif(
+  const taxesReduced = calculateTaxesForTarif(
     cantonId,
     year,
     tarifGroup,
@@ -194,46 +171,46 @@ const calculatePensionCapitalRentIncomeTaxes = async ({
     capitalReduced
   );
 
-  const percentFactor = dineroToNumber(taxesReduced) / dineroToNumber(capitalReduced);
-  const taxes = multiplyDineroFactor(capital, percentFactor, 7);
+  const percentFactor = taxesReduced / capitalReduced;
+  const taxes = multiplyFactor(capital, percentFactor, 7);
 
   // console.log(
   //   'rent income own',
   //   tarifGroup,
-  //   dineroToNumber(capital),
-  //   dineroToNumber(capitalReduced),
-  //   dineroToNumber(taxesReduced),
+  //   (capital),
+  //   (capitalReduced),
+  //   (taxesReduced),
   //   percentFactor,
-  //   dineroToNumber(taxes)
+  //   (taxes)
   // );
 
   return taxes;
 };
 
-export const calculatePensionCapitalIncomeTaxes = async ({
+export const calculatePensionCapitalIncomeTaxes = ({
   tarifGroup,
   cantonId,
   year,
   capital,
   incomeTaxFactor
 }: CalculateIncomeTaxParams) => {
-  const taxesIncomeBase = await calculateTaxesForTarif(
+  const taxesIncomeBase = calculateTaxesForTarif(
     cantonId,
     year,
     tarifGroup,
     'EINKOMMENSSTEUER',
     capital
   );
-  const taxesIncome = multiplyDineroFactor(taxesIncomeBase, incomeTaxFactor, 7);
+  const taxesIncome = multiplyFactor(taxesIncomeBase, incomeTaxFactor, 7);
   return taxesIncome;
 };
 
-const calculatePensionCapitalTarifOrFlatTaxes = async ({
+const calculatePensionCapitalTarifOrFlatTaxes = ({
   tarifGroup,
   cantonId,
   year,
   capital
 }: CalculateTarifAndFlattaxTaxParams) => {
-  const taxes = await calculateTaxesForTarif(cantonId, year, tarifGroup, 'VORSORGESTEUER', capital);
+  const taxes = calculateTaxesForTarif(cantonId, year, tarifGroup, 'VORSORGESTEUER', capital);
   return taxes;
 };

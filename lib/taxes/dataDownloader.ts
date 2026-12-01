@@ -156,7 +156,8 @@ export const downloadRawData = async (year: number) => {
   await downloadFile(year, 'tarifs', endpoints.tarifs);
   await downloadFile(year, 'factors', endpoints.factors);
   await downloadFile(year, 'deductions', endpoints.deductions);
-  await downloadPersonalTaxes(year);
+  // Personal taxes are maintained from official sources per year (data/raw/<year>/personalTaxes.json);
+  // probing the ESTV calculator is a separate step: yarn importdata <year> --download-personal-taxes
 
   console.log(`Download complete for ${year}\n`);
 };

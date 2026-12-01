@@ -16,6 +16,7 @@ import { TaxConfession } from './typesClient';
 // Canton IDs as used by ESTV
 export const CANTON = {
   AG: 1,
+  AI: 2,
   FR: 7,
   AR: 3,
   BS: 6,
@@ -39,11 +40,18 @@ export const CANTON = {
 } as const;
 
 /** Returns the value of the latest year <= year (values stay valid until they change) */
-const byYear = <T>(values: Record<number, T>, year: number): T | undefined => {
-  const years = Object.keys(values)
-    .map(Number)
-    .filter((y) => y <= year);
-  return years.length > 0 ? values[Math.max(...years)] : undefined;
+const sortedYears = new WeakMap<object, number[]>();
+
+export const byYear = <T>(values: Record<number, T>, year: number): T | undefined => {
+  let years = sortedYears.get(values);
+  if (!years) {
+    years = Object.keys(values)
+      .map(Number)
+      .sort((a, b) => b - a);
+    sortedYears.set(values, years);
+  }
+  const applicable = years.find((y) => y <= year);
+  return applicable === undefined ? undefined : values[applicable];
 };
 
 /* -------------------------------------------------------------------------------------------
@@ -52,12 +60,12 @@ const byYear = <T>(values: Record<number, T>, year: number): T | undefined => {
 
 /**
  * How the splitting (Teilsplitting / divisor) is applied for married people and single parents
- * (taken from the ESTV calculator, see docs/legal-references.md "Rules taken from the ESTV calculator"):
- * - 'tax': tax of (income / divisor, rounded down to 100) multiplied by the divisor (default)
+ * (verified with the ESTV calculator incl. incomes that are not multiples of 200):
+ * - 'exact': tax of (taxable income / divisor) multiplied by the divisor, the divided income is
+ *   not rounded again (default)
  * - 'rate': the rate of (income / divisor, rounded down to 100) is applied to the full income
- * - 'exact': like 'tax', but without rounding the divided income
  */
-export type SplittingMethod = 'tax' | 'rate' | 'exact';
+export type SplittingMethod = 'rate' | 'exact';
 
 const splittingMethods: Record<number, SplittingMethod> = {
   [CANTON.GL]: 'rate',
@@ -68,12 +76,14 @@ const splittingMethods: Record<number, SplittingMethod> = {
   [CANTON.TG]: 'rate',
   // [SG-StG-50] Art. 50 Abs. 3: rate of half the income applied to the whole income
   [CANTON.SG]: 'rate',
-  [CANTON.GR]: 'exact',
-  [CANTON.SO]: 'exact'
+  // AI StG Art. 38: rate of half the income applied to the whole income (ESTV coverage cases)
+  [CANTON.AI]: 'rate',
+  // [NE-LCdir-40] art. 40b: "le revenu est frappé du taux correspondant au 52 % de son montant"
+  [CANTON.NE]: 'rate'
 };
 
 export const getSplittingMethod = (cantonId: number): SplittingMethod =>
-  splittingMethods[cantonId] ?? 'tax';
+  splittingMethods[cantonId] ?? 'exact';
 
 /**
  * [TG-StP-37] TG Steuerpraxis StP 37 Nr. 1 Ziff. 4.2 (official practice of the TG tax
@@ -132,6 +142,16 @@ export const isTopRateThresholdInclusive = (cantonId: number) =>
  */
 export const isSteppedRateScale = (cantonId: number, taxType: string) =>
   cantonId === CANTON.FR && taxType === 'EINKOMMENSSTEUER';
+
+/**
+ * FR barème 2011-2022: "Dès 2014, si, par l'effet des déductions sociales, le revenu imposable est
+ * inférieur au seuil d'imposition de 5'100.-, un impôt minimal de 50.- s'applique" (abolished,
+ * decision of the Tribunal cantonal of 23.01.2024). Whether the income is below the threshold by
+ * the effect of the social deductions is not known from the taxable income: applied as the ESTV
+ * calculator (2022: below the threshold, also without income).
+ */
+export const getMinimumSimpleIncomeTax = (cantonId: number, year: number) =>
+  cantonId === CANTON.FR && year >= 2014 && year <= 2022 ? 50 : undefined;
 
 /**
  * [TI-LT-35] TI 2026/2027: the ESTV export shifts all income tarif thresholds by +100 CHF compared
@@ -441,6 +461,13 @@ export const getPersonalTaxChurches = (cantonId: number): TaxConfession[] | unde
   cantonId === CANTON.UR ? ['roman', 'protestant'] : undefined;
 
 /**
+ * Household personal tax: the church part is due if a spouse is a member ([UR-StG-59]: members of
+ * a recognised church). Other cantons (GE, NE: church contributions without legal source) follow
+ * the ESTV calculator, which takes the confession of the first person.
+ */
+export const isPersonalTaxChurchPartForAnySpouse = (cantonId: number) => cantonId === CANTON.UR;
+
+/**
  * Tax credits per child, deducted from the total tax amount and shown separately:
  * - [SH-StG-192a] SH Art. 192a StG: 320 CHF per minor child or child in education (since 2020),
  *   granted in full even if the tax is lower ("auch dann ungekürzt gewährt, wenn der
@@ -514,6 +541,8 @@ export type ChurchTaxBase =
       incomeFactor: number;
       fortuneFactor: number;
       fortuneReductionPerChild?: number;
+      /** Taxable income / fortune rounded down to 100 / 1'000 before applying the factors */
+      roundTaxableAmounts?: boolean;
     };
 
 export const getChurchTaxBase = (
@@ -522,7 +551,13 @@ export const getChurchTaxBase = (
 ): ChurchTaxBase => {
   if (cantonId === CANTON.JU) return { type: 'cantonTax' };
   if (cantonId === CANTON.VS) return { type: 'cityTax' };
-  if (cantonId === CANTON.UR) return { type: 'taxable', incomeFactor: 0.01, fortuneFactor: 0.0003 };
+  if (cantonId === CANTON.UR)
+    return {
+      type: 'taxable',
+      incomeFactor: 0.01,
+      fortuneFactor: 0.0003,
+      roundTaxableAmounts: true
+    };
   if (cantonId === CANTON.BL && confession !== 'roman')
     return { type: 'taxable', incomeFactor: 1, fortuneFactor: 0.1, fortuneReductionPerChild: 7500 };
   return { type: 'simple' };

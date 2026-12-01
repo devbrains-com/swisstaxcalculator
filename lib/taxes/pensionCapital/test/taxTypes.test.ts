@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, afterEach, Mock } from 'vitest';
 import * as tarifs from '~/lib/taxes/tarif';
-import { dineroChf, dineroToNumber } from '~/lib/utils/dinero';
+import { chf } from '~/lib/utils/money';
 import { calculateTaxesPensionCapitalByType } from '..';
 import { getTaxInputForTest } from '../../test/helpers';
 import { TaxRelationship } from '../../typesClient';
@@ -43,7 +43,7 @@ describe('taxes pension capital', () => {
     'calculate taxes for flattax',
     async ({ rel: relationship, children, canton: cantonId, capital, expected }) => {
       const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
-      mock.mockResolvedValue(dineroChf(expected));
+      mock.mockReturnValue(chf(expected));
 
       const taxInput = await getTaxInputForTest({
         cityId: 66,
@@ -52,9 +52,7 @@ describe('taxes pension capital', () => {
         fortune: capital
       });
       expect(
-        dineroToNumber(
-          await calculateTaxesPensionCapitalByType(taxInput, { type: 'Flattax', cantonId })
-        )
+        await calculateTaxesPensionCapitalByType(taxInput, { type: 'Flattax', cantonId })
       ).toBe(expected);
     }
   );
@@ -76,17 +74,15 @@ describe('taxes pension capital', () => {
     'calculate taxes for income tax factor',
     async ({ rel: relationship, children, incomeTaxFactor, tax, canton: cantonId, expected }) => {
       const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
-      mock.mockResolvedValue(dineroChf(tax));
+      mock.mockReturnValue(chf(tax));
 
       const taxInput = await getTaxInputForTest({ cityId: 66, relationship, children });
       expect(
-        dineroToNumber(
-          await calculateTaxesPensionCapitalByType(taxInput, {
-            type: 'IncomeTaxFactor',
-            cantonId,
-            incomeTaxFactor
-          })
-        )
+        await calculateTaxesPensionCapitalByType(taxInput, {
+          type: 'IncomeTaxFactor',
+          cantonId,
+          incomeTaxFactor
+        })
       ).toBe(expected);
     }
   );
@@ -134,7 +130,7 @@ describe('taxes pension capital', () => {
       expected
     }) => {
       const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
-      mock.mockResolvedValue(dineroChf(tax));
+      mock.mockReturnValue(chf(tax));
 
       const taxInput = await getTaxInputForTest({
         cityId: 66,
@@ -144,16 +140,14 @@ describe('taxes pension capital', () => {
       });
 
       expect(
-        dineroToNumber(
-          await calculateTaxesPensionCapitalByType(taxInput, {
-            type: 'RentIncomeFactor',
-            cantonId,
-            rentIncomeFactor
-          })
-        )
+        await calculateTaxesPensionCapitalByType(taxInput, {
+          type: 'RentIncomeFactor',
+          cantonId,
+          rentIncomeFactor
+        })
       ).toBe(expected);
 
-      expect(dineroToNumber(mock.mock.calls[0][4])).toMatchObject(expectedReduced);
+      expect(mock.mock.calls[0][4]).toMatchObject(expectedReduced);
     }
   );
 });

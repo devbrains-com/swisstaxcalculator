@@ -1,7 +1,8 @@
-import { dineroChf } from '~/lib/utils/dinero';
+import { chf } from '~/lib/utils/money';
 import { getPersonnelTax } from './provider';
 import {
   getPersonalTaxChurches,
+  isPersonalTaxChurchPartForAnySpouse,
   getStatutoryPersonalTax,
   personalTaxMinimumAge
 } from '../cantonRules';
@@ -16,20 +17,20 @@ const getChurchPart = (item: PersonnelTaxItem, confession: TaxConfession, canton
   return item.church?.[confession] ?? 0;
 };
 
-export const calculateTaxesPersonnel = async (taxInput: TaxInput) => {
+export const calculateTaxesPersonnel = (taxInput: TaxInput) => {
   // The personal tax is due by adults only
   const adults = taxInput.persons.filter((person) => person.age >= personalTaxMinimumAge);
-  if (adults.length === 0) return dineroChf(0);
+  if (adults.length === 0) return chf(0);
 
   // [TI-LT-290] statutory amounts override the personal taxes probed from the ESTV calculator
   const statutory = getStatutoryPersonalTax(taxInput.cantonId);
   if (statutory) {
-    return dineroChf(statutory.amount * (statutory.perPerson ? adults.length : 1));
+    return chf(statutory.amount * (statutory.perPerson ? adults.length : 1));
   }
 
   // [PERS-ESTV] personal taxes per location (data/parsed/<year>/personalTaxes.json)
-  const item = await getPersonnelTax(taxInput.year, taxInput.locationId);
-  if (!item) return dineroChf(0);
+  const item = getPersonnelTax(taxInput.year, taxInput.locationId);
+  if (!item) return chf(0);
 
   const churchParts = adults.map((person) =>
     getChurchPart(item, person.confession, taxInput.cantonId)
@@ -37,10 +38,15 @@ export const calculateTaxesPersonnel = async (taxInput: TaxInput) => {
 
   // Per person: every adult pays the base amount and its church part
   if (item.perPerson) {
-    return dineroChf(adults.length * item.base + churchParts.reduce((acc, c) => acc + c, 0));
+    return chf(adults.length * item.base + churchParts.reduce((acc, c) => acc + c, 0));
   }
 
-  // Per household: the base amount once, the church part if a spouse is a church member
-  // (independent of the order of the persons)
-  return dineroChf(item.base + Math.max(...churchParts));
+  // Per household: the base amount once, the church part of a spouse who is a church member
+  // (UR, independent of the order of the persons) or of the first person (as ESTV)
+  return chf(
+    item.base +
+      (isPersonalTaxChurchPartForAnySpouse(taxInput.cantonId)
+        ? Math.max(...churchParts)
+        : churchParts[0])
+  );
 };

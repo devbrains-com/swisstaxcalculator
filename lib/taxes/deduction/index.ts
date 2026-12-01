@@ -1,16 +1,14 @@
-import { greaterThan } from 'dinero.js';
+import { greaterThan } from '~/lib/utils/money';
 import { sortArray } from '~/lib/utils/array';
 import {
-  dineroChf,
-  dineroRound,
-  dineroToNumber,
-  dineroSubtractMany,
-  dineroMin,
-  dineroMax,
-  multiplyDineroPercent,
-  multiplyDineroFactor,
-  DineroChf
-} from '~/lib/utils/dinero';
+  chf,
+  roundChf,
+  toAmount,
+  subtractMany,
+  multiplyPercent,
+  multiplyFactor,
+  Chf
+} from '~/lib/utils/money';
 import { TaxInput, TaxGrossNetDetail } from './../typesClient.d';
 import { maxSalaryNbuAlv, taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
@@ -255,26 +253,26 @@ export const calculateGrossNetDetails = (taxInput: TaxInput): TaxGrossNetDetail[
       };
     }
 
-    const maxSalaryNbuAlvDinero = dineroChf(maxSalaryNbuAlv);
-    const grossIncome = dineroChf(person.income);
-    const ahvIvEoDeduction = dineroRound(multiplyDineroPercent(grossIncome, 5.3, 1));
-    const alvDeduction = dineroRound(
-      multiplyDineroPercent(dineroMin(grossIncome, maxSalaryNbuAlvDinero), 1.1, 1)
+    const maxSalaryNbuAlvDinero = chf(maxSalaryNbuAlv);
+    const grossIncome = chf(person.income);
+    const ahvIvEoDeduction = roundChf(multiplyPercent(grossIncome, 5.3, 1));
+    const alvDeduction = roundChf(
+      multiplyPercent(Math.min(grossIncome, maxSalaryNbuAlvDinero), 1.1, 1)
     );
-    const nbuDeduction = dineroRound(
-      multiplyDineroPercent(dineroMin(grossIncome, maxSalaryNbuAlvDinero), 0.4, 1)
+    const nbuDeduction = roundChf(
+      multiplyPercent(Math.min(grossIncome, maxSalaryNbuAlvDinero), 0.4, 1)
     );
-    const pkDeduction = dineroChf(person.pkDeduction ?? 0);
+    const pkDeduction = chf(person.pkDeduction ?? 0);
 
     const deducion: TaxGrossNetDetail = {
       person,
       grossIncome: person.income,
-      ahvIvEo: dineroToNumber(ahvIvEoDeduction),
-      alv: dineroToNumber(alvDeduction),
-      nbu: dineroToNumber(nbuDeduction),
-      pk: dineroToNumber(pkDeduction),
-      netIncome: dineroToNumber(
-        dineroSubtractMany(grossIncome, ahvIvEoDeduction, alvDeduction, nbuDeduction, pkDeduction)
+      ahvIvEo: ahvIvEoDeduction,
+      alv: alvDeduction,
+      nbu: nbuDeduction,
+      pk: pkDeduction,
+      netIncome: toAmount(
+        subtractMany(grossIncome, ahvIvEoDeduction, alvDeduction, nbuDeduction, pkDeduction)
       )
     };
 
@@ -303,10 +301,10 @@ export const calculateDeductionByDefinition = (
 
       const amountCanton = deductionCanton
         ? calculateDeductionByFormat(deductionCanton, deductionInput.amount)
-        : dineroChf(amountOverride);
+        : chf(amountOverride);
       const amountBund = deductionBund
         ? calculateDeductionByFormat(deductionBund, deductionInput.amount)
-        : dineroChf(amountOverride);
+        : chf(amountOverride);
 
       const deduction: TaxDeductionResultItem = {
         id: deductionDefinition.id,
@@ -321,8 +319,8 @@ export const calculateDeductionByDefinition = (
       };
 
       if (
-        greaterThan(deduction.amountCanton, dineroChf(0)) ||
-        greaterThan(deduction.amountBund, dineroChf(0))
+        greaterThan(deduction.amountCanton, chf(0)) ||
+        greaterThan(deduction.amountBund, chf(0))
       ) {
         // console.log(deduction);
         deductions.push(deduction);
@@ -333,36 +331,36 @@ export const calculateDeductionByDefinition = (
   return deductions;
 };
 
-const getAmount = (amount: DineroChf, deductionInput: TaxDeductionDefinitionInput) => {
+const getAmount = (amount: Chf, deductionInput: TaxDeductionDefinitionInput) => {
   if (deductionInput.multiplier !== undefined) {
-    amount = multiplyDineroFactor(amount, deductionInput.multiplier, 1);
+    amount = multiplyFactor(amount, deductionInput.multiplier, 1);
   }
 
   if (deductionInput.min !== undefined) {
-    amount = dineroMax(amount, dineroChf(deductionInput.min));
+    amount = Math.max(amount, chf(deductionInput.min));
   }
 
   return amount;
 };
 
 export const calculateDeductionByFormat = (deduction: TaxDeductionTableItem, amount = 0) => {
-  const amountDinero = dineroChf(amount);
+  const amountDinero = chf(amount);
   switch (deduction.format) {
     case 'MAXIMUM':
-      return dineroMin(amountDinero, dineroChf(deduction.maximum));
+      return Math.min(amountDinero, chf(deduction.maximum));
     case 'PERCENT':
-      return dineroRound(multiplyDineroPercent(amountDinero, deduction.percent, 5));
+      return roundChf(multiplyPercent(amountDinero, deduction.percent, 5));
     case 'PERCENT,MINIMUM,MAXIMUM':
-      return dineroMin(
-        dineroMax(
-          dineroRound(multiplyDineroPercent(amountDinero, deduction.percent, 5)),
-          dineroChf(deduction.minimum)
+      return Math.min(
+        Math.max(
+          roundChf(multiplyPercent(amountDinero, deduction.percent, 5)),
+          chf(deduction.minimum)
         ),
-        dineroChf(deduction.maximum)
+        chf(deduction.maximum)
       );
     case 'STANDARDIZED':
-      return dineroChf(deduction.amount);
+      return chf(deduction.amount);
     default:
-      return dineroChf(0);
+      return chf(0);
   }
 };

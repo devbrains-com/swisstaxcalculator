@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-01T19:49:10.196Z",
+  "node": "v24.21.0",
+  "count": 20000,
+  "coldMs": 72,
+  "sequentialMs": 194,
+  "sequentialPerSecond": 103048,
+  "batchMs": 159,
+  "batchPerSecond": 126110,
+  "batchApiMs": 150,
+  "batchApiPerSecond": 133001,
+  "p50Ms": 0.0089,
+  "p95Ms": 0.0153,
+  "p99Ms": 0.0232
+}

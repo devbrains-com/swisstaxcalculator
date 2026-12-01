@@ -1,15 +1,13 @@
-import { subtract } from 'dinero.js';
+import { subtract } from '~/lib/utils/money';
 import {
-  DineroChf,
-  dineroRound,
-  dineroRoundHalfEven,
-  multiplyDineroPercent,
-  multiplyDineroFactor,
-  dineroAddMany,
-  dineroChf,
-  dineroMax,
-  dineroToNumber
-} from '~/lib/utils/dinero';
+  Chf,
+  roundChf,
+  roundChfHalfEven,
+  multiplyPercent,
+  multiplyFactor,
+  sum,
+  chf
+} from '~/lib/utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
 import { TaxConfession, TaxInput } from '../typesClient';
@@ -56,32 +54,36 @@ export const getChurchFortuneFactor = (confession: TaxConfession, factors: TaxFa
 
 export interface TaxesBase {
   /** Simple tax (einfache Steuer) of the cantonal tarif */
-  incomeBase: DineroChf;
+  incomeBase: Chf;
   /** Simple tax of the municipal tarif (same as incomeBase if the canton has no own one) */
-  incomeBaseCity: DineroChf;
-  fortuneBase: DineroChf;
-  fortuneBaseCity: DineroChf;
-  taxableIncome: DineroChf;
-  taxableFortune: DineroChf;
+  incomeBaseCity: Chf;
+  fortuneBase: Chf;
+  fortuneBaseCity: Chf;
+  /** Taxable income (not rounded) */
+  taxableIncome: Chf;
+  /** Taxable fortune, rounded by the rules of the canton */
+  taxableFortune: Chf;
+  /** Taxable fortune, not rounded */
+  taxableFortuneExact: Chf;
 }
 
-const subtractMin0 = (amount: DineroChf, reduction: number) =>
-  dineroMax(subtract(amount, dineroChf(reduction)), dineroChf(0));
+const subtractMin0 = (amount: Chf, reduction: number) =>
+  Math.max(subtract(amount, chf(reduction)), chf(0));
 
 // Keeps the full precision, results are rounded to the franc at the end
-const percentOf = (amount: DineroChf, percent: number) => multiplyDineroPercent(amount, percent, 6);
+const percentOf = (amount: Chf, percent: number) => multiplyPercent(amount, percent, 6);
 
-export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: TaxesBase) => {
+export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase) => {
   const { cantonId, year, children } = taxInput;
-  const factor = await getTaxFactors(taxInput);
+  const factor = getTaxFactors(taxInput);
   const childReduction = getChildTaxReduction(cantonId);
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
   let { incomeBase, incomeBaseCity } = base;
   // [AG-StGV-29] simple cantonal income tax rounded down to the franc
   if (isSimpleIncomeTaxRoundedDownToFranc(cantonId)) {
-    incomeBase = dineroChf(Math.floor(dineroToNumber(incomeBase)));
-    incomeBaseCity = dineroChf(Math.floor(dineroToNumber(incomeBaseCity)));
+    incomeBase = chf(Math.floor(incomeBase));
+    incomeBaseCity = chf(Math.floor(incomeBaseCity));
   }
   if (childReduction?.target === 'simple' && children > 0) {
     incomeBase = subtractMin0(incomeBase, childReduction.amount * children);
@@ -97,13 +99,13 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
 
   const familyRebate = getFamilyTaxRebate(cantonId, year);
   if (familyRebate && isFamilyTaxRebateEligible(taxInput.relationship, children)) {
-    const applyRebate = (tax: DineroChf) => {
-      const amount = dineroToNumber(tax);
+    const applyRebate = (tax: Chf) => {
+      const amount = tax;
       const rebate = Math.min(
         Math.max((amount * familyRebate.percent) / 100, familyRebate.min),
         familyRebate.max
       );
-      return dineroChf(Math.max(amount - rebate, 0), 6);
+      return chf(Math.max(amount - rebate, 0), 6);
     };
     incomeCanton = applyRebate(incomeCanton);
     incomeCity = applyRebate(incomeCity);
@@ -112,49 +114,44 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
   if (childReduction?.target === 'canton' && children > 0) {
     incomeCanton = subtractMin0(incomeCanton, childReduction.amount * children);
   }
-  incomeCanton = dineroMax(incomeCanton, dineroChf(getMinimumCantonIncomeTax(cantonId)));
+  incomeCanton = Math.max(incomeCanton, chf(getMinimumCantonIncomeTax(cantonId)));
 
-  let taxesIncomeCanton = dineroRound(incomeCanton);
-  let taxesIncomeCity = dineroRound(incomeCity);
+  let taxesIncomeCanton = roundChf(incomeCanton);
+  let taxesIncomeCity = roundChf(incomeCity);
 
   // Fortune taxes
   // [BS-StG-51] reduction of the fortune tax for low incomes
   const fortuneFactor =
     1 -
-    getLowIncomeFortuneTaxReduction(
-      cantonId,
-      dineroToNumber(base.taxableIncome),
-      dineroToNumber(base.taxableFortune),
-      isFamily
-    );
-  let taxesFortuneCanton = dineroRound(
-    dineroAddMany(
+    getLowIncomeFortuneTaxReduction(cantonId, base.taxableIncome, base.taxableFortune, isFamily);
+  let taxesFortuneCanton = roundChf(
+    sum(
       percentOf(
         base.fortuneBase,
         getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton) * fortuneFactor
       ),
-      dineroChf(getAdditionalCantonFortuneTax(cantonId, year, dineroToNumber(base.taxableFortune)))
+      chf(getAdditionalCantonFortuneTax(cantonId, year, base.taxableFortune))
     )
   );
-  let taxesFortuneCity = dineroRound(
+  let taxesFortuneCity = roundChf(
     percentOf(base.fortuneBaseCity, factor.FortuneRateCity * fortuneFactor)
   );
 
   // Church taxes per person (the church rate of each person applies to its share)
   const churchTaxes = (type: 'income' | 'fortune') =>
-    dineroRound(
-      dineroAddMany(
-        dineroChf(0),
+    roundChf(
+      sum(
+        chf(0),
         ...taxInput.persons.map((person) => {
-          if (person.confession === 'other') return dineroChf(0);
+          if (person.confession === 'other') return chf(0);
           const rate =
             type === 'income'
               ? getChurchIncomeFactor(person.confession, factor)
               : getChurchFortuneFactor(person.confession, factor);
-          if (rate === 0) return dineroChf(0);
+          if (rate === 0) return chf(0);
 
           const churchBase = getChurchTaxBase(cantonId, person.confession);
-          let amount: DineroChf;
+          let amount: Chf;
           switch (churchBase.type) {
             case 'cantonTax':
               amount = type === 'income' ? taxesIncomeCanton : taxesFortuneCanton;
@@ -165,19 +162,25 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
                   ? incomeCity
                   : percentOf(base.fortuneBaseCity, factor.FortuneRateCity);
               break;
-            case 'taxable':
+            case 'taxable': {
+              // [UR-StG-40-55] UR: rounded amounts; BL: exact amounts (no rounding rule)
+              const round = (amount: Chf, rounding: number) =>
+                churchBase.roundTaxableAmounts
+                  ? chf(Math.floor(amount / rounding) * rounding)
+                  : amount;
               amount =
                 type === 'income'
-                  ? multiplyDineroFactor(base.taxableIncome, churchBase.incomeFactor, 6)
-                  : multiplyDineroFactor(
+                  ? multiplyFactor(round(base.taxableIncome, 100), churchBase.incomeFactor, 6)
+                  : multiplyFactor(
                       subtractMin0(
-                        base.taxableFortune,
+                        round(base.taxableFortuneExact, 1000),
                         (churchBase.fortuneReductionPerChild ?? 0) * children
                       ),
                       churchBase.fortuneFactor,
                       6
                     );
               break;
+            }
             default:
               amount = type === 'income' ? incomeBaseCity : base.fortuneBaseCity;
           }
@@ -191,17 +194,17 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
   let taxesFortuneChurch = churchTaxes('fortune');
 
   // Reduces the components proportionally to the cap (rounded to the franc before and after)
-  const applyCap = (components: DineroChf[], cap: number) => {
-    const values = components.map(dineroToNumber);
+  const applyCap = (components: Chf[], cap: number) => {
+    const values = [...components];
     const total = values.reduce((acc, c) => acc + c, 0);
     if (total <= cap) return components;
-    return values.map((c) => dineroRound(dineroChf(c - ((total - cap) * c) / total)));
+    return values.map((c) => roundChf(chf(c - ((total - cap) * c) / total)));
   };
 
   // [LU-StG-62] [VD-LICom-8] maximum burden of the income taxes
   const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily);
   if (maximumBurden) {
-    const taxableIncome = Math.floor(dineroToNumber(base.taxableIncome) / 100) * 100;
+    const taxableIncome = Math.floor(base.taxableIncome / 100) * 100;
     const cap = (taxableIncome * maximumBurden.percent) / 100;
     if (maximumBurden.includesChurch) {
       [taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch] = applyCap(
@@ -217,10 +220,8 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
   // (proportional shares rounded down, remaining francs by the largest remainder)
   const maximumFortuneBurden = getMaximumFortuneTaxBurden(cantonId, year);
   if (maximumFortuneBurden) {
-    const cap = Math.floor(
-      (dineroToNumber(base.taxableFortune) * maximumFortuneBurden.perMille) / 1000
-    );
-    const values = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch].map(dineroToNumber);
+    const cap = Math.floor((base.taxableFortune * maximumFortuneBurden.perMille) / 1000);
+    const values = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
     const total = values.reduce((acc, v) => acc + v, 0);
     if (total > cap) {
       const shares = values.map((v) => (v * cap) / total);
@@ -235,9 +236,7 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
             remaining--;
           }
         });
-      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = allocated.map((v) =>
-        dineroChf(v)
-      );
+      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = allocated.map((v) => chf(v));
     }
   }
 
@@ -252,25 +251,25 @@ export const calculateTaxesCantonAndCity = async (taxInput: TaxInput, base: Taxe
 };
 
 /** Plain calculation by the factors, used for the pension capital taxes */
-export const calculateTaxesCantonAndCityByFactors = async (
+export const calculateTaxesCantonAndCityByFactors = (
   taxInput: TaxInput,
-  taxesIncomeBase: DineroChf,
-  taxesIncomeBaseChurch: DineroChf,
-  taxesFortuneBase: DineroChf
+  taxesIncomeBase: Chf,
+  taxesIncomeBaseChurch: Chf,
+  taxesFortuneBase: Chf
 ) => {
-  const factor = await getTaxFactors(taxInput);
+  const factor = getTaxFactors(taxInput);
 
-  const taxesIncomeCanton = dineroRoundHalfEven(
-    multiplyDineroPercent(taxesIncomeBase, factor.IncomeRateCanton, 5)
+  const taxesIncomeCanton = roundChfHalfEven(
+    multiplyPercent(taxesIncomeBase, factor.IncomeRateCanton, 5)
   );
-  const taxesIncomeCity = dineroRoundHalfEven(
-    multiplyDineroPercent(taxesIncomeBase, factor.IncomeRateCity, 5)
+  const taxesIncomeCity = roundChfHalfEven(
+    multiplyPercent(taxesIncomeBase, factor.IncomeRateCity, 5)
   );
 
-  const taxesIncomeChurch = dineroRoundHalfEven(
-    dineroAddMany(
+  const taxesIncomeChurch = roundChfHalfEven(
+    sum(
       ...taxInput.persons.map((person) =>
-        multiplyDineroPercent(
+        multiplyPercent(
           taxesIncomeBaseChurch,
           getChurchIncomeFactor(person.confession, factor) / taxInput.persons.length,
           2
@@ -278,16 +277,16 @@ export const calculateTaxesCantonAndCityByFactors = async (
       )
     )
   );
-  const taxesFortuneCanton = dineroRoundHalfEven(
-    multiplyDineroPercent(taxesFortuneBase, factor.FortuneRateCanton, 5)
+  const taxesFortuneCanton = roundChfHalfEven(
+    multiplyPercent(taxesFortuneBase, factor.FortuneRateCanton, 5)
   );
-  const taxesFortuneCity = dineroRoundHalfEven(
-    multiplyDineroPercent(taxesFortuneBase, factor.FortuneRateCity, 5)
+  const taxesFortuneCity = roundChfHalfEven(
+    multiplyPercent(taxesFortuneBase, factor.FortuneRateCity, 5)
   );
-  const taxesFortuneChurch = dineroRoundHalfEven(
-    dineroAddMany(
+  const taxesFortuneChurch = roundChfHalfEven(
+    sum(
       ...taxInput.persons.map((person) =>
-        multiplyDineroPercent(
+        multiplyPercent(
           taxesFortuneBase,
           getChurchFortuneFactor(person.confession, factor) / taxInput.persons.length,
           5
