@@ -2,7 +2,7 @@ import { loadTaxDeductionTables } from '../deduction/provider';
 import { loadTaxFactors } from '../factor/provider';
 import { loadPersonnelTaxes } from '../personnel/provider';
 import { loadTaxTarifs } from '../tarif/provider';
-import { assertTaxLocation, loadLocations } from '../location';
+import { assertTaxLocation, isKnownTaxLocation, loadLocations } from '../location';
 import { validateTaxInput } from '../helpers';
 import { TaxInput } from '../typesClient';
 
@@ -27,7 +27,7 @@ export const isTaxDataPreloaded = (taxInput: TaxInput) => {
   } catch {
     return false;
   }
-  return preloaded.has(preloadKey(taxInput));
+  return isKnownTaxLocation(taxInput) && preloaded.has(preloadKey(taxInput));
 };
 
 /** Loads the data of a validated input (once per key) */

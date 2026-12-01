@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { createDeltaCheck } from './estvDeltas';
@@ -90,9 +90,6 @@ const compareCase = async (
     }));
 };
 
-/** Number of cases of the sets that are not generated from a job list */
-const expectedCaseCounts: Record<string, number> = { '2026-targeted.json': 48 };
-
 // The generated reference sets that must exist (a deleted file must not remove its tests)
 const expectedFixtureFiles = [
   ...[2022, 2023, 2024, 2025, 2026].map((year) => `${year}-coverage.json`),
@@ -126,13 +123,13 @@ for (const file of fixtureFiles) {
         check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
         expect(actual).toEqual(expected);
       } else {
-        const count = expectedCaseCounts[file];
-        const ok = count !== undefined && new Set(actual).size === count && actual.length === count;
-        check.inventory(ok);
-        expect({ distinct: new Set(actual).size, cases: actual.length }).toEqual({
-          distinct: count,
-          cases: count
-        });
+        // hand-curated sets: the cases of the checked-in manifest (data/fixtures/manifests/)
+        const manifestPath = path.join(fixturesPath, 'manifests', file);
+        const expected: string[] = existsSync(manifestPath)
+          ? JSON.parse(readFileSync(manifestPath).toString())
+          : [];
+        check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
+        expect(actual).toEqual(expected);
       }
     });
 

@@ -9,6 +9,7 @@ import {
   Chf
 } from '~/lib/utils/money';
 import { TaxInput, TaxGrossNetDetail } from './../typesClient.d';
+import { TaxInputError } from '../helpers';
 import { maxSalaryNbuAlv, taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
   TaxDeductionDefinition,
@@ -35,8 +36,9 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     input: (_, grossDeductions) =>
       grossDeductions
         .filter((grossDeduction) => grossDeduction.netIncome > 0)
-        .map((grossDeduction, index) => ({
-          target: `P${index + 1}`,
+        .map((grossDeduction) => ({
+          // person number of the input (also if other persons are filtered)
+          target: `P${grossDeductions.indexOf(grossDeduction) + 1}`,
           amount: grossDeduction.netIncome,
           min: grossDeduction.person.deductions?.otherProfessionalExpenses
         }))
@@ -47,8 +49,9 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     input: (_, grossDeductions) =>
       grossDeductions
         .filter((grossDeduction) => grossDeduction.netIncome > 0)
-        .map((grossDeduction, index) => ({
-          target: `P${index + 1}`,
+        .map((grossDeduction) => ({
+          // person number of the input (also if other persons are filtered)
+          target: `P${grossDeductions.indexOf(grossDeduction) + 1}`,
           amount: grossDeduction.person.deductions?.travelExpenses
         }))
   },
@@ -59,24 +62,35 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     input: (_, grossDeductions) =>
       grossDeductions
         .filter((gd) => (gd.person.deductions?.professionalExpensesSideline ?? 0) > 0)
-        .map((grossDeduction, index) => ({
-          target: `P${index + 1}`,
+        .map((grossDeduction) => ({
+          // person number of the input (also if other persons are filtered)
+          target: `P${grossDeductions.indexOf(grossDeduction) + 1}`,
           amount: 0, // Einkommen Nebenerwerb kann aktuell nicht erfasst werden
           min: grossDeduction.person.deductions?.professionalExpensesSideline
         }))
   },
   {
     id: 'S3a_EK',
-    // maximum of the ESTV data for persons with a pension fund (S3aMax_mitVorsorge_EK); the higher
-    // maximum without a pension fund (20 % of the income) is not modeled
-    tableId: 'S3aMax_mitVorsorge_EK',
+    // maximum of the ESTV data: with a pension fund S3aMax_mitVorsorge_EK, without (pkDeduction 0)
+    // S3aMax_ohneVorsorge_EK and 20 % of the net earned income; higher amounts (e.g. catch-up
+    // payments) are not supported and rejected
     name: taxDeductionsPerson.pillar3a.label.de,
     rule: () => true,
-    input: (taxInput, _) =>
-      taxInput.persons.map((person, index) => ({
-        target: `P${index + 1}`,
-        amount: person.deductions?.pillar3a
-      }))
+    input: (taxInput, grossDeductions) =>
+      taxInput.persons.map((person, index) => {
+        const withoutPensionFund = person.pkDeduction === 0;
+        const limit = withoutPensionFund
+          ? Math.floor((grossDeductions[index]?.netIncome ?? 0) * 0.2)
+          : undefined;
+        return {
+          target: `P${index + 1}`,
+          amount: person.deductions?.pillar3a,
+          tableId: withoutPensionFund ? 'S3aMax_ohneVorsorge_EK' : 'S3aMax_mitVorsorge_EK',
+          maxCanton: limit,
+          maxBund: limit,
+          rejectAbove: true
+        };
+      })
   },
   {
     id: 'KKSparLedigMitBVGS3a_EK',
@@ -186,8 +200,9 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     input: (_, grossDeductions) =>
       grossDeductions
         .filter((grossDeduction) => grossDeduction.netIncome > 0)
-        .map((grossDeduction, index) => ({
-          target: `P${index + 1}`,
+        .map((grossDeduction) => ({
+          // person number of the input (also if other persons are filtered)
+          target: `P${grossDeductions.indexOf(grossDeduction) + 1}`,
           amount: grossDeduction.person.deductions?.mealCosts
         }))
   },
@@ -256,9 +271,10 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
       // qualifying income per spouse and jurisdiction: net income less the expenses of the earned
       // income (professional expenses, travel, meals, side income) and pillar 3a
       const qualifying = (target: 'amountCanton' | 'amountBund') =>
-        earners.map((earner, index) => {
+        earners.map((earner) => {
+          const person = `P${grossDeductions.indexOf(earner) + 1}`;
           const expenses = previous
-            .filter((d) => earnedIncomeDeductions.includes(d.id) && d.target === `P${index + 1}`)
+            .filter((d) => earnedIncomeDeductions.includes(d.id) && d.target === person)
             .reduce((acc, d) => acc + d[target], 0);
           return Math.max(0, earner.netIncome - expenses);
         });
@@ -334,13 +350,25 @@ export const calculateDeductionByDefinition = (
   if (!deductionDefinition.rule(taxInput, taxType)) return [];
 
   const tableId = deductionDefinition.tableId ?? deductionDefinition.id;
-  const deductionCanton = deductionTableCanton?.itemsById.get(tableId);
-  const deductionBund = deductionTableBund?.itemsById.get(tableId);
+  const tables = (id: string) => ({
+    canton: deductionTableCanton?.itemsById.get(id),
+    bund: deductionTableBund?.itemsById.get(id)
+  });
+  const { canton: deductionCanton0, bund: deductionBund0 } = tables(tableId);
 
   const deductions: TaxDeductionResultItem[] = [];
 
-  if (deductionCanton || deductionBund || deductionDefinition.applyAlways) {
-    deductionDefinition.input(taxInput, grossDeductions, previous).forEach((deductionInput) => {
+  const inputs = deductionDefinition.input(taxInput, grossDeductions, previous);
+  if (
+    deductionCanton0 ||
+    deductionBund0 ||
+    deductionDefinition.applyAlways ||
+    inputs.some((deductionInput) => deductionInput.tableId)
+  ) {
+    inputs.forEach((deductionInput) => {
+      const { canton: deductionCanton, bund: deductionBund } = deductionInput.tableId
+        ? tables(deductionInput.tableId)
+        : { canton: deductionCanton0, bund: deductionBund0 };
       const inputCanton = deductionInput.amountCanton ?? deductionInput.amount;
       const inputBund = deductionInput.amountBund ?? deductionInput.amount;
       const amountCanton = deductionCanton
@@ -358,6 +386,19 @@ export const calculateDeductionByDefinition = (
         deductionInput.maxBund !== undefined
           ? Math.min(amountBund, deductionInput.maxBund)
           : amountBund;
+
+      // amounts above the maximum are not supported (e.g. pillar 3a catch-up payments)
+      const requested = deductionInput.amount ?? 0;
+      if (
+        deductionInput.rejectAbove &&
+        taxType === 'EINKOMMENSSTEUER' &&
+        (requested > cappedCanton + 1e-9 || requested > cappedBund + 1e-9)
+      ) {
+        throw new TaxInputError(
+          `${deductionDefinition.name ?? deductionDefinition.id} of person ${deductionInput.target?.slice(1)} ` +
+            `exceeds the maximum of ${Math.min(cappedCanton, cappedBund)} (not supported)`
+        );
+      }
 
       const deduction: TaxDeductionResultItem = {
         id: deductionDefinition.id,

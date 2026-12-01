@@ -8,6 +8,10 @@ export interface TaxDeductionDefinitionInput {
   /** Amounts differing between canton and federal tax (default: amount) */
   amountCanton?: number;
   amountBund?: number;
+  /** Item of the ESTV deduction table for this input (default: tableId / id of the definition) */
+  tableId?: string;
+  /** Reject an amount above the resulting deduction (TaxInputError) */
+  rejectAbove?: boolean;
   /** Upper limit of the resulting deduction */
   maxCanton?: number;
   maxBund?: number;

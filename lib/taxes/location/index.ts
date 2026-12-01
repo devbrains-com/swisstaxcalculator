@@ -29,6 +29,12 @@ export const getCantonIdByCityId = async (cityId: number, year: number) => {
 
 export const getTaxLocations = async (year: number) => (await loadLocations(year)).list;
 
+/** true if the municipality exists in the year and canton (false if the year is not loaded) */
+export const isKnownTaxLocation = (taxInput: TaxInput) => {
+  const location = loaded.get(taxInput.year)?.byBfsId.get(taxInput.locationId);
+  return location !== undefined && location.CantonID === taxInput.cantonId;
+};
+
 /**
  * The municipality must exist in the tax year and belong to the canton (data loaded with
  * preloadTaxData); a municipality of another year is an invalid input, not an internal error

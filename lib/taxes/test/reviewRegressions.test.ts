@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { calculateTaxes, calculateTaxesBatch, preloadTaxData } from '..';
+import { calculateTaxes, calculateTaxesBatch, isTaxDataPreloaded, preloadTaxData } from '..';
 import { EstvFixtureCase } from '../estv/fixtures';
 import { calculateTaxesForTarif, getRateDeterminingIncome, getTaxTarifGroup } from '../tarif';
 import { getTaxTarifTable, hasMunicipalTarif, loadTaxTarifs } from '../tarif/provider';
@@ -61,6 +61,12 @@ describe('input validation', () => {
         input({ relationship: 'm', persons: [person(100000, 'gross'), person(0, 'taxable')] })
       )
     ).rejects.toThrow('Taxable incomes can not be combined with gross or net incomes');
+  });
+
+  test('isTaxDataPreloaded is false for an unknown municipality', async () => {
+    await calculateTaxes(input({ persons: [person(1000)] }));
+    expect(isTaxDataPreloaded(input({}))).toBe(true);
+    expect(isTaxDataPreloaded(input({ locationId: 999999 }))).toBe(false);
   });
 
   test('an unknown municipality is an invalid input with its batch index, cold and warm', async () => {
@@ -127,6 +133,44 @@ describe('calculation', () => {
   });
 });
 
+describe('pillar 3a', () => {
+  const pillar3a = async (
+    persons: TaxInputPerson[],
+    relationship: TaxInput['relationship'] = 's'
+  ) => {
+    const result = await calculateTaxes(input({ relationship, persons }));
+    return result.details.deductionsIncome
+      .filter((d) => d.id === 'S3a_EK')
+      .map((d) => [d.target, d.amountBund]);
+  };
+  const earner = (income: number, pillar: number, pkDeduction?: number) => ({
+    ...person(income, 'net'),
+    pkDeduction,
+    deductions: { pillar3a: pillar }
+  });
+
+  test("with a pension fund: up to 7'258 (2026)", async () => {
+    expect(await pillar3a([earner(100000, 7258)])).toEqual([['P1', 7258]]);
+  });
+
+  test("without a pension fund (pkDeduction 0): 20 % of the income, max. 36'288", async () => {
+    expect(await pillar3a([earner(100000, 15000, 0)])).toEqual([['P1', 15000]]);
+  });
+
+  test('amounts above the maximum are rejected (e.g. catch-up payments)', async () => {
+    await expect(pillar3a([earner(100000, 14516)])).rejects.toThrow('exceeds the maximum of 7258');
+    await expect(pillar3a([earner(50000, 15000, 0)])).rejects.toThrow(
+      'exceeds the maximum of 10000'
+    );
+  });
+
+  test('a spouse without earned income can not contribute', async () => {
+    await expect(pillar3a([earner(100000, 0), earner(0, 7258)], 'm')).rejects.toThrow(
+      'Pillar 3a contribution of person 2 without earned income'
+    );
+  });
+});
+
 describe('second earner deduction', () => {
   const secondEarner = async (o: Partial<TaxInput>) => {
     const result = await calculateTaxes(input({ relationship: 'm', ...o }));
@@ -149,6 +193,15 @@ describe('second earner deduction', () => {
     expect(
       await secondEarner({ locationId: 351, cantonId: 4, persons: [both[1], both[0]] })
     ).toEqual({ canton: 4000, bund: 4000 });
+  });
+
+  test('swapping the spouses with their deductions does not change the taxes', async () => {
+    const lower = net(9000, { professionalExpensesSideline: 2000 });
+    const a = await calculateTaxes(input({ relationship: 'm', persons: [net(90000), lower] }));
+    const b = await calculateTaxes(input({ relationship: 'm', persons: [lower, net(90000)] }));
+    expect(b.taxesTotal).toBe(a.taxesTotal);
+    expect(b.details.taxableIncomeCanton).toBe(a.details.taxableIncomeCanton);
+    expect(b.details.taxableIncomeBund).toBe(a.details.taxableIncomeBund);
   });
 
   test('BE: limited to the qualifying income of the second earner', async () => {
