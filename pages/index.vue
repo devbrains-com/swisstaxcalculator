@@ -112,6 +112,28 @@
                     label="PK-Beitrag Arbeitnehmer"
                   />
 
+                  <FormKit
+                    :key="person"
+                    type="checkbox"
+                    :name="nameof<TaxInputPerson>((x) => x.pensionFund)"
+                    :value="true"
+                    label="Pensionskasse (BVG)"
+                    help="Bestimmt das Maximum der Säule 3a"
+                  />
+
+                  <FormKit
+                    :key="person"
+                    type="select"
+                    :name="nameof<TaxInputPerson>((x) => x.sex)"
+                    label="Geschlecht"
+                    help="Referenzalter AHV (Frauen bis Jahrgang 1963)"
+                    :options="[
+                      { value: '', label: '-' },
+                      { value: 'female', label: 'Frau' },
+                      { value: 'male', label: 'Mann' }
+                    ]"
+                  />
+
                   <div class="col-start-1 col-span-2 text-sm font-medium text-normal-600 mt-1">
                     Abzüge
                   </div>
@@ -598,6 +620,8 @@ const submit = async (value: any, node?: FormKitNode) => {
       age: toNumber(person.age),
       income: toNumber(person.income) ?? 0,
       pkDeduction: toNumber(person.pkDeduction),
+      pensionFund: person.pensionFund !== false,
+      sex: person.sex ? person.sex : undefined,
       deductions: toAmounts(person.deductions as Record<string, unknown> | undefined)
     })),
     cantonId: taxLocationsResult.data.value?.find((x) => x.BfsID === selectedLocationId)?.CantonID,

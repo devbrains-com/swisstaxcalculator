@@ -10,7 +10,8 @@ import {
 } from '~/lib/utils/money';
 import { TaxInput, TaxGrossNetDetail } from './../typesClient.d';
 import { TaxInputError } from '../helpers';
-import { maxSalaryNbuAlv, taxDeductionsGeneral, taxDeductionsPerson } from './constants';
+import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
+import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
   TaxDeductionDefinition,
   TaxDeductionDefinitionInput,
@@ -72,8 +73,7 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   {
     id: 'S3a_EK',
     // [BSV] pillar 3a (calculated for gross / net incomes only):
-    // - only with earned income, until 5 years after the AHV reference age (age at the end of the
-    //   tax year at most 70)
+    // - only with earned income, until 5 years after the AHV reference age (isPillar3aAgeEligible)
     // - with a pension fund (default, `pensionFund`): S3aMax_mitVorsorge_EK
     // - without: 20 % of the earned income (gross: salary less AHV/IV/EO and ALV contributions,
     //   ESTV circular 18a; net: the net income), max. S3aMax_ohneVorsorge_EK
@@ -82,27 +82,29 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
     rule: () => true,
     input: (taxInput, grossDeductions) =>
       taxInput.persons.map((person, index) => {
-        const amount = person.deductions?.pillar3a ?? 0;
+        const amount = chf(person.deductions?.pillar3a ?? 0);
         if (amount > 0 && person.income <= 0) {
           throw new TaxInputError(
             `Pillar 3a contribution of person ${index + 1} without earned income`
           );
         }
-        if (amount > 0 && person.age > 70) {
+        if (amount > 0 && !isPillar3aAgeEligible(person, taxInput.year)) {
           throw new TaxInputError(
-            `Pillar 3a contribution of person ${index + 1} after the age of 70 (5 years after the AHV reference age)`
+            `Pillar 3a contribution of person ${index + 1} more than 5 years after the AHV reference age`
           );
         }
         const withoutPensionFund = person.pensionFund === false;
-        const detail = grossDeductions[index];
+        // earned income: gross salary less the AHV/IV/EO and ALV contributions in Rappen (past the
+        // reference age: AHV allowance, no ALV), net incomes: the net income
+        const contributions = getEmployeeContributions(person, taxInput.year, true);
         const base =
-          person.incomeType === 'gross' && detail
-            ? detail.grossIncome - detail.ahvIvEo - detail.alv
-            : (detail?.netIncome ?? 0);
+          person.incomeType === 'gross'
+            ? chf(person.income) - contributions.ahvIvEo - contributions.alv
+            : (grossDeductions[index]?.netIncome ?? 0);
         const limit = withoutPensionFund ? chf(base * 0.2) : undefined;
         return {
           target: `P${index + 1}`,
-          amount: person.deductions?.pillar3a,
+          amount,
           tableId: withoutPensionFund ? 'S3aMax_ohneVorsorge_EK' : 'S3aMax_mitVorsorge_EK',
           maxCanton: limit,
           maxBund: limit,
@@ -329,15 +331,12 @@ export const calculateGrossNetDetails = (taxInput: TaxInput): TaxGrossNetDetail[
       };
     }
 
-    const maxSalaryNbuAlvDinero = chf(maxSalaryNbuAlv);
     const grossIncome = chf(person.income);
-    const ahvIvEoDeduction = roundChf(multiplyPercent(grossIncome, 5.3, 1));
-    const alvDeduction = roundChf(
-      multiplyPercent(Math.min(grossIncome, maxSalaryNbuAlvDinero), 1.1, 1)
-    );
-    const nbuDeduction = roundChf(
-      multiplyPercent(Math.min(grossIncome, maxSalaryNbuAlvDinero), 0.4, 1)
-    );
+    const {
+      ahvIvEo: ahvIvEoDeduction,
+      alv: alvDeduction,
+      nbu: nbuDeduction
+    } = getEmployeeContributions(person, taxInput.year);
     const pkDeduction = chf(person.pkDeduction ?? 0);
 
     const deducion: TaxGrossNetDetail = {

@@ -181,14 +181,47 @@ describe('pillar 3a', () => {
     );
   });
 
-  test('only with earned income and until the age of 70', async () => {
+  test('only with earned income and until 5 years after the AHV reference age', async () => {
     await expect(pillar3a([earner(100000, 0), earner(0, 7258)], 'm')).rejects.toThrow(
       'Pillar 3a contribution of person 2 without earned income'
     );
-    await expect(pillar3a([earner(100000, 7000, { age: 71 })])).rejects.toThrow(
-      'after the age of 70'
-    );
+    // men: reference age 65, contributions in the year of the 70th birthday
     expect(await pillar3a([earner(100000, 7000, { age: 70 })])).toEqual([['P1', 7000]]);
+    await expect(pillar3a([earner(100000, 7000, { age: 71 })])).rejects.toThrow(
+      'more than 5 years after the AHV reference age'
+    );
+    // woman born 1956: reference age 64 (2020), window ended in 2025
+    await expect(pillar3a([earner(100000, 7000, { age: 70, sex: 'female' })])).rejects.toThrow(
+      'more than 5 years after the AHV reference age'
+    );
+    expect(await pillar3a([earner(100000, 7000, { age: 69, sex: 'female' })])).toEqual([
+      ['P1', 7000]
+    ]);
+  });
+
+  test('past the reference age: no ALV, AHV allowance (net income and pillar 3a base)', async () => {
+    // 68, CHF 100'000 gross, no pension fund: AHV 5.3 % of 83'200 = 4'409.60, no ALV
+    // -> base 95'590.40, 20 % = 19'118.08
+    const old = { incomeType: 'gross' as const, age: 68, pensionFund: false, pkDeduction: 0 };
+    expect(await pillar3a([earner(100000, 18900, old)])).toEqual([['P1', 18900]]);
+    await expect(pillar3a([earner(100000, 19200, old)])).rejects.toThrow(
+      'exceeds the maximum of 19118.08'
+    );
+    const result = await calculateTaxes(
+      input({ persons: [{ ...person(100000, 'gross'), age: 68 }] })
+    );
+    const detail = result.details.grossNetDetails![0];
+    expect([detail.ahvIvEo, detail.alv]).toEqual([4410, 0]);
+  });
+
+  test('the cap uses the contributions in Rappen, the request is compared in Rappen', async () => {
+    // 100'050 gross: AHV 5'302.65, ALV 1'100.55 -> 20 % of 93'646.80 = 18'729.36
+    const gross = { incomeType: 'gross' as const, pensionFund: false, pkDeduction: 0 };
+    expect(await pillar3a([earner(100050, 18729.36, gross)])).toEqual([['P1', 18729.36]]);
+    // 20 % of 20'003 = 4'000.60; 4'000.509 -> 4'000.51
+    expect(await pillar3a([earner(20003, 4000.509, { pensionFund: false })])).toEqual([
+      ['P1', 4000.51]
+    ]);
   });
 
   test('taxable incomes: no pillar 3a deduction, no eligibility check', async () => {

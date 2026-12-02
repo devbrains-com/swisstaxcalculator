@@ -72,10 +72,10 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 
 | Item | Result |
 | --- | --- |
-| Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases |
+| Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases (age 40); past the AHV reference age: no ALV, AHV allowance 16'800 (not covered by the ESTV set) |
 | Federal taxable income | equal in all 182 cases |
 | GL, ZH | equal in all cases |
-| Pillar 3a (input, gross / net incomes) | with a pension fund (`pensionFund`, default) `S3aMax_mitVorsorge_EK` (7'258 in 2026); without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV, [ESTV circular 18a](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf); net: net income), max. `S3aMax_ohneVorsorge_EK` (36'288); only with earned income and up to the age of 70 ([BSV](https://www.bsv.admin.ch/de/die-dritte-saeule)); higher amounts (catch-up payments) rejected as not supported |
+| Pillar 3a (input, gross / net incomes) | with a pension fund (`pensionFund`, default) `S3aMax_mitVorsorge_EK` (7'258 in 2026); without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV, [ESTV circular 18a](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf); net: net income), max. `S3aMax_ohneVorsorge_EK` (36'288); only with earned income and until 5 years after the AHV reference age ([BSV](https://www.bsv.admin.ch/de/die-dritte-saeule), reference age by `sex` and birth year, [AHV 21](https://www.bsv.admin.ch/de/ahv-21)); higher amounts (catch-up payments) rejected as not supported |
 | Second earner deduction | equal to ESTV in all cases (qualifying income: net income less professional expenses, travel, meals and pillar 3a of the spouse) |
 | Cause of the cantonal differences | canton specific deductions of the ESTV data not mapped (e.g. age dependent child deductions, deductions for single persons / own household, renter deductions VD / ZG, low income deductions, FR / GE / VD insurance deductions, FR child deduction reduced by income) |
 

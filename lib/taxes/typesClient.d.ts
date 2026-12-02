@@ -19,6 +19,9 @@ export interface TaxInputPerson {
   incomeType: TaxIncomeType;
   income: number;
   pkDeduction?: number;
+  /** Sex: AHV reference age of women born before 1964 (pillar 3a, contributions past the
+   * reference age); default: reference age of men */
+  sex?: 'female' | 'male';
   /** Member of a pension fund (BVG), default true: maximum of the pillar 3a contributions */
   pensionFund?: boolean;
   deductions?: TaxDeductionPerPersonInput;

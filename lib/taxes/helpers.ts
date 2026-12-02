@@ -93,6 +93,9 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
     if (!incomeTypes.includes(person.incomeType)) fail(`Invalid income type of ${name}`);
     if (!isFiniteNumber(person.income) || person.income < 0) fail(`Invalid income of ${name}`);
+    if (person.sex !== undefined && !['female', 'male'].includes(person.sex)) {
+      fail(`Invalid sex of ${name}`);
+    }
     if (person.pensionFund !== undefined && typeof person.pensionFund !== 'boolean') {
       fail(`Invalid pensionFund of ${name}`);
     }
