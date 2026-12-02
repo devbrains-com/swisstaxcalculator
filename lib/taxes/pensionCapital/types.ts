@@ -2,13 +2,18 @@
  * Definition of the separate taxation of pension capital (Kapitalleistungen aus Vorsorge) of a
  * canton (or the Bund) for a range of years, see provider.ts.
  *
- * The simple tax (einfache Steuer / Steuer je Einheit) is calculated as:
+ * The simple tax (einfache Steuer / Steuer je Einheit) is calculated per group of beneficiaries
+ * (all beneficiaries of the household together, or each beneficiary alone if
+ * separateBeneficiaries is set) as:
+ *   capital  = sum of the payments of the beneficiaries of the group
  *   net      = capital - deduction (families)                      (FR)
  *   x        = net, rounded down to 100 if capitalRounding is set
- *   r        = rate determining amount: x, or the annuity (capital x factor), divided by the
- *              family divisor (or multiplied by the family share)
- *   simple   = fraction x tarif(r) / r x x                           (rate of r applied to x)
- *   simple   = min(max(simple, minimum), maximum)
+ *   r        = rate determining amount: x, or the annuity (capital x factor, or the sum of the
+ *              annuities of the beneficiaries by the conversion table), divided by the family
+ *              divisor (or multiplied by the family share), de-indexed (VS)
+ *   rate     = tarif(r) / r (rounded / truncated if rateDecimals is set)
+ *   simple   = fraction x rate x x
+ *   simple   = min(max(simple, minimum), maximum), floored to the franc if simpleTaxFloorChf
  * and multiplied by the Steuerfüsse (canton, municipality, church) of the location.
  */
 import { TaxType } from '../types';
@@ -37,7 +42,7 @@ export type PensionCapitalChurchBase =
   | { type: 'cantonTax' }
   /** municipal tax (not rounded, after the family reduction) */
   | { type: 'cityTax' }
-  /** capital x percent */
+  /** taxable capital (rounded if capitalRounding is set) x percent */
   | { type: 'capital'; percent: number }
   /** no church tax on pension capital */
   | { type: 'none' };
@@ -64,8 +69,27 @@ export interface PensionCapitalDefinition {
   familyDeduction?: number;
   /** No tax if the (net) capital is below the amount */
   exemptBelow?: number;
-  /** Rate determining annual benefit: capital x factor, rounded down to 100 */
-  annuityFactor?: number;
+  /**
+   * Rate determining annual benefit: capital x factor, or 'conversionTable': the sum of the
+   * annuities of the beneficiaries by the federal conversion table (age, sex), see
+   * conversionTable.ts
+   */
+  annuityFactor?: number | 'conversionTable';
+  /** Rounding of the annual benefit (default 'floor100': rounded down to 100) */
+  annuityRounding?: 'floor100' | 'none';
+  /** The annuity of each beneficiary is truncated to the franc before the sum (TI) */
+  annuityPerBeneficiaryFloorChf?: boolean;
+  /** Rate (percent of the rate determining amount) rounded / truncated to decimals */
+  rateDecimals?: { decimals: number; mode: 'round' | 'truncate' };
+  /** The simple tax (after fraction, minimum and maximum) is rounded down to the franc */
+  simpleTaxFloorChf?: boolean;
+  /**
+   * The payments of the beneficiaries are not added up: the tax of each beneficiary is calculated
+   * separately and the taxes are added (BS § 39, BL § 36)
+   */
+  separateBeneficiaries?: boolean;
+  /** The last (partial) tranche of the tarif is rounded down to the amount (NE: 0.05) */
+  trancheRounding?: number;
   /** Family divisor of the rate determining amount (or share: amount x share) */
   familySplitting?: { divisor: number; round100: boolean } | { share: number; round100: boolean };
   /** The top rate of the tarif applies to the whole amount above the last bracket (law) */
@@ -74,7 +98,15 @@ export interface PensionCapitalDefinition {
   bracketShares?: { thresholds: Record<number, number>; below: number; above: number };
   minimum?: PensionCapitalLimit;
   maximum?: PensionCapitalLimit;
-  /** VS: rate determining amount de-indexed by the indexation of the canton / municipality */
+  /**
+   * The maximum limits the effective cantonal and municipal tax (after the Steuerfuss / municipal
+   * coefficient) instead of the simple tax (VS art. 33b al. 1)
+   */
+  maximumOnEffectiveTax?: boolean;
+  /**
+   * VS: rate determining amount de-indexed by the indexation of the canton / municipality with the
+   * official SCC method (steps of 10 %, truncated to the franc after each division)
+   */
   indexed?: boolean;
   /** Separate simple tax of the municipal tarif (target GEMEINDE) for municipality and church */
   municipalTarif?: boolean;

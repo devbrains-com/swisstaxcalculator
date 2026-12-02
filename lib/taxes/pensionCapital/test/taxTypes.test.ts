@@ -68,16 +68,25 @@ describe('taxes pension capital', () => {
     // [LU-StG-58] § 259f from 2025
     { canton: 12, year: 2024, expected: { tarif: 'ORDINARY' } },
     { canton: 12, year: 2025, expected: { tarif: 'VORSORGESTEUER' } },
-    // [FR-LICD-39] version since 2023
-    { canton: 7, year: 2022, expected: { tarif: 'VORSORGESTEUER' } },
+    // [FR-LICD-39] version 2022 and version since 2023
+    {
+      canton: 7,
+      year: 2022,
+      expected: { familyDeduction: 5000, exemptBelow: 5000, cantonTaxRate: 100 }
+    },
     { canton: 7, year: 2023, expected: { familyDeduction: 10000, exemptBelow: 10000 } },
     // [GR-StG-40a] exemption indexed from 2025
     { canton: 10, year: 2024, expected: { exemptBelow: 5600 } },
     { canton: 10, year: 2025, expected: { exemptBelow: 6200 } },
     // [VD-LI-49] 2027 reduction of 12 %
     { canton: 23, year: 2027, expected: { cantonTaxReduction: 0.88 } },
-    // [VS-LF-33b] indexed maximum of the family reduction
-    { canton: 24, year: 2024, expected: { familyTaxReduction: { percent: 2, max: 2340 } } },
+    // [VD-LI-49] one fifth since 2022
+    { canton: 23, year: 2022, expected: { tarif: 'EINKOMMENSSTEUER', fraction: 1 / 5 } },
+    // [VS-LF-33b] indexed maximum of the family reduction (dated published amounts)
+    { canton: 24, year: 2022, expected: { familyTaxReduction: { percent: 2, max: 2340 } } },
+    { canton: 24, year: 2023, expected: { familyTaxReduction: { percent: 2, max: 2395 } } },
+    { canton: 24, year: 2024, expected: { familyTaxReduction: { percent: 2, max: 2430 } } },
+    { canton: 24, year: 2025, expected: { familyTaxReduction: { percent: 2, max: 2450 } } },
     { canton: 24, year: 2026, expected: { familyTaxReduction: { percent: 2, max: 2450 } } },
     { canton: 24, year: 2027, expected: { familyTaxReduction: { percent: 2, max: 2485 } } }
   ])('definition of canton $canton in $year', ({ canton, year, expected }) => {

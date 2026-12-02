@@ -110,20 +110,41 @@ Not modeled: age limits of adult children (always in education), education away 
 
 Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 22 cases per canton (single / married, capital 10'000 to 5'000'000, church members, children, registered partners, cohabiting). Rules: [legal register](legal-references.md#pension-capital-kapitalleistungen-aus-vorsorge), code `lib/taxes/pensionCapital/provider.ts`. Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/).
 
+The fixture households have one beneficiary (person 1 by default) aged 65, male (ESTV `Gender: 1`, `AgeAtPayment: 65`). They do not test other ages or sexes (TI, VS), two separately taxed spouse payments (BS, BL) or historical years; those rules are checked by the official examples in [`officialExamples.test.ts`](../lib/taxes/pensionCapital/test/officialExamples.test.ts).
+
 | Item | Result |
 | --- | --- |
 | Federal tax | equal in all cases |
-| Cantons equal to ESTV in all cases | AG, AI, AR, BE, BL, BS, GE, GL, GR, JU, LU, NE, OW, SG, SZ, TG, UR, VD, ZG, ZH |
+| Cantons equal to ESTV in all cases | AI, AR, BE, BL, GE, GL, GR, JU, LU, OW, SG, SZ, TG, VD, ZG |
 
-Law applied, ESTV differs:
+Law or official practice applied, ESTV differs (measured, pinned in [`estvDeltas/capital/2026.json`](../lib/taxes/test/estvDeltas/capital/2026.json)):
 
-| Canton | Component(s) | Example: ours vs ESTV | Cases | Reason |
+| Canton | Component(s) | Example: ours vs ESTV | Cases (of 22) | Reason |
 |---|---|---|---|---|
-| FR | canton, city | s, 10 000: canton 100 vs 0, city 65 vs 0 | 1 | Law applied: art. 39 al. 4 LICD exempts only a net capital "inférieur à 10'000"; the ESTV tarif data also exempts exactly 10 000. |
-| NW | canton, city, church | s, 500 000: canton 8 972 vs 8 969, city 6 153 vs 6 151; m, 500 000: canton 8 972 vs 8 967 | 13 (all with rate amount ≥ 166 000) | Law applied: [NW-StG-40] Art. 40 Abs. 1 "2.75 Prozent für Einkommen ab Fr. 166'000" on the whole income (same as the ordinary income tax); ESTV continues the tarif table. |
-| SH | canton, city, church | s, 1 234 567: canton 18 577 vs 18 576, city 28 110 vs 28 109 | 13 (+1 CHF each) | Law applied: [SH-StG-38] Art. 38 Abs. 1 lit. n uniform 9.9 % above 210 100, families with the rate of the capital / 1.9; ESTV evaluates the table on the full capital (single table for families). |
-| SO | city | m, 3 000 000: city 88 200 vs 88 201 | 5 (−1 CHF each) | Law applied: [SO-StG-44] § 44 Abs. 1 10.5 % of the whole income from 319 900; ESTV continues the table (+1 CHF). |
-| TI | canton, city | s, 500 000: canton 12 948 vs 12 871, city 11 783 vs 11 712 | 2 (the only cases between the 2 % and 3 % limits) | Law applied: [TI-LT-35] tarif thresholds of Art. 35 LT (the ESTV export is shifted by +100); the annual benefit factor 5.06 % itself is an ESTV assumption, fitted by the research with the uncorrected table. |
-| VS | canton, city | m, 5 000 000: canton 197 550 vs 197 560, city 197 550 vs 197 560 | 1 | Law applied: art. 33b al. 4 LF family reduction max 2 450 (vs.ch Déductions forfaitaires 2026); ESTV uses 2 440. |
+| AG | canton, city, church | m, 1 234 567, reformed: canton 38 401 vs 38 402, church 5 592 vs 5 593 | 12 (−1 CHF each) | [AG-StGV-29] StGV § 29 Abs. 1: simple tax rounded down to the franc after 30 % and the 1 % minimum (better supported reading; ESTV does not round). |
+| BS | canton, city, church | m, 1 234 567, reformed: canton 47 758 vs 47 755, church 7 641 vs 0; s, 250 000, roman: church 1 340 vs 0 | 6 | [BS-StG-39] § 39 applied to the actual capital (published tarif from CHF 0; ESTV rounds down to 100); church tax: the church ordinances levy a percentage of the cantonal income tax (ESTV: none). |
+| FR | canton, city | s, 10 000: canton 100 vs 0, city 65 vs 0 | 1 | Art. 39 al. 4 LICD exempts only a net capital "inférieur à 10'000"; the ESTV tarif data also exempts exactly 10 000. |
+| NE | canton, city | s, 1 234 567: canton 52 409 vs 52 406, city 28 740 vs 28 739 | 3 | [NE-SCCO] official calculator: tarif on the original capital, last tranche rounded down to CHF 0.05 (ESTV: capital rounded down to 100). |
+| NW | canton, city, church | m, 1 234 567: canton 22 152 vs 22 147, city 15 192 vs 15 189 | 13 (all with rate amount ≥ 166 000) | [NW-StG-40] Art. 40 Abs. 1 "2.75 Prozent für Einkommen ab Fr. 166'000" on the whole income (same as the ordinary income tax); ESTV continues the tarif table. |
+| SH | canton, city, church | s, 1 234 567: canton 18 577 vs 18 576, city 28 110 vs 28 109 | 13 (+1 CHF; 13 city, 3 canton, 1 church components) | [SH-StG-38] Art. 38 Abs. 1 lit. n uniform 9.9 % above 210 100, families with the rate of the capital / 1.9; ESTV evaluates the table on the full capital. |
+| SO | city | m, 1 234 567: city 36 296 vs 36 297 | 5 (−1 CHF each) | [SO-StG-44] § 44 Abs. 1 10.5 % of the whole income from 319 900; ESTV continues the table. |
+| TI | canton, city | s, 500 000: canton 12 948 vs 12 871, city 11 783 vs 11 712 | 2 (the only cases between the 2 % and 3 % limits) | [TI-LT-35] tarif thresholds of Art. 35 LT (the ESTV export is shifted by +100). The annual benefit of the fixture (man 65: 50.77 ‰ by the federal table, ESTV 5.06 %) rounds to the same CHF 100 step in these cases. |
+| UR | canton, city, church | s, 1 234 567: canton 23 456 vs 23 457, city 22 283 vs 22 284 | 4 (−1 CHF each) | [UR-StG-40] Art. 40 Abs. 2: capital rounded down to 100 for canton, municipality and church (ESTV: not rounded). |
+| VS | canton, city | s, 1 234 567: canton 49 380 vs 49 383, city 49 380 vs 49 383; m, 5 000 000: canton 197 550 vs 197 560 | 13 (−1 to −10 CHF) | [VS-SCC] official SCC procedure: de-indexation truncated to the franc after each step, rate with 4 decimals, maximum 4 % of the rounded capital on the effective tax (SCC Agarn: city 49 380 for 1 234 567); family reduction max 2 450 (vs.ch; ESTV 2 440). |
+| ZH | canton, city, church | s, 3 000 000: canton 211 356 vs 211 375, city 204 682 vs 204 700 | 7 (−2 to −19 CHF) | [ZH-ZStB-173.1] Rz 67 rate truncated to three decimals, Rz 71 simple state tax rounded down to the franc (ESTV: unrounded). |
 
-ESTV behaviour without legal source (implemented as ESTV): rounding of the capital down to 100 (ZH, TG, AR, AI, BS, LU, NW, ZG, FR, VD, NE, JU), rounding of the annual amount (ZH, SZ, GR, TI, VS), TI conversion of the capital into the annual benefit 5.06 %, VS 50.77 ‰ (ESTV conversion table, man aged 65), BS no church tax, BL christ catholic church tax on 1/5 of the capital, NE minimum on the unrounded capital, SZ maximum on the unrounded capital, AG no rounding of the simple tax, VS exact de-indexation. SZ: the cap of 1.5 % (§ 38, version of 21.5.2025) is applied; the cantonal tax administration assesses with the former 2.5 % while an appeal is pending at the Federal Supreme Court.
+Law applied, not measured against ESTV (no comparable fixture case; official example instead):
+
+| Canton | Rule | Official example |
+|---|---|---|
+| TI | Each payment converted with its beneficiary's coefficient (federal table by age and sex), annuities summed, rounded once (Circolare 3/2009) | 700 000 man 51 + 300 000 woman 44 → annuity 34 217 (ESTV would use 5.06 % of 1 000 000 = 50 600) |
+| VS | Federal table by age and sex of each beneficiary (SCC calculator) | Agarn 500 567, canton: man 65 16 402.40, woman 65 15 459.95, man 60 14 831.80, woman 60 14 159.15 (output in whole francs: 16 402, 15 460, 14 832, 14 159); city 20 020 (500 567), 49 380 (1 234 567); 10 099: canton 200, city 260 |
+| BS, BL | Payments of the spouses taxed separately (BS § 39, BL § 36) | two payments of 100 000 = 2 × the tax of one payment of 100 000 |
+| GR | Annual amount 1/15 not rounded (Art. 40a) | Chur, s, 350 000: canton 6 061 (with the CHF 100 floor: 6 030) |
+| FR 2022 | Art. 39 version 2022 (40k 2 %, 40k 3 %, 50k 4 %, 60k 5 %, rest 6 %, family deduction 5 000, exempt below 5 000, fixed rates) | 100 000 single: canton 2 800 |
+| VD 2022–2025 | Art. 49: one fifth of the rates since 1.1.2022 (former definition: 0.33 of the ordinary tax) | – |
+| VS 2022–2024 | Family reduction max 2 340 / 2 395 / 2 430 (2024: published schedule 2 430, SCC calculator 2 435: conflict) | – |
+
+Conventions (law and official practice silent, ESTV behaviour kept): capital rounded down to 100 in TG; no rounding of the capital in SO, SG, BL, GE; amount after the family divisor rounded down to 100 in NW, SH, SZ; SZ annual amount rounded down to 100 and maximum of the unrounded capital; AI minimum on the capital as paid; TI individual annuities truncated to the franc; payable amounts output in whole francs (official: CHF 0.05 in ZH, VS, NE). Supported by general statutory rounding rules (cited in the code): capital floors in AR, AI, LU, NW, ZG, JU, FR, VD, SZ, ZH, VS, UR. SZ: the cap of 1.5 % (§ 38, version of 21.5.2025) is applied; the cantonal tax administration assesses with the former 2.5 % while an appeal is pending at the Federal Supreme Court.
+
+Assumptions (DOCUMENT ONLY): without `persons[].capital` the whole capital is received by person 1; without `sex` the male column of the conversion table is used (TI, VS); the age is the age at the end of the tax year (not the age at receipt); ages above 104 use the value of 104; NE: the cumulated amounts of the earlier tranches are those of the ESTV tarif data (whole francs), only the last tranche is rounded down to CHF 0.05.

@@ -1,6 +1,7 @@
-import { chf, floor100, roundChf, sum } from '~/lib/utils/money';
+import { chf, floor100, floorChf, roundChf, sum } from '~/lib/utils/money';
 import { getPensionCapitalDefinition } from './provider';
 import { PensionCapitalDefinition, PensionCapitalFamily, PensionCapitalLimit } from './types';
+import { getConversionRate } from './conversionTable';
 import { preloadTaxData } from '../data/preload';
 import { requireCalculationType, validateTaxInput } from '../helpers';
 import { getChurchIncomeFactor } from '../factor';
@@ -17,14 +18,25 @@ import {
   byYear,
   getCantonIncomeTaxRate,
   getIncomeIndexation,
+  getIndexedRateIncome,
   isTopRateThresholdInclusive
 } from '../cantonRules';
 import { assertTaxLocation } from '../location';
-import { TaxInput, TaxRelationship, TaxResult } from '../typesClient';
+import { TaxInput, TaxInputPerson, TaxRelationship, TaxResult } from '../typesClient';
 
 const BUND = 0;
 
 type Target = 'KANTON' | 'GEMEINDE';
+
+/** A recipient of pension capital (a person of the household) and the amount received */
+export interface PensionCapitalBeneficiary {
+  capital: number;
+  /** Age at the end of the tax year (completed years) */
+  age: number;
+  sex?: TaxInputPerson['sex'];
+  /** Index of the person in taxInput.persons */
+  personIndex: number;
+}
 
 /** Pension capital taxes, loads the required data first */
 export const calculatePensionCapitalTaxes = async (taxInput: TaxInput): Promise<TaxResult> => {
@@ -38,6 +50,23 @@ export const calculatePensionCapitalTaxesSync = (taxInput: TaxInput): TaxResult 
   requireCalculationType(taxInput, 'capital');
   validateTaxInput(taxInput);
   return calculatePensionCapital(taxInput);
+};
+
+/**
+ * Beneficiaries of the pension capital: the amount `capital` of each person; if no person has an
+ * amount (backwards compatible input), the whole `fortune` is received by person 1. Persons
+ * without a payment are omitted.
+ */
+export const getPensionCapitalBeneficiaries = (taxInput: TaxInput): PensionCapitalBeneficiary[] => {
+  const explicit = taxInput.persons.some((person) => person.capital !== undefined);
+  return taxInput.persons
+    .map((person, personIndex) => ({
+      capital: explicit ? (person.capital ?? 0) : personIndex === 0 ? taxInput.fortune : 0,
+      age: person.age,
+      sex: person.sex,
+      personIndex
+    }))
+    .filter((beneficiary) => beneficiary.capital > 0);
 };
 
 /** true if the household gets the family treatment of the definition */
@@ -66,14 +95,16 @@ const taxesOfBrackets = (brackets: [number, number][], amount: number) => {
 };
 
 /**
- * [VS-LF] Rate determining amount de-indexed by the indexation of the canton / municipality
- * (divided by 1.10 per step of 10 % and by 1.0x for the remainder). ESTV divides exactly; the
- * official truncating method of the ordinary tax (getIndexedRateIncome) is documented for the
- * ordinary income tax only and is not applied to the pension capital (as ESTV).
+ * [NE-LCdir-42] Taxes of a BUND table (cumulated taxes per row) with the last, partial tranche
+ * rounded down to `rounding` (NE calculator: tranches rounded down to CHF 0.05). The cumulated
+ * taxes of the earlier rows are those of the ESTV tarif data.
  */
-const deindex = (amount: number, indexationPercent: number) => {
-  const above = indexationPercent - 100;
-  return amount / (1.1 ** Math.floor(above / 10) * (1 + (above % 10) / 100));
+const taxesWithTrancheRounding = (amount: number, table: TaxTarif, rounding: number) => {
+  if (table.tableType !== 'BUND') return calculateTaxesAmount(amount, table);
+  const row = [...table.table].reverse().find((r) => r.amount <= amount);
+  if (!row) return 0;
+  const tranche = ((amount - row.amount) * row.percent) / 100;
+  return row.taxes + floorChf(tranche / rounding) * rounding;
 };
 
 const limitAmount = (limit: PensionCapitalLimit, capital: number, taxable: number) =>
@@ -88,24 +119,59 @@ const applyLimits = (
   let taxes = simple;
   if (definition.minimum)
     taxes = Math.max(taxes, limitAmount(definition.minimum, capital, taxable));
-  if (definition.maximum)
+  if (definition.maximum && !definition.maximumOnEffectiveTax)
     taxes = Math.min(taxes, limitAmount(definition.maximum, capital, taxable));
-  return taxes;
+  return definition.simpleTaxFloorChf ? floorChf(taxes) : taxes;
 };
 
 /**
- * Simple tax (einfache Steuer) of the pension capital by the definition, of the cantonal tarif or
- * of the municipal tarif (target GEMEINDE), not rounded
+ * Rate determining annual benefit: the taxable capital x factor, or the sum of the annuities of
+ * the beneficiaries by the federal conversion table ([TI-CIRC-3-2009] "rispettivi coefficienti e
+ * cumulare le rendite vitalizie"); rounded down to 100 unless annuityRounding is 'none'
  */
-export const calculatePensionCapitalSimpleTax = (
+const annualBenefit = (
+  definition: PensionCapitalDefinition,
+  beneficiaries: PensionCapitalBeneficiary[],
+  taxable: number
+) => {
+  let annual: number;
+  if (definition.annuityFactor === 'conversionTable') {
+    annual = sum(
+      0,
+      ...beneficiaries.map((beneficiary) => {
+        const base = definition.capitalRounding
+          ? floor100(beneficiary.capital)
+          : beneficiary.capital;
+        const annuity = (base * getConversionRate(beneficiary.age, beneficiary.sex)) / 1000;
+        return definition.annuityPerBeneficiaryFloorChf ? floorChf(annuity) : annuity;
+      })
+    );
+  } else {
+    annual = taxable * (definition.annuityFactor as number);
+  }
+  return definition.annuityRounding === 'none' ? annual : floor100(annual);
+};
+
+/** Simple tax of a group of beneficiaries with the capital and the taxable capital */
+interface PensionCapitalSimpleTax {
+  simple: number;
+  /** Capital as paid (sum of the group) */
+  capital: number;
+  /** Taxable capital (net, rounded if capitalRounding is set) */
+  taxable: number;
+}
+
+const simpleTaxOf = (
   taxInput: TaxInput,
   cantonId: number,
   definition: PensionCapitalDefinition,
-  target: Target = 'KANTON'
-): number => {
+  beneficiaries: PensionCapitalBeneficiary[],
+  target: Target
+): PensionCapitalSimpleTax => {
   const { year, relationship, children } = taxInput;
-  const capital = taxInput.fortune;
-  if (!(capital > 0)) return 0;
+  const capital = sum(0, ...beneficiaries.map((b) => b.capital));
+  const none = { simple: 0, capital, taxable: 0 };
+  if (!(capital > 0)) return none;
   const fraction = definition.fraction ?? 1;
 
   if (definition.tarif === 'ORDINARY') {
@@ -118,14 +184,18 @@ export const calculatePensionCapitalSimpleTax = (
       'EINKOMMENSSTEUER',
       chf(capital)
     );
-    return applyLimits(taxes * fraction, definition, capital, capital);
+    return {
+      simple: applyLimits(taxes * fraction, definition, capital, capital),
+      capital,
+      taxable: capital
+    };
   }
 
   const family = isPensionCapitalFamily(definition.family, relationship, children);
   const net = Math.max(capital - (family ? (definition.familyDeduction ?? 0) : 0), 0);
-  if (definition.exemptBelow !== undefined && net < definition.exemptBelow) return 0;
+  if (definition.exemptBelow !== undefined && net < definition.exemptBelow) return none;
   const taxable = definition.capitalRounding ? floor100(net) : net;
-  if (taxable <= 0) return 0;
+  if (taxable <= 0) return none;
 
   // Tarif: brackets of the law or the table of the family / single group of the ESTV data
   const brackets = Array.isArray(definition.tarif) ? definition.tarif : undefined;
@@ -137,8 +207,12 @@ export const calculatePensionCapitalSimpleTax = (
         : ['LEDIG_ALLEINE' as const];
     [table] = getTaxTarifTable(cantonId, year, definition.tarif, group, target);
   }
-  const taxesOf = (amount: number) =>
-    brackets ? taxesOfBrackets(brackets, amount) : calculateTaxesAmount(amount, table as TaxTarif);
+  const taxesOf = (amount: number) => {
+    if (brackets) return taxesOfBrackets(brackets, amount);
+    if (definition.trancheRounding)
+      return taxesWithTrancheRounding(amount, table as TaxTarif, definition.trancheRounding);
+    return calculateTaxesAmount(amount, table as TaxTarif);
+  };
 
   let simple: number;
   if (definition.bracketShares) {
@@ -149,9 +223,10 @@ export const calculatePensionCapitalSimpleTax = (
     simple = below * taxesFirst + above * (taxesOf(taxable) - taxesFirst);
   } else {
     // rate determining amount: annual benefit, family divisor / share, indexation
-    let rateAmount = definition.annuityFactor
-      ? floor100(taxable * definition.annuityFactor)
-      : taxable;
+    let rateAmount =
+      definition.annuityFactor !== undefined
+        ? annualBenefit(definition, beneficiaries, taxable)
+        : taxable;
     const splitting = definition.familySplitting;
     if (family && splitting) {
       const divided =
@@ -159,8 +234,9 @@ export const calculatePensionCapitalSimpleTax = (
       rateAmount = splitting.round100 ? floor100(divided) : divided;
     }
     if (definition.indexed) {
+      // [VS-LF] official SCC method: de-indexed by steps of 10 %, truncated after each division
       const indexation = getIncomeIndexation(cantonId, year, taxInput.locationId, target);
-      if (indexation !== undefined) rateAmount = deindex(rateAmount, indexation);
+      if (indexation !== undefined) rateAmount = getIndexedRateIncome(rateAmount, indexation);
     }
 
     if (rateAmount <= 0) {
@@ -169,34 +245,58 @@ export const calculatePensionCapitalSimpleTax = (
       // top rate on the whole amount above the last bracket
       const top = definition.topRateOnWholeAmount && table ? getTopBracket(table) : undefined;
       const inclusive = isTopRateThresholdInclusive(cantonId);
+      const rounding = definition.rateDecimals;
       if (top && (inclusive ? rateAmount >= top.threshold : rateAmount > top.threshold)) {
         simple = (taxable * top.percent) / 100;
-      } else if (rateAmount === taxable) {
+      } else if (rateAmount === taxable && !rounding) {
         simple = taxesOf(taxable);
       } else {
-        simple = (taxesOf(rateAmount) / rateAmount) * taxable;
+        let ratePercent = (taxesOf(rateAmount) / rateAmount) * 100;
+        if (rounding) {
+          ratePercent =
+            rounding.mode === 'truncate'
+              ? floorChf(ratePercent, rounding.decimals)
+              : roundChf(ratePercent, rounding.decimals);
+        }
+        simple = (ratePercent / 100) * taxable;
       }
     }
   }
 
-  return applyLimits(simple * fraction, definition, capital, taxable);
+  return { simple: applyLimits(simple * fraction, definition, capital, taxable), capital, taxable };
 };
+
+/**
+ * Simple tax (einfache Steuer) of the pension capital by the definition, of the cantonal tarif or
+ * of the municipal tarif (target GEMEINDE), not rounded (unless the definition rounds it); all
+ * beneficiaries of the household together (default: getPensionCapitalBeneficiaries)
+ */
+export const calculatePensionCapitalSimpleTax = (
+  taxInput: TaxInput,
+  cantonId: number,
+  definition: PensionCapitalDefinition,
+  target: Target = 'KANTON',
+  beneficiaries: PensionCapitalBeneficiary[] = getPensionCapitalBeneficiaries(taxInput)
+): number => simpleTaxOf(taxInput, cantonId, definition, beneficiaries, target).simple;
 
 /** Pension capital taxes of a validated input (data loaded) */
 export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
   assertTaxLocation(taxInput);
   const { cantonId, year } = taxInput;
   const capital = taxInput.fortune;
+  const beneficiaries = getPensionCapitalBeneficiaries(taxInput);
   const definition = getPensionCapitalDefinition(cantonId, year);
 
+  // [FED-DBG-38] the payments of the spouses are added up
   const taxesIncomeBund = roundChf(
-    calculatePensionCapitalSimpleTax(taxInput, BUND, getPensionCapitalDefinition(BUND, year))
+    calculatePensionCapitalSimpleTax(
+      taxInput,
+      BUND,
+      getPensionCapitalDefinition(BUND, year),
+      'KANTON',
+      beneficiaries
+    )
   );
-
-  const simpleCanton = calculatePensionCapitalSimpleTax(taxInput, cantonId, definition);
-  const simpleCity = definition.municipalTarif
-    ? calculatePensionCapitalSimpleTax(taxInput, cantonId, definition, 'GEMEINDE')
-    : simpleCanton;
 
   const factors = getTaxFactors(taxInput);
   const cantonRate =
@@ -205,53 +305,83 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
       : typeof definition.cantonTaxRate === 'number'
         ? definition.cantonTaxRate
         : factors.IncomeRateCanton) * (definition.cantonTaxReduction ?? 1);
-  let canton = (simpleCanton * cantonRate) / 100;
-  let city = (simpleCity * factors.IncomeRateCity) / 100;
-
-  const reduction = definition.familyTaxReduction;
-  if (
-    reduction &&
-    isPensionCapitalFamily(definition.family, taxInput.relationship, taxInput.children)
-  ) {
-    const reduce = (taxes: number) =>
-      taxes - Math.min((taxes * reduction.percent) / 100, reduction.max);
-    canton = reduce(canton);
-    city = reduce(city);
-  }
-
-  // Church taxes: base x church rate of each person (married couples: half per person)
-  const church = sum(
-    0,
-    ...taxInput.persons.map((person) => {
-      if (person.confession === 'other') return 0;
-      const rate = getChurchIncomeFactor(person.confession, factors);
-      if (!rate) return 0;
-      const base = definition.churchByConfession?.[person.confession] ??
-        definition.church ?? { type: 'simple' };
-      let amount: number;
-      switch (base.type) {
-        case 'cantonTax':
-          amount = canton;
-          break;
-        case 'cityTax':
-          amount = city;
-          break;
-        case 'capital':
-          amount = (capital * base.percent) / 100;
-          break;
-        case 'none':
-          amount = 0;
-          break;
-        default:
-          amount = simpleCity;
-      }
-      return (amount * rate) / 100 / taxInput.persons.length;
-    })
+  const family = isPensionCapitalFamily(
+    definition.family,
+    taxInput.relationship,
+    taxInput.children
   );
 
-  const taxesIncomeCanton = roundChf(canton);
-  const taxesIncomeCity = roundChf(city);
-  const taxesIncomeChurch = roundChf(church);
+  // [BS-StG-39] [BL-StG-36] payments of the spouses taxed separately, otherwise added up
+  const groups = definition.separateBeneficiaries
+    ? beneficiaries.map((beneficiary) => [beneficiary])
+    : [beneficiaries];
+
+  const groupTaxes = (group: PensionCapitalBeneficiary[]) => {
+    const simpleCanton = simpleTaxOf(taxInput, cantonId, definition, group, 'KANTON');
+    const simpleCity = definition.municipalTarif
+      ? simpleTaxOf(taxInput, cantonId, definition, group, 'GEMEINDE')
+      : simpleCanton;
+
+    let canton = (simpleCanton.simple * cantonRate) / 100;
+    let city = (simpleCity.simple * factors.IncomeRateCity) / 100;
+
+    // [VS-LF-33b] maximum of the effective tax (after the municipal coefficient)
+    if (definition.maximum && definition.maximumOnEffectiveTax) {
+      const { maximum } = definition;
+      canton = Math.min(canton, limitAmount(maximum, simpleCanton.capital, simpleCanton.taxable));
+      city = Math.min(city, limitAmount(maximum, simpleCity.capital, simpleCity.taxable));
+    }
+
+    const reduction = definition.familyTaxReduction;
+    if (reduction && family) {
+      const reduce = (taxes: number) =>
+        taxes - Math.min((taxes * reduction.percent) / 100, reduction.max);
+      canton = reduce(canton);
+      city = reduce(city);
+    }
+
+    // Church taxes: base x church rate of each person; payments added up: share per person
+    // (married couples: half each), separately taxed payments: the beneficiary
+    const churchPersons = definition.separateBeneficiaries
+      ? group.map((beneficiary) => taxInput.persons[beneficiary.personIndex])
+      : taxInput.persons;
+    const church = sum(
+      0,
+      ...churchPersons.map((person) => {
+        if (person.confession === 'other') return 0;
+        const rate = getChurchIncomeFactor(person.confession, factors);
+        if (!rate) return 0;
+        const base = definition.churchByConfession?.[person.confession] ??
+          definition.church ?? { type: 'simple' };
+        let amount: number;
+        switch (base.type) {
+          case 'cantonTax':
+            amount = canton;
+            break;
+          case 'cityTax':
+            amount = city;
+            break;
+          case 'capital':
+            amount = (simpleCanton.taxable * base.percent) / 100;
+            break;
+          case 'none':
+            amount = 0;
+            break;
+          default:
+            amount = simpleCity.simple;
+        }
+        return (amount * rate) / 100 / churchPersons.length;
+      })
+    );
+    return { canton, city, church };
+  };
+
+  const taxes = groups.map(groupTaxes);
+  // Convention: the components are rounded to whole francs (the official payable amounts are
+  // rounded to CHF 0.05 in ZH, VS, NE; the output of this calculator is in francs)
+  const taxesIncomeCanton = roundChf(sum(0, ...taxes.map((t) => t.canton)));
+  const taxesIncomeCity = roundChf(sum(0, ...taxes.map((t) => t.city)));
+  const taxesIncomeChurch = roundChf(sum(0, ...taxes.map((t) => t.church)));
   const taxesTotal = sum(taxesIncomeBund, taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch);
 
   return {

@@ -360,7 +360,9 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 
 ## Pension capital (Kapitalleistungen aus Vorsorge)
 
-Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensionCapitalDefinition`), verified against the ESTV capital set (`data/fixtures/capital/2026.json`). Sources with verbatim quotes: [docs/research/](research/README.md), section "A. Pension capital". Earlier years: definitions by first year of application; where the earlier law was not verified the former definition is kept (LU 2022–2024, FR 2022, VD 2022–2025).
+Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensionCapitalDefinition`), compared with the ESTV capital set (`data/fixtures/capital/2026.json`). Sources with verbatim quotes: [docs/research/](research/README.md), section "A. Pension capital", and the [law audit](research/law-audit-2026.md). Earlier years: definitions by first year of application (LU 2022–2024, FR 2022 and VD 2022–2025 from the official versions of the law). "Convention (ESTV)": the law and the official practice are silent, the ESTV behaviour is kept.
+
+Beneficiaries: `persons[].capital` gives the amount received by each person (default: the whole `fortune` to person 1). TI and VS convert each payment with the age and sex of its beneficiary (federal conversion table, `lib/taxes/pensionCapital/conversionTable.ts`; unknown sex: male column, assumption); BS and BL tax the payments of the spouses separately; all other cantons and the federal tax add them up.
 
 ### [FED-DBG-38] Federal tax on pension capital
 
@@ -369,8 +371,8 @@ Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensio
 
 ### [ZH-StG-37] ZH pension capital
 
-- Rule: Rate of 1/20 of the capital (Verheiratetentarif for married persons and persons with children), simple state tax min 2 %. ESTV: capital and annual amount rounded down to 100.
-- Legal basis: [ZH-StG-37] § 37 Abs. 1 StG (since 2022); ZStB 22.1 Rz 4
+- Rule: Rate of 1/20 of the capital (Verheiratetentarif for married persons and persons with children), simple state tax min 2 %. Capital and annual amount rounded down to 100 (ZStB 173.1 Rz 45), rate truncated to 3 decimals (Rz 67), simple state tax rounded down to the franc (Rz 71); the payable amounts (Rz 78: CHF 0.05) are output in whole francs (convention).
+- Legal basis: [ZH-StG-37] § 37 Abs. 1 StG (since 2022); ZStB 22.1 Rz 4; [ZH-ZStB-173.1] https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-173-1.html
 - Source: https://www2.zhlex.zh.ch/appl/zhlex_r.nsf/WebView/083A485AA80549FDC12589D60021B5FA/$File/631.1_8.6.97_121.pdf
 
 ### [BE-StG-44] BE pension capital
@@ -381,19 +383,19 @@ Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensio
 
 ### [LU-StG-58] LU pension capital
 
-- Rule: 2025–2027: 0.5 % first 40 000, 1.4 % above (VORSORGESTEUER table); ESTV: capital rounded down to 100. 2022–2024: former definition (1/3 of the ordinary tarif, min 0.5 %), not verified.
+- Rule: 2025–2027: 0.5 % first 40 000, 1.4 % above (VORSORGESTEUER table); capital rounded down to 100 (§ 57 Abs. 3, general rule). 2022–2024: 1/3 of the rate, min 0.5 % (official versions 2022 https://srl.lu.ch/api/de/versions/3866/pdf_file, 2023 …/3961/pdf_file, 2024 …/4138/pdf_file).
 - Legal basis: [LU-StG-58] § 58 Abs. 2, § 259f Abs. 1 StG
 - Source: https://srl.lu.ch/app/de/texts_of_law/620
 
 ### [UR-StG-45] UR pension capital
 
-- Rule: 1.9 % canton and municipality, church 0.5 % of the capital; no rounding.
-- Legal basis: [UR-StG-45] Art. 45 Abs. 2 StG
+- Rule: 1.9 % canton and municipality, church 0.5 % of the capital; capital rounded down to 100 for all three bases (Art. 40 Abs. 2, no exemption for Art. 45 found; ESTV: not rounded).
+- Legal basis: [UR-StG-45] Art. 45 Abs. 2 StG; [UR-StG-40] Art. 40 Abs. 2
 - Source: https://rechtsbuch.ur.ch/app/de/texts_of_law/3.2211
 
 ### [SZ-StG-38] SZ pension capital
 
-- Rule: Rate of 1/25 (married: divisor 1.9), canton § 36a tarif, municipality and church § 36 tarif, top rate on the whole income; max 2.5 % (2022–2025), 1.5 % (from 2026) of the unrounded capital. ESTV: capital and annual amount rounded down to 100.
+- Rule: Rate of 1/25 (married: divisor 1.9), canton § 36a tarif, municipality and church § 36 tarif, top rate on the whole income; max 2.5 % (2022–2025), 1.5 % (from 2026). Capital rounded down to 100 (§ 36 Abs. 3); annual amount and amount after the divisor rounded down to 100 and the maximum of the unrounded capital: convention (ESTV). The tax administration assesses with 2.5 % while the appeal is pending (cantonal notice).
 - Legal basis: [SZ-StG-38] § 38 Abs. 1 (version 21.5.2025, § 250j Abs. 3); [SZ-StG-36] § 36, § 36a
 - Source: https://www.sz.ch/public/upload/assets/29694/172_200.pdf
 
@@ -405,7 +407,7 @@ Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensio
 
 ### [NW-StG-42] NW pension capital
 
-- Rule: 1/4 of the Art. 40 rates (divisor 1.85 for married persons and persons with children), min 0.5 %, top rate 2.75 % on the whole income from 166 000. ESTV: capital and rate amount rounded down to 100.
+- Rule: 1/4 of the Art. 40 rates (divisor 1.85 for married persons and persons with children), min 0.5 %, top rate 2.75 % on the whole income from 166 000. Capital rounded down to 100 (StV § 80); rate amount rounded down to 100 after the divisor: convention (ESTV), kept provisionally.
 - Legal basis: [NW-StG-42] Art. 42 Abs. 3; [NW-StG-40] Art. 40 Abs. 1 Ziff. 18 / Abs. 2 StG
 - Source: https://gesetze.nw.ch/app/de/texts_of_law/521.1
 
@@ -417,13 +419,13 @@ Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensio
 
 ### [ZG-StG-37] ZG pension capital
 
-- Rule: 30 % of the tarif up to the threshold, 40 % above (bracket-wise), min 1 %; threshold 2022 218 200, 2023 223 200, 2024 227 400, 2025 230 400, 2026 230 600 (2027: 2026 value); § 35 Abs. 2 tarif for married persons and persons with children. ESTV: capital rounded down to 100.
+- Rule: 30 % of the tarif up to the threshold, 40 % above (bracket-wise), min 1 %; threshold 2022 218 200, 2023 223 200, 2024 227 400, 2025 230 400, 2026 230 600 (2027: 2026 value, provisional); § 35 Abs. 2 tarif for married persons and persons with children. Capital rounded down to 100 (VO § 43).
 - Legal basis: [ZG-StG-37] § 37 Abs. 2, § 45 Abs. 1 StG
 - Source: https://bgs.zg.ch/app/de/texts_of_law/632.1 ; https://cdn.zg.ch/dam/jcr:736ef31a-f3e3-48f3-ad5d-9870761a47c1/Sozialabz%C3%BCge%20ab%202001-2026.pdf
 
 ### [FR-LICD-39] FR pension capital
 
-- Rule: From 2023: 1/2/3/4 % per 50 000, 5 % above; deduction 10 000 for families; exempt if the net capital is below 10 000; cantonal coefficient not applied (100 %). ESTV: net capital rounded down to 100. 2022: former definition (VORSORGESTEUER table, coefficient), not verified.
+- Rule: From 2023: 1/2/3/4 % per 50 000, 5 % above; deduction 10 000 for families; exempt if the net capital is below 10 000; cantonal coefficient not applied (100 %). 2022: 40 000 at 2 %, 40 000 at 3 %, 50 000 at 4 %, 60 000 at 5 %, rest 6 %, deduction 5 000 for families, exempt below 5 000, fixed rates (art. 2; https://bdlf.fr.ch/api/fr/versions/7058/pdf_file). Net capital rounded down to 100 (art. 37 al. 4, statutory interpretation).
 - Legal basis: [FR-LICD-39] art. 39 al. 2, 2bis, 4; art. 2 al. 2 LICD
 - Source: https://bdlf.fr.ch/app/fr/texts_of_law/631.1
 
@@ -435,91 +437,91 @@ Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensio
 
 ### [BS-StG-39] BS pension capital
 
-- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody. ESTV: capital rounded down to 100, no church tax.
-- Legal basis: [BS-StG-39] § 39 Abs. 1 StG
-- Source: https://www.gesetzessammlung.bs.ch/app/de/texts_of_law/640.100
+- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody, payments of the spouses taxed separately ("ohne Zusammenrechnung unter Ehegatten"); applied to the actual capital (published § 39 tarif from CHF 0; ESTV: rounded down to 100). Church tax: church rate × simple tax (ordinances: percentage of the cantonal income tax; ESTV: none), by the beneficiary's confession.
+- Legal basis: [BS-StG-39] § 39 Abs. 1 StG; Roman Catholic Steuerordnung §§ 1, 37; Reformed ordinance IV D 1
+- Source: https://www.gesetzessammlung.bs.ch/api/de/versions/6834/pdf_file ; https://www.rkk-bs.ch/media/files/8AR4L98T/6.10_Steuerordnung.pdf?dl=1 ; https://www.erk-bs.ch/rechtstext/IV+D+1
 
 ### [BL-StG-36] BL pension capital
 
-- Rule: 2 % / 6 % from 400 000, max 4.5 %; no rounding. Church: roman catholic % of the cantonal tax; reformed and christ catholic: church rate × 1/5 of the capital (christ catholic: ESTV, no source found).
+- Rule: 2 % / 6 % from 400 000, max 4.5 %; payments of jointly assessed persons not added up (§ 36), each beneficiary taxed separately; no rounding (convention (ESTV)). Church: roman catholic % of the cantonal tax; reformed and christ catholic: church rate × 1/5 of the capital (christ catholic: Steuerreglement of the parish § 3, regulation filed by Niederdorf).
 - Legal basis: [BL-StG-36] § 36 Abs. 2 StG; [BL-KirchG-8a] Finanzordnung ref. Kirche Anhang I § 1 Abs. 4
-- Source: https://bl.clex.ch/app/de/texts_of_law/331 ; https://refbl.ch/de/media/download/33eae7953e6a7b68b83aab4498d7ff010e5c2f75
+- Source: https://bl.clex.ch/app/de/texts_of_law/331 ; https://refbl.ch/de/media/download/33eae7953e6a7b68b83aab4498d7ff010e5c2f75 ; https://niederdorf.ch/sites/default/files/2017-11/Christkatholische%20Kirchgemeinde%20BL-%20Vertrag%20Steuereinzug-3500.05.pdf#page=3
 
 ### [SH-StG-40] SH pension capital
 
-- Rule: 1/5 of the Art. 38 tarif, divisor 1.9 (rate amount rounded down to 100), capital rounded down to 100, uniform 9.9 % above 210 100.
+- Rule: 1/5 of the Art. 38 tarif, divisor 1.9 (rate amount rounded down to 100: convention (ESTV), kept provisionally), capital rounded down to 100 (Art. 38 Abs. 4), uniform 9.9 % above 210 100.
 - Legal basis: [SH-StG-40] Art. 40 Abs. 2; [SH-StG-38] Art. 38 Abs. 1 lit. n, Abs. 2, Abs. 4 StG
 - Source: https://rechtsbuch.sh.ch/app/de/texts_of_law/641.100
 
 ### [AR-StG-41] AR pension capital
 
-- Rule: Own tarif 0.75 % / 1 % (married/with children), 1 % / 1.3333 % (others), threshold in the data. ESTV: capital rounded down to 100.
+- Rule: Own tarif 0.75 % / 1 % (married/with children), 1 % / 1.3333 % (others), threshold in the data. Capital rounded down to 100 (Art. 39 Abs. 2, general rule).
 - Legal basis: [AR-StG-41] Art. 41 Abs. 1 StG
 - Source: https://www.estv2.admin.ch/stp/kb/ar-de.pdf
 
 ### [AI-StG-40] AI pension capital
 
-- Rule: 1/4 of the rate (rate of half the capital for families), min 0.5 %. ESTV: capital rounded down to 100.
+- Rule: 1/4 of the rate (rate of half the capital for families), min 0.5 % of the capital as paid (convention (ESTV)). Capital rounded down to 100 (Art. 38 Abs. 5, interpretation).
 - Legal basis: [AI-StG-40] Art. 40 Abs. 1, Art. 38 Abs. 3 StG
 - Source: https://www.estv2.admin.ch/stp/kb/ai-de.pdf
 
 ### [SG-StG-52] SG pension capital
 
-- Rule: 2.0 % families, 2.2 % others; no rounding.
+- Rule: 2.0 % families, 2.2 % others; no rounding (convention (ESTV)).
 - Legal basis: [SG-StG-52] Art. 52 Abs. 2/3 StG
 - Source: https://www.gesetzessammlung.sg.ch/app/de/texts_of_law/811.1
 
 ### [GR-StG-40a] GR pension capital
 
-- Rule: Rate of 1/15 (VORSORGESTEUER tarif, divisor 1.9 for families), rate min 1.5 %, max 2 %; exempt below 5 600 (2022–2024), 6 200 (from 2025). ESTV: annual amount rounded down to 100.
+- Rule: Rate of 1/15 (VORSORGESTEUER tarif, divisor 1.9 for families), rate min 1.5 %, max 2 %; exempt below 5 600 (2022–2024), 6 200 (from 2025). Annual amount 1/15 of the capital, not rounded (ESTV: rounded down to 100).
 - Legal basis: [GR-StG-40a] Art. 40a Abs. 1/4, Art. 39 Abs. 2/3 StG
 - Source: https://www.estv2.admin.ch/stp/kb/gr-de.pdf
 
 ### [AG-StG-45] AG pension capital
 
-- Rule: 30 % of the tarif (rate of half the capital for families), min 1 %, capital rounded down to 100; StGV § 29 rounding of the simple tax not applied (section "Tarif (§ 43 StG)", as ESTV).
-- Legal basis: [AG-StG-45] § 45 Abs. 1, § 43 Abs. 2/3 StG
+- Rule: 30 % of the tarif (rate of half the capital for families), min 1 %, capital rounded down to 100; simple tax rounded down to the franc after 30 % and the minimum (StGV § 29 Abs. 1, better supported reading; ESTV: not rounded).
+- Legal basis: [AG-StG-45] § 45 Abs. 1, § 43 Abs. 2/3 StG; [AG-StGV-29] https://gesetzessammlungen.ag.ch/api/de/versions/3915/pdf_file
 - Source: https://gesetzessammlungen.ag.ch/app/de/texts_of_law/651.100
 
 ### [TG-StG-39] TG pension capital
 
-- Rule: 2.0 % families, 2.4 % others. ESTV: capital rounded down to 100.
+- Rule: 2.0 % families, 2.4 % others. Capital rounded down to 100: convention (ESTV), kept provisionally.
 - Legal basis: [TG-StG-39] § 39 Abs. 2 StG; StP 39 Nr. 2
 - Source: https://www.rechtsbuch.tg.ch/app/de/texts_of_law/640.1
 
 ### TI pension capital
 
-- Rule: Rate of the annual benefit (art. 35 tarif, cpv. 2 for families), min 2 %, max 3 % (from 2024). ESTV behaviour: annual benefit = 5.06 % of the capital (age/sex assumption of ESTV not found).
-- Legal basis: [TI-LT-38] Art. 38 cpv. 2 LT
-- Source: https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086
+- Rule: Rate of the annual benefit (art. 35 tarif, cpv. 2 for families), min 2 %, max 3 % (from 2024). Annual benefit: each payment × coefficient of its beneficiary (federal table by age and sex), individual annuities truncated to the franc (convention), summed, rounded down to 100 once (Art. 35 cpv. 3). ESTV: 5.06 % of the capital.
+- Legal basis: [TI-LT-38] Art. 38 cpv. 2 LT; [TI-CIRC-3-2009] Circolare 3/2009
+- Source: https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086 ; https://m4.ti.ch/fileadmin/DFE/DC/DOC-CIRC/circ_2009_03.pdf#page=6
 
 ### [VD-LI-49] VD pension capital
 
-- Rule: 2026: 1/5 of the art. 47 rates, quotient 1.8 for spouses, no LRIPP 5 % reduction; 2027: 12 % reduction applies. ESTV: capital and rate amount rounded down to 100. 2022–2025: former definition (0.33 of the ordinary tarif), not verified.
+- Rule: Since 2022: 1/5 of the art. 47 rates, quotient 1.8 for spouses, no LRIPP reduction (2024–2026); 2027: 12 % reduction applies. Capital and rate amount rounded down to 100 (art. 46).
 - Legal basis: [VD-LI-49] art. 49 al. 2/4 LI; [VD-LRIPP] art. 4 LRIPP
 - Source: https://www.lexfind.ch/tolv/249853/fr ; https://www.lexfind.ch/tolv/258025/fr
 
 ### [VS-LF-33b] VS pension capital
 
-- Rule: Rate of the cantonal / municipal tarif at the de-indexed annual benefit (exact division as ESTV), rate min 2 %, max 4 %; family reduction 2 %, max 2 340 (2022–2024, law amount; indexed values not researched), 2 450 (2025–2026), 2 485 (2027); church % of the municipal tax. ESTV behaviour: annual benefit = 50.77 ‰ of the capital (ESTV conversion table, man aged 65).
-- Legal basis: [VS-LF-33b] art. 33b al. 1/4, art. 236 LF; vs.ch Déductions forfaitaires 2026/2027
-- Source: https://lex.vs.ch/app/fr/texts_of_law/642.1 ; https://www.vs.ch/documents/d/scc/deductions-forfaitaires-2026
+- Rule (SCC procedure): capital rounded down to 100; annual benefit = annuity of each beneficiary (federal table by age and sex), rounded down to 100; de-indexed by steps of 10 % with franc truncation after each division; rate in percent with 4 decimals applied to the rounded capital; minimum 2 % of the simple tax; maximum 4 % of the effective cantonal / municipal tax after the municipal coefficient, before the family reduction; family reduction 2 %, max 2 340 (2022), 2 395 (2023, observed in the SCC calculator), 2 430 (2024, published schedule; the SCC calculator implies 2 435), 2 450 (2025–2026), 2 485 (2027); church % of the municipal tax. ESTV: 50.77 ‰ for everybody, exact de-indexation.
+- Legal basis: [VS-LF-33b] art. 33b al. 1/4, art. 236 LF; vs.ch Déductions forfaitaires; SCC calculation method and capital calculator
+- Source: https://lex.vs.ch/app/fr/texts_of_law/642.1 ; https://www.vs.ch/documents/d/scc/deductions-forfaitaires-2026 ; https://taxcalculator.apps.vs.ch/home/benefit ; https://www.vs.ch/documents/508074/628286/Calcul_IC_site_FR.pdf/1b3253e2-8f6c-9115-a982-4b0c1fa4a2d8
 
 ### [GE-LIPP-45] GE pension capital
 
-- Rule: 1/5 of the art. 41 scale, rate of half the capital for families; cantonal rate 1.475 × 0.88 + 0.01 ([GE-LDIRPP-1]); no rounding.
+- Rule: 1/5 of the art. 41 scale, rate of half the capital for families; cantonal rate 1.475 × 0.88 + 0.01 ([GE-LDIRPP-1]); no rounding (convention (ESTV)).
 - Legal basis: [GE-LIPP-45] art. 45 al. 2/3 LIPP
 - Source: https://silgeneve.ch/legis/data/rsg_d3_08.htm
 
 ### [NE-LCdir-42] NE pension capital
 
-- Rule: 1/4 of the scale, 52 % rate for families, min 2.5 % of the unrounded capital. ESTV: capital and rate amount rounded down to 100.
+- Rule: 1/4 of the scale on the original capital (no rounding), 52 % rate for families at floor100(0.52 × capital), min 2.5 % of the original capital, last tranche rounded down to CHF 0.05 (official calculator `computePrestation`, https://sccoonlinecalculatorpp.ne.ch/). ESTV: capital rounded down to 100.
 - Legal basis: [NE-LCdir-42] art. 42 LCdir; art. 40bquater al. 3
 - Source: https://rsn.ne.ch/DATA/program/books/rsne/pdf/631.0.pdf
 
 ### [JU-LI-37] JU pension capital
 
-- Rule: Own scale (art. 35 al. 1: married persons and single parents; concubinage with children = others), church % of the cantonal tax. ESTV: capital rounded down to 100.
+- Rule: Own scale (art. 35 al. 1: married persons and single parents; concubinage with children = others), church % of the cantonal tax. Capital rounded down to 100 (art. 150 LI).
 - Legal basis: [JU-LI-37] art. 37 LI, ADLI 2026 art. 2; [JU-LREE-17]
 - Source: https://rsju.jura.ch/fr/viewdocument.html?idn=20113&id=39355&v=1&Download=1&Fn=641.111.24_01.01.2026.pdf
 
