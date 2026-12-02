@@ -66,68 +66,64 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 | NW, OW | Real estate minimum taxes | real estate |
 | SZ, ZG, SO | Church tax of mixed-confession families (§ 9 Abs. 4 / § 169 Abs. 2 / § 249 Abs. 3) | children's confession |
 
-## Gross incomes: deductions not aligned with ESTV (2026)
+## Gross incomes: deductions (2026)
 
-Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtures/detailed/2026.json`](../data/fixtures/detailed/2026.json): first municipality per canton, 7 households (single 30'000 / 80'000 / 200'000, single parent 70'000 with 1 child, married 90'000 + 40'000 with 2 children, married 250'000 single earner, cohabiting 60'000 with 1 child), gross salaries, fortune 300'000. Pension fund contributions (BVG) of ESTV used as input. Test: [`estvDetailedFixtures.test.ts`](../lib/taxes/test/estvDetailedFixtures.test.ts), every difference pinned per case and component in [`estvDeltas/detailed/`](../lib/taxes/test/estvDeltas/detailed/).
+Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtures/detailed/2026.json`](../data/fixtures/detailed/2026.json): first municipality per canton, 14 households per canton (single 20'000 / 30'000 / 80'000 / 200'000, single parents, married with 2 or 4 children of different ages, adult children in education, single and two earners, registered partners, cohabiting with children), gross salaries, fortune 300'000; pension fund contributions (BVG) of ESTV used as input. Rules: [legal register](legal-references.md#income-and-fortune-tax-deductions-employed-persons), code `lib/taxes/deduction/cantons/`. Test: [`estvDetailedFixtures.test.ts`](../lib/taxes/test/estvDetailedFixtures.test.ts), every difference pinned per case in [`estvDeltas/detailed/`](../lib/taxes/test/estvDeltas/detailed/).
 
 | Item | Result |
 | --- | --- |
-| Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases (age 40); past the AHV reference age: no ALV, AHV allowance 16'800 (whole year, age at the end of the year; actual amounts with `payrollContributions`); 2022: ALV solidarity contribution 0.5 % above 148'200 (not covered by the ESTV set) |
-| Federal taxable income | equal in all 182 cases |
-| GL, ZH | equal in all cases |
-| Pillar 3a (input, gross / net incomes) | with a pension fund (`pensionFund`, default) `S3aMax_mitVorsorge_EK` (7'258 in 2026); without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV, [ESTV circular 18a](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf); net: net income), max. `S3aMax_ohneVorsorge_EK` (36'288); only with earned income and until 5 years after the AHV reference age ([BSV](https://www.bsv.admin.ch/de/die-dritte-saeule), reference age by `sex` and birth year, [AHV 21](https://www.bsv.admin.ch/de/ahv-21)); higher amounts (catch-up payments) rejected as not supported |
-| Second earner deduction | equal to ESTV in all cases (qualifying income: net income less professional expenses, travel, meals and pillar 3a of the spouse) |
-| Cause of the cantonal differences | canton specific deductions of the ESTV data not mapped (e.g. age dependent child deductions, deductions for single persons / own household, renter deductions VD / ZG, low income deductions, FR / GE / VD insurance deductions, FR child deduction reduced by income) |
+| Net income, federal taxable income | equal in all 364 cases |
+| Cantonal taxable income | equal in 333 of 364 cases |
+| Cantonal taxable fortune | equal in 359 of 364 cases |
+| Cantons without differences of the taxable amounts | AG, AI, BE, BL, BS, GE, GR, LU, NW, OW, SZ, TI, UR, VS, ZH |
 
-| Canton | Cases with other taxable income (of 7) | Taxable amounts, ours − ESTV | Taxes affected |
+Law applied, ESTV differs (and ESTV assumptions):
+
+| Canton | Component | Example (ours vs ESTV) | Reason |
 | --- | --- | --- | --- |
-| AG | 4 | taxable income canton +3'000 … +18'600 | canton, municipality |
-| AI | 3 | taxable income canton +6'000 … +12'000 | canton, municipality |
-| AR | 3 | taxable income canton +7'400 … +14'800 | canton, municipality |
-| BE | 7 | taxable income canton +2'400 … +5'300 | canton, municipality, church |
-| BL | 0 | – | church (married, both reformed, 250'000: 1'549 / 1'548; cause not established) |
-| BS | 2 | taxable income canton −13'063 … +19'500; taxable fortune −75'000 | canton, municipality, fortune canton, fortune municipality |
-| FR | 7 | taxable income canton +4'560 … +25'720; taxable fortune +5'000 | canton, municipality, fortune canton, fortune municipality, church, fortune church |
-| GE | 7 | taxable income canton +4'560 … +11'520 | canton, municipality, church |
-| GR | 3 | taxable income canton +9'940 … +27'480 | canton, municipality |
-| JU | 4 | taxable income canton +4'920 … +20'240 | canton, municipality, church |
-| LU | 4 | taxable income canton +2'000 … +4'445 | canton, municipality, fortune canton, fortune municipality, fortune church |
-| NE | 4 | taxable income canton +2'100 … +13'400 | canton, municipality |
-| NW | 1 | taxable income canton +3'200 | canton, municipality |
-| OW | 7 | taxable income canton +10'000 … +15'700 | canton, municipality, church |
-| SG | 3 | taxable income canton +7'600 … +21'600 | canton, municipality |
-| SH | 3 | taxable income canton +1'200 … +2'850 | canton, municipality |
-| SO | 3 | taxable income canton +700 … +1'400 | canton, municipality |
-| SZ | 3 | taxable income canton +10'000 … +22'000 | canton, municipality |
-| TG | 3 | taxable income canton +7'400 … +14'800 | canton, municipality |
-| TI | 0 | – | canton, municipality, personal tax (rows 1, 2) |
-| UR | 2 | taxable income canton −15'300 … +15'300 | canton, municipality, fortune canton, church |
-| VD | 7 | taxable income canton +4'560 … +23'323 | canton, municipality |
-| VS | 4 | taxable income canton +7'860 … +21'010 | canton, municipality |
-| ZG | 7 | taxable income canton +2'082 … +45'799 | canton, municipality, church |
+| AR | taxable income | m [2,8,15,17] 120'000: 59'902 vs 65'102 | law: insurance + 1'000 for all 4 children (ESTV 3), child aged 15 11'600 (Art. 38: "nach Vollendung des 15. Altersjahres"; ESTV 7'400) |
+| AR | taxable fortune | same case: 50'000 vs 75'000 | law: 25'000 for each of the 4 minor children (ESTV 3) |
+| FR | taxable income | c [5] 60'000: 35'583 vs 37'383; s [3], c [12], s [10], m [6] | law: low income deduction after the child deductions (art. 36 al. 2 LICD; ESTV before) |
+| GL | taxable fortune | c [5] 60'000: 196'800 vs 119'500 (also c [12]) | law: 154'700 only for single persons living alone with children (Art. 45; ESTV also cohabiting) |
+| JU | taxable income | s [] 80'000: 64'383 vs 62'583 (all 4 singles without children) | law: 1'800 only for divorced/separated persons with visiting rights (art. 34 b LI; ESTV every single person) |
+| NE | taxable income | s [3] 50'000: 30'123 vs 33'623; s [10], c [5], c [12] | law: persons with children under art. 38 al. 1 (3'800/48'000), income after the insurance deduction (ESTV: al. 2 and before insurance) |
+| SG | taxable income | c [5] 60'000: 36'543 vs 39'743; m [6] | law: children of 5 and 6 are of school age, 10'800 (Art. 48, StB 48 Nr. 1; ESTV 7'600 under 7) |
+| SH | taxable income | s [3] 50'000: 27'273 vs 22'773; s [10], c [5], c [12] | law: Entlastungsabzug of single persons (3'525/16'800) for single parents and cohabiting persons with children (Art. 37 d Ziff. 2; ESTV married amounts) |
+| SO | taxable fortune | c [5] 60'000: 220'000 vs 180'000 (also c [12]) | law: 100'000 only for single persons living alone with children (§ 71; ESTV also cohabiting) |
+| TG | taxable income | m [2,8,15,17] 120'000: 62'674 vs 63'774 | law: child aged 17 in education 8'500 (§ 36: after the 16th birthday; ESTV from 18) |
+| VD | taxable income | c [5] 60'000: 32'619 vs 28'920 (also c [12]) | law: no single parent amounts (art. 42 +3'200, art. 42a 1'000/child) for cohabiting persons (art. 43 al. 2 c) |
+| VD | taxable income | s [] 30'000: 2'310 vs 3'614; s [3], s [10], m [2,8,15,17] | law: low income base after the art. 39 rent deduction; plus the ESTV rent assumption (rent deduction differs by up to 4 CHF) |
+| ZG | taxable income | s [10] 70'000: 1'774 vs 1'772; m [8,12], m [19,22], rp [] | ESTV rent assumption: rent deduction 2 CHF lower than ESTV (25 % of the net salaries is the best fit, ESTV's rent model unknown); taxes equal |
 
-## Pension capital: not aligned with ESTV (2026)
+ESTV assumptions used as defaults (no legal basis), only if the amount is not entered:
 
-Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 12 cases (single / married, capital 50'000 / 250'000 / 1'234'567 / 5'000'000, church members, children, cohabiting). Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case and component in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/). Rules: [`pensionCapital/provider.ts`](../lib/taxes/pensionCapital/provider.ts) (definitions as of 2022).
+| Assumption | Used when | Where |
+| --- | --- | --- |
+| Insurance premiums 4'560 per adult (also adult children), 1'200 per minor child | `insurancePremiums` / `insurancePremiumsKids` not entered | all cantons, federal (`rules.ts`) |
+| Rent = 25 % of the net salaries | `rentExpenses` not entered | VD art. 39 LI, ZG § 33 Abs. 1 Ziff. 5 (`cantons/vd.ts`) |
+| Children without ages: minors of school age (10) | `childrenAges` not entered | age dependent rules |
+| Adult children are in education | always | child deductions of adult children |
 
-| Canton | Cases with differences (of 12) | Taxes, ours − ESTV | Example (ours / ESTV) |
-| --- | --- | --- | --- |
-| AG, AI, AR, BE, NE, OW, TG, TI | 0 | – | – |
-| BL | 2 | church −1'339; canton −1; municipality −1 | married, reformed, 1'234'567: church 389 / 1'728 |
-| BS | 2 | church +1'340 … +7'641 | married, reformed, 1'234'567: church 7'641 / 0 |
-| FR | 12 | canton −9'800 … +212; municipality +65 … +325; church +45 | single, 5'000'000: canton 235'200 / 245'000 |
-| GE | 12 | canton +33 … +29'549 | single, 5'000'000: canton 260'986 / 231'437 |
-| GL | 4 | canton −1; municipality −2 … −1; church −1 | single, 1'234'567: municipality 31'109 / 31'111 |
-| GR | 1 | church −1 | single, roman catholic, 250'000: church 562 / 563 |
-| JU | 3 | canton −1; church −2'354 … −545 | married, reformed, 1'234'567: church 1'272 / 3'626 |
-| LU | 12 | canton +21 … +36'772; municipality +33 … +58'328; church +398 … +1'798 | single, 5'000'000: canton 137'750 / 100'978 |
-| NW | 12 | canton +391 … +53'836; municipality +268 … +36'922; church +361 … +1'325 | married, 5'000'000: canton 143'550 / 89'714 |
-| SG | 4 | canton −2 … −1; municipality −2 … −1; church −1 | single, 1'234'567: municipality 31'233 / 31'235 |
-| SH | 5 | canton +1; municipality +1 | single, 1'234'567: canton 18'577 / 18'576 |
-| SO | 4 | municipality −1 | single, 1'234'567: municipality 36'296 / 36'297 |
-| SZ | 7 | canton +7'918 … +55'000; municipality −1 … +85'000; church +1'799 | single, 5'000'000: canton 137'500 / 82'500 |
-| UR | 10 | canton −1; municipality −1 | single, 50'000: municipality 902 / 903 |
-| VD | 12 | canton +555 … +154'114; municipality +236 … +65'623 | single, 5'000'000: canton 391'213 / 237'099 |
-| VS | 11 | canton +20 … +502'440; municipality +20 … +502'440 | married, 5'000'000: canton 700'000 / 197'560 |
-| ZG | 12 | not supported (error "IncomeTaxFactor must be defined") | – |
-| ZH | 4 | canton +1 … +3; municipality +1 … +3 | single, 1'234'567: canton 54'555 / 54'552 |
+Not modeled: age limits of adult children (always in education), education away from home, support and AHV/IV pensioner deductions, reduced flat rates for part-time work, FR / VD / GE life insurance and savings interest parts, GE half charges.
+
+## Pension capital (2026)
+
+Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 22 cases per canton (single / married, capital 10'000 to 5'000'000, church members, children, registered partners, cohabiting). Rules: [legal register](legal-references.md#pension-capital-kapitalleistungen-aus-vorsorge), code `lib/taxes/pensionCapital/provider.ts`. Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/).
+
+| Item | Result |
+| --- | --- |
+| Federal tax | equal in all cases |
+| Cantons equal to ESTV in all cases | AG, AI, AR, BE, BL, BS, GE, GL, GR, JU, LU, NE, OW, SG, SZ, TG, UR, VD, ZG, ZH |
+
+Law applied, ESTV differs:
+
+| Canton | Component(s) | Example: ours vs ESTV | Cases | Reason |
+|---|---|---|---|---|
+| FR | canton, city | s, 10 000: canton 100 vs 0, city 65 vs 0 | 1 | Law applied: art. 39 al. 4 LICD exempts only a net capital "inférieur à 10'000"; the ESTV tarif data also exempts exactly 10 000. |
+| NW | canton, city, church | s, 500 000: canton 8 972 vs 8 969, city 6 153 vs 6 151; m, 500 000: canton 8 972 vs 8 967 | 13 (all with rate amount ≥ 166 000) | Law applied: [NW-StG-40] Art. 40 Abs. 1 "2.75 Prozent für Einkommen ab Fr. 166'000" on the whole income (same as the ordinary income tax); ESTV continues the tarif table. |
+| SH | canton, city, church | s, 1 234 567: canton 18 577 vs 18 576, city 28 110 vs 28 109 | 13 (+1 CHF each) | Law applied: [SH-StG-38] Art. 38 Abs. 1 lit. n uniform 9.9 % above 210 100, families with the rate of the capital / 1.9; ESTV evaluates the table on the full capital (single table for families). |
+| SO | city | m, 3 000 000: city 88 200 vs 88 201 | 5 (−1 CHF each) | Law applied: [SO-StG-44] § 44 Abs. 1 10.5 % of the whole income from 319 900; ESTV continues the table (+1 CHF). |
+| TI | canton, city | s, 500 000: canton 12 948 vs 12 871, city 11 783 vs 11 712 | 2 (the only cases between the 2 % and 3 % limits) | Law applied: [TI-LT-35] tarif thresholds of Art. 35 LT (the ESTV export is shifted by +100); the annual benefit factor 5.06 % itself is an ESTV assumption, fitted by the research with the uncorrected table. |
+| VS | canton, city | m, 5 000 000: canton 197 550 vs 197 560, city 197 550 vs 197 560 | 1 | Law applied: art. 33b al. 4 LF family reduction max 2 450 (vs.ch Déductions forfaitaires 2026); ESTV uses 2 440. |
+
+ESTV behaviour without legal source (implemented as ESTV): rounding of the capital down to 100 (ZH, TG, AR, AI, BS, LU, NW, ZG, FR, VD, NE, JU), rounding of the annual amount (ZH, SZ, GR, TI, VS), TI conversion of the capital into the annual benefit 5.06 %, VS 50.77 ‰ (ESTV conversion table, man aged 65), BS no church tax, BL christ catholic church tax on 1/5 of the capital, NE minimum on the unrounded capital, SZ maximum on the unrounded capital, AG no rounding of the simple tax, VS exact de-indexation. SZ: the cap of 1.5 % (§ 38, version of 21.5.2025) is applied; the cantonal tax administration assesses with the former 2.5 % while an appeal is pending at the Federal Supreme Court.

@@ -86,7 +86,7 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - LT TI Art. 38 cpv. 2 (in force since 1.1.2024): rate of the corresponding annual pension, "ritenuto
   un'aliquota minima del 2 per cento e un'aliquota massima del 3 per cento".
   https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086
-- Code: `lib/taxes/pensionCapital/provider.ts` (`pensionCreditTaxDefinitionOverrides`)
+- Code: `lib/taxes/pensionCapital/provider.ts` (`getPensionCapitalDefinition`)
 
 ## Rounding of the taxable amounts
 
@@ -356,6 +356,308 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
   reduced by 12 % (LRIPP 2027 cancelled).
 - https://www.estv2.admin.ch/stp/kb/vd-fr.pdf
 - Code: `lib/taxes/cantonRules.ts` (`vdCantonalIncomeFactors`, `vdCantonalFortuneFactors`)
+
+
+## Pension capital (Kapitalleistungen aus Vorsorge)
+
+Rules of 2026, implemented in `lib/taxes/pensionCapital/provider.ts` (`getPensionCapitalDefinition`), verified against the ESTV capital set (`data/fixtures/capital/2026.json`). Sources with verbatim quotes: [docs/research/](research/README.md), section "A. Pension capital". Earlier years: definitions by first year of application; where the earlier law was not verified the former definition is kept (LU 2022–2024, FR 2022, VD 2022–2025).
+
+### [FED-DBG-38] Federal tax on pension capital
+
+- DBG Art. 38 Abs. 2: one fifth of the Art. 36 tarif.
+- https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_38
+
+### [ZH-StG-37] ZH pension capital
+
+- Rule: Rate of 1/20 of the capital (Verheiratetentarif for married persons and persons with children), simple state tax min 2 %. ESTV: capital and annual amount rounded down to 100.
+- Legal basis: [ZH-StG-37] § 37 Abs. 1 StG (since 2022); ZStB 22.1 Rz 4
+- Source: https://www2.zhlex.zh.ch/appl/zhlex_r.nsf/WebView/083A485AA80549FDC12589D60021B5FA/$File/631.1_8.6.97_121.pdf
+
+### [BE-StG-44] BE pension capital
+
+- Rule: VORSORGESTEUER tarif (Abs. 2 married/with children, Abs. 3 others, Freigrenze 5 300 in the data), capital rounded down to 100.
+- Legal basis: [BE-StG-44] Art. 44 Abs. 2–5 StG
+- Source: https://www.belex.sites.be.ch/app/de/texts_of_law/661.11
+
+### [LU-StG-58] LU pension capital
+
+- Rule: 2025–2027: 0.5 % first 40 000, 1.4 % above (VORSORGESTEUER table); ESTV: capital rounded down to 100. 2022–2024: former definition (1/3 of the ordinary tarif, min 0.5 %), not verified.
+- Legal basis: [LU-StG-58] § 58 Abs. 2, § 259f Abs. 1 StG
+- Source: https://srl.lu.ch/app/de/texts_of_law/620
+
+### [UR-StG-45] UR pension capital
+
+- Rule: 1.9 % canton and municipality, church 0.5 % of the capital; no rounding.
+- Legal basis: [UR-StG-45] Art. 45 Abs. 2 StG
+- Source: https://rechtsbuch.ur.ch/app/de/texts_of_law/3.2211
+
+### [SZ-StG-38] SZ pension capital
+
+- Rule: Rate of 1/25 (married: divisor 1.9), canton § 36a tarif, municipality and church § 36 tarif, top rate on the whole income; max 2.5 % (2022–2025), 1.5 % (from 2026) of the unrounded capital. ESTV: capital and annual amount rounded down to 100.
+- Legal basis: [SZ-StG-38] § 38 Abs. 1 (version 21.5.2025, § 250j Abs. 3); [SZ-StG-36] § 36, § 36a
+- Source: https://www.sz.ch/public/upload/assets/29694/172_200.pdf
+
+### [OW-StG-40] OW pension capital
+
+- Rule: 2/5 of the tarif (flat 1.8 %), capital rounded down to 100.
+- Legal basis: [OW-StG-40] Art. 40 Abs. 2, Art. 38 Abs. 2 StG
+- Source: https://gdb.ow.ch/app/de/texts_of_law/641.4
+
+### [NW-StG-42] NW pension capital
+
+- Rule: 1/4 of the Art. 40 rates (divisor 1.85 for married persons and persons with children), min 0.5 %, top rate 2.75 % on the whole income from 166 000. ESTV: capital and rate amount rounded down to 100.
+- Legal basis: [NW-StG-42] Art. 42 Abs. 3; [NW-StG-40] Art. 40 Abs. 1 Ziff. 18 / Abs. 2 StG
+- Source: https://gesetze.nw.ch/app/de/texts_of_law/521.1
+
+### [GL-StG-36] GL pension capital
+
+- Rule: Flat 4 %.
+- Legal basis: [GL-StG-36] Art. 36 Abs. 1 StG
+- Source: https://www.estv2.admin.ch/stp/kb/gl-de.pdf
+
+### [ZG-StG-37] ZG pension capital
+
+- Rule: 30 % of the tarif up to the threshold, 40 % above (bracket-wise), min 1 %; threshold 2022 218 200, 2023 223 200, 2024 227 400, 2025 230 400, 2026 230 600 (2027: 2026 value); § 35 Abs. 2 tarif for married persons and persons with children. ESTV: capital rounded down to 100.
+- Legal basis: [ZG-StG-37] § 37 Abs. 2, § 45 Abs. 1 StG
+- Source: https://bgs.zg.ch/app/de/texts_of_law/632.1 ; https://cdn.zg.ch/dam/jcr:736ef31a-f3e3-48f3-ad5d-9870761a47c1/Sozialabz%C3%BCge%20ab%202001-2026.pdf
+
+### [FR-LICD-39] FR pension capital
+
+- Rule: From 2023: 1/2/3/4 % per 50 000, 5 % above; deduction 10 000 for families; exempt if the net capital is below 10 000; cantonal coefficient not applied (100 %). ESTV: net capital rounded down to 100. 2022: former definition (VORSORGESTEUER table, coefficient), not verified.
+- Legal basis: [FR-LICD-39] art. 39 al. 2, 2bis, 4; art. 2 al. 2 LICD
+- Source: https://bdlf.fr.ch/app/fr/texts_of_law/631.1
+
+### [SO-StG-47] SO pension capital
+
+- Rule: 1/4 of the § 44 tax, divisor 1.9 for families, 10.5 % of the whole income from 319 900; no rounding.
+- Legal basis: [SO-StG-47] § 47 Abs. 2; [SO-StG-44] § 44 Abs. 1/2 StG
+- Source: https://bgs.so.ch/app/de/texts_of_law/614.11
+
+### [BS-StG-39] BS pension capital
+
+- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody. ESTV: capital rounded down to 100, no church tax.
+- Legal basis: [BS-StG-39] § 39 Abs. 1 StG
+- Source: https://www.gesetzessammlung.bs.ch/app/de/texts_of_law/640.100
+
+### [BL-StG-36] BL pension capital
+
+- Rule: 2 % / 6 % from 400 000, max 4.5 %; no rounding. Church: roman catholic % of the cantonal tax; reformed and christ catholic: church rate × 1/5 of the capital (christ catholic: ESTV, no source found).
+- Legal basis: [BL-StG-36] § 36 Abs. 2 StG; [BL-KirchG-8a] Finanzordnung ref. Kirche Anhang I § 1 Abs. 4
+- Source: https://bl.clex.ch/app/de/texts_of_law/331 ; https://refbl.ch/de/media/download/33eae7953e6a7b68b83aab4498d7ff010e5c2f75
+
+### [SH-StG-40] SH pension capital
+
+- Rule: 1/5 of the Art. 38 tarif, divisor 1.9 (rate amount rounded down to 100), capital rounded down to 100, uniform 9.9 % above 210 100.
+- Legal basis: [SH-StG-40] Art. 40 Abs. 2; [SH-StG-38] Art. 38 Abs. 1 lit. n, Abs. 2, Abs. 4 StG
+- Source: https://rechtsbuch.sh.ch/app/de/texts_of_law/641.100
+
+### [AR-StG-41] AR pension capital
+
+- Rule: Own tarif 0.75 % / 1 % (married/with children), 1 % / 1.3333 % (others), threshold in the data. ESTV: capital rounded down to 100.
+- Legal basis: [AR-StG-41] Art. 41 Abs. 1 StG
+- Source: https://www.estv2.admin.ch/stp/kb/ar-de.pdf
+
+### [AI-StG-40] AI pension capital
+
+- Rule: 1/4 of the rate (rate of half the capital for families), min 0.5 %. ESTV: capital rounded down to 100.
+- Legal basis: [AI-StG-40] Art. 40 Abs. 1, Art. 38 Abs. 3 StG
+- Source: https://www.estv2.admin.ch/stp/kb/ai-de.pdf
+
+### [SG-StG-52] SG pension capital
+
+- Rule: 2.0 % families, 2.2 % others; no rounding.
+- Legal basis: [SG-StG-52] Art. 52 Abs. 2/3 StG
+- Source: https://www.gesetzessammlung.sg.ch/app/de/texts_of_law/811.1
+
+### [GR-StG-40a] GR pension capital
+
+- Rule: Rate of 1/15 (VORSORGESTEUER tarif, divisor 1.9 for families), rate min 1.5 %, max 2 %; exempt below 5 600 (2022–2024), 6 200 (from 2025). ESTV: annual amount rounded down to 100.
+- Legal basis: [GR-StG-40a] Art. 40a Abs. 1/4, Art. 39 Abs. 2/3 StG
+- Source: https://www.estv2.admin.ch/stp/kb/gr-de.pdf
+
+### [AG-StG-45] AG pension capital
+
+- Rule: 30 % of the tarif (rate of half the capital for families), min 1 %, capital rounded down to 100; StGV § 29 rounding of the simple tax not applied (section "Tarif (§ 43 StG)", as ESTV).
+- Legal basis: [AG-StG-45] § 45 Abs. 1, § 43 Abs. 2/3 StG
+- Source: https://gesetzessammlungen.ag.ch/app/de/texts_of_law/651.100
+
+### [TG-StG-39] TG pension capital
+
+- Rule: 2.0 % families, 2.4 % others. ESTV: capital rounded down to 100.
+- Legal basis: [TG-StG-39] § 39 Abs. 2 StG; StP 39 Nr. 2
+- Source: https://www.rechtsbuch.tg.ch/app/de/texts_of_law/640.1
+
+### TI pension capital
+
+- Rule: Rate of the annual benefit (art. 35 tarif, cpv. 2 for families), min 2 %, max 3 % (from 2024). ESTV behaviour: annual benefit = 5.06 % of the capital (age/sex assumption of ESTV not found).
+- Legal basis: [TI-LT-38] Art. 38 cpv. 2 LT
+- Source: https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086
+
+### [VD-LI-49] VD pension capital
+
+- Rule: 2026: 1/5 of the art. 47 rates, quotient 1.8 for spouses, no LRIPP 5 % reduction; 2027: 12 % reduction applies. ESTV: capital and rate amount rounded down to 100. 2022–2025: former definition (0.33 of the ordinary tarif), not verified.
+- Legal basis: [VD-LI-49] art. 49 al. 2/4 LI; [VD-LRIPP] art. 4 LRIPP
+- Source: https://www.lexfind.ch/tolv/249853/fr ; https://www.lexfind.ch/tolv/258025/fr
+
+### [VS-LF-33b] VS pension capital
+
+- Rule: Rate of the cantonal / municipal tarif at the de-indexed annual benefit (exact division as ESTV), rate min 2 %, max 4 %; family reduction 2 %, max 2 340 (2022–2024, law amount; indexed values not researched), 2 450 (2025–2026), 2 485 (2027); church % of the municipal tax. ESTV behaviour: annual benefit = 50.77 ‰ of the capital (ESTV conversion table, man aged 65).
+- Legal basis: [VS-LF-33b] art. 33b al. 1/4, art. 236 LF; vs.ch Déductions forfaitaires 2026/2027
+- Source: https://lex.vs.ch/app/fr/texts_of_law/642.1 ; https://www.vs.ch/documents/d/scc/deductions-forfaitaires-2026
+
+### [GE-LIPP-45] GE pension capital
+
+- Rule: 1/5 of the art. 41 scale, rate of half the capital for families; cantonal rate 1.475 × 0.88 + 0.01 ([GE-LDIRPP-1]); no rounding.
+- Legal basis: [GE-LIPP-45] art. 45 al. 2/3 LIPP
+- Source: https://silgeneve.ch/legis/data/rsg_d3_08.htm
+
+### [NE-LCdir-42] NE pension capital
+
+- Rule: 1/4 of the scale, 52 % rate for families, min 2.5 % of the unrounded capital. ESTV: capital and rate amount rounded down to 100.
+- Legal basis: [NE-LCdir-42] art. 42 LCdir; art. 40bquater al. 3
+- Source: https://rsn.ne.ch/DATA/program/books/rsne/pdf/631.0.pdf
+
+### [JU-LI-37] JU pension capital
+
+- Rule: Own scale (art. 35 al. 1: married persons and single parents; concubinage with children = others), church % of the cantonal tax. ESTV: capital rounded down to 100.
+- Legal basis: [JU-LI-37] art. 37 LI, ADLI 2026 art. 2; [JU-LREE-17]
+- Source: https://rsju.jura.ch/fr/viewdocument.html?idn=20113&id=39355&v=1&Download=1&Fn=641.111.24_01.01.2026.pdf
+
+## Income and fortune tax deductions (employed persons)
+
+Rules of 2026, implemented in `lib/taxes/deduction/cantons/<xx>.ts` (federal rules: `lib/taxes/deduction/common.ts`), amounts from the ESTV deduction tables of the tax year; amounts outside the tables are law amounts verified for 2026. Verified against the ESTV gross income set (`data/fixtures/detailed/2026.json`). Sources with verbatim quotes: [docs/research/](research/README.md), section "B. Deductions".
+
+ESTV assumptions used as defaults when the amount is not entered (no legal basis): insurance premiums 4'560 per adult and 1'200 per minor child; rent 25 % of the net salaries (VD, ZG); children without `childrenAges`: minors aged 10; adult children are in education.
+
+### [AG-StG-40] [AG-StG-42] [AG-StG-54] AG deductions
+
+- prof. expenses 3 % (2'000–4'000); insurance 7'600/3'800 (§ 40 lit. g); 2nd earner 600 (§ 40 lit. h); child <14 9'300, <18 10'300, adult 12'400 (§ 42 Abs. 1 lit. a); low income steps 12'000…1'000 below 15'000…35'000 (§ 42 Abs. 1bis); fortune 260'000/130'000 + 16'000 per child (§ 54)
+- Source: https://www.estv2.admin.ch/stp/kb/ag-de.pdf
+
+### [AI-StG-37] [AI-StG-45] [AI-StKB-12] [AI-StKB-6] AI deductions
+
+- 1'000 + 5 % max. 5'000 (Art. 6 StKB); insurance 5'800/2'900 +1'000/500 without, +600/child (Art. 12 StKB); 2nd earner 500 (Art. 35 Abs. 2); child 6'000 1st/2nd, 8'000 from 3rd (Art. 37); fortune 50'000 per taxpayer + 20'000 per minor (Art. 45)
+- Source: https://www.estv2.admin.ch/stp/kb/ai-de.pdf
+
+### [AR-StG-35] [AR-StG-38] [AR-StG-51] [AR-StV-18] AR deductions
+
+- 700 + 10 % max. 2'400 (Art. 18 StV); insurance 5'400/2'700 + 1'000 per child (Art. 35 lit. g); 2nd earner 10 % 2'500–5'200 (lit. h); child <4 5'300, 4–14 7'400, ≥15 11'600 (Art. 38, law ages); fortune 150'000/75'000 + 25'000 per minor (Art. 51)
+- Source: https://www.estv2.admin.ch/stp/kb/ar-de.pdf
+
+### [BE-StG-38] [BE-StG-40] [BE-StG-64] BE deductions
+
+- 3 %; insurance 4'900/2'450, without 7'200/3'600, +700/child (Art. 38 lit. g); 2nd earner 2 % of both incomes max. 9'500 (Art. 38 Abs. 2); 5'300 per taxpayer (married 10'600) (Art. 40 Abs. 1); own household 2'400 single persons only (Abs. 2); child 8'300 (Abs. 3 a); single parent 1'300/child (Abs. 3 c); low income 1'100/2'200 + 600/child, limits 16'700/22'300, −150/−300 per full 2'000, countable income incl. 10 % of taxable fortune (Abs. 6/7); fortune 18'000 married + 18'000/child (Art. 64)
+- Source: https://www.estv2.admin.ch/stp/kb/be-de.pdf
+
+### [BL-StG-29] [BL-StG-50] [BL-StG-8] BL deductions
+
+- flat 500 (§ 29 Abs. 1 a); insurance 4'000/2'000 + 450/child (§ 29 k); 2nd earner max. 1'000 (§ 8 Abs. 3); no income child deduction (tax credit, cantonRules); fortune 180'000 married/persons with children, 90'000 others (§ 50)
+- Source: https://bl.clex.ch/app/de/texts_of_law/331, https://www.estv2.admin.ch/stp/kb/bl-de.pdf
+
+### [BS-StG-27] [BS-StG-32] [BS-StG-35] [BS-StG-49] BS deductions
+
+- flat 4'200 (§ 27 Abs. 2); insurance 8'400/4'200 (§ 32 g); 2nd earner 1'100 (§ 32 Abs. 2); child 9'000 (§ 35 a); 38'000 married / 32'600 single parent (not cohabiting) / 19'500 others, not cumulative (§ 35 c–e, § 42 StV); fortune 150'000 married/single parent, 75'000 others, 15'000 per minor (§ 49)
+- Source: https://www.estv2.admin.ch/stp/kb/bs-de.pdf
+
+### [FR-LICD-61] [FR-OFP-6] [FR-OPAMA-1] FR deductions
+
+- 3 % (art. 6 OFP); health premiums up to the OPAMA amounts 4'810 adult / 4'210 young adult / 1'140 child (art. 34 g LICD, art. 1 OPAMA); 2nd earner 500 (art. 34 al. 2); child 8'600/9'600 − 100 per started 1'000 above 62'700 + 10'100 per further child, min. 7'100/8'100 (art. 36 al. 1 a); low income 4'100/20'300, 5'100/24'300 with dependants, −200 per started 1'000, income after the child deductions (art. 36 al. 2); fortune 105'000 up to 125'000 −20'000 per started 35'000, others 55'000/75'000 −10'000 per 25'000 (art. 61)
+- Source: https://www.estv2.admin.ch/stp/kb/fr-fr.pdf, https://bdlf.fr.ch
+
+### [GE-LIPP-32] [GE-LIPP-36] [GE-LIPP-39] [GE-LIPP-58] [GE-RCEPF-6] GE deductions
+
+- 3 % 641–1'817 (art. 6 RCEPF); health premiums up to 2× average premium per age class (art. 32 a LIPP); 2nd earner 1'054 (art. 36 LIPP); 13'698 per charge (art. 39 LIPP); fortune 87'872 / 175'743 + 43'936 per charge (art. 58 LIPP)
+- Source: https://www.estv2.admin.ch/stp/kb/ge-fr.pdf
+
+### [GL-BKV-A1] [GL-StG-31] [GL-StG-33] [GL-StG-45] GL deductions
+
+- 3 %; insurance 6'200/3'100, +50 % without, +1'000/child (Art. 31 Ziff. 7); 2nd earner 10 % 3'600–10'300 (Art. 31 Abs. 2); child 7'200 (Art. 33); fortune 77'400 / 154'700 married and single persons living alone with children + 25'800 per minor (Art. 45)
+- Source: https://www.estv2.admin.ch/stp/kb/gl-de.pdf
+
+### [GR-StG-31] [GR-StG-36] [GR-StG-38] [GR-StG-63] GR deductions
+
+- 10 % 1'400–3'300 (Art. 31 c); insurance 9'200/4'600 +2'400/1'200 without, +1'000/child (Art. 36 h); 2nd earner 2'200 (Art. 38 b); child <7 9'900, older 13'700 (Art. 38 d); fortune 138'000/69'000 + 28'000 per child (Art. 63)
+- Source: https://www.estv2.admin.ch/stp/kb/gr-de.pdf
+
+### [JU-LI-24] [JU-LI-31] [JU-LI-32] [JU-LI-34] [JU-LI-47] JU deductions
+
+- 20 % max. 4'100 (art. 24 LI); insurance 6'800/3'400 + 790 per spouse without, 1'020 per child, 3'400 per child from 19 (art. 31 d); 2nd earner 2'700 (art. 32); married 3'700 (art. 34 i); single parent with earned income 2'700 (art. 34 h); child 5'700, 6'400 each from 3 children (art. 34 d); fortune 57'000/28'500 + 28'500 per child (art. 47)
+- Source: https://www.estv2.admin.ch/stp/kb/ju-fr.pdf
+
+### [LU-StG-40] [LU-StG-42] [LU-StG-52] [LU-StV-11] LU deductions
+
+- 3 %; insurance 5'200/2'600 +1'500/700 without, +700/child (§ 40 g); 2nd earner 5'000 (§ 40 Abs. 2, § 13 StV); child 8'100 (§ 42 a; until 2024 table items by age <7 / >6); own childcare 2'000 per child <14 (§ 42 b); low income 14 % × (50'400 / 80'700 − Reineinkommen) (§ 42 e/f); fortune 125'000/62'500 + 12'500 per child (§ 52)
+- Source: https://srl.lu.ch/app/de/texts_of_law/620, https://www.estv2.admin.ch/stp/kb/lu-de.pdf
+
+### [NE-LCdir-36] [NE-LCdir-38] [NE-LCdir-39d] [NE-RELCdir-29] NE deductions
+
+- 3 % (art. 29 RELCdir); insurance 4'900/2'500 +25 % without, +800 per dependant (art. 36 g); 2nd earner 25 % max. 1'200 (art. 36 al. 2); low income 3'800 above 48'000 −200 (married and persons with children) / 2'100 above 26'000 −100 per started 1'000 (art. 38); child <4 6'200, 4–14 6'700, ≥15 8'200 (art. 39d); no fortune deductions
+- Source: https://www.estv2.admin.ch/stp/kb/ne-fr.pdf
+
+### [NW-StG-35] [NW-StG-36] [NW-StG-39] [NW-StG-53] NW deductions
+
+- 5 % max. 7'000 (§ A1-8 StV); insurance 3'700/1'800 +50 % without, +700/child (Art. 35 Ziff. 7); 2nd earner 1'200 (Art. 36); child 6'400 (Art. 39 Ziff. 1); own care 3'200 per child <14 (Ziff. 3); fortune 70'000/35'000 + 15'000 per minor (Art. 53)
+- Source: https://www.estv2.admin.ch/stp/kb/nw-de.pdf
+
+### [OW-ABBerufskosten-3] [OW-StG-35] [OW-StG-37] [OW-StG-54] OW deductions
+
+- 3 %; insurance 3'300/1'700 +50 % without, +700/child (Art. 35 g); 2nd earner 3'400; married / single parent living alone with children 20 % of Reineinkommen 4'300–10'000 (Art. 37 a); child 6'200 (b); 10'000 for everyone (e); low income 10 % × (100'000 with children / 75'000 married / 50'000 − Reineinkommen) (f); fortune 50'000/25'000 + 10'000 per child (Art. 54)
+- Source: https://www.estv2.admin.ch/stp/kb/ow-de.pdf
+
+### [SG-StG-45] [SG-StG-48] [SG-StG-64] [SG-StV-21] SG deductions
+
+- 700 + 10 % max. 2'400 (Art. 21 StV); insurance 6'800/3'400 +1'100/500 without, +1'100/child (Art. 45 g); 2nd earner 500; child not school age 7'600, school age 10'800, school age from 5 (Art. 48 a, StB 48 Nr. 1); fortune 75'000 per taxpayer + 20'000 per minor (Art. 64)
+- Source: https://www.estv2.admin.ch/stp/kb/sg-de.pdf, https://www.sg.ch/content/dam/sgch/steuern-finanzen/steuern/steuerbuch/art-29-52-stg/048_1.pdf
+
+### [SH-StG-35] [SH-StG-37] [SH-StG-48] [SH-StV-18] SH deductions
+
+- 3 %; insurance 7'500/3'750 + 1'000/child (Art. 35 g); 2nd earner 800 (h); child 8'400 (Art. 37 b) + 3'000 under 5 (a); Entlastungsabzug 7'050/25'200 married, 3'525/16'800 others, −150 per started 800 of Reineinkommen (Art. 37 d Ziff. 2, 2022–2029); fortune 100'000/50'000 + 30'000 per minor (Art. 48)
+- Source: https://www.estv2.admin.ch/stp/kb/sh-de.pdf, https://www.lexfind.ch/tolv/247338/de
+
+### [SO-StG-41] [SO-StG-43] [SO-StG-71] SO deductions
+
+- 3 % (§ 6 StV13); insurance 5'200/2'600 + 700/child, all +50 % without (§ 41 Abs. 2/3); 2nd earner 1'000; child 9'300 (§ 43 a); fortune 100'000 married / single persons living alone with children, 60'000 others, 20'000 per child (§ 71)
+- Source: https://www.estv2.admin.ch/stp/kb/so-de.pdf
+
+### [SZ-StG-28] [SZ-StG-33] [SZ-StG-35] [SZ-StG-47] SZ deductions
+
+- 20 % max. 6'900 (§ 28 Abs. 2); insurance 8'400/4'200 +50 % without, +500/child (§ 33 g); 2nd earner 2'100; 8'400 married / 4'200 others (§ 35 a/b); child 10'000 minor, 12'000 adult (c/d); single parent 7'800 while a child is a minor, also cohabiting (e, as ESTV); Entlastungsabzug 30 % × (70'000/35'000 + 25'000 per child − Reineinkommen − 10 % of the fortune) (§ 35 Abs. 1a); fortune 250'000/125'000 + 30'000 per child (§ 47)
+- Source: https://www.estv2.admin.ch/stp/kb/sz-de.pdf
+
+### [TG-BKV-4a] [TG-StG-34] [TG-StG-36] [TG-StG-53] TG deductions
+
+- 3 % (§ 4a BKV); insurance 7'000/3'500 + 1'000/child (§ 34 Ziff. 9); no 2nd earner; child 7'400, from 16 8'500, from 20 10'600 (§ 36 Abs. 2 Ziff. 1); fortune 200'000/100'000 + 100'000 per minor (§ 53)
+- Source: https://www.estv2.admin.ch/stp/kb/tg-de.pdf
+
+### [TI-LT-25] [TI-LT-32] [TI-LT-34] [TI-LT-48] TI deductions
+
+- flat 3'500 (art. 25 cpv. 2 LT); insurance 10'900/5'500 +4'500/2'300 without, +1'200/child (art. 32 g, 1bis); 2nd earner 8'100; child 11'500 (art. 34 a); fortune married 60'000 + 30'000 per minor (art. 48)
+- Source: https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/pdfatto/atto/12086, https://www.estv2.admin.ch/stp/kb/ti-it.pdf
+
+### [UR-StG-38] [UR-StG-41] [UR-StG-56] UR deductions
+
+- 3 % (RRB Berufskosten Ziff. 3); insurance 3'700/1'800 +50 % without, +700/child (Art. 38 g); 2nd earner: part of the lower income above 15'300, max. 3'700 (Art. 38 Abs. 2); child 8'500 (Art. 41 a); 26'900 married / 21'200 single persons living alone with children / 15'300 others (e–g); fortune 211'700/105'800 + 31'800 per minor (Art. 56)
+- Source: https://www.estv2.admin.ch/stp/kb/ur-de.pdf
+
+### [VD-LI-37] [VD-LI-39] [VD-LI-42] [VD-LI-42a] VD deductions
+
+- 3 %; insurance 9'900/5'000 + 1'300/child (art. 37 g); 2nd earner 1'700 (art. 37 al. 2); rent above 20 % of the net income, max. 6'800, rent counted max. 11'100 / 13'700 (married, single parent) + 3'700/child (art. 39); low income 17'000 + 5'700 married / 3'200 single parent / 3'500 per child, limit + 99, −100 per started 200, income after the rent deduction (art. 42); family deduction 1'300 married / 2'800 single parent + 1'000/child, married and single parents only, reduced above 126'400 / 164'200 (art. 42a); no child deduction (quotient familial), no fortune deductions
+- Source: https://www.estv2.admin.ch/stp/kb/vd-fr.pdf
+
+### [VS-LF-29] [VS-LF-31] [VS-LF-59] VS deductions
+
+- 3 %; insurance 7'600/3'800 + 1'130/child (art. 29 g); 2nd earner max. 7'000 (al. 2); own childcare 3'130 per child <14 (art. 29 l); child ≤6 7'860, 7–16 8'940, 17+ 11'930, +1'240 per child from the 3rd (art. 31 b); single persons without children 21'250 −2'125 per started 1'580, 0 above 35'470 (art. 32 al. 3 b/c); fortune 45'000 / 90'000 (art. 59)
+- Source: https://www.estv2.admin.ch/stp/kb/vs-fr.pdf
+
+### [ZG-StG-30] [ZG-StG-33] [ZG-StG-44] ZG deductions
+
+- 3 %; insurance 9'200/4'600 +50 % without, +1'600/child (§ 30 g); 2nd earner 4'600 (h); 24'000 married and persons with children / 12'000 others (§ 33 Ziff. 1); child 12'600, from 15 24'800 (Ziff. 2); own care 12'200 per child <15 (§ 33 Abs. 2); rent 30 % max. 10'800 (§ 33 Ziff. 5 a); fortune 408'000/204'000 + 102'000 per minor (§ 44)
+- Source: https://www.estv2.admin.ch/stp/kb/zg-de.pdf
+
+### [ZH-StG-31] [ZH-StG-34] ZH deductions
+
+- 3 % (VPBU Ziff. I/3); insurance 5'800/2'900 +50 % without, +1'300/child (§ 31 g); 2nd earner 6'200 (§ 31 Abs. 2); child 9'400 (§ 34 a); no fortune deductions
+- Source: https://www.estv2.admin.ch/stp/kb/zh-de.pdf
 
 ## Rules taken from the ESTV calculator (no legal source found)
 
