@@ -1,9 +1,9 @@
-import { TaxGrossNetDetail, TaxInput, TaxInputPerson } from '../typesClient';
+import { TaxChildSchoolStage, TaxGrossNetDetail, TaxInput, TaxInputPerson } from '../typesClient';
 
 /**
- * Default age of a child without childrenAges: a minor of school age (all children are treated as
- * minors in school, the age dependent deductions of school children apply). With childrenUnder18,
- * the other children are treated as adults in education.
+ * [Assumption, DOCUMENT ONLY] default age of a child without childrenAges (no official default
+ * exists): a minor of school age (10). With childrenUnder18, the other children are treated as
+ * adults in education (19). Resolved by the input childrenAges.
  */
 export const defaultMinorChildAge = 10;
 export const defaultAdultChildAge = 19;
@@ -23,6 +23,13 @@ export interface Household {
   childrenAges: number[];
   /** children under 18 at the end of the tax year */
   minors: number;
+  /**
+   * Per child: in education at the end of the tax year (input childrenInEducation; default
+   * [assumption]: adult children yes, minors no)
+   */
+  childrenInEducation: boolean[];
+  /** Per child: entered school stage (childrenSchoolStage), undefined if not entered */
+  childrenSchoolStage: (TaxChildSchoolStage | undefined)[];
   /** single person (s) living with children: single parent in the sense of most cantonal laws */
   singleParent: boolean;
   /** single or cohabiting person with children (s or c) */
@@ -42,7 +49,10 @@ export interface Household {
 
 /**
  * Contributions to the 2nd pillar or pillar 3a: pension fund contributions or pillar 3a amounts,
- * or a member of a pension fund (pensionFund, default true) with an earned income
+ * or a member of a pension fund (pensionFund, default true) with an earned income.
+ * [Assumption, DOCUMENT ONLY] the membership (and thus contributions) is inferred from a positive
+ * earned income unless pensionFund is false (no official rule infers contributions from a salary,
+ * law audit 2026 "Insurance estimates"); resolved by the inputs pensionFund / pkDeduction.
  */
 export const paysPensionContributions = (person: TaxInputPerson) =>
   (person.pkDeduction ?? 0) > 0 ||
@@ -76,6 +86,10 @@ export const createHousehold = (
     children,
     childrenAges,
     minors: childrenAges.filter((age) => age < 18).length,
+    childrenInEducation: childrenAges.map(
+      (age, i) => taxInput.childrenInEducation?.[i] ?? age >= 18
+    ),
+    childrenSchoolStage: childrenAges.map((_, i) => taxInput.childrenSchoolStage?.[i]),
     singleParent: taxInput.relationship === 's' && children > 0,
     unmarriedWithChildren: !married && children > 0,
     twoEarners:
@@ -85,3 +99,11 @@ export const createHousehold = (
     personsWithoutPensionContributions: without
   };
 };
+
+/**
+ * Dependent child for the child deductions: a minor, or an adult child in education (federal and
+ * cantonal laws: "minderjährige oder in der beruflichen oder schulischen Ausbildung stehende
+ * Kinder", e.g. [DBG-35] art. 35 al. 1 let. a). Incapacity for work is not modelled.
+ */
+export const isDependentChild = (household: Household, index: number) =>
+  household.childrenAges[index] < 18 || household.childrenInEducation[index];

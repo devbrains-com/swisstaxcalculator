@@ -3,13 +3,14 @@
  * https://www.estv2.admin.ch/stp/kb/lu-de.pdf (Stand Februar 2026); verified with the ESTV gross
  * income set 2026.
  */
-import { cantonIncomeRules } from '../common';
+import { cantonIncomeRules, childcareCostsRuleWith } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
   childRule,
   fortuneRules,
   hasItem,
+  lawAmount,
   ownChildcareRule,
   percentFloor,
   reineinkommen,
@@ -39,19 +40,30 @@ const lowIncome: DeductionRule = {
   }
 };
 
+/**
+ * [LU-StG-40] third-party childcare costs per child under 14: statutory maximum 20'200 (KB LU
+ * https://www.estv2.admin.ch/stp/kb/lu-de.pdf, law audit 2026; the ESTV item FremdBetr_EK of 2026
+ * has 18'200). Law applied from 2026; before 2026 the ESTV item of the year (an earlier statutory
+ * amount was not verified)
+ */
+const childcareMaximum: Record<number, number | undefined> = { 2022: undefined, 2026: 20200 };
+
 export const lu: CantonDeductionRules = {
   // [LU-StV-11] § 33 Abs. 2 StG, § 11 StV: professional expenses 3 %, min. 2'000, max. 4'000;
   // [LU-StG-40] § 40 Abs. 1 lit. g: insurance 5'200 / 2'600, + 1'500 / 700 without
   // contributions to the 2nd pillar / 3a, + 700 per child; Abs. 2, § 13 Abs. 3 StV: second earner
   // 5'000, at most the lower earned income
   income: cantonIncomeRules({
+    childcare: childcareCostsRuleWith((ctx) => lawAmount(childcareMaximum, ctx.year)),
     social: [
       // [LU-StG-42] § 42 Abs. 1 lit. a: "für jedes minderjährige oder in Ausbildung stehende Kind
-      // ... 1. 8 100 Franken" (until 2024 ESTV items by age: under 7 / over 6)
+      // ... 1. 8 100 Franken". Until 2024 two amounts by age (ESTV items under 7 / over 6): the
+      // lower one while the child "das sechste Altersjahr noch nicht vollendet" (LU 2022-2024
+      // https://srl.lu.ch/api/de/versions/3866/pdf_file). Law applied: under 6 (ESTV: under 7)
       childRule((age, _, ctx) =>
         hasItem(ctx, 'SozKind_EK')
           ? 'SozKind_EK'
-          : age < 7
+          : age < 6
             ? 'SozKinderAlterUnter7_EK'
             : 'SozKinderAlterUeber6_EK'
       ),

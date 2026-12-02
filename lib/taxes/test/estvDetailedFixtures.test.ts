@@ -60,7 +60,9 @@ const documented: Record<string, string[]> = {
   ],
   BL: ['taxesIncomeChurch'],
   BS: ['taxesFortuneCanton', 'taxesFortuneCity'],
-  // [FR-LICD-36-2] low income deduction after the child deductions (ESTV: before)
+  // [FR-LICD-36-2] low income deduction after the child deductions (ESTV: before);
+  // [FR-OPAMA-1] insurance: statutory flat amounts 4'810 / 9'620 / 1'140 per minor (ESTV: assumed
+  // premiums 4'560 / 1'200 up to the flat amounts)
   FR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
   // [GL-StG-45] fortune deduction of single parents not for cohabiting persons
   GL: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
@@ -78,8 +80,8 @@ const documented: Record<string, string[]> = {
   SH: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
   // [SO-StG-71] fortune deduction of single parents not for cohabiting persons
   SO: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
-  // [TG-StG-36] higher child deduction from the age of 16 (ESTV: 18)
-  TG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  // tarif residual of 1 CHF
+  TG: ['taxesIncomeCanton'],
   TI: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesPersonnel'],
   UR: [
     'taxesFortuneCanton',
@@ -88,10 +90,21 @@ const documented: Record<string, string[]> = {
     'taxesIncomeChurch',
     'taxesIncomeCity'
   ],
-  // [VD-LI-42] [VD-LI-42a] low income deduction after the rent deduction, no single parent
-  // amounts for cohabiting persons; ESTV rent assumption (residuals up to 4 CHF)
+  // [VD-LI-42] low income deduction after the rent deduction, no single parent amount (+3'200)
+  // for cohabiting persons; ESTV rent assumption (residuals up to 4 CHF)
   VD: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  VS: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [VS-LF-59] cohabiting parent 45'000 (ESTV 90'000); [VS-LF-31] child of 6: 8'940 (SCC guide
+  // "De 6 ans à 16 ans"; ESTV 7'860)
+  VS: [
+    'taxableFortuneCanton',
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesFortuneChurch',
+    'taxesFortuneCity',
+    'taxesIncomeCanton',
+    'taxesIncomeChurch',
+    'taxesIncomeCity'
+  ],
   // ESTV rent assumption: rent deduction 2 CHF lower than ESTV in 4 cases
   ZG: ['taxableIncomeCanton']
 };

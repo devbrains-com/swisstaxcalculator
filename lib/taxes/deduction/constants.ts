@@ -44,14 +44,23 @@ export const taxDeductionsGeneral: TaxDeductionGeneralFieldConfigs = {
     withChildrenOnly: true,
     defaultPerChild: 1200
   },
+  premiumSubsidies: {
+    label: { de: 'Prämienverbilligung' },
+    hint: {
+      de: 'Nur relevant im Kanton FR: wird von den Pauschalbeträgen für Krankenkassenprämien abgezogen (Art. 34 LICD). In den übrigen Kantonen die Prämien bereits abzüglich Verbilligung erfassen.'
+    }
+  },
   childcareCosts: {
     label: { de: 'Kinder Drittbetreuungskosten' },
+    hint: {
+      de: 'Total für alle Kinder; wird gleichmässig auf die Kinder unter 14 Jahren verteilt (Abzug pro Kind und Höchstbetrag pro Kind).'
+    },
     withChildrenOnly: true
   },
   rentExpenses: {
     label: { de: 'Mietzins (netto)' },
     hint: {
-      de: 'Nur relevant für die Mietzinsabzüge der Kantone ZG und VD. Annahme ohne Angabe: 25 % der Nettolöhne (wie der Steuerrechner der ESTV).'
+      de: 'Nur relevant für die Mietzinsabzüge der Kantone ZG und VD (VD bei Wohneigentum: Eigenmietwert). Schätzung ohne Angabe: 25 % der Nettolöhne (keine gesetzliche Grundlage, beste Annäherung an den Steuerrechner der ESTV).'
     }
   },
   debtInterest: {

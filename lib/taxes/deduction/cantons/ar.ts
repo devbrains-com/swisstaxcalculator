@@ -3,7 +3,26 @@
  * (Stand Februar 2026); verified with the ESTV gross income set 2026.
  */
 import { cantonIncomeRules } from '../common';
-import { CantonDeductionRules, childRule, fortuneRules } from '../rules';
+import { isDependentChild } from '../household';
+import {
+  CantonDeductionRules,
+  DeductionContext,
+  childRule,
+  defaultInsuranceMaximum,
+  fortuneRules,
+  insuranceRule
+} from '../rules';
+
+/**
+ * [AR-StG-38] Art. 38 Abs. 1 lit. a Ziff. 3: adult children in education only "bis zur Vollendung
+ * des 26. Altersjahres" https://ar.clex.ch/api/de/versions/1634/pdf_file. Law applied: no child
+ * deduction from the age of 26 at the end of the year
+ */
+const hasChildDeduction = (ctx: DeductionContext, index: number) =>
+  isDependentChild(ctx.household, index) && ctx.household.childrenAges[index] < 26;
+
+const childrenWithDeduction = (ctx: DeductionContext) =>
+  ctx.household.childrenAges.filter((_, index) => hasChildDeduction(ctx, index)).length;
 
 export const ar: CantonDeductionRules = {
   // [AR-StV-18] Art. 18 Abs. 1 StV: professional expenses 700 + 10 % of the net income, max.
@@ -12,6 +31,8 @@ export const ar: CantonDeductionRules = {
   // sich diese Abzüge um Fr. 1 000.–" (all children; ESTV counts only 3 of 4 children, law
   // applied); lit. h: second earner 10 % of the lower earned income, min. 2'500, max. 5'200
   income: cantonIncomeRules({
+    // insurance + 1'000 only for the children with a child deduction (Art. 35 Abs. 1 lit. g)
+    insurance: insuranceRule((ctx) => defaultInsuranceMaximum(ctx, childrenWithDeduction(ctx))),
     social: [
       // [AR-StG-38] Art. 38 Abs. 1 lit. a: "1. ... bis zur Vollendung des 4. Altersjahres
       // (5 300.–); 2. ... nach Vollendung des 4. Altersjahres bis zur Vollendung des
@@ -19,14 +40,16 @@ export const ar: CantonDeductionRules = {
       // Volljährigkeit sowie für jedes volljährige Kind in der beruflichen oder schulischen
       // Ausbildung bis zur Vollendung des 26. Altersjahres (11 600.–)". Law applied: under 4,
       // 4 to 14, from 15 (ESTV: under 5, 5 to 15, over 15)
-      childRule((age) =>
-        age < 4
-          ? 'SozKinderAlterUnter5_EK'
-          : age < 15
-            ? 'SozKinderAlterZwischen5und15_EK'
-            : age < 18
-              ? 'SozKinderAlterUeber15_EK'
-              : 'SozvolljKinder_EK'
+      childRule((age, index, ctx) =>
+        !hasChildDeduction(ctx, index)
+          ? undefined
+          : age < 4
+            ? 'SozKinderAlterUnter5_EK'
+            : age < 15
+              ? 'SozKinderAlterZwischen5und15_EK'
+              : age < 18
+                ? 'SozKinderAlterUeber15_EK'
+                : 'SozvolljKinder_EK'
       )
     ]
   }),

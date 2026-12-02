@@ -4,12 +4,13 @@
  * income set 2026.
  */
 import { cantonIncomeRules } from '../common';
+import { isDependentChild } from '../household';
 import {
   CantonDeductionRules,
   DeductionRule,
   byFormat,
+  flatInsuranceRule,
   incomeAfterDeductions,
-  insuranceRule,
   lawAmount,
   reineinkommen,
   startedSteps,
@@ -18,27 +19,39 @@ import {
 } from '../rules';
 
 /**
- * [FR-OPAMA-1] Art. 34 al. 1 let. g LICD, art. 1 al. 1 OPAMA: health and accident premiums up to
- * the flat amounts "a) adultes : Fr. 4 810.- b) jeunes adultes en formation à charge (de 18 ans
- * révolus à 25 ans) : Fr. 4 210.- c) enfants à charge (jusqu'à 18 ans révolus) : Fr. 1 140.-"
- * (the sum is the maximum, as ESTV). Life insurance and savings interest (PrivVers*, Sparzinsen*)
- * can not be entered separately and are not applied (as ESTV).
+ * [FR-OPAMA-1] Art. 34 al. 1 let. g LICD: the health and accident premiums are deducted
+ * "forfaitairement", after deduction of the premium subsidies; art. 1 al. 1 OPAMA / instructions
+ * code 4.110 https://www.fr.ch/document/57721: "a) adultes : Fr. 4 810.- (époux 9 620.-) b) jeunes
+ * adultes en formation à charge (de 18 ans révolus à 25 ans) : Fr. 4 210.- c) enfants à charge
+ * (jusqu'à 18 ans révolus) : Fr. 1 140.-". Law applied: the flat amounts of the household less the
+ * entered premium subsidies (deductions.premiumSubsidies), independent of the premiums paid
+ * (ESTV: the premiums, by default 4'560 per adult, up to the flat amounts). Adult children not in
+ * education: none; [convention] dependent adult children over 25 in education: 4'210 (no other
+ * category). Life insurance and savings interest (PrivVers*, Sparzinsen*) can not be entered
+ * separately and are not applied (as ESTV).
  */
-const insurance = insuranceRule((ctx) => {
-  let maximum = tableValue(ctx, ctx.household.married ? 'KKVerheiratet_EK' : 'KKLedig_EK');
-  for (const age of ctx.household.childrenAges) {
-    maximum += tableValue(ctx, age < 18 ? 'KKProMinderjKind_EK' : 'KKProVolljKind_EK');
-  }
-  return maximum;
+const insurance = flatInsuranceRule((ctx) => {
+  const h = ctx.household;
+  let amount = tableValue(ctx, h.married ? 'KKVerheiratet_EK' : 'KKLedig_EK');
+  h.childrenAges.forEach((age, index) => {
+    if (!isDependentChild(h, index)) return;
+    amount += tableValue(ctx, age < 18 ? 'KKProMinderjKind_EK' : 'KKProVolljKind_EK');
+  });
+  return amount - (ctx.input.deductions?.premiumSubsidies ?? 0);
 });
 
 /**
  * [FR-LICD-36-1] Art. 36 al. 1 let. a LICD: 8'600 per child (9'600 from the 3rd child), reduced by
  * 100 per started 1'000 of net income above 62'700 plus 10'100 per further child, at least 7'100
- * (8'100). Amounts: ESTV items SozKinderAnzahl* (minimum / maximum); income limit: law (2026)
+ * (8'100). Amounts: ESTV items SozKinderAnzahl* (minimum / maximum); income limit: law, dated by
+ * the legislation: 2022 62'000 + 10'000 (LICD 2022 https://bdlf.fr.ch/api/fr/versions/7058/pdf_file),
+ * 2026 62'700 + 10'100, 2027 66'000 + 10'600 (ordinance 2027 https://www.fr.ch/de/document/593036).
+ * 2023-2025: the version in force was NOT FOUND (the 2022 values are continued)
  */
 const childIncomeLimit: Record<number, { base: number; perChild: number }> = {
-  2026: { base: 62700, perChild: 10100 }
+  2022: { base: 62000, perChild: 10000 },
+  2026: { base: 62700, perChild: 10100 },
+  2027: { base: 66000, perChild: 10600 }
 };
 
 const childDeduction: DeductionRule = {
@@ -51,6 +64,7 @@ const childDeduction: DeductionRule = {
     const reduction =
       100 * startedSteps(reineinkommen(ctx), limit.base + limit.perChild * (n - 1), 1000);
     return ctx.household.childrenAges.map((_, index) => {
+      if (!isDependentChild(ctx.household, index)) return { target: `K${index + 1}`, amount: 0 };
       const tableId = index < 2 ? 'SozKinderAnzahl1Oder2_EK' : 'SozKinderAnzahlUeber2_EK';
       const maximum = tableItem(ctx, tableId)?.maximum ?? 0;
       return {
@@ -67,10 +81,14 @@ const childDeduction: DeductionRule = {
  * revenu, après déduction des montants selon l'alinéa 1 ci-dessus, n'excède pas 20'300 francs. La
  * déduction est réduite de 200 francs pour chaque tranche de 1000 francs de revenu en plus";
  * with dependants (married or children) 5'100 up to 24'300. Law applied: the income after the
- * child deductions of al. 1 (ESTV: before). Law amounts (2026)
+ * child deductions of al. 1 (ESTV: before). Law amounts: 2022 4'000 / 20'000 and 5'000 /
+ * 24'000 (LICD 2022), 2026 as above, 2027 4'300 / 21'400 and 5'400 / 25'600 (ordinance 2027);
+ * 2023-2025: NOT FOUND (2022 values continued)
  */
 const lowIncomeAmounts: Record<number, { single: number[]; family: number[] }> = {
-  2026: { single: [4100, 20300], family: [5100, 24300] }
+  2022: { single: [4000, 20000], family: [5000, 24000] },
+  2026: { single: [4100, 20300], family: [5100, 24300] },
+  2027: { single: [4300, 21400], family: [5400, 25600] }
 };
 
 const lowIncome: DeductionRule = {
@@ -90,10 +108,13 @@ const lowIncome: DeductionRule = {
  * [FR-LICD-61] Art. 61 al. 1 / 2 LICD: married persons and persons with children "il est déduit
  * 105 000 francs lorsque la fortune nette n'excède pas 125 000 francs. Cette déduction est réduite
  * de 20 000 francs pour chaque tranche de 35 000 francs" of fortune above; others 55'000 up to
- * 75'000, reduced by 10'000 per 25'000. Law amounts (2026), not in the ESTV data
+ * 75'000, reduced by 10'000 per 25'000. Law amounts (2026), not in the ESTV data. 2027
+ * (ordinance 2027): family 110'600 up to 131'600; the 2027 reduction steps and single amounts were
+ * NOT FOUND (2026 values continued). Before 2026: the 2026 values (earlier versions NOT FOUND)
  */
 const fortuneAmounts: Record<number, { single: number[]; family: number[] }> = {
-  2026: { single: [55000, 75000, 10000, 25000], family: [105000, 125000, 20000, 35000] }
+  2026: { single: [55000, 75000, 10000, 25000], family: [105000, 125000, 20000, 35000] },
+  2027: { single: [55000, 75000, 10000, 25000], family: [110600, 131600, 20000, 35000] }
 };
 
 const fortune: DeductionRule = {

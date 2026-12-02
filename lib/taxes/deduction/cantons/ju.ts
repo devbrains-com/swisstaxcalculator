@@ -19,7 +19,9 @@ import {
  * montants sont augmentés pour les jeunes en formation, dès l'année qui suit leur 18ème
  * anniversaire, du même montant que celui déterminant pour les autres contribuables; de 1 020
  * francs par enfant à charge et de 790 francs lorsque le contribuable ou l'un des conjoints ... ne
- * verse pas de cotisations" (ESTV items: 790 per spouse without contributions)
+ * verse pas de cotisations" (ESTV items: 790 per spouse without contributions). KEEP: the 790 is
+ * "par personne" (instructions 2025, code 525
+ * https://www.jura.ch/Htdocs/Files/v/fbfe342f553cc9a6c6308a419f6b18321f83e406d5d9ef01bcacf5413207e4b7.pdf/Guide-general-2025.pdf?download=1)
  */
 const insurance = insuranceRule((ctx) => {
   const h = ctx.household;

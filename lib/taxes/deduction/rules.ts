@@ -12,7 +12,7 @@ import { chf, multiplyPercent } from '~/lib/utils/money';
 import { byYear } from '../cantonRules';
 import { TaxGrossNetDetail, TaxInput } from '../typesClient';
 import { taxDeductionsPerson } from './constants';
-import { Household } from './household';
+import { Household, isDependentChild } from './household';
 import { TaxDeductionTableExtended, TaxDeductionTableItem } from './types';
 
 export type Jurisdiction = 'canton' | 'bund';
@@ -79,7 +79,11 @@ export const itemValue = (item: TaxDeductionTableItem | undefined) => {
 
 export const tableValue = (ctx: DeductionContext, id: string) => itemValue(tableItem(ctx, id));
 
-/** Value of a law amount by year: the latest year <= year, else the earliest year known */
+/**
+ * Value of a law amount by year: the latest year <= year, else the earliest year known. The keys
+ * are the first tax year of each version (the law or its indexation); a value applies until the
+ * next key, so every key must be sourced (years without a source are marked at the definition).
+ */
 export const lawAmount = <T>(values: Record<number, T>, year: number): T => {
   const value = byYear(values, year);
   if (value !== undefined) return value;
@@ -95,7 +99,12 @@ export const startedSteps = (amount: number, limit: number, step: number) =>
 export const fullSteps = (amount: number, limit: number, step: number) =>
   amount > limit ? Math.floor((amount - limit) / step + 1e-9) : 0;
 
-/** Percentage rounded down to the franc (as the ESTV calculator) */
+/**
+ * Percentage rounded down to the franc. [Convention] the laws give the percentage only; a general
+ * instruction to truncate every deduction line was NOT FOUND (law audit 2026 "Percentage
+ * deductions"). Kept where the law and practice of the deduction are silent (agrees with the ESTV
+ * calculator, e.g. NW / AI professional expenses).
+ */
 export const percentFloor = (amount: number, percent: number) =>
   Math.floor((amount * percent) / 100 + 1e-9);
 
@@ -141,9 +150,11 @@ export const fixedRule = (
  * ----------------------------------------------------------------------------------------- */
 
 /**
- * [ESTV-assumption] premiums of the ESTV calculator (no legal basis, inferred from the ESTV
- * gross income reference set 2026): 4'560 per adult (also adult children), 1'200 per minor
- * child. Used if the user does not enter the premiums.
+ * [ESTV-assumption, DOCUMENT ONLY] premiums of the ESTV calculator (no legal basis, inferred from
+ * the ESTV gross income reference set 2026): 4'560 per adult (also adult children), 1'200 per minor
+ * child. Only a default for the actual premiums ([DBG-33] art. 33 al. 1 let. g: actual premiums up
+ * to the maximum) if the user does not enter them (insurancePremiums / insurancePremiumsKids); not
+ * used where the deduction is a statutory flat amount (AG, BS, FR: flatInsuranceRule).
  */
 export const estvAssumedPremiumAdult = 4560;
 export const estvAssumedPremiumMinorChild = 1200;
@@ -182,18 +193,37 @@ export const insuranceRule = (
   apply: (ctx) => ({ amount: Math.min(insurancePremiums(ctx).total, maximum(ctx)) })
 });
 
+/**
+ * Insurance deduction as a statutory flat amount: the amount of the category independent of the
+ * premiums paid (AG "als Pauschalbetrag", BS § 32 lit. g "im Pauschalbetrag", FR art. 34 LICD
+ * "forfaitairement")
+ */
+export const flatInsuranceRule = (
+  amount: (ctx: DeductionContext) => number = defaultInsuranceMaximum
+): DeductionRule => ({
+  id: 'KKSpar_EK',
+  name: taxDeductionsPerson.insurancePremiums.label.de,
+  apply: (ctx) => ({ amount: Math.max(0, amount(ctx)) })
+});
+
 /** Item of the variant without contributions to the 2nd pillar / 3a if there is one */
 const withOrWithout = (ctx: DeductionContext, withId: string, withoutId: string) =>
   ctx.household.withoutPensionContributions && hasItem(ctx, withoutId)
     ? tableValue(ctx, withoutId)
     : tableValue(ctx, withId);
 
-/** Maximum of the ESTV items KKSpar*: married / others, with / without, per child */
-export const defaultInsuranceMaximum = (ctx: DeductionContext) => {
+/**
+ * Maximum of the ESTV items KKSpar*: married / others, with / without, per child (all children, or
+ * the given number of children with a child supplement)
+ */
+export const defaultInsuranceMaximum = (
+  ctx: DeductionContext,
+  children = ctx.household.children
+) => {
   const base = ctx.household.married
     ? withOrWithout(ctx, 'KKSparzVerhMitBVGS3a_EK', 'KKSparVerhOhneBVGS3a_EK')
     : withOrWithout(ctx, 'KKSparLedigMitBVGS3a_EK', 'KKSparLedigOhneBVGS3a_EK');
-  return base + ctx.household.children * tableValue(ctx, 'KKSparProKind_EK');
+  return base + children * tableValue(ctx, 'KKSparProKind_EK');
 };
 
 /* -------------------------------------------------------------------------------------------
@@ -255,7 +285,8 @@ export const secondEarnerRule = (
 
 /**
  * Child deduction per child (target K1, K2, ...): the table value of the item returned by
- * itemOf for the age and position of the child
+ * itemOf for the age and position of the child; none for an adult child not in education
+ * (isDependentChild)
  */
 export const childRule = (
   itemOf: (age: number, index: number, ctx: DeductionContext) => string | undefined,
@@ -264,7 +295,7 @@ export const childRule = (
   id,
   apply: (ctx) =>
     ctx.household.childrenAges.map((age, index) => {
-      const tableId = itemOf(age, index, ctx);
+      const tableId = isDependentChild(ctx.household, index) ? itemOf(age, index, ctx) : undefined;
       return {
         target: `K${index + 1}`,
         tableId,
@@ -274,16 +305,40 @@ export const childRule = (
 });
 
 /**
- * Deduction for the own care of children under maxAge (EigenBetr_EK, per child); replaced by the
- * deduction of the third-party childcare costs if childcare costs are entered
+ * [StHG-9-2m] [DBG-33-3] third-party childcare costs are deductible for each child "das das 14.
+ * Altersjahr noch nicht vollendet hat" (age at the end of the tax year)
+ */
+export const childcareMaxAge = 14;
+
+/**
+ * Third-party childcare costs per child: the entered costs per child (childrenChildcareCosts), else
+ * [assumption, DOCUMENT ONLY] the entered total split equally between the children under 14; 0 for
+ * children of 14 and older (not deductible)
+ */
+export const childcareCostsPerChild = (ctx: DeductionContext): number[] => {
+  const { input, household } = ctx;
+  const ages = household.childrenAges;
+  const perChild = input.childrenChildcareCosts;
+  if (perChild) return ages.map((age, i) => (age < childcareMaxAge ? perChild[i] : 0));
+  const total = input.deductions?.childcareCosts ?? 0;
+  let eligible = 0;
+  for (const age of ages) if (age < childcareMaxAge) eligible++;
+  return ages.map((age) => (total > 0 && age < childcareMaxAge ? total / eligible : 0));
+};
+
+/**
+ * Deduction for the own care of children under maxAge (EigenBetr_EK, per child). Coordination per
+ * child: not for a child with third-party childcare costs (VS art. 29 al. 1 let. l LF: not
+ * cumulative; [convention] LU, NW, ZG: same per-child reading, the laws grant both deductions per
+ * child)
  */
 export const ownChildcareRule = (maxAge: number): DeductionRule => ({
   id: 'EigenBetr_EK',
   apply: (ctx) => {
-    if ((ctx.input.deductions?.childcareCosts ?? 0) > 0) return undefined;
+    const costs = childcareCostsPerChild(ctx);
     return ctx.household.childrenAges.map((age, index) => ({
       target: `K${index + 1}`,
-      amount: age < maxAge ? tableValue(ctx, 'EigenBetr_EK') : 0
+      amount: age < maxAge && !(costs[index] > 0) ? tableValue(ctx, 'EigenBetr_EK') : 0
     }));
   }
 });
@@ -296,13 +351,15 @@ export const ownChildcareRule = (maxAge: number): DeductionRule => ({
  * Social deductions on the fortune of the ESTV items:
  * - married: SozVerheiratet_VM
  * - others: SozLedigMitOhneKinder_VM, or SozLedigOhneKinder_VM / SozAlleinerzieher_VM (persons
- *   with children: singleParent 'withChildren' also cohabiting persons, 'singleOnly' only single
- *   persons living alone with children)
- * - per child: SozKind_VM for all children or minors only
+ *   with children: singleParent 'withChildren' also cohabiting persons, 'withMinors' single or
+ *   cohabiting persons with a minor child, 'singleOnly' only single persons living alone with
+ *   children); parentAmount can change the amount of a parent (VS cohabiting persons)
+ * - per child: SozKind_VM for all children, minors only or the children counted by a function
  */
 export const fortuneRules = (options: {
-  singleParent: 'withChildren' | 'singleOnly';
-  children: 'all' | 'minors';
+  singleParent: 'withChildren' | 'withMinors' | 'singleOnly';
+  children: 'all' | 'minors' | ((ctx: DeductionContext) => number);
+  parentAmount?: (ctx: DeductionContext, amount: number) => number;
 }): DeductionRule[] => [
   fixedRule('SozVerheiratet_VM', (ctx) => ctx.household.married),
   {
@@ -317,9 +374,22 @@ export const fortuneRules = (options: {
         };
       }
       const parent =
-        options.singleParent === 'withChildren' ? h.unmarriedWithChildren : h.singleParent;
-      const tableId = parent ? 'SozAlleinerzieher_VM' : 'SozLedigOhneKinder_VM';
-      return { tableId, amount: tableValue(ctx, tableId) };
+        options.singleParent === 'withChildren'
+          ? h.unmarriedWithChildren
+          : options.singleParent === 'withMinors'
+            ? h.minors > 0
+            : h.singleParent;
+      if (!parent) {
+        return {
+          tableId: 'SozLedigOhneKinder_VM',
+          amount: tableValue(ctx, 'SozLedigOhneKinder_VM')
+        };
+      }
+      const amount = tableValue(ctx, 'SozAlleinerzieher_VM');
+      return {
+        tableId: 'SozAlleinerzieher_VM',
+        amount: options.parentAmount ? options.parentAmount(ctx, amount) : amount
+      };
     }
   },
   {
@@ -327,7 +397,11 @@ export const fortuneRules = (options: {
     apply: (ctx) => ({
       amount:
         tableValue(ctx, 'SozKind_VM') *
-        (options.children === 'all' ? ctx.household.children : ctx.household.minors)
+        (options.children === 'all'
+          ? ctx.household.children
+          : options.children === 'minors'
+            ? ctx.household.minors
+            : options.children(ctx))
     })
   }
 ];
@@ -340,8 +414,9 @@ const percentOf = (amount: number, percent: number) =>
   Math.floor(multiplyPercent(amount, percent, 5) + 1e-9);
 
 /**
- * Amount of a deduction by its format. Percentages are rounded down to the franc (as the ESTV
- * calculator, verified with the ESTV gross income set, e.g. NW / AI professional expenses).
+ * Amount of a deduction by its format. Percentages are rounded down to the franc ([convention],
+ * see percentFloor: agrees with the ESTV calculator, e.g. NW / AI professional expenses; no
+ * general legal instruction found).
  */
 export const calculateDeductionByFormat = (deduction: TaxDeductionTableItem, amount = 0) => {
   const value = chf(amount);

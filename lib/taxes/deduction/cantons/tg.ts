@@ -11,12 +11,15 @@ export const tg: CantonDeductionRules = {
   // earner deduction
   income: cantonIncomeRules({
     social: [
-      // [TG-StG-36] § 36 Abs. 2 Ziff. 1: "a. je Kind Fr. 7'400 b. der Abzug erhöht sich für jedes
-      // in Ausbildung stehende Kind nach Vollendung des 16. Altersjahres auf Fr. 8'500 c. und nach
-      // Vollendung des 20. Altersjahres bis höchstens zum vollendeten 26. Altersjahr auf
-      // Fr. 10'600". Law applied: from 16 (children are assumed to be in education); ESTV: from 18
-      childRule((age) =>
-        age < 16
+      // [TG-StG-36] § 36 Abs. 2 Ziff. 1: "für nicht selbständig besteuerte, für in Ausbildung
+      // stehende oder erwerbsunfähige Kinder": "a. je Kind Fr. 7'400 b. der Abzug erhöht sich für
+      // jedes in Ausbildung stehende Kind nach Vollendung des 16. Altersjahres auf Fr. 8'500 c. und
+      // nach Vollendung des 20. Altersjahres bis höchstens zum vollendeten 26. Altersjahr auf
+      // Fr. 10'600" https://www.rechtsbuch.tg.ch/app/de/texts_of_law/640.1. Law applied: the
+      // higher amounts only for children in education (childrenInEducation; default: minors not,
+      // adults yes) from 16 (ESTV: from 18); from 26 the base amount (lit. a has no age limit)
+      childRule((age, index, ctx) =>
+        age < 16 || !ctx.household.childrenInEducation[index] || age >= 26
           ? 'SozminderjKinder_EK'
           : age < 20
             ? 'SozKinderAlter18oder19_EK'

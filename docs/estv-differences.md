@@ -73,38 +73,75 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 | Item | Result |
 | --- | --- |
 | Net income, federal taxable income | equal in all 364 cases |
-| Cantonal taxable income | equal in 333 of 364 cases |
-| Cantonal taxable fortune | equal in 359 of 364 cases |
-| Cantons without differences of the taxable amounts | AG, AI, BE, BL, BS, GE, GR, LU, NW, OW, SZ, TI, UR, VS, ZH |
+| Cantonal taxable income | equal in 325 of 364 cases |
+| Cantonal taxable fortune | equal in 357 of 364 cases |
+| Cantons without differences of the taxable amounts | AG, AI, BE, BL, BS, GE, GR, LU, NW, OW, SZ, TG, TI, UR, ZH |
 
-Law applied, ESTV differs (and ESTV assumptions):
+These counts describe the fixture population only. It does not contain an entered FR premium subsidy, childcare costs, a child aged 26 or older, a cohabiting VD parent with a split quotient share, school stages, education flags or a historical year; the rules for those cases are tested with the official examples in [`lawAudit.test.ts`](../lib/taxes/deduction/test/lawAudit.test.ts) and are marked "not measured" below. Law audit: [research/law-audit-2026.md](research/law-audit-2026.md).
+
+Law applied, ESTV differs (measured with a committed fixture case):
 
 | Canton | Component | Example (ours vs ESTV) | Reason |
 | --- | --- | --- | --- |
-| AR | taxable income | m [2,8,15,17] 120'000: 59'902 vs 65'102 | law: insurance + 1'000 for all 4 children (ESTV 3), child aged 15 11'600 (Art. 38: "nach Vollendung des 15. Altersjahres"; ESTV 7'400) |
+| AR | taxable income | m [2,8,15,17] 120'000: 59'902 vs 65'102 | law: insurance + 1'000 for all 4 children (ESTV 3), child aged 15 11'600 (Art. 38: "nach Vollendung des 15. Altersjahres"; ESTV 7'400); the youngest band ends at the 4th birthday (ESTV: 5th; not measured) |
 | AR | taxable fortune | same case: 50'000 vs 75'000 | law: 25'000 for each of the 4 minor children (ESTV 3) |
-| FR | taxable income | c [5] 60'000: 35'583 vs 37'383; s [3], c [12], s [10], m [6] | law: low income deduction after the child deductions (art. 36 al. 2 LICD; ESTV before) |
+| FR | taxable income | s [] 30'000: 17'061 vs 17'311; m [] 250'000: 212'119 vs 212'619; all 14 cases | law: insurance as statutory flat amount 4'810 / 9'620 / 1'140 per minor / 4'210 per young adult in training, less premium subsidies (art. 34 LICD "forfaitairement", code 4.110); ESTV: assumed premiums 4'560 / 1'200 up to these amounts |
+| FR | taxable income | c [5] 60'000: 35'393 vs 37'383; s [3], c [12], s [10], m [6] | law: low income deduction after the child deductions (art. 36 al. 2 LICD; ESTV before), plus the flat insurance amounts |
 | GL | taxable fortune | c [5] 60'000: 196'800 vs 119'500 (also c [12]) | law: 154'700 only for single persons living alone with children (Art. 45; ESTV also cohabiting) |
-| JU | taxable income | s [] 80'000: 64'383 vs 62'583 (all 4 singles without children) | law: 1'800 only for divorced/separated persons with visiting rights (art. 34 b LI; ESTV every single person) |
-| NE | taxable income | s [3] 50'000: 30'123 vs 33'623; s [10], c [5], c [12] | law: persons with children under art. 38 al. 1 (3'800/48'000), income after the insurance deduction (ESTV: al. 2 and before insurance) |
+| JU | taxable income | s [] 80'000: 64'383 vs 62'583 (all 4 singles without children) | law: 1'800 only for divorced/separated persons with the right to receive their minor children (art. 34 b LI; ESTV every single person). The visitation right is not an input: a qualifying divorced or separated parent can not get the deduction |
+| NE | taxable income | s [3] 50'000: 30'123 vs 33'623; s [10], c [5], c [12] | law: persons with children under art. 38 al. 1 (3'800/48'000), income after the insurance deduction (ESTV: al. 2 and before insurance); steps per started 1'000 provisional (no official worked value between two boundaries) |
 | SG | taxable income | c [5] 60'000: 36'543 vs 39'743; m [6] | law: children of 5 and 6 are of school age, 10'800 (Art. 48, StB 48 Nr. 1; ESTV 7'600 under 7) |
-| SH | taxable income | s [3] 50'000: 27'273 vs 22'773; s [10], c [5], c [12] | law: Entlastungsabzug of single persons (3'525/16'800) for single parents and cohabiting persons with children (Art. 37 d Ziff. 2; ESTV married amounts) |
+| SH | taxable income | s [3] 50'000: 27'273 vs 22'773; s [10], c [5], c [12] | law: Entlastungsabzug of single persons (3'525/16'800) for single parents and cohabiting persons with children (Art. 37 d Ziff. 2; ESTV married amounts); started CHF 800 per the official table |
 | SO | taxable fortune | c [5] 60'000: 220'000 vs 180'000 (also c [12]) | law: 100'000 only for single persons living alone with children (§ 71; ESTV also cohabiting) |
-| TG | taxable income | m [2,8,15,17] 120'000: 62'674 vs 63'774 | law: child aged 17 in education 8'500 (§ 36: after the 16th birthday; ESTV from 18) |
-| VD | taxable income | c [5] 60'000: 32'619 vs 28'920 (also c [12]) | law: no single parent amounts (art. 42 +3'200, art. 42a 1'000/child) for cohabiting persons (art. 43 al. 2 c) |
-| VD | taxable income | s [] 30'000: 2'310 vs 3'614; s [3], s [10], m [2,8,15,17] | law: low income base after the art. 39 rent deduction; plus the ESTV rent assumption (rent deduction differs by up to 4 CHF) |
-| ZG | taxable income | s [10] 70'000: 1'774 vs 1'772; m [8,12], m [19,22], rp [] | ESTV rent assumption: rent deduction 2 CHF lower than ESTV (25 % of the net salaries is the best fit, ESTV's rent model unknown); taxes equal |
+| VD | taxable income | c [5] 60'000: 31'619 vs 28'920 (also c [12]) | law: no art. 42 single parent amount (+3'200) for cohabiting persons (art. 43 al. 2 c) and the art. 42 income after the rent deduction; the art. 42a child amount (1'000 per child) is granted as ESTV (code 725, example 3) |
+| VD | taxable income | s [] 30'000: 2'310 vs 3'614; s [3], s [10], m [2,8,15,17] | law: art. 42 income after the art. 39 rent deduction; plus the rent estimate (rent deduction differs by up to 4 CHF) |
+| VS | taxable fortune | c [5] 60'000: 255'000 vs 210'000 (also c [12]) | law: art. 59 al. 1 let. abis (from 2025) the 90'000 of cohabiting parents "est partagée par moitié": 45'000 |
+| VS | taxable income | m [6] 45'000: 18'213 vs 19'293 | law: child of 6 at the end of the year 8'940 (SCC guide "De 6 ans à 16 ans"; ESTV 7'860 up to 6) |
+| ZG | taxable income | s [10] 70'000: 1'774 vs 1'772; m [8,12], m [19,22], rp [] | rent estimate: rent deduction 2 CHF lower than ESTV (25 % of the net salaries is the best fit, ESTV's rent model unknown); taxes equal |
 
-ESTV assumptions used as defaults (no legal basis), only if the amount is not entered:
+Law applied, not measured (no comparable ESTV fixture case; official example or statutory rule in `lawAudit.test.ts`):
 
-| Assumption | Used when | Where |
+| Canton | Rule | Official example / rule |
 | --- | --- | --- |
-| Insurance premiums 4'560 per adult (also adult children), 1'200 per minor child | `insurancePremiums` / `insurancePremiumsKids` not entered | all cantons, federal (`rules.ts`) |
-| Rent = 25 % of the net salaries | `rentExpenses` not entered | VD art. 39 LI, ZG § 33 Abs. 1 Ziff. 5 (`cantons/vd.ts`) |
-| Children without ages: minors of school age (10) | `childrenAges` not entered | age dependent rules |
-| Adult children are in education | always | child deductions of adult children |
+| AG, BS | insurance is a statutory flat amount, not limited by lower premiums | AG § 40 "als Pauschalbetrag" 3'800 / 7'600; BS § 32 g "im Pauschalbetrag" 4'200 / 8'400 (fixture households have higher assumed premiums: equal) |
+| FR | premium subsidies reduce the flat amounts | art. 34 LICD; single 4'810 − subsidy |
+| VD | art. 42a reduction per completed tranche (2'100 between 126'400 and 164'200 in 2026, 2'000 in 2022) | code 725 table 2025: no reduction 126'300–128'399, first 100 at 128'400 |
+| VD | rent deduction not rounded to the franc | no rounding instruction found (ESTV rounds) |
+| VS | low income schedule per year (2022–2027) | SCC "Déductions forfaitaires" |
+| VS | child bands at 16 | SCC guide "Dès l'âge de 16 ans": 11'930 (ESTV from 17) |
+| GE | child deduction 10'536 with childcare costs (13'698 otherwise, 2026); only adult children: wealth base 87'872 + charge | art. 39 / 58 LIPP |
+| SZ | adult children only until the 28th birthday; single parent supplement for employed single parents 2015–2025 (up to 3'200, less childcare) | § 35 Abs. 1 d / e; Merkblatt N 45: 50'000 earned, 2'000 childcare → +1'200 |
+| AR, TG | adult children in education until the 26th birthday (TG: 10'600 until 26, then 7'400; 8'500 / 10'600 only in education) | AR Art. 38; TG § 36 Abs. 2 Ziff. 1 |
+| TG | m [2,8,15,17]: child of 17 in education 8'500 (ESTV 7'400); default (minor not in education) equal to ESTV | § 36 b |
+| GR, SG | school stage input (GR preschool incl. kindergarten, SG school age from kindergarten) | GR practice 038-01, SG StB 48 Nr. 1 |
+| LU | 2022–2024 lower child amount until the 6th birthday (ESTV under 7); childcare max. 20'200 per child (2026) | LU StG 2022–2024 § 42; KB LU |
+| all | childcare costs only for children under 14, per child; own care coordinated per child | DBG Art. 33 Abs. 3, StHG Art. 9 Abs. 2 m |
+| ZG | no tenant rent deduction for owners (`housing: 'owner'`) | § 33 Abs. 1 Ziff. 5 |
+| BE, NE, UR, FR, VD | dated historical parameters (BE 15'000/20'000 for 2022–2023; NE 2022 3'600/2'000; UR 2022 14'500; FR 2022 62'000 + 10'000, 4'000/20'000, 5'000/24'000; VD 2022 tranche 2'000) | law audit "Tax-year validity" |
 
-Not modeled: age limits of adult children (always in education), education away from home, support and AHV/IV pensioner deductions, reduced flat rates for part-time work, FR / VD / GE life insurance and savings interest parts, GE half charges.
+Estimates and assumptions (no legal basis; DOCUMENT ONLY), with the inputs that resolve them:
+
+| Assumption | Used when | Resolved by |
+| --- | --- | --- |
+| Insurance premiums 4'560 per adult (also adult children), 1'200 per minor child | premiums not entered, in jurisdictions deducting actual premiums (not AG, BS, FR: flat amounts) | `persons[].deductions.insurancePremiums`, `deductions.insurancePremiumsKids` |
+| Pension contributions inferred from a positive earned income (higher "without contributions" amounts otherwise) | `pensionFund` not given | `persons[].pensionFund`, `pkDeduction` |
+| Rent = 25 % of the net salaries (VD art. 39, ZG § 33 Ziff. 5) | rent not entered | `deductions.rentExpenses`, `housing` (ZG owners) |
+| Children without ages: minors aged 10 (with `childrenUnder18`: adults aged 19) | `childrenAges` not entered | `childrenAges` |
+| Adult children are in education, minors are not (TG 16+ tier) | `childrenInEducation` not entered | `childrenInEducation` |
+| GR preschool under 7, SG school age from 5 (year-end age) | `childrenSchoolStage` not entered | `childrenSchoolStage` |
+| Childcare total split equally between the children under 14 | `deductions.childcareCosts` | `childrenChildcareCosts` |
+| VD: the taxpayer holds the full 0.5 quotient share of each child (art. 42a) | cohabiting parents | not an input |
+| SZ: the entered children are those of the taxpayer's child deduction (single parent deduction) | unmarried with children | not an input |
+| BE: a single person does not live with unrelated housemates (own household deduction) | relationship `s` | not an input |
+| GE: the adult child's own fortune (reduces the charge) | adult children | not an input |
+| Debt interest limit 50'000 (the law adds the taxable investment income) | always | not an input |
+| UR: no 10 % part-time professional expenses; no secondary employment; second earner relief needs two salaries (assistance in the spouse's business not modelled) | always | not an input |
+
+Conventions where the law is silent (kept, labelled in the code): percentages truncated to the franc (`percentFloor`); NE started CHF 1'000 steps; FR dependent adult children over 25 in education counted at 4'210; own care coordinated per child in LU, NW, ZG (VS: law).
+
+Year coverage of law amounts (`lawAmount`: a key applies until the next key): NOT FOUND and continued from the previous version: FR child limit and low income 2023–2025 (2022 values), FR fortune before 2026 and 2027 steps/single amounts (2026 values), NE 2023–2025 (2022 values), UR 2023–2024 second earner threshold (2022 value), GE reduced child amount before 2026 (full amount), LU childcare maximum before 2026 (ESTV item). Stable rules verified for their periods: OW low income limits since 2022, AG low income steps (archived version), SH Entlastungsabzug 2022–2029, BE limits from 2024 and 2027 base 2'200/4'400. The ESTV deduction tables for 2027 are not published: 2027 calculations with gross / net incomes are rejected, the 2027 law amounts are prepared.
+
+Not modeled: incapacity for work of adult children, education away from home, support and AHV/IV pensioner deductions, FR / VD / GE life insurance and savings interest parts, GE half charges, VS income and fortune conditions of supported children (directive 7.09), SZ assessment of the pending capital tax appeal (pension capital section).
 
 ## Pension capital (2026)
 

@@ -2,6 +2,7 @@ export type TaxCalculationType = 'incomeAndWealth' | 'capital';
 export type TaxRelationship = 's' | 'm' | 'rp' | 'c'; // Alleinstehend, Verheiratet, Eingetragene Partnerschaft, Konkubinat
 export type TaxConfession = 'christ' | 'roman' | 'protestant' | 'other'; // Christkatholisch, Römisch-katholisch, Reformiert, Sonstige/Keine
 export type TaxIncomeType = 'gross' | 'net' | 'taxable'; // Brutto, Netto, Steuerpflichtig
+export type TaxChildSchoolStage = 'preschool' | 'kindergarten' | 'school';
 
 export interface ValueLabelItem<T extends string> {
   value: T;
@@ -52,6 +53,29 @@ export interface TaxInput {
   childrenUnder18?: number;
   /** Ages of the children at the end of the tax year (age dependent child deductions) */
   childrenAges?: number[];
+  /**
+   * Per child (same order as childrenAges): the child is in education (school, apprenticeship,
+   * studies) at the end of the tax year. Default: adult children are in education (else they would
+   * not be entered as dependent children), minors are not (TG higher amount from 16 only with
+   * education). An adult child not in education gets no child deduction.
+   */
+  childrenInEducation?: boolean[];
+  /**
+   * Per child: school stage at the end of the tax year (GR "Vorschulalter (inkl. Kindergarten)",
+   * SG school age from the kindergarten). Default: approximation from the age (GR preschool under
+   * 7, SG school age from 5).
+   */
+  childrenSchoolStage?: TaxChildSchoolStage[];
+  /**
+   * Per child: third-party childcare costs (instead of deductions.childcareCosts, the total which
+   * is split equally between the children under 14)
+   */
+  childrenChildcareCosts?: number[];
+  /**
+   * Tenure of the own home: 'owner' gets no tenant rent deduction (ZG); default: tenant (the rent
+   * deductions of VD and ZG apply, with the entered or estimated rent)
+   */
+  housing?: 'tenant' | 'owner';
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
@@ -152,6 +176,11 @@ export interface TaxDeductionPerPersonInput {
 
 export interface TaxDeductionGeneralInput {
   insurancePremiumsKids?: number;
+  /**
+   * Individual premium subsidies of the household (FR: deducted from the statutory flat amounts of
+   * art. 34 LICD; other cantons: enter the premiums net of subsidies)
+   */
+  premiumSubsidies?: number;
   childcareCosts?: number;
   /** Net rent of the own home (VD, ZG rent deductions; default: ESTV assumption) */
   rentExpenses?: number;
