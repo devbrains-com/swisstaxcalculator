@@ -216,6 +216,25 @@ export const getTaxesFromResult = (result: TaxResult): EstvFixtureTaxes => ({
   taxesCredit: result.taxesCredit
 });
 
+/** JSON with sorted keys (stable identity of a scenario) */
+const stableJson = (value: unknown): string =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? `{${Object.keys(value)
+        .sort()
+        .map((k) => `${JSON.stringify(k)}:${stableJson((value as Record<string, unknown>)[k])}`)
+        .join(',')}}`
+    : JSON.stringify(value);
+
+/**
+ * Identity of a reference case: effective tax year, municipality and the complete scenario (used
+ * to resume the generation, for the inventory of a set and for the pinned differences)
+ */
+export const estvCaseKey = (
+  year: number,
+  c: { location: EstvFixtureLocation; scenario: object; year?: number }
+) =>
+  `${c.year ?? year} ${c.location.BfsName} (${c.location.Canton} ${c.location.BfsID} ${c.location.TaxLocationID}) ${stableJson(c.scenario)}`;
+
 export const fixtureCaseName = (fixture: EstvFixtureCase) => {
   const s = fixture.scenario;
   return (

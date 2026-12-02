@@ -8,7 +8,7 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 The calculations are verified against the official ESTV tax calculator (more than 5'000 reference cases) and every rule is based on the cantonal tax law:
 
-- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator intentionally differs from the ESTV calculator because the law is applied, each with a link to the legal text, the implementation and its E2E test.
+- **[Differences to the ESTV calculator](docs/estv-differences.md)**: all cases where this calculator differs from the ESTV calculator: where the law is applied (each with a link to the legal text, the implementation and its E2E test), and the measured differences not aligned yet (deductions of gross incomes, pension capital).
 - **[Legal references](docs/legal-references.md)**: register of all legal bases (articles, quotes, links to the official law collections) with the IDs referenced in the code, e.g. `[TI-LT-290]`.
 - **[Research notes](docs/tax-rules/)**: detailed research per canton with validations.
 
@@ -123,13 +123,17 @@ Rules which are not part of the ESTV export live in `./lib/taxes/cantonRules.ts`
 yarn test
 ```
 
-Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`. To refresh the fixtures (e.g. for a new tax year) run:
+Cases where the law is applied and the ESTV calculator deviates from it are listed with their legal reference in `lib/taxes/test/estvKnownDeviations.ts`; the exact difference of every case is pinned in `lib/taxes/test/estvDeltas/` (default 0), so any change of a result fails. After an intended change: `ESTV_DELTAS_UPDATE=1 npx vitest run lib/taxes/test/estv`. To refresh the fixtures (e.g. for a new tax year) run:
 
 ```
-yarn fixtures 2027
+yarn fixtures 2027              # full set (<year>.json)
+yarn fixtures 2027 --coverage   # coverage set (<year>-coverage.json)
+yarn fixtures 2027 --missing    # only query cases missing in the existing file (resumes a checkpoint)
+yarn fixtures 2027 --detailed   # gross incomes (detailed/<year>.json, API_calculateDetailedTaxes)
+yarn fixtures 2027 --capital    # pension capital (capital/<year>.json, API_calculateManyCapitalTaxes)
 ```
 
-The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year).
+The ESTV API blocks clients that send too many requests, so the generator sends one request at a time with a pause (~5000 requests, about 25 minutes per year). Progress is saved to `<file>.partial`, the fixture file is only replaced when all cases are complete. The tests check that every generated set contains all cases of the set.
 
 <br>
 
@@ -152,7 +156,7 @@ yarn bench:check      # compare with benchmark/baseline.json (fails on > 20 % re
 yarn bench:baseline   # store the latest result as new baseline
 ```
 
-`benchmark/golden.test.ts` guards refactorings: the results of 3'000 representative calculations must not change.
+`benchmark/golden.test.ts` guards refactorings: the public results of 3'000 representative calculations (taxes, taxable amounts, deductions, gross / net details, progression of every 50th input) must not change, and the batch API must return the same results in the same order. `GOLDEN_UPDATE=1` regenerates the golden file for intended changes.
 
 <br>
 
@@ -172,7 +176,7 @@ The Nuxt server exposes three JSON endpoints. Base URL is the deployment root (e
 
 ### `POST /api/taxes` — calculate taxes
 
-The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch).
+The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch). A batch is limited to 2'000 inputs; an input with `includeProgression` counts 20 times (status 413 above). Invalid inputs return status 400 with the message (batch: `Input <index>: ...`). Taxable incomes can not be combined with gross / net incomes in one household.
 
 Request body (`TaxInput`):
 
@@ -194,11 +198,14 @@ Request body (`TaxInput`):
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `age` | `number` | yes | Age in years (affects some deductions). |
+| `age` | `number` | yes | Age in completed years at the end of the tax year (AHV reference age, pillar 3a window; whole number). |
 | `confession` | `'christ' \| 'roman' \| 'protestant' \| 'other'` | yes | Church tax is levied only for the first three; `other` means no church tax. |
 | `incomeType` | `'gross' \| 'net' \| 'taxable'` | yes | Which level of income `income` represents. `gross` triggers automatic AHV/IV/EO/ALV/NBU/PK deductions; `net` only the income deductions; `taxable` skips all automatic deductions. |
 | `income` | `number` | yes | Income in CHF at the level given by `incomeType`. |
 | `pkDeduction` | `number` | no | Employee pension-fund contribution (in CHF) to deduct from a gross income. |
+| `pensionFund` | `boolean` | no | Member of a pension fund (default `true`, also if the employer pays all contributions). Determines the pillar 3a maximum: with a pension fund the small maximum (7'258 in 2026), without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV; max. 36'288). Pillar 3a (`deductions.pillar3a`) requires an earned income and is possible until 5 years after the AHV reference age; amounts above the maximum (catch-up payments) are rejected. |
+| `sex` | `'female' \| 'male'` | no | AHV reference age: women born before 1964 have a lower reference age (64 to 64 3/4). Default: reference age 65. Past the reference age: no ALV contribution and AHV allowance of 16'800 for gross salaries, pillar 3a window. |
+| `payrollContributions` | `{ ahvIvEo, alv, nbu? }` | no | Actual employee contributions of a gross salary. Default: calculated from the salary, the year and the age at the end of the year (approximation: one employer for the whole year; past the reference age for the whole year: no ALV, AHV allowance 16'800 not waived; 2022: ALV solidarity contribution 0.5 % above 148'200). Give the actual amounts e.g. in the year of reaching the reference age or if the allowance is waived. |
 | `deductions` | `TaxDeductionPerPersonInput` | no | Per-person deductions (see below). |
 
 `TaxDeductionPerPersonInput` — all CHF, all optional:
@@ -278,8 +285,8 @@ Set `"includeProgression": true` to receive a bracket-wise breakdown of the effe
 
 Notes:
 - The `overall` progression is projected onto the canton-taxable-income axis; Bund thresholds are shifted by `taxableIncomeCanton − taxableIncomeBund` so both systems line up.
-- Canton `FREIBURG` tarifs are continuous (no discrete steps) and return a single-bracket progression at the effective rate for the given income.
-- Minor rounding differences (a few CHF) can exist between `sum(brackets.taxInBracket)` and the corresponding headline tax number because the underlying calculation rounds down to the nearest 100 CHF at intermediate steps.
+- The tax of each bracket is calculated with the tax functions of the result, so `sum(brackets.taxInBracket)` equals the corresponding tax of the result (including minimum taxes, reductions and caps; `bund` includes the federal child reduction).
+- Bracket bounds are the taxable incomes where a row of the tarif starts, after the rounding, splitting, indexation (VS) and child quotient (VD) of the calculation; cantons with a separate municipal tarif (SZ, VS) show the bounds of both tarifs. FR: the rows of the stepped rate scale (families: rate of 50 % of the income).
 
 #### Example
 
@@ -306,13 +313,14 @@ curl -X POST https://swisstaxcalculator.vercel.app/api/taxes \
 
 #### Errors
 
-`500` responses include the usual Nitro error envelope (`{ statusCode, statusMessage, message, ... }`). Common causes:
-- Unknown `cantonId` / `locationId` / `year` combination (no factors or tarifs on disk).
-- Invalid person count for the given `relationship` (see `validateTaxInput`).
+Errors use the Nitro error envelope (`{ statusCode, statusMessage, message, ... }`):
+- `400`: invalid input with the reason in `statusMessage`, e.g. unsupported `year`, a municipality that does not exist in the year / canton, an invalid person count for the `relationship`, non-numeric amounts, taxable incomes combined with gross / net incomes (see `validateTaxInput`). Batch: `Input <index>: ...`.
+- `413`: batch too large.
+- `500`: internal error (no details).
 
 ### `GET /api/locations`
 
-Returns the list of Swiss municipalities for the default tax year, one entry per BFS ID:
+`GET /api/locations?year=2026` returns the municipalities of a tax year (default: the latest year), one entry per BFS ID; municipalities change between years (mergers):
 
 ```jsonc
 [{ "TaxLocationID": 891400000, "BfsID": 1, "BfsName": "Aeugst am Albis", "CantonID": 26, "Canton": "ZH" }, ...]

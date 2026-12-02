@@ -1,14 +1,20 @@
 import {
   calculateTaxesByTypeFreiburg,
   calculateTaxesForTarif,
-  isGroupEligableForSplitting
+  getRateDeterminingIncome,
+  getTopBracket
 } from '../tarif';
 import { evaluateFormula } from '../tarif/formula';
-import { getTaxTarifTable } from '../tarif/provider';
+import { getTaxTarifTable, hasMunicipalTarif } from '../tarif/provider';
+import {
+  getAdditionalSplittingPerChild,
+  getIncomeIndexation,
+  isSteppedRateScale,
+  isTopRateAppliedToWholeIncome,
+  isTopRateThresholdInclusive
+} from '../cantonRules';
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
-import { getChurchFortuneFactor, getChurchIncomeFactor } from '../factor';
-import { getTaxFactors } from '../factor/provider';
 import { getTaxTarifGroup } from '../tarif';
 import {
   ProgressionBracket,
@@ -16,7 +22,100 @@ import {
   TaxInput,
   TaxProgressionResult
 } from '../typesClient';
-import { Chf, chf, floor100, multiplyFactor } from '~/lib/utils/money';
+import { Chf, chf } from '~/lib/utils/money';
+
+/**
+ * Bounds of the tarif rows (canton and, if separate, municipal tarif) placed on the axis of the
+ * taxable income with the transformations of the calculation (rounding, splitting, VD child cap,
+ * VS indexation, FR family rate): smallest taxable income whose rate determining income reaches
+ * the bound. Cached: they only depend on the tarif and the household.
+ */
+const taxableBounds = new Map<string, number[]>();
+const getTaxableBounds = (
+  cantonId: number,
+  year: number,
+  tarifGroup: TaxTarifGroupWithFallback,
+  tarifType: TaxType,
+  options: { children?: number; locationId?: number }
+) => {
+  // key of the values the bounds depend on: children only for additional parts per child (VD),
+  // the municipality only for its indexation (VS)
+  const children = getAdditionalSplittingPerChild(cantonId) > 0 ? (options.children ?? 0) : 0;
+  const indexed =
+    options.locationId !== undefined &&
+    getIncomeIndexation(cantonId, year, options.locationId, 'KANTON') !== undefined;
+  const key = `${cantonId}|${year}|${tarifGroup.join(',')}|${tarifType}|${children}|${indexed ? options.locationId : ''}`;
+  let cached = taxableBounds.get(key);
+  if (cached) return cached;
+  if (taxableBounds.size > 10000) taxableBounds.clear();
+  const targets: ('KANTON' | 'GEMEINDE')[] =
+    cantonId !== 0 && hasMunicipalTarif(cantonId, year, tarifType)
+      ? ['KANTON', 'GEMEINDE']
+      : ['KANTON'];
+  const bounds = new Set<number>([0]);
+  for (const target of targets) {
+    // [FR-LICD-37] the stepped scale always uses the rows of the single tarif
+    const [tarif] = getTaxTarifTable(
+      cantonId,
+      year,
+      tarifType,
+      isSteppedRateScale(cantonId, tarifType) ? ['LEDIG_ALLEINE'] : tarifGroup,
+      target
+    );
+    // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
+    const tableType =
+      tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)
+        ? 'BUND'
+        : tarif.tableType;
+    const rateIncomeOf = (x: number) =>
+      getRateDeterminingIncome(cantonId, year, tarifGroup, tarifType, x, { ...options, target });
+    // [SH-StG-38] [SZ-StG-36] ... uniform top rate: applies above the threshold (NW, SO: from it)
+    const top = isTopRateAppliedToWholeIncome(cantonId, tarifType)
+      ? getTopBracket(tarif)
+      : undefined;
+    const strictTop = top !== undefined && !isTopRateThresholdInclusive(cantonId);
+    buildProgressionBrackets(0, tarif, tableType).forEach((b) => {
+      if (b.lowerBound <= 0) return;
+      const strict = strictTop && b.lowerBound === top?.threshold;
+      bounds.add(taxableIncomeReaching(rateIncomeOf, b.lowerBound, strict));
+    });
+  }
+  cached = [...bounds].sort((a, b) => a - b);
+  taxableBounds.set(key, cached);
+  return cached;
+};
+
+/** Smallest (whole franc) taxable income whose rate determining income reaches the bound */
+const taxableIncomeReaching = (
+  rateIncomeOf: (x: number) => number,
+  bound: number,
+  /** the rate determining income must exceed the bound (uniform top rates) */
+  strict = false
+) => {
+  const reaches = (x: number) => (strict ? rateIncomeOf(x) > bound : rateIncomeOf(x) >= bound);
+  let high = Math.max(1, bound);
+  while (!reaches(high) && high < 1e13) high *= 2;
+  let low = 0;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (reaches(middle)) high = middle;
+    else low = middle;
+  }
+  return high;
+};
+
+/** Bracket bounds are evaluated several times (upper bound = next lower bound) */
+const memoizeByAmount = (taxFunction: (amount: number) => number) => {
+  const cache = new Map<number, number>();
+  return (amount: number) => {
+    let taxes = cache.get(amount);
+    if (taxes === undefined) {
+      taxes = taxFunction(amount);
+      cache.set(amount, taxes);
+    }
+    return taxes;
+  };
+};
 
 /**
  * Progression of the marginal tax rates (brackets of the tarif) for charts. The tax per bracket
@@ -28,56 +127,41 @@ export const calculateProgressionForTarif = (
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
   taxableIncome: Chf,
-  options: { children?: number; locationId?: number } = {}
+  options: { children?: number; locationId?: number } = {},
+  /** Tax function of the brackets (default: simple tax of the tarif) */
+  taxFunction?: (amount: number) => number
 ): ProgressionResult => {
-  const [tarif, tarifGroupUsed] = getTaxTarifTable(cantonId, year, tarifType, tarifGroup);
-
-  let workingIncome = taxableIncome;
-  const applySplitting =
-    tarif.splitting > 0 && isGroupEligableForSplitting(tarifGroupUsed) ? tarif.splitting : 1;
-
-  if (applySplitting > 1) {
-    workingIncome = multiplyFactor(workingIncome, 1 / applySplitting, 5);
-  }
-
-  const incomeForCalc = tarif.tableType === 'FORMEL' ? workingIncome : floor100(workingIncome);
-  const incomeNum = incomeForCalc;
-
-  // Workaround for wrong tables of type Zürich (same as calculateTaxesAmount)
-  let effectiveTableType = tarif.tableType;
-  if (tarif.tableType === 'ZUERICH' && tarif.table.find((t) => t.taxes > 0)) {
-    effectiveTableType = 'BUND';
-  }
-
-  let brackets = buildProgressionBrackets(incomeNum, tarif, effectiveTableType);
-
-  // Scale for splitting: both income-in-bracket and tax-in-bracket double (or whatever factor)
-  if (applySplitting > 1) {
-    brackets = brackets.map((b) => ({
-      lowerBound: b.lowerBound * applySplitting,
-      upperBound: b.upperBound * applySplitting,
-      percent: b.percent,
-      amountInBracket: b.amountInBracket * applySplitting,
-      taxInBracket: b.taxInBracket * applySplitting
-    }));
-  }
+  const sortedBounds = getTaxableBounds(cantonId, year, tarifGroup, tarifType, options);
+  let brackets: ProgressionBracket[] = sortedBounds.map((lower, index) => ({
+    lowerBound: lower,
+    upperBound: sortedBounds[index + 1] ?? lower, // last bracket: open-ended
+    percent: 0,
+    amountInBracket: 0,
+    taxInBracket: 0
+  }));
 
   const scaledIncome = taxableIncome;
 
   // The tax per bracket is calculated with the tax function itself, so the progression always
-  // matches the calculated taxes (canton rules like rate methods, indexation, top rates, ...)
-  const taxesOf = (amount: number) =>
-    calculateTaxesForTarif(cantonId, year, tarifGroup, tarifType, chf(amount), options);
-  brackets = brackets.map((bracket) => {
+  // matches the calculated taxes (canton rules like rate methods, indexation, top rates, minimum
+  // taxes, ...): the brackets telescope, tax due at the first bound belongs to the first bracket
+  const taxesOf = memoizeByAmount(
+    taxFunction ??
+      ((amount: number) =>
+        calculateTaxesForTarif(cantonId, year, tarifGroup, tarifType, chf(amount), options))
+  );
+  brackets = brackets.map((bracket, index) => {
     const isOpen = bracket.upperBound <= bracket.lowerBound;
     const upper = isOpen ? bracket.lowerBound + 100000 : bracket.upperBound;
     const [taxesLower, taxesUpper] = [taxesOf(bracket.lowerBound), taxesOf(upper)];
     const userUpper = isOpen ? scaledIncome : Math.min(scaledIncome, bracket.upperBound);
     const taxesUser = scaledIncome > bracket.lowerBound ? taxesOf(userUpper) : taxesLower;
+    const baseline = index === 0 ? 0 : taxesLower;
     return {
       ...bracket,
+      amountInBracket: userAmountInBracket(bracket.lowerBound, bracket.upperBound, scaledIncome),
       percent: ((taxesUpper - taxesLower) / (upper - bracket.lowerBound)) * 100,
-      taxInBracket: Math.max(0, taxesUser - taxesLower)
+      taxInBracket: index === 0 || scaledIncome > bracket.lowerBound ? taxesUser - baseline : 0
     };
   });
 
@@ -140,9 +224,12 @@ export const combineOverallProgression = (
   bund: ProgressionResult,
   cantonIncomeEffective: ProgressionResult,
   bundTaxable: number,
-  cantonTaxable: number
+  cantonTaxable: number,
+  /** Overall tax of a cantonal taxable income (default: from the marginal rates of the bands) */
+  overallTaxFunction?: (cantonTaxableIncome: number) => number
 ): ProgressionResult => {
   const offset = cantonTaxable - bundTaxable;
+  const taxFunction = overallTaxFunction && memoizeByAmount(overallTaxFunction);
 
   // Collect all bracket-boundary thresholds on the canton-taxable axis.
   // Closed-band thresholds: both lowerBound and upperBound when upper > lower.
@@ -182,6 +269,25 @@ export const combineOverallProgression = (
     const userIn = isOpenTop
       ? Math.max(0, cantonTaxable - lower)
       : Math.max(0, Math.min(next, cantonTaxable) - lower);
+
+    if (taxFunction) {
+      // tax of the band from the tax function at the bounds (telescoping, exact)
+      const end = isOpenTop ? lower + 100000 : next;
+      const taxesLower = taxFunction(lower);
+      const userEnd = isOpenTop ? cantonTaxable : Math.min(next, cantonTaxable);
+      const baseline = raw.length === 0 ? 0 : taxesLower;
+      raw.push({
+        lowerBound: lower,
+        upperBound: upper,
+        percent: ((taxFunction(end) - taxesLower) / (end - lower)) * 100,
+        amountInBracket: userIn,
+        taxInBracket:
+          raw.length === 0 || cantonTaxable > lower
+            ? taxFunction(Math.max(lower, userEnd)) - baseline
+            : 0
+      });
+      continue;
+    }
 
     raw.push({
       lowerBound: lower,
@@ -290,15 +396,16 @@ const buildProgressionFlattax = (income: number, tarif: TaxTarif): ProgressionBr
 };
 
 const buildProgressionZurich = (income: number, tarif: TaxTarif): ProgressionBracket[] => {
-  // Zürich-type tables express row.amount as the *width* of each band, so we
-  // accumulate. The last row's band defines the last finite boundary; no
-  // open-top convention (the ZÜRICH calc simply stops once income is consumed).
+  // Zürich-type tables express row.amount as the *width* of each band, so we accumulate. The
+  // last band is open-ended.
   const brackets: ProgressionBracket[] = [];
   let lower = 0;
   for (const row of tarif.table) {
     const bandWidth = row.amount;
     if (bandWidth <= 0) continue;
-    const upper = lower + bandWidth;
+    const isLast = row === tarif.table[tarif.table.length - 1];
+    // the last band is open: its rate applies to all income above (as calculateTaxesAmount)
+    const upper = isLast ? lower : lower + bandWidth;
     const userIn = userAmountInBracket(lower, upper, income);
     brackets.push({
       lowerBound: lower,
@@ -392,58 +499,56 @@ export const calculateTaxProgression = (
   taxInput: TaxInput,
   taxableIncomeBund: Chf,
   taxableIncomeCanton: Chf,
-  taxableFortuneCanton: Chf
+  taxableFortuneCanton: Chf,
+  /**
+   * Effective cantonal taxes (canton, municipality, church) of a taxable income / fortune,
+   * calculated like the taxes of the result (municipal tarifs, reductions, caps)
+   */
+  effectiveTaxes: {
+    bund: (taxableIncome: number) => number;
+    income: (taxableIncome: number) => number;
+    fortune: (taxableFortune: number) => number;
+  }
 ): TaxProgressionResult => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  const factors = getTaxFactors(taxInput);
+  const options = { children: taxInput.children, locationId: taxInput.locationId };
 
-  // Average church factor across persons (mirrors calculateTaxesCantonAndCity)
-  const avgChurchIncome =
-    taxInput.persons.reduce((acc, p) => acc + getChurchIncomeFactor(p.confession, factors), 0) /
-    taxInput.persons.length;
-  const avgChurchFortune =
-    taxInput.persons.reduce((acc, p) => acc + getChurchFortuneFactor(p.confession, factors), 0) /
-    taxInput.persons.length;
-
-  // Steuerfuss as a multiplier (factors are expressed as percent of base tarif)
-  const cantonIncomeFactor =
-    (factors.IncomeRateCanton + factors.IncomeRateCity + avgChurchIncome) / 100;
-  const cantonFortuneFactor =
-    (factors.FortuneRateCanton + factors.FortuneRateCity + avgChurchFortune) / 100;
-
-  const [bund, cantonIncomeBase, cantonFortuneBase] = [
-    calculateProgressionForTarif(
-      0,
-      taxInput.year,
-      tarifGroup,
-      'EINKOMMENSSTEUER',
-      taxableIncomeBund
-    ),
-    calculateProgressionForTarif(
-      taxInput.cantonId,
-      taxInput.year,
-      tarifGroup,
-      'EINKOMMENSSTEUER',
-      taxableIncomeCanton,
-      { children: taxInput.children, locationId: taxInput.locationId }
-    ),
-    calculateProgressionForTarif(
-      taxInput.cantonId,
-      taxInput.year,
-      tarifGroup,
-      'VERMOEGENSSTEUER',
-      taxableFortuneCanton,
-      { children: taxInput.children, locationId: taxInput.locationId }
-    )
-  ];
-
-  const cantonIncome = scaleProgression(cantonIncomeBase, cantonIncomeFactor);
-  const cantonFortune = scaleProgression(cantonFortuneBase, cantonFortuneFactor);
+  const bund = calculateProgressionForTarif(
+    0,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeBund,
+    {},
+    effectiveTaxes.bund
+  );
+  const cantonIncome = calculateProgressionForTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeCanton,
+    options,
+    effectiveTaxes.income
+  );
+  const cantonFortune = calculateProgressionForTarif(
+    taxInput.cantonId,
+    taxInput.year,
+    tarifGroup,
+    'VERMOEGENSSTEUER',
+    taxableFortuneCanton,
+    options,
+    effectiveTaxes.fortune
+  );
+  // Overall tax on the axis of the cantonal taxable income: the federal taxable income differs by
+  // the difference of the deductions (offset)
+  const offset = taxableIncomeCanton - taxableIncomeBund;
   const overall = combineOverallProgression(
     bund,
     cantonIncome,
     taxableIncomeBund,
-    taxableIncomeCanton
+    taxableIncomeCanton,
+    (x) => effectiveTaxes.income(x) + effectiveTaxes.bund(Math.max(0, x - offset))
   );
 
   return { bund, cantonIncome, cantonFortune, overall };

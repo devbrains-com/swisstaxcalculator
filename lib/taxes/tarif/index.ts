@@ -39,14 +39,16 @@ export const taxTarifGroups = [
   'LEDIG_KONKUBINAT'
 ] as const;
 
-// Constant instances: resolved tarifs are cached per group instance (tarif/provider.ts)
+// Shared constant groups (frozen, callers can not modify them)
+const group = (...groups: TaxTarifGroupWithFallback): TaxTarifGroupWithFallback =>
+  Object.freeze(groups);
 const tarifGroups = {
-  married: ['VERHEIRATET'],
-  single: ['LEDIG_ALLEINE'],
-  singleWithChildren: ['LEDIG_MIT_KINDER', 'LEDIG_ALLEINE'],
-  concubinage: ['LEDIG_KONKUBINAT'],
-  concubinageWithChildren: ['LEDIG_MIT_KINDER', 'LEDIG_KONKUBINAT']
-} satisfies Record<string, TaxTarifGroupWithFallback>;
+  married: group('VERHEIRATET'),
+  single: group('LEDIG_ALLEINE'),
+  singleWithChildren: group('LEDIG_MIT_KINDER', 'LEDIG_ALLEINE'),
+  concubinage: group('LEDIG_KONKUBINAT'),
+  concubinageWithChildren: group('LEDIG_MIT_KINDER', 'LEDIG_KONKUBINAT')
+};
 
 /**
  * Tarif group of the relationship: married / registered partnership, or single / concubinage,
@@ -225,7 +227,13 @@ export const calculateTaxesForTarif = (
   tarifGroup: TaxTarifGroupWithFallback,
   tarifType: TaxType,
   taxableIncome: Chf,
-  options: { children?: number; target?: 'KANTON' | 'GEMEINDE'; locationId?: number } = {}
+  options: {
+    children?: number;
+    target?: 'KANTON' | 'GEMEINDE';
+    locationId?: number;
+    /** Taxable income without the social deductions (known for gross / net incomes) */
+    incomeBeforeSocialDeductions?: number;
+  } = {}
 ) => {
   const [tarifIncome, tarifGroupUsed] = getTaxTarifTable(
     cantonId,
@@ -279,7 +287,13 @@ export const calculateTaxesForTarif = (
     const taxes = (income * ratePercent) / 100;
     // FR barème 2014-2022: minimum tax below the tax threshold (as the ESTV calculator)
     const minimum = getMinimumSimpleIncomeTax(cantonId, year);
-    if (minimum && ratePercent === 0) return chf(Math.max(taxes, minimum));
+    if (
+      minimum &&
+      ratePercent === 0 &&
+      (options.incomeBeforeSocialDeductions ?? Infinity) >= minimum.threshold
+    ) {
+      return chf(Math.max(taxes, minimum.amount));
+    }
     return chf(taxes);
   }
 
@@ -318,7 +332,7 @@ export const calculateTaxesForTarif = (
   }
 
   // Calculated with plain numbers: factors like 1 / 1.9 are not exact with a fixed precision
-  const dividedIncome = chf(taxableIncome / splitting);
+  const dividedIncome = taxableIncome / splitting;
   const multiplyBySplitting = (taxes: Chf) => chf(taxes * splitting);
 
   switch (getSplittingMethod(cantonId)) {
@@ -396,7 +410,7 @@ const getSteppedScaleRate = (singleTarif: TaxTarif, amount: number, family: bool
  */
 const topBrackets = new WeakMap<TaxTarif, { threshold: number; percent: number } | undefined>();
 
-const getTopBracket = (tarif: TaxTarif) => {
+export const getTopBracket = (tarif: TaxTarif) => {
   if (topBrackets.has(tarif)) return topBrackets.get(tarif);
   const topBracket = computeTopBracket(tarif);
   topBrackets.set(tarif, topBracket);
@@ -422,7 +436,69 @@ const computeTopBracket = (tarif: TaxTarif) => {
 };
 
 /** Splitting divisor of the tarif for the tax payer (0 if no splitting is applied) */
-const getEffectiveSplitting = (
+/**
+ * Income that determines the row of the tarif for a taxable income, with the transformations of
+ * calculateTaxesForTarif (FR family rate, VS indexation, splitting, VD child cap). Non-decreasing
+ * in the taxable income; used to place the tarif bounds on the axis of the taxable income.
+ */
+export const getRateDeterminingIncome = (
+  cantonId: number,
+  year: number,
+  tarifGroup: TaxTarifGroupWithFallback,
+  tarifType: TaxType,
+  taxableIncome: number,
+  options: { children?: number; target?: 'KANTON' | 'GEMEINDE'; locationId?: number } = {}
+) => {
+  const [tarif, tarifGroupUsed] = getTaxTarifTable(
+    cantonId,
+    year,
+    tarifType,
+    tarifGroup,
+    options.target
+  );
+  const isFormula = tarif.tableType === 'FORMEL';
+  // taxable amount rounded as in calculateTaxesForTarif
+  const rounding = isFormula
+    ? 1
+    : tarifType === 'EINKOMMENSSTEUER' || tarifType === 'VERMOEGENSSTEUER'
+      ? getTaxableAmountRounding(cantonId, tarifType)
+      : 100;
+  const income = Math.floor(taxableIncome / rounding) * rounding;
+  const roundForCalc = (amount: number) => (isFormula ? amount : floor100(amount));
+
+  if (isSteppedRateScale(cantonId, tarifType)) {
+    // [FR-LICD-37] rate of the single tarif; families: rate of 50 % of the income (rounded down
+    // to 100), at least the minimal rate from the first band (getSteppedScaleRate)
+    const x = Math.floor(income / 100) * 100;
+    if (!isGroupEligableForSplitting(tarifGroupUsed)) return x;
+    const [singleTarif] = getTaxTarifTable(cantonId, year, tarifType, ['LEDIG_ALLEINE']);
+    const firstBand = singleTarif.table.find((r) => r.percent > 0)?.amount ?? 0;
+    const half = Math.floor(x / 2 / 100) * 100;
+    return x >= firstBand ? Math.max(firstBand, half) : half;
+  }
+  const indexation =
+    tarifType === 'EINKOMMENSSTEUER' && options.locationId !== undefined
+      ? getIncomeIndexation(cantonId, year, options.locationId, options.target ?? 'KANTON')
+      : undefined;
+  if (indexation !== undefined) return getIndexedRateIncome(income, indexation);
+  const children = options.children ?? 0;
+  const splitting = getEffectiveSplitting(cantonId, tarif, tarifGroupUsed, children);
+  if (splitting <= 0) return income;
+  const divided = income / splitting;
+  if (getSplittingMethod(cantonId) === 'exact') return isFormula ? Math.round(divided) : divided;
+  const cap =
+    tarifType === 'EINKOMMENSSTEUER'
+      ? getQuotientChildCapThreshold(cantonId, year, children)
+      : undefined;
+  if (cap !== undefined && income > cap) {
+    const base = splitting - getAdditionalSplittingPerChild(cantonId) * children;
+    return roundForCalc(income / base - Math.round(cap * (1 / base - 1 / splitting)));
+  }
+  return roundForCalc(divided);
+};
+
+/** Divisor of the income (splitting incl. additional parts per child, VD), 0 without splitting */
+export const getEffectiveSplitting = (
   cantonId: number,
   tarif: TaxTarif,
   tarifGroupUsed: TaxTarifGroup,

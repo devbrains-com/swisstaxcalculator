@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, afterEach, Mock } from 'vitest';
+import { describe, test, expect, vi, afterEach } from 'vitest';
 import * as tarifs from '~/lib/taxes/tarif';
 import { chf } from '~/lib/utils/money';
 import { calculateTaxesPensionCapitalByType } from '..';
@@ -42,7 +42,7 @@ describe('taxes pension capital', () => {
   }>([{ rel: 's', children: 0, canton: 9, capital: 100, expected: 9 }])(
     'calculate taxes for flattax',
     async ({ rel: relationship, children, canton: cantonId, capital, expected }) => {
-      const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
+      const mock = vi.mocked(tarifs.calculateTaxesForTarif);
       mock.mockReturnValue(chf(expected));
 
       const taxInput = await getTaxInputForTest({
@@ -73,7 +73,7 @@ describe('taxes pension capital', () => {
   ])(
     'calculate taxes for income tax factor',
     async ({ rel: relationship, children, incomeTaxFactor, tax, canton: cantonId, expected }) => {
-      const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
+      const mock = vi.mocked(tarifs.calculateTaxesForTarif);
       mock.mockReturnValue(chf(tax));
 
       const taxInput = await getTaxInputForTest({ cityId: 66, relationship, children });
@@ -129,7 +129,7 @@ describe('taxes pension capital', () => {
       expectedReduced,
       expected
     }) => {
-      const mock = tarifs.calculateTaxesForTarif as Mock<any, any>;
+      const mock = vi.mocked(tarifs.calculateTaxesForTarif);
       mock.mockReturnValue(chf(tax));
 
       const taxInput = await getTaxInputForTest({
@@ -147,7 +147,7 @@ describe('taxes pension capital', () => {
         })
       ).toBe(expected);
 
-      expect(mock.mock.calls[0][4]).toMatchObject(expectedReduced);
+      expect(mock.mock.calls[0][4]).toBe(expectedReduced);
     }
   );
 });

@@ -4,8 +4,9 @@
  * Replaces dinero.js (which was ~2/3 of the calculation time and lost precision with large scales) with the same semantics:
  * - amounts are numbers; chf() rounds to the given scale (default 2, Rappen)
  * - rates are rounded to a fixed precision before multiplying (multiplyPercent/Factor)
- * - rounding functions are exact for decimal values: floating point noise (e.g. 652.4999999999999
- *   instead of 652.5) is removed by snapping to 15 significant digits before rounding
+ * - rounding functions are exact for decimal values (up to 15 significant digits): values close to
+ *   a rounding boundary are rounded as decimals, floating point noise (e.g. 652.4999999999999
+ *   instead of 652.5) is removed (roundDecimal)
  */
 
 export type Chf = number;
@@ -13,36 +14,109 @@ export type Chf = number;
 /** Removes floating point noise (15 significant digits) */
 const snap = (value: number) => (value === 0 ? 0 : Number(value.toPrecision(15)));
 
-/** Values this close to a rounding boundary are snapped before rounding (rare, slow path) */
-const BOUNDARY = 1e-7;
+/**
+ * Values this close to a rounding boundary are rounded exactly as decimals (rare, slow path). The
+ * window grows with the magnitude, as the floating point error of a scaled value does
+ * (e.g. 10'000'000.075 * 100 = 1'000'000'007.4999999).
+ */
+const boundary = (scaled: number) => Math.max(1e-7, Math.abs(scaled) * 1e-12);
 
-/** Rounds a scaled value half up; exact for decimal values close to .5 */
-const roundScaledHalfUp = (scaled: number) => {
-  const fraction = scaled - Math.floor(scaled);
-  return Math.round(Math.abs(fraction - 0.5) < BOUNDARY ? snap(scaled) : scaled);
+/**
+ * Values without digits below the scale: integers, and values too large to have such digits
+ * (scaling them would exceed the exact integer range, e.g. 500'000'000'000'001 * 100)
+ */
+const isExactAtScale = (value: number, scale: number) =>
+  scale >= 0 &&
+  (Number.isInteger(value) || Math.abs(value) * 10 ** scale > Number.MAX_SAFE_INTEGER);
+
+type RoundingMode = 'halfUp' | 'halfEven' | 'floor';
+
+/**
+ * Exact decimal rounding. Supported precision: amounts are decimals with up to 15 significant
+ * digits; a value within 3 ulps of its 15 digit decimal is floating point noise of that decimal
+ * (652.4999999999999 -> 652.5), any other value is rounded by its exact shortest representation
+ * (10'000'000.07499999 stays below the tie). scale: decimals (negative: 10^-scale, e.g. -2: 100).
+ */
+const roundDecimal = (value: number, scale: number, mode: RoundingMode): number => {
+  const abs = Math.abs(value);
+  const snapped = snap(abs);
+  const negative = value < 0;
+  if (Math.abs(abs - snapped) <= 3 * Number.EPSILON * abs) {
+    // a decimal of up to 15 significant digits (or its noise): scaled and snapped again it is
+    // exact, so the fraction decides exactly (fast path without BigInt)
+    const factor = 10 ** scale;
+    const scaled = snap(snapped * factor);
+    const integer = Math.floor(scaled);
+    const fraction = snap(scaled - integer);
+    let magnitude = integer;
+    if (mode === 'floor') {
+      if (negative && fraction > 0) magnitude += 1;
+    } else if (
+      fraction > 0.5 ||
+      (fraction === 0.5 && (mode === 'halfUp' ? !negative : integer % 2 === 1))
+    ) {
+      magnitude += 1;
+    }
+    const result = scale >= 0 ? magnitude / factor : magnitude * 10 ** -scale;
+    return negative && result !== 0 ? -result : result;
+  }
+  // exact decimal digits of the shortest representation (also in exponent notation)
+  const [mantissa, exponent = '0'] = String(abs).split('e');
+  const [integerPart, fractionPart = ''] = mantissa.split('.');
+  const digits = BigInt(integerPart + fractionPart);
+  const shift = fractionPart.length - Number(exponent) - scale;
+  let quotient: bigint;
+  if (shift <= 0) {
+    quotient = digits * 10n ** BigInt(-shift);
+  } else {
+    const divisor = 10n ** BigInt(shift);
+    quotient = digits / divisor;
+    const twice = 2n * (digits % divisor);
+    const roundUp =
+      mode === 'floor'
+        ? negative && twice > 0n
+        : twice > divisor ||
+          (twice === divisor && (mode === 'halfUp' ? !negative : quotient % 2n === 1n));
+    if (roundUp) quotient += 1n;
+  }
+  const sign = negative && quotient !== 0n ? '-' : '';
+  if (scale <= 0) return Number(`${sign}${quotient}${'0'.repeat(-scale)}`);
+  const q = quotient.toString().padStart(scale + 1, '0');
+  return Number(`${sign}${q.slice(0, -scale)}.${q.slice(-scale)}`);
 };
 
 /** Half up (towards +infinity on .5), as dinero.js halfUp */
 const roundHalfUp = (value: number, scale: number) => {
-  if (scale === 0) return roundScaledHalfUp(value);
+  if (isExactAtScale(value, scale)) return value;
   const factor = 10 ** scale;
-  return roundScaledHalfUp(value * factor) / factor;
+  const scaled = value * factor;
+  if (Math.abs(scaled - Math.floor(scaled) - 0.5) >= boundary(scaled)) {
+    return Math.round(scaled) / factor;
+  }
+  return roundDecimal(value, scale, 'halfUp');
 };
 
 /** Half to even, as dinero.js halfEven */
 const roundHalfEven = (value: number, scale: number) => {
+  if (isExactAtScale(value, scale)) return value;
   const factor = 10 ** scale;
-  const raw = value * factor;
-  const scaled = Math.abs(raw - Math.floor(raw) - 0.5) < BOUNDARY ? snap(raw) : raw;
-  const floor = Math.floor(scaled);
-  if (scaled - floor === 0.5) return (floor % 2 === 0 ? floor : floor + 1) / factor;
-  return Math.round(scaled) / factor;
+  const scaled = value * factor;
+  if (Math.abs(scaled - Math.floor(scaled) - 0.5) >= boundary(scaled)) {
+    return Math.round(scaled) / factor;
+  }
+  return roundDecimal(value, scale, 'halfEven');
 };
 
-/** Rounds down; exact for decimal values close to an integer */
-const floorExact = (value: number) => {
-  const rounded = Math.round(value);
-  return Math.abs(value - rounded) < BOUNDARY ? rounded : Math.floor(value);
+/** Rounds down to 10^-scale; exact for decimal values close to a boundary */
+const floorDecimal = (value: number, scale: number) => {
+  if (scale >= 0 && isExactAtScale(value, scale)) return value;
+  if (Math.abs(value) < 1e-9) return 0;
+  const factor = 10 ** scale;
+  const scaled = value * factor;
+  if (Math.abs(scaled - Math.round(scaled)) >= boundary(scaled)) {
+    return Math.floor(scaled) / factor;
+  }
+  return roundDecimal(value, scale, 'floor');
 };
 
 export const sum = (...addends: Chf[]) => addends.reduce((a, b) => a + b, 0);
@@ -55,14 +129,12 @@ export const roundChf = (input: Chf, scale = 0) => roundHalfUp(input, scale);
 export const roundChfHalfEven = (input: Chf, scale = 0) => roundHalfEven(input, scale);
 
 /** Rounded down to 100 (towards -infinity) */
-export const floor100 = (input: Chf) => floorExact(input / 100) * 100;
+export const floor100 = (input: Chf) => floorDecimal(input, -2);
 
 export const roundChfMin0 = (input: Chf, scale = 0) => roundHalfUp(Math.max(input, 0), scale);
 
-export const chf = (amount: number, scale = 2) => {
-  const factor = 10 ** scale;
-  return Math.round(amount * factor) / factor;
-};
+/** Amount rounded half up to the scale (default 2, Rappen), exact for decimal values */
+export const chf = (amount: number, scale = 2) => roundHalfUp(amount, scale);
 
 export const multiplyPercent = (input: Chf, percent: number, precision: number) => {
   const factor = 10 ** precision;
@@ -75,7 +147,7 @@ export const multiplyFactor = (input: Chf, value: number, precision: number) => 
 };
 
 /** Output value in CHF rounded to Rappen without floating point noise (for results) */
-export const toAmount = (input: Chf) => roundScaledHalfUp(input * 100) / 100;
+export const toAmount = (input: Chf) => roundHalfUp(input, 2);
 
 /* Replacements of the dinero.js functions used in the tax logic */
 

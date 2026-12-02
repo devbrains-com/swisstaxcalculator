@@ -6,6 +6,35 @@ import { copyFileSync, existsSync, readFileSync } from 'fs';
 const latestPath = 'benchmark/results/latest.json';
 const baselinePath = 'benchmark/baseline.json';
 const tolerance = Number(process.env.BENCH_TOLERANCE ?? 0.2);
+if (!Number.isFinite(tolerance) || tolerance < 0) {
+  console.error(`Invalid BENCH_TOLERANCE: ${process.env.BENCH_TOLERANCE}`);
+  process.exit(1);
+}
+
+const metrics = [
+  ['sequentialPerSecond', 'higher'],
+  ['batchPerSecond', 'higher'],
+  ['batchApiPerSecond', 'higher'],
+  ['coldMs', 'lower'],
+  ['p95Ms', 'lower']
+];
+
+/** Exits if a result file does not contain all metrics as positive numbers */
+const readResult = (file) => {
+  if (!existsSync(file)) {
+    console.error(`${file} not found, run "yarn bench" first`);
+    process.exit(1);
+  }
+  const result = JSON.parse(readFileSync(file).toString());
+  const invalid = metrics.filter(([m]) => !(Number.isFinite(result[m]) && result[m] > 0));
+  if (invalid.length > 0) {
+    console.error(`${file}: missing or invalid metrics ${invalid.map(([m]) => m).join(', ')}`);
+    process.exit(1);
+  }
+  return result;
+};
+
+const latest = readResult(latestPath);
 
 if (process.argv.includes('--update')) {
   copyFileSync(latestPath, baselinePath);
@@ -16,21 +45,11 @@ if (!existsSync(baselinePath)) {
   console.log('No baseline, run "yarn bench:baseline" first');
   process.exit(1);
 }
-
-const latest = JSON.parse(readFileSync(latestPath).toString());
-const baseline = JSON.parse(readFileSync(baselinePath).toString());
-const metrics = [
-  ['sequentialPerSecond', 'higher'],
-  ['batchPerSecond', 'higher'],
-  ['batchApiPerSecond', 'higher'],
-  ['coldMs', 'lower'],
-  ['p95Ms', 'lower']
-];
+const baseline = readResult(baselinePath);
 
 let failed = false;
 console.log('metric               baseline      latest    change');
 for (const [metric, better] of metrics) {
-  if (baseline[metric] === undefined || latest[metric] === undefined) continue;
   const change = (latest[metric] - baseline[metric]) / baseline[metric];
   const regression = better === 'higher' ? change < -tolerance : change > tolerance;
   if (regression) failed = true;

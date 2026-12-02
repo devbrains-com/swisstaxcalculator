@@ -365,8 +365,11 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
   correspondant au 52 % de son montant"). Verified with incomes that are not multiples of 200.
 - BL formula tarif: the divided income is rounded to the franc; church fortune tax of reformed and
   christ catholic members on the exact (not rounded) fortune.
-- FR barème 2011–2022: minimum simple income tax of 50 CHF below the tax threshold (the condition
-  "par l'effet des déductions sociales" is not known from the taxable income), 2014–2022.
+- FR barème 2011–2022: minimum simple income tax of 50 CHF, 2014–2022, "si, par l'effet des
+  déductions sociales, le revenu imposable est inférieur au seuil d'imposition de 5'100.-"
+  ([barème 2011–2022](https://www.fr.ch/sites/default/files/2022-01/bareme-revenu-20112022.pdf)).
+  Gross / net incomes: applied only if the income before the social deductions reaches 5'100 CHF.
+  Taxable incomes: the condition is not known, applied as the ESTV calculator (also without income).
 - GE, NE: household church personal tax by the confession of the first person.
 - Rounding: no rounding of the income in SO, GR, GE and of the fortune in SO, GE.
 - BL: reduction of the fortune by 7'500 CHF per child for the reformed / christ catholic church tax.

@@ -7,7 +7,6 @@ export interface ValueLabelItem<T extends string> {
   value: T;
   label: { de: string };
 }
-const;
 
 export type TaxCalculationTypeList = readonly ValueLabelItem<TaxCalculationType>[];
 export type TaxRelationshipList = readonly ValueLabelItem<TaxRelationship>[];
@@ -20,6 +19,17 @@ export interface TaxInputPerson {
   incomeType: TaxIncomeType;
   income: number;
   pkDeduction?: number;
+  /** Sex: AHV reference age of women born before 1964 (pillar 3a, contributions past the
+   * reference age); default: reference age of men */
+  sex?: 'female' | 'male';
+  /** Member of a pension fund (BVG), default true: maximum of the pillar 3a contributions */
+  pensionFund?: boolean;
+  /**
+   * Actual employee contributions of a gross salary (default: calculated from the salary, the age
+   * at the end of the year and the year), e.g. past the AHV reference age or if the AHV allowance
+   * is waived
+   */
+  payrollContributions?: { ahvIvEo: number; alv: number; nbu?: number };
   deductions?: TaxDeductionPerPersonInput;
 }
 

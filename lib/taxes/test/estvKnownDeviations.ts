@@ -1,3 +1,6 @@
+import { getTaxTarifTable } from '../tarif/provider';
+import { getRateDeterminingIncome, getTaxTarifGroup, getTopBracket } from '../tarif';
+import { getQuotientChildCapThreshold } from '../cantonRules';
 import { EstvFixtureCase } from '../estv/fixtures';
 
 /**
@@ -16,6 +19,8 @@ interface KnownDeviation {
   /** Allowed difference ours - ESTV (inclusive) */
   min: number;
   max: number;
+  /** Additional check of our result (e.g. the expected amount of a cap) */
+  validate?: (fixture: EstvFixtureCase, ours: Record<string, number>, component: string) => boolean;
 }
 
 const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'];
@@ -27,6 +32,17 @@ const isFamily = (f: EstvFixtureCase) =>
 const isMarried = (f: EstvFixtureCase) => ['m', 'rp'].includes(f.scenario.relationship);
 const fortuneTaxes = (f: EstvFixtureCase) =>
   f.estv.taxesFortuneCanton + f.estv.taxesFortuneCity + f.estv.taxesFortuneChurch;
+
+/** [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, 3.0 per mille since 2024 */
+const luFortuneTaxCap = (f: EstvFixtureCase) =>
+  (Math.floor(f.scenario.fortune / 1000) * 1000 * ((f.year ?? 0) <= 2023 ? 3.5 : 3.0)) / 1000;
+
+/** Start of the top bracket of the income tarif (the data of the year is loaded by the test) */
+const topRateThreshold = (cantonId: number, year: number, f: EstvFixtureCase) => {
+  const group = getTaxTarifGroup(f.scenario.relationship, f.scenario.children);
+  const [tarif] = getTaxTarifTable(cantonId, year, 'EINKOMMENSSTEUER', group);
+  return getTopBracket(tarif)?.threshold ?? Infinity;
+};
 
 /** Rate determining income above the threshold of the top rate */
 const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number) =>
@@ -122,13 +138,21 @@ const deviations: KnownDeviation[] = [
     max: 1
   },
   {
+    // Our fortune taxes must be the cap (sum, ±1 CHF rounding of the proportional reduction)
     id: 'LU-StG-62 (fortune)',
     years: allYears,
     canton: 'LU',
     components: fortune,
-    applies: (f) => fortuneTaxes(f) > (Math.floor(f.scenario.fortune / 1000) * 1000 * 3) / 1000,
+    applies: (f) => fortuneTaxes(f) > luFortuneTaxCap(f),
     min: -Infinity,
-    max: 0
+    max: 0,
+    // every component is its proportional share of the cap (±1 CHF rounding)
+    validate: (f, ours, c) =>
+      Math.abs(fortune.reduce((acc, k) => acc + (ours[k] ?? 0), 0) - luFortuneTaxCap(f)) <= 1 &&
+      Math.abs(
+        (ours[c] ?? 0) -
+          ((f.estv as unknown as Record<string, number>)[c] * luFortuneTaxCap(f)) / fortuneTaxes(f)
+      ) <= 1
   },
   {
     id: 'SH-StG-38',
@@ -153,8 +177,22 @@ const deviations: KnownDeviation[] = [
     years: allYears,
     canton: 'NW',
     components: income,
-    // threshold 160'300 (2023-2025) / 166'000 (2026), the sign of the difference depends on the year
-    applies: (f) => rateIncomeAbove(f, 160300, 1.85),
+    // threshold of the top rate of the tarif of the year (e.g. 166'000 in 2026)
+    applies: (f) => {
+      const year = f.year ?? 2026;
+      const group = getTaxTarifGroup(f.scenario.relationship, f.scenario.children);
+      const rateIncome = getRateDeterminingIncome(
+        14,
+        year,
+        group,
+        'EINKOMMENSSTEUER',
+        f.scenario.income,
+        {
+          children: f.scenario.children
+        }
+      );
+      return rateIncome >= topRateThreshold(14, year, f);
+    },
     min: -40,
     max: 40
   },
@@ -246,7 +284,22 @@ const deviations: KnownDeviation[] = [
     components: income,
     applies: (f) => f.scenario.relationship === 'c' && f.scenario.children > 0,
     min: 0,
-    max: 12000
+    max: 4900,
+    // the difference is the rebate (35 % of the simple tax, at least 680, at most 4'900; up to
+    // 41 % of our cantonal / municipal tax with the coefficients); church: follows the reduced tax
+    validate: (f, ours, c) => {
+      const value = ours[c] ?? 0;
+      const diff = value - (f.estv as unknown as Record<string, number>)[c];
+      if (c === 'taxesIncomeChurch') {
+        // VS: the church tax follows the municipal tax, at most the share of its rebate
+        const estv = f.estv as unknown as Record<string, number>;
+        const cityOurs = ours.taxesIncomeCity ?? 0;
+        const rebateShare = cityOurs > 0 ? (cityOurs - estv.taxesIncomeCity) / cityOurs : 0;
+        // rounding tolerance only if there is a rebate
+        return diff === 0 || (rebateShare > 0 && diff >= 0 && diff <= value * rebateShare + 1);
+      }
+      return diff <= Math.min(Math.max(0.41 * value, Math.min(value, 680)), 4900) + 1;
+    }
   },
   {
     id: 'VS-LF (official calculation method)',
@@ -280,7 +333,14 @@ const deviations: KnownDeviation[] = [
     years: allYears,
     canton: 'VD',
     components: income,
-    applies: (f) => f.scenario.children > 0 && f.scenario.income > 200900,
+    // above the lower of both child cap thresholds (ours per year, ESTV 200'900 + 22'300 per child)
+    applies: (f) => {
+      const children = f.scenario.children;
+      if (children <= 0) return false;
+      const ours = getQuotientChildCapThreshold(23, f.year ?? 2026, children) ?? Infinity;
+      const estv = 200900 + 22300 * (children - 1);
+      return f.scenario.income > Math.min(ours, estv);
+    },
     min: -2000,
     max: 1
   }
@@ -290,14 +350,28 @@ export const isKnownEstvDeviation = (
   year: number,
   fixture: EstvFixtureCase,
   component: string,
-  diff: number
+  diff: number,
+  ours: Record<string, number>
 ) =>
+  !isChurchOfNonMembers(fixture, component) &&
   deviations.some(
     (d) =>
       d.years.includes(year) &&
       d.canton === fixture.location.Canton &&
       d.components.includes(component) &&
-      d.applies(fixture) &&
+      d.applies({ ...fixture, year }) &&
       diff >= d.min &&
-      diff <= d.max
+      diff <= d.max &&
+      (d.validate?.({ ...fixture, year }, ours, component) ?? true)
   );
+
+/** A household without church members owes no church tax: no deviation is accepted */
+export const isChurchOfNonMembers = (f: EstvFixtureCase, component: string) =>
+  component.includes('Church') &&
+  f.scenario.confession1 === 'other' &&
+  (!isMarried(f) || f.scenario.confession2 === 'other');
+
+/** Pension capital: cantons not supported (every case fails with the documented error) */
+export const capitalUnsupported = [
+  { canton: 'ZG', years: [2026], error: 'IncomeTaxFactor must be defined' }
+];
