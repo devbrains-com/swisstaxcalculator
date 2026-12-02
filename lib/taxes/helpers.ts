@@ -126,6 +126,9 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     if (person.pensionFund !== undefined && typeof person.pensionFund !== 'boolean') {
       fail(`Invalid pensionFund of ${name}`);
     }
+    if (person.capital !== undefined && (!isFiniteNumber(person.capital) || person.capital < 0)) {
+      fail(`Invalid capital of ${name}`);
+    }
     if (
       person.pkDeduction !== undefined &&
       (!isFiniteNumber(person.pkDeduction) || person.pkDeduction < 0)
@@ -133,6 +136,17 @@ export const validateTaxInput = (taxInput: TaxInput) => {
       fail(`Invalid pension fund deduction of ${name}`);
     }
   });
+
+  // Pension capital per beneficiary: the amounts of the persons add up to the total (fortune)
+  if (
+    taxInput.calculationType === 'capital' &&
+    taxInput.persons.some((person) => person.capital !== undefined)
+  ) {
+    const total = taxInput.persons.reduce((total, person) => total + (person.capital ?? 0), 0);
+    if (Math.abs(total - taxInput.fortune) > 0.005) {
+      fail('The capital of the persons must add up to fortune');
+    }
+  }
 
   validateAmounts(taxInput.deductions, 'deductions');
   taxInput.persons.forEach((person, index) =>

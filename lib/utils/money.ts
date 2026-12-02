@@ -131,6 +131,9 @@ export const roundChfHalfEven = (input: Chf, scale = 0) => roundHalfEven(input, 
 /** Rounded down to 100 (towards -infinity) */
 export const floor100 = (input: Chf) => floorDecimal(input, -2);
 
+/** Rounded down to 10^-scale (default 0: francs), exact for decimal values */
+export const floorChf = (input: Chf, scale = 0) => floorDecimal(input, scale);
+
 export const roundChfMin0 = (input: Chf, scale = 0) => roundHalfUp(Math.max(input, 0), scale);
 
 /** Amount rounded half up to the scale (default 2, Rappen), exact for decimal values */

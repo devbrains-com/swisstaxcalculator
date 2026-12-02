@@ -20,8 +20,16 @@ export interface TaxInputPerson {
   income: number;
   pkDeduction?: number;
   /** Sex: AHV reference age of women born before 1964 (pillar 3a, contributions past the
-   * reference age); default: reference age of men */
+   * reference age); pension capital: column of the conversion table (TI, VS); default: male */
   sex?: 'female' | 'male';
+  /**
+   * Pension capital received by this person (calculation type 'capital'): the beneficiary of the
+   * payment. If set for any person, the amounts of all persons (missing = 0) must add up to
+   * `fortune`; if no person has an amount, the whole `fortune` is received by person 1. Used for
+   * the conversion into an annuity by age and sex (TI, VS) and the separate taxation of the
+   * spouses (BS, BL).
+   */
+  capital?: number;
   /** Member of a pension fund (BVG), default true: maximum of the pillar 3a contributions */
   pensionFund?: boolean;
   /**

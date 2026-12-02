@@ -40,12 +40,13 @@ const input = (c: Case): TaxInput => {
 const cases: Case[] = [
   // ESTV values
   {
-    rule: 'ZH rate of 1/20, capital rounded to 100',
+    // [ZH-ZStB-173.1] rate truncated to 3 decimals, simple tax floored (ESTV: 54 552 / 52 829)
+    rule: 'ZH rate of 1/20, capital rounded to 100, rate truncated, simple tax floored',
     cantonId: 26,
     locationId: 1,
     relationship: 's',
     capital: 1234567,
-    expected: { canton: 54552, city: 52829, bund: 28394 }
+    expected: { canton: 54545, city: 52823, bund: 28394 }
   },
   {
     rule: 'BE married tarif for concubinage with a child, capital rounded to 100',
@@ -160,13 +161,14 @@ const cases: Case[] = [
     expected: { canton: 1902, city: 1236 }
   },
   {
-    rule: 'BS no church tax',
+    // [BS-StG-39] actual capital, church tax 8 % of the simple tax (ESTV: 47 755 / 47 755 / 0)
+    rule: 'BS actual capital, church tax in percent of the cantonal tax',
     cantonId: 6,
     locationId: 2701,
     relationship: 'm',
     capital: 1234567,
     confession: 'protestant',
-    expected: { canton: 47755, city: 47755, church: 0 }
+    expected: { canton: 47758, city: 47758, church: 7641 }
   },
   {
     rule: 'BL roman catholic church: percent of the cantonal tax',
@@ -230,12 +232,13 @@ const cases: Case[] = [
     expected: { canton: 1704, city: 1296 }
   },
   {
-    rule: 'AG 30 % of the rate of half the capital (no rounding of the simple tax)',
+    // [AG-StGV-29] simple tax floored to the franc (ESTV: 38 402 / 35 792)
+    rule: 'AG 30 % of the rate of half the capital, simple tax floored to the franc',
     cantonId: 1,
     locationId: 4001,
     relationship: 'm',
     capital: 1234567,
-    expected: { canton: 38402, city: 35792 }
+    expected: { canton: 38401, city: 35792 }
   },
   {
     rule: 'TG 2.0 % for concubinage with a child',
@@ -271,16 +274,18 @@ const cases: Case[] = [
     expected: { canton: 53646, city: 22843 }
   },
   {
-    rule: 'VS annual benefit 50.77 per mille, family reduction 2 %',
+    // [VS-SCC] man aged 65 (50.77 per mille), truncated de-indexation, rate with 4 decimals
+    // (ESTV: 5 401 / 5 277)
+    rule: 'VS annual benefit of a man aged 65, family reduction 2 %',
     cantonId: 24,
     locationId: 6002,
     relationship: 'm',
     children: 2,
     capital: 250000,
-    expected: { canton: 5401, city: 5277 }
+    expected: { canton: 5399, city: 5276 }
   },
   {
-    rule: 'NE 52 % rate, minimum 2.5 % of the unrounded capital',
+    rule: 'NE 52 % rate, minimum 2.5 % of the original capital',
     cantonId: 13,
     locationId: 6404,
     relationship: 'c',
