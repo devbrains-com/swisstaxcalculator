@@ -7,6 +7,7 @@
           <FormKit :value="defaultInput" type="form" :actions="false" @submit="submit">
             <div class="grid grid-cols-2 gap-4">
               <FormKit
+                v-model="calculationType"
                 type="buttonSelect"
                 :name="nameof<TaxInput>((x) => x.calculationType)"
                 label="Steuerart"
@@ -51,6 +52,14 @@
                 :as-number="true"
                 :options="childrenOptions"
                 :step-next="true"
+              />
+              <FormKit
+                v-if="(children ?? 0) > 0"
+                name="childrenAgesText"
+                type="text"
+                label="Alter der Kinder"
+                help="Alter am Ende des Steuerjahres, z.B. 3, 8 (ohne Angabe: Kinder im Schulalter)"
+                :validation="[['matches', /^\s*(\d{1,2}\s*(,\s*\d{1,2}\s*)*)?$/]]"
               />
 
               <FormKit type="list" :name="nameof<TaxInput>((x) => x.persons)">
@@ -122,11 +131,23 @@
                   />
 
                   <FormKit
+                    v-if="calculationType === 'capital'"
+                    :key="person"
+                    type="numberSuffix"
+                    suffix="CHF"
+                    :name="nameof<TaxInputPerson>((x) => x.capital)"
+                    :step="1"
+                    :min="0"
+                    label="Kapitalleistung"
+                    help="Betrag dieser Person (ohne Angabe: ganze Kapitalleistung an Person 1)"
+                  />
+
+                  <FormKit
                     :key="person"
                     type="select"
                     :name="nameof<TaxInputPerson>((x) => x.sex)"
                     label="Geschlecht"
-                    help="Referenzalter AHV (Frauen bis Jahrgang 1963)"
+                    help="Referenzalter AHV (Frauen bis Jahrgang 1963); Kapitalleistung TI / VS: Umrechnungstabelle (ohne Angabe: Mann)"
                     :options="[
                       { value: '', label: '-' },
                       { value: 'female', label: 'Frau' },
@@ -170,7 +191,12 @@
                 outer-class="col-start-1"
                 :step="1"
                 :min="0"
-                label="Reinvermögen"
+                :label="calculationType === 'capital' ? 'Kapitalleistung (total)' : 'Reinvermögen'"
+                :help="
+                  calculationType === 'capital'
+                    ? 'Bei Beträgen pro Person: Summe der Beträge'
+                    : undefined
+                "
               />
               <GlobalButton type="submit" class="col-start-1">Berechnen</GlobalButton>
             </div>
@@ -478,6 +504,10 @@ const getOptionsDe = (list: readonly ValueLabelItem<string>[]) => {
   return list.map((item) => ({ value: item.value, label: item.label.de }));
 };
 
+const calculationType = ref<TaxInput['calculationType']>(
+  defaultInput.calculationType as TaxInput['calculationType']
+);
+
 // Municipalities of the selected tax year
 const year = ref<number>(defaultInput.year as number);
 const locationId = ref<number | undefined>(defaultInput.locationId);
@@ -608,15 +638,35 @@ const submit = async (value: any, node?: FormKitNode) => {
   const selectedLocationId = toNumber(value.locationId) as number;
 
   // Add cantonId accordign to locationId
+  // ages of the children ("3, 8"): only if one age per child is given
+  const { childrenAgesText, ...values } = value;
+  const childrenAges = String(childrenAgesText ?? '')
+    .split(',')
+    .map((age) => age.trim())
+    .filter((age) => age !== '')
+    .map(Number);
+  // pension capital per person: amounts entered for any person replace the total (missing = 0)
+  const isCapital = value.calculationType === 'capital';
+  const capitals = (value.persons ?? []).map((person: TaxInputPerson) =>
+    isCapital ? toNumber(person.capital) : undefined
+  );
+  const hasCapitals = capitals.some((capital: number | undefined) => capital !== undefined);
   const taxInput: Partial<TaxInput> = {
-    ...value,
+    ...values,
+    childrenAges:
+      childrenAges.length > 0 && childrenAges.length === toNumber(value.children)
+        ? childrenAges
+        : undefined,
     year: toNumber(value.year),
     locationId: selectedLocationId,
     children: toNumber(value.children),
     deductions: toAmounts(value.deductions),
-    fortune: toNumber(value.fortune) ?? 0,
-    persons: (value.persons ?? []).map((person: TaxInputPerson) => ({
+    fortune: hasCapitals
+      ? capitals.reduce((total: number, capital?: number) => total + (capital ?? 0), 0)
+      : (toNumber(value.fortune) ?? 0),
+    persons: (value.persons ?? []).map((person: TaxInputPerson, index: number) => ({
       ...person,
+      capital: hasCapitals ? (capitals[index] ?? 0) : undefined,
       age: toNumber(person.age),
       income: toNumber(person.income) ?? 0,
       // without pension fund membership there is no employee contribution

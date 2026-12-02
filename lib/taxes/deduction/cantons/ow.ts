@@ -1,0 +1,76 @@
+/**
+ * OW (15) deductions. Sources: StG OW (GDB 641.4, 2026), ABBerufskosten, KB OW
+ * https://www.estv2.admin.ch/stp/kb/ow-de.pdf (Stand Februar 2026); verified with the ESTV gross
+ * income set 2026.
+ */
+import { cantonIncomeRules } from '../common';
+import {
+  CantonDeductionRules,
+  DeductionRule,
+  byFormat,
+  childRule,
+  fixedRule,
+  fortuneRules,
+  lawAmount,
+  percentFloor,
+  reineinkommen
+} from '../rules';
+
+/**
+ * [OW-StG-37-1f] Art. 37 Abs. 1 lit. f: "1. für Steuerpflichtige, die mit Kindern ...
+ * zusammenleben und über ein Reineinkommen von unter Fr. 100 000.– verfügen, 10 % der Differenz
+ * ...; 2. für Ehepaare ... ohne Kinder ... unter Fr. 75 000.–...; 3. für die übrigen
+ * Steuerpflichtigen ... unter Fr. 50 000.–" (law amounts, not in the ESTV data). Stable since 2022:
+ * the archived 2022 version has the same limits https://gdb.ow.ch/api/de/versions/1725/pdf_file
+ */
+const lowIncomeLimits: Record<number, { children: number; married: number; others: number }> = {
+  2022: { children: 100000, married: 75000, others: 50000 }
+};
+
+/** Reineinkommen of art. 37: net income less the deductions of art. 28-35 */
+const lowIncome: DeductionRule = {
+  id: 'SozBeschEK_EK',
+  name: 'Sonderabzug bescheidene Einkommen',
+  apply: (ctx) => {
+    const h = ctx.household;
+    const limits = lawAmount(lowIncomeLimits, ctx.year);
+    const limit = h.children > 0 ? limits.children : h.married ? limits.married : limits.others;
+    return { amount: percentFloor(Math.max(0, limit - reineinkommen(ctx)), 10) };
+  }
+};
+
+export const ow: CantonDeductionRules = {
+  // [OW-ABBerufskosten-3] professional expenses 3 %, min. 2'000, max. 4'000; [OW-StG-35]
+  // Art. 35 Abs. 1 lit. g: insurance 3'300 / 1'700, + 50 % without contributions to the 2nd
+  // pillar / 3a, + 700 per child; Abs. 2: second earner 3'400
+  income: cantonIncomeRules({
+    social: [
+      lowIncome,
+      // [OW-StG-37] Art. 37 Abs. 1 lit. a: "für Ehepaare ..., sowie für ... ledige
+      // Steuerpflichtige, die allein mit Kindern ... im gleichen Haushalt zusammenleben ..., 20
+      // Prozent des Reineinkommens, mindestens Fr. 4 300.–, höchstens Fr. 10 000.–"
+      {
+        id: 'SozVerheiratet_EK',
+        apply: (ctx) =>
+          ctx.household.married
+            ? { amount: byFormat(ctx, 'SozVerheiratet_EK', reineinkommen(ctx)) }
+            : undefined
+      },
+      {
+        id: 'SozAlleinerzieher_EK',
+        apply: (ctx) =>
+          ctx.household.singleParent
+            ? { amount: byFormat(ctx, 'SozAlleinerzieher_EK', reineinkommen(ctx)) }
+            : undefined
+      },
+      // lit. b: child deduction 6'200 per minor child or child in education
+      childRule(() => 'SozKind_EK'),
+      // lit. e: "1. Fr. 10 000.– für Ehepaare...; 2. Fr. 10 000.– für die übrigen
+      // Steuerpflichtigen"
+      fixedRule('SozZusAbzug_EK', () => true)
+    ]
+  }),
+  // [OW-StG-54] Art. 54 Abs. 1: married 50'000, others 25'000, "b. ... Fr. 10 000.– für jedes
+  // Kind" with a child deduction
+  fortune: fortuneRules({ singleParent: 'withChildren', children: 'all' })
+};

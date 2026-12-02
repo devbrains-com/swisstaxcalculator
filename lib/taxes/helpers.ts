@@ -77,6 +77,47 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     fail('Invalid number of children under 18');
   }
 
+  if (
+    taxInput.childrenAges !== undefined &&
+    (!Array.isArray(taxInput.childrenAges) ||
+      taxInput.childrenAges.length !== taxInput.children ||
+      !taxInput.childrenAges.every(isNonNegativeInteger))
+  ) {
+    fail('Invalid childrenAges (one age per child)');
+  }
+  if (
+    taxInput.childrenAges !== undefined &&
+    taxInput.childrenUnder18 !== undefined &&
+    taxInput.childrenAges.filter((age) => age < 18).length !== taxInput.childrenUnder18
+  ) {
+    fail('childrenUnder18 does not match childrenAges');
+  }
+  const perChild = <T>(values: T[] | undefined, name: string, valid: (value: T) => boolean) => {
+    if (
+      values !== undefined &&
+      (!Array.isArray(values) || values.length !== taxInput.children || !values.every(valid))
+    ) {
+      fail(`Invalid ${name} (one value per child)`);
+    }
+  };
+  perChild(taxInput.childrenInEducation, 'childrenInEducation', (v) => typeof v === 'boolean');
+  perChild(taxInput.childrenSchoolStage, 'childrenSchoolStage', (v) =>
+    ['preschool', 'kindergarten', 'school'].includes(v)
+  );
+  perChild(
+    taxInput.childrenChildcareCosts,
+    'childrenChildcareCosts',
+    (v) => isFiniteNumber(v) && v >= 0
+  );
+  if (
+    taxInput.childrenChildcareCosts !== undefined &&
+    taxInput.deductions?.childcareCosts !== undefined
+  ) {
+    fail('childrenChildcareCosts can not be combined with deductions.childcareCosts');
+  }
+  if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {
+    fail('Invalid housing');
+  }
   if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
   if (personsCount < 1 || personsCount > 2) fail('Invalid number of persons');
@@ -111,6 +152,9 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     if (person.pensionFund !== undefined && typeof person.pensionFund !== 'boolean') {
       fail(`Invalid pensionFund of ${name}`);
     }
+    if (person.capital !== undefined && (!isFiniteNumber(person.capital) || person.capital < 0)) {
+      fail(`Invalid capital of ${name}`);
+    }
     if (
       person.pkDeduction !== undefined &&
       (!isFiniteNumber(person.pkDeduction) || person.pkDeduction < 0)
@@ -118,6 +162,17 @@ export const validateTaxInput = (taxInput: TaxInput) => {
       fail(`Invalid pension fund deduction of ${name}`);
     }
   });
+
+  // Pension capital per beneficiary: the amounts of the persons add up to the total (fortune)
+  if (
+    taxInput.calculationType === 'capital' &&
+    taxInput.persons.some((person) => person.capital !== undefined)
+  ) {
+    const total = taxInput.persons.reduce((total, person) => total + (person.capital ?? 0), 0);
+    if (Math.abs(total - taxInput.fortune) > 0.005) {
+      fail('The capital of the persons must add up to fortune');
+    }
+  }
 
   validateAmounts(taxInput.deductions, 'deductions');
   taxInput.persons.forEach((person, index) =>

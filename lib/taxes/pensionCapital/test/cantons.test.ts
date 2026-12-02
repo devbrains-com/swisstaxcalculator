@@ -94,7 +94,8 @@ describe('pension capital', () => {
       fortune: 10000,
       taxesIncomeCanton: 80,
       taxesIncomeCity: 88,
-      taxesIncomeChurch: 12
+      // 50 x 25 % = 12.50, rounded half up (as ESTV rounds the pension capital components)
+      taxesIncomeChurch: 13
     },
     {
       cityId: 351,
@@ -152,10 +153,11 @@ describe('pension capital', () => {
       cityName: 'Chur (GR)',
       relationship: 's',
       confession: 'protestant',
+      // [GR-StG-40a] annual benefit 1/15 not rounded (ESTV, rounded down to 100: 6030 / 5306 / 874)
       fortune: 350000,
-      taxesIncomeCanton: 6030,
-      taxesIncomeCity: 5306,
-      taxesIncomeChurch: 874
+      taxesIncomeCanton: 6061,
+      taxesIncomeCity: 5334,
+      taxesIncomeChurch: 879
     }
   ])(
     'for $cityName, $relationship, $confession, $fortune -> $taxesIncomeCanton, $taxesIncomeCity, $taxesIncomeChurch',

@@ -1,11 +1,6 @@
-import { subtract, add } from '~/lib/utils/money';
+import { subtract } from '~/lib/utils/money';
 import { sum, roundChfMin0, chf, Chf, roundChf, toAmount } from '~/lib/utils/money';
-import {
-  calculateGrossNetDetails,
-  taxDeductionDefinitions,
-  calculateDeductionByDefinition
-} from '../deduction';
-import { getTaxDecutionTable } from '../deduction/provider';
+import { calculateGrossNetDetails, calculateDeductions } from '../deduction';
 import { calculateTaxesCantonAndCity } from '../factor';
 import { preloadTaxData } from '../data/preload';
 import { TaxesBase } from '../factor';
@@ -129,7 +124,9 @@ export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
   let taxesCredit = 0;
   if (childCredit) {
     const eligibleChildren = childCredit.minorsOnly
-      ? (taxInput.childrenUnder18 ?? taxInput.children)
+      ? (taxInput.childrenUnder18 ??
+        taxInput.childrenAges?.filter((age) => age < 18).length ??
+        taxInput.children)
       : taxInput.children;
     taxesCredit = childCredit.amount * eligibleChildren;
     if (!childCredit.refundable) taxesCredit = Math.min(taxesCredit, cantonalTaxes);
@@ -167,54 +164,12 @@ export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
 const calculateTaxableAmount = (taxInput: TaxInput) => {
   const grossNetDetails = calculateGrossNetDetails(taxInput);
 
-  const deductionsIncome: TaxDeductionResultItem[] = [];
-  const deductionsFortune: TaxDeductionResultItem[] = [];
-
   const hasDeductions = !taxInput.persons.some((p) => p.incomeType === 'taxable');
-  if (hasDeductions) {
-    // Deductions are only required for gross / net incomes
-    const deductionsIncomeCanton = getTaxDecutionTable(
-      taxInput.cantonId,
-      taxInput.year,
-      'EINKOMMENSSTEUER'
-    );
-    const deductionsFortuneCanton = getTaxDecutionTable(
-      taxInput.cantonId,
-      taxInput.year,
-      'VERMOEGENSSTEUER'
-    );
-    const deductionsIncomeBund = getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER');
-
-    taxDeductionDefinitions.forEach((definition) => {
-      const deductionResultIncome = calculateDeductionByDefinition(
-        definition,
-        taxInput,
-        'EINKOMMENSSTEUER',
-        grossNetDetails,
-        deductionsIncomeCanton,
-        deductionsIncomeBund,
-        deductionsIncome
-      );
-      deductionsIncome.push(...deductionResultIncome);
-
-      const deductionResultFortune = calculateDeductionByDefinition(
-        definition,
-        taxInput,
-        'VERMOEGENSSTEUER',
-        grossNetDetails,
-        deductionsFortuneCanton
-      );
-
-      deductionsFortune.push(...deductionResultFortune);
-    });
-  }
-
-  const taxableFortuneCanton = roundChfMin0(
-    subtract(
-      chf(taxInput.fortune),
-      deductionsFortune.reduce((acc, item) => add(acc, item.amountCanton), chf(0))
-    )
-  );
+  // Deductions are only calculated for gross / net incomes
+  const deductions = hasDeductions ? calculateDeductions(taxInput, grossNetDetails) : undefined;
+  const deductionsIncome: TaxDeductionResultItem[] = deductions?.deductionsIncome ?? [];
+  const deductionsFortune: TaxDeductionResultItem[] = deductions?.deductionsFortune ?? [];
+  const taxableFortuneCanton = deductions?.taxableFortune ?? roundChfMin0(chf(taxInput.fortune));
 
   // Sums of the net incomes and deductions (one pass)
   let netIncome = 0;
@@ -233,10 +188,15 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
 
   // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net
   // incomes): net income less the other deductions, not limited to 0 by the social deductions
-  const socialDeductionsCanton = hasDeductions ? socialCanton : undefined;
   const incomeBeforeSocialDeductions = hasDeductions
     ? roundChfMin0(netIncome - (deductionsCanton - socialCanton))
     : undefined;
+  // social deductions actually used (not more than the income before them, the taxable income is
+  // not negative), the same for every income of the progression chart
+  const socialDeductionsCanton =
+    incomeBeforeSocialDeductions === undefined
+      ? undefined
+      : incomeBeforeSocialDeductions - taxableIncomeCanton;
 
   return {
     incomeBeforeSocialDeductions,

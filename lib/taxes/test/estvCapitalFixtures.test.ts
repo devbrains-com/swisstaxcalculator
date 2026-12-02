@@ -33,23 +33,33 @@ interface Mismatch {
  * capital"); all other components must be equal to ESTV and can not be pinned
  */
 const documented: Record<string, string[]> = {
-  BL: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  BS: ['taxesIncomeChurch'],
-  FR: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  GE: ['taxesIncomeCanton'],
-  GL: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  GR: ['taxesIncomeChurch'],
-  JU: ['taxesIncomeCanton', 'taxesIncomeChurch'],
-  LU: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [AG-StGV-29] simple tax rounded down to the franc after 30 % and the 1 % minimum (ESTV: not
+  // rounded)
+  AG: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [BS-StG-39] § 39 on the actual capital (ESTV: rounded down to 100); church tax in percent of
+  // the cantonal tax (ESTV: no church tax)
+  BS: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [FR-LICD-39] al. 4 exempts only capital below 10'000 (ESTV: also 10'000)
+  FR: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [NE-SCCO] tarif on the original capital, last tranche rounded down to 0.05 (ESTV: capital
+  // rounded down to 100)
+  NE: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [NW-StG-40] top rate 2.75 % on the whole income (ESTV continues the tarif table)
   NW: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  SG: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  SH: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [SH-StG-38] uniform 9.9 % above 210'100, also for families (ESTV: table on the full capital)
+  SH: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [SO-StG-44] 10.5 % of the whole income from 319'900 (ESTV continues the tarif table)
   SO: ['taxesIncomeCity'],
-  SZ: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  UR: ['taxesIncomeCanton', 'taxesIncomeCity'],
-  VD: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [TI-LT-35] tarif thresholds of Art. 35 LT (ESTV: export table shifted by 100)
+  TI: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [UR-StG-40] capital rounded down to 100 for all three bases (ESTV: not rounded)
+  UR: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [VS-SCC] de-indexation truncated per step, rate with 4 decimals, maximum on the effective tax
+  // (ESTV: exact division, unrounded rate); family reduction max 2'450 (ESTV: 2'440)
   VS: ['taxesIncomeCanton', 'taxesIncomeCity'],
-  ZH: ['taxesIncomeCanton', 'taxesIncomeCity']
+  // [ZH-ZStB-173.1] rate truncated to 3 decimals, simple state tax rounded down to the franc
+  // (ESTV: unrounded)
+  ZH: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity']
 };
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;
