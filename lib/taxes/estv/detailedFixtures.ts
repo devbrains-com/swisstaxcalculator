@@ -103,7 +103,10 @@ export const detailedCaseName = (c: {
   );
 };
 
-/** Our input for the case; the pension fund contributions (BVG) of ESTV are given as input */
+/**
+ * Our input for the case; the pension fund contributions (BVG) of ESTV are given as input (a person
+ * without contributions is not a member of a pension fund), the ages of the children as well
+ */
 export const getTaxInputForDetailedFixture = (
   fixture: EstvDetailedFixtureCase,
   year: number
@@ -118,7 +121,10 @@ export const getTaxInputForDetailedFixture = (
     confession,
     incomeType: 'gross' as const,
     income,
-    pkDeduction: estvPerson?.bvg ?? 0
+    pkDeduction: estvPerson?.bvg ?? 0,
+    // without pension fund contributions (salary below the BVG threshold) the higher insurance
+    // deductions "without contributions to the 2nd pillar / 3a" apply
+    pensionFund: (estvPerson?.bvg ?? 0) > 0
   });
   const twoPersons = isTwoPersonRelationship(s.relationship);
   return {

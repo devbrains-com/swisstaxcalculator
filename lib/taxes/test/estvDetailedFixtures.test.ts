@@ -40,64 +40,60 @@ interface Mismatch {
 }
 
 /**
- * Components with differences per canton as documented in docs/estv-differences.md ("Gross
- * incomes"); all other components (net income, federal taxable income and tax, GL, ZH) must be
- * equal to ESTV and can not be pinned
+ * Components with differences per canton (docs/estv-differences.md, "Gross incomes"); all other
+ * components must be equal to ESTV and can not be pinned. Taxable amounts: the law applied
+ * against ESTV by the deduction rules (lib/taxes/deduction/cantons/<canton>.ts) and the ESTV rent
+ * assumption (ZG, VD). Taxes without a difference of the taxable amounts: tarif residuals.
  */
 const documented: Record<string, string[]> = {
-  AG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  AI: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  AR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  BE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // tarif residuals of 1 CHF
+  AG: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [AR-StG-35] [AR-StG-51] insurance and fortune deduction for all 4 children (ESTV: 3);
+  // [AR-StG-38] child deduction from the age of 15 (ESTV: over 15)
+  AR: [
+    'taxableFortuneCanton',
+    'taxableIncomeCanton',
+    'taxesFortuneCanton',
+    'taxesFortuneCity',
+    'taxesIncomeCanton',
+    'taxesIncomeCity'
+  ],
   BL: ['taxesIncomeChurch'],
-  BS: [
-    'taxableFortuneCanton',
-    'taxableIncomeCanton',
-    'taxesFortuneCanton',
-    'taxesFortuneCity',
-    'taxesIncomeCanton',
-    'taxesIncomeCity'
-  ],
-  FR: [
-    'taxableFortuneCanton',
-    'taxableIncomeCanton',
-    'taxesFortuneCanton',
-    'taxesFortuneChurch',
-    'taxesFortuneCity',
-    'taxesIncomeCanton',
-    'taxesIncomeChurch',
-    'taxesIncomeCity'
-  ],
-  GE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  GR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  BS: ['taxesFortuneCanton', 'taxesFortuneCity'],
+  // [FR-LICD-36-2] low income deduction after the child deductions (ESTV: before)
+  FR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [GL-StG-45] fortune deduction of single parents not for cohabiting persons
+  GL: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
+  // [JU-LI-34] no deduction for single persons without children (ESTV: 1'800)
   JU: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  LU: [
-    'taxableIncomeCanton',
-    'taxesFortuneCanton',
-    'taxesFortuneChurch',
-    'taxesFortuneCity',
-    'taxesIncomeCanton',
-    'taxesIncomeCity'
-  ],
-  NE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  NW: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  OW: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  LU: ['taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
+  // [NE-LCdir-38] low income deduction: persons with children under al. 1, net income after the
+  // insurance premiums
+  NE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  NW: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // [SG-StG-48] children of 5 and 6 are of school age (StB 48 Nr. 1)
   SG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  SH: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  SO: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  SZ: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
+  // [SH-StG-37-1d] low income deduction of single persons for single parents and cohabiting
+  // persons with children (ESTV: amount of married persons)
+  SH: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [SO-StG-71] fortune deduction of single parents not for cohabiting persons
+  SO: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
+  // [TG-StG-36] higher child deduction from the age of 16 (ESTV: 18)
   TG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
   TI: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesPersonnel'],
   UR: [
-    'taxableIncomeCanton',
     'taxesFortuneCanton',
+    'taxesFortuneCity',
     'taxesIncomeCanton',
     'taxesIncomeChurch',
     'taxesIncomeCity'
   ],
+  // [VD-LI-42] [VD-LI-42a] low income deduction after the rent deduction, no single parent
+  // amounts for cohabiting persons; ESTV rent assumption (residuals up to 4 CHF)
   VD: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  VS: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeCity'],
-  ZG: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity']
+  VS: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  // ESTV rent assumption: rent deduction 2 CHF lower than ESTV in 4 cases
+  ZG: ['taxableIncomeCanton']
 };
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;

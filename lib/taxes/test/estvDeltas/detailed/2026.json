@@ -1,189 +1,72 @@
 {
- "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 9300,
-  "taxesIncomeCanton": 539,
-  "taxesIncomeCity": 502
- },
- "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 9300,
-  "taxesIncomeCanton": 459,
-  "taxesIncomeCity": 428
- },
- "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 18600,
-  "taxesIncomeCanton": 1543,
-  "taxesIncomeCity": 1438
- },
  "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCity": -1
- },
- "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 3000,
-  "taxesIncomeCanton": 138,
-  "taxesIncomeCity": 129
  },
  "2026 Aarau (AG 4001 500000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": -1,
   "taxesIncomeCity": -1
  },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2400,
-  "taxesIncomeCanton": 271,
-  "taxesIncomeCity": 159
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 5300,
-  "taxesIncomeCanton": 599,
-  "taxesIncomeCity": 352
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 5300,
-  "taxesIncomeCanton": 678,
-  "taxesIncomeCity": 399
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2400,
-  "taxesIncomeCanton": 427,
-  "taxesIncomeCity": 251
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2400,
-  "taxesIncomeCanton": 283,
-  "taxesIncomeCity": 167
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 5300,
-  "taxesIncomeCanton": 923,
-  "taxesIncomeCity": 542,
-  "taxesIncomeChurch": 50
- },
- "2026 Aarberg (BE 301 327000000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2400,
-  "taxesIncomeCanton": 357,
-  "taxesIncomeCity": 210,
-  "taxesIncomeChurch": 23
- },
  "2026 Aesch (BL) (BL 2761 414700000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesIncomeChurch": 1
  },
  "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 19369,
-  "taxesIncomeCanton": 2232,
-  "taxesIncomeCity": 1000
+  "taxableIncomeCanton": -2396,
+  "taxesIncomeCanton": -246,
+  "taxesIncomeCity": -110
+ },
+ "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": 3699,
+  "taxesIncomeCanton": 383,
+  "taxesIncomeCity": 172
+ },
+ "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -3400,
+  "taxesIncomeCanton": -352,
+  "taxesIncomeCity": -157
+ },
+ "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1896,
+  "taxesIncomeCanton": -110,
+  "taxesIncomeCity": -50
  },
  "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 23323,
-  "taxesIncomeCanton": 2652,
-  "taxesIncomeCity": 1189
- },
- "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 15987,
-  "taxesIncomeCanton": 1884,
-  "taxesIncomeCity": 844
- },
- "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 915,
-  "taxesIncomeCity": 410
+  "taxableIncomeCanton": 3699,
+  "taxesIncomeCanton": 383,
+  "taxesIncomeCity": 172
  },
  "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 22157,
-  "taxesIncomeCanton": 1926,
-  "taxesIncomeCity": 864
- },
- "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 9120,
-  "taxesIncomeCanton": 1670,
-  "taxesIncomeCity": 749
- },
- "2026 Aigle (VD 5401 186000000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 678,
-  "taxesIncomeCity": 304
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 5760,
-  "taxesIncomeCanton": 579,
-  "taxesIncomeCity": 222
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 5760,
-  "taxesIncomeCanton": 145,
-  "taxesIncomeCity": 55
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 11520,
-  "taxesIncomeCanton": 1795,
-  "taxesIncomeCity": 687
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 931,
-  "taxesIncomeCity": 356
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 513,
-  "taxesIncomeCity": 196
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 9120,
-  "taxesIncomeCanton": 1694,
-  "taxesIncomeCity": 648,
-  "taxesIncomeChurch": 207
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 788,
-  "taxesIncomeCity": 301,
-  "taxesIncomeChurch": 97
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 14133,
-  "taxesIncomeCanton": 824,
-  "taxesIncomeCity": 1231
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 15015,
-  "taxesIncomeCanton": 878,
-  "taxesIncomeCity": 1309
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 15700,
-  "taxesIncomeCanton": 918,
-  "taxesIncomeCity": 1370
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 10000,
-  "taxesIncomeCanton": 585,
-  "taxesIncomeCity": 873
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 12592,
-  "taxesIncomeCanton": 737,
-  "taxesIncomeCity": 1100
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 15700,
-  "taxesIncomeCanton": 919,
-  "taxesIncomeCity": 1371,
-  "taxesIncomeChurch": 153
- },
- "2026 Alpnach (OW 1401 601002000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 10000,
-  "taxesIncomeCanton": 585,
-  "taxesIncomeCity": 873,
-  "taxesIncomeChurch": 122
+  "taxableIncomeCanton": -1304,
+  "taxesIncomeCanton": -41,
+  "taxesIncomeCity": -18
  },
  "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": -15300,
-  "taxesIncomeCanton": -1090,
-  "taxesIncomeCity": -1036
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesIncomeChurch": -1
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -5
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
  },
  "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 15300,
-  "taxesIncomeCanton": 1083,
-  "taxesIncomeCity": 1029
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
  },
  "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": -6,
@@ -198,6 +81,10 @@
   "taxesIncomeCanton": -5,
   "taxesIncomeCity": -5
  },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -6,
+  "taxesIncomeCity": -6
+ },
  "2026 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": -3,
   "taxesIncomeCity": -2
@@ -207,22 +94,27 @@
   "taxesIncomeCity": -2,
   "taxesIncomeChurch": -1
  },
- "2026 Appenzell (AI 3101 905000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 6000,
-  "taxesIncomeCanton": 419,
-  "taxesIncomeCity": 245
- },
- "2026 Appenzell (AI 3101 905000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 6000,
-  "taxesIncomeCanton": 374,
-  "taxesIncomeCity": 218
- },
- "2026 Appenzell (AI 3101 905000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 12000,
-  "taxesIncomeCanton": 980,
-  "taxesIncomeCity": 571
- },
  "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 4,
+  "taxesPersonnel": 20
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesPersonnel": 20
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 12,
+  "taxesIncomeCity": 12,
+  "taxesPersonnel": 40
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 6,
+  "taxesIncomeCity": 6,
+  "taxesPersonnel": 40
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": 4,
   "taxesIncomeCity": 4,
   "taxesPersonnel": 20
@@ -232,10 +124,16 @@
   "taxesIncomeCity": 3,
   "taxesPersonnel": 20
  },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
  "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 10,
   "taxesIncomeCity": 9,
   "taxesPersonnel": 40
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
  },
  "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": 13,
@@ -247,6 +145,11 @@
   "taxesIncomeCity": 5,
   "taxesPersonnel": 20
  },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 13,
+  "taxesIncomeCity": 11,
+  "taxesPersonnel": 40
+ },
  "2026 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 13,
   "taxesIncomeCity": 13,
@@ -257,216 +160,145 @@
   "taxesIncomeCity": 10,
   "taxesPersonnel": 20
  },
- "2026 Arbon (TG 4401 932000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 7400,
-  "taxesIncomeCanton": 484,
-  "taxesIncomeCity": 778
- },
- "2026 Arbon (TG 4401 932000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 7400,
-  "taxesIncomeCanton": 465,
-  "taxesIncomeCity": 747
- },
- "2026 Arbon (TG 4401 932000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 14800,
-  "taxesIncomeCanton": 1129,
-  "taxesIncomeCity": 1813
+ "2026 Arbon (TG 4401 932000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1100,
+  "taxesIncomeCanton": -68,
+  "taxesIncomeCity": -110
  },
  "2026 Arbon (TG 4401 932000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 1
  },
  "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 5131,
-  "taxesIncomeCanton": 41,
-  "taxesIncomeCity": 25
+  "taxableIncomeCanton": 2
  },
- "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 34083,
-  "taxesIncomeCanton": 674,
-  "taxesIncomeCity": 411
+ "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 2
  },
  "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 45799,
-  "taxesIncomeCanton": 1302,
-  "taxesIncomeCity": 793
+  "taxableIncomeCanton": 2
  },
- "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 10800,
-  "taxesIncomeCanton": 684,
-  "taxesIncomeCity": 416
+ "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxableIncomeCanton": 2
  },
- "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2082,
-  "taxesIncomeCanton": 49,
-  "taxesIncomeCity": 30
- },
- "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 10800,
-  "taxesIncomeCanton": 674,
-  "taxesIncomeCity": 411,
-  "taxesIncomeChurch": 52
- },
- "2026 Baar (ZG 1701 631900000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 5391,
-  "taxesIncomeCanton": 231,
-  "taxesIncomeCity": 141,
-  "taxesIncomeChurch": 20
- },
- "2026 Basel (BS 2701 400000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": -13063,
-  "taxesIncomeCanton": -1365,
-  "taxesIncomeCity": -1365
+ "2026 Basel (BS 2701 400000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
  },
  "2026 Basel (BS 2701 400000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 19500,
-  "taxableFortuneCanton": -75000,
-  "taxesIncomeCanton": 2047,
-  "taxesIncomeCity": 2047,
-  "taxesFortuneCanton": -51,
-  "taxesFortuneCity": -51
- },
- "2026 Beckenried (NW 1501 637500000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 3200,
-  "taxesIncomeCanton": 241,
-  "taxesIncomeCity": 165
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
  },
  "2026 Beckenried (NW 1501 637500000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": 10,
   "taxesIncomeCity": 7
  },
  "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 6700,
-  "taxesIncomeCanton": 957,
-  "taxesIncomeCity": 524
+  "taxableIncomeCanton": -1800,
+  "taxesIncomeCanton": -266,
+  "taxesIncomeCity": -146
+ },
+ "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3600,
+  "taxesIncomeCanton": -468,
+  "taxesIncomeCity": -257,
+  "taxesIncomeChurch": -42
+ },
+ "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -3500,
+  "taxesIncomeCanton": -342,
+  "taxesIncomeCity": -187
  },
  "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 6700,
-  "taxesIncomeCanton": 958,
-  "taxesIncomeCity": 525
+  "taxableIncomeCanton": -3600,
+  "taxesIncomeCanton": -468,
+  "taxesIncomeCity": -257
  },
- "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 13400,
-  "taxesIncomeCanton": 2063,
-  "taxesIncomeCity": 1131
+ "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1800,
+  "taxesIncomeCanton": 86,
+  "taxesIncomeCity": 60
  },
- "2026 Boudry (NE 6404 201500000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2100,
-  "taxesIncomeCanton": 299,
-  "taxesIncomeCity": 164
+ "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1800,
+  "taxesIncomeCanton": 285,
+  "taxesIncomeCity": 200
  },
- "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4920,
-  "taxesIncomeCanton": 518,
-  "taxesIncomeCity": 364
+ "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1800,
+  "taxesIncomeCanton": 161,
+  "taxesIncomeCity": 113
  },
- "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 6720,
-  "taxesIncomeCanton": 769,
-  "taxesIncomeCity": 540
- },
- "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 20240,
-  "taxesIncomeCanton": 2608,
-  "taxesIncomeCity": 1831
- },
- "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 7590,
-  "taxesIncomeCanton": 1234,
-  "taxesIncomeCity": 865,
-  "taxesIncomeChurch": 99
+ "2026 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1800,
+  "taxesIncomeCanton": 252,
+  "taxesIncomeCity": 176,
+  "taxesIncomeChurch": 20
  },
  "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 8940,
-  "taxesIncomeCanton": 500,
-  "taxesIncomeCity": 479
+  "taxesIncomeCanton": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 680,
+  "taxesIncomeCity": 680
  },
  "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 7860,
-  "taxesIncomeCanton": 1285,
-  "taxesIncomeCity": 1247
- },
- "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 21010,
-  "taxesIncomeCanton": 1775,
-  "taxesIncomeCity": 1381
+  "taxesIncomeCanton": 680,
+  "taxesIncomeCity": 680
  },
  "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 19125,
-  "taxesIncomeCanton": 593,
-  "taxesIncomeCity": 559
+  "taxesIncomeCanton": -46,
+  "taxesIncomeCity": -56
  },
  "2026 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCity": -1
  },
  "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 14360,
-  "taxableFortuneCanton": 5000,
-  "taxesIncomeCanton": 1308,
-  "taxesIncomeCity": 885,
-  "taxesFortuneCanton": 13,
-  "taxesFortuneCity": 8
+  "taxableIncomeCanton": -500,
+  "taxesIncomeCanton": -39,
+  "taxesIncomeCity": -27
+ },
+ "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -1800,
+  "taxesIncomeCanton": -122,
+  "taxesIncomeCity": -83,
+  "taxesIncomeChurch": -11
+ },
+ "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1800,
+  "taxesIncomeCanton": -109,
+  "taxesIncomeCity": -74
  },
  "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 14860,
-  "taxableFortuneCanton": 5000,
-  "taxesIncomeCanton": 1170,
-  "taxesIncomeCity": 792,
-  "taxesFortuneCanton": 13,
-  "taxesFortuneCity": 8
+  "taxableIncomeCanton": -1800,
+  "taxesIncomeCanton": -122,
+  "taxesIncomeCity": -83
+ },
+ "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1000,
+  "taxesIncomeCanton": -34,
+  "taxesIncomeCity": -24
  },
  "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 25720,
-  "taxableFortuneCanton": 5000,
-  "taxesIncomeCanton": 3011,
-  "taxesIncomeCity": 2038,
-  "taxesFortuneCanton": 13,
-  "taxesFortuneCity": 8
- },
- "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 749,
-  "taxesIncomeCity": 507
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
  },
  "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 8460,
-  "taxesIncomeCanton": 642,
-  "taxesIncomeCity": 435
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
  },
- "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 9120,
-  "taxableFortuneCanton": 5000,
-  "taxesIncomeCanton": 1267,
-  "taxesIncomeCity": 858,
-  "taxesIncomeChurch": 119,
-  "taxesFortuneCanton": 13,
-  "taxesFortuneCity": 8,
-  "taxesFortuneChurch": 3
+ "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -9,
+  "taxesFortuneCity": -14,
+  "taxesFortuneChurch": -3
  },
- "2026 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 4560,
-  "taxesIncomeCanton": 602,
-  "taxesIncomeCity": 408,
-  "taxesIncomeChurch": 54
- },
- "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 3211,
-  "taxesIncomeCanton": 209,
-  "taxesIncomeCity": 332
- },
- "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 4445,
-  "taxesIncomeCanton": 294,
-  "taxesIncomeCity": 466
- },
- "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 2000,
-  "taxesIncomeCanton": 131,
-  "taxesIncomeCity": 207
- },
- "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 3812,
-  "taxesIncomeCanton": 237,
-  "taxesIncomeCity": 376
+ "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -6,
+  "taxesFortuneCity": -9,
+  "taxesFortuneChurch": -2
  },
  "2026 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
   "taxesFortuneCanton": -2,
@@ -478,94 +310,63 @@
   "taxesFortuneCity": -15,
   "taxesFortuneChurch": -3
  },
- "2026 Egerkingen (SO 2401 462200000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 700,
-  "taxesIncomeCanton": 60,
-  "taxesIncomeCity": 65
+ "2026 Egerkingen (SO 2401 462200000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 40000,
+  "taxesFortuneCanton": 42,
+  "taxesFortuneCity": 44,
+  "taxesFortuneChurch": 8
  },
  "2026 Egerkingen (SO 2401 462200000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 700,
-  "taxesIncomeCanton": 47,
-  "taxesIncomeCity": 51
+  "taxableFortuneCanton": 40000,
+  "taxesFortuneCanton": 42,
+  "taxesFortuneCity": 44
  },
- "2026 Egerkingen (SO 2401 462200000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 1400,
-  "taxesIncomeCanton": 146,
-  "taxesIncomeCity": 157
+ "2026 Glarus Nord (GL 1630 875200000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 77300,
+  "taxesFortuneCanton": 138,
+  "taxesFortuneCity": 145,
+  "taxesFortuneChurch": 18
  },
- "2026 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 10000,
-  "taxesIncomeCanton": 355,
-  "taxesIncomeCity": 549
- },
- "2026 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 22000,
-  "taxesIncomeCanton": 762,
-  "taxesIncomeCity": 1177
- },
- "2026 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 20000,
-  "taxesIncomeCanton": 734,
-  "taxesIncomeCity": 1134
+ "2026 Glarus Nord (GL 1630 875200000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 77300,
+  "taxesFortuneCanton": 138,
+  "taxesFortuneCity": 145
  },
  "2026 Gächlingen (SH 2901 821400000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxableIncomeCanton": 1200,
   "taxesIncomeCanton": 58,
   "taxesIncomeCity": 86
  },
+ "2026 Gächlingen (SH 2901 821400000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": 2850,
+  "taxesIncomeCanton": 107,
+  "taxesIncomeCity": 162,
+  "taxesIncomeChurch": 20
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 4500,
+  "taxesIncomeCanton": 161,
+  "taxesIncomeCity": 244
+ },
  "2026 Gächlingen (SH 2901 821400000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
   "taxableIncomeCanton": 2850,
   "taxesIncomeCanton": 107,
   "taxesIncomeCity": 162
  },
- "2026 Gächlingen (SH 2901 821400000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 2475,
-  "taxesIncomeCanton": 106,
-  "taxesIncomeCity": 160
- },
- "2026 Herisau (AR 3001 910000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 7400,
-  "taxesIncomeCanton": 512,
-  "taxesIncomeCity": 635
- },
- "2026 Herisau (AR 3001 910000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 7400,
-  "taxesIncomeCanton": 464,
-  "taxesIncomeCity": 577
- },
- "2026 Herisau (AR 3001 910000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 14800,
-  "taxesIncomeCanton": 1307,
-  "taxesIncomeCity": 1624
- },
- "2026 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 10800,
-  "taxesIncomeCanton": 681,
-  "taxesIncomeCity": 746
+ "2026 Herisau (AR 3001 910000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -5200,
+  "taxableFortuneCanton": -25000,
+  "taxesIncomeCanton": -377,
+  "taxesIncomeCity": -469,
+  "taxesFortuneCanton": -41,
+  "taxesFortuneCity": -51
  },
  "2026 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 7600,
-  "taxesIncomeCanton": 479,
-  "taxesIncomeCity": 525
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -202,
+  "taxesIncomeCity": -221
  },
- "2026 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 21600,
-  "taxesIncomeCanton": 1814,
-  "taxesIncomeCity": 1987
- },
- "2026 Vaz/Obervaz (GR 3506 707700000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
-  "taxableIncomeCanton": 13740,
-  "taxesIncomeCanton": 946,
-  "taxesIncomeCity": 720
- },
- "2026 Vaz/Obervaz (GR 3506 707700000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
-  "taxableIncomeCanton": 9940,
-  "taxesIncomeCanton": 552,
-  "taxesIncomeCity": 419
- },
- "2026 Vaz/Obervaz (GR 3506 707700000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
-  "taxableIncomeCanton": 27480,
-  "taxesIncomeCanton": 2475,
-  "taxesIncomeCity": 1884
+ "2026 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -3200
  }
 }
