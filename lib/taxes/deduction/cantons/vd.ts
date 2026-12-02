@@ -7,6 +7,7 @@ import { cantonIncomeRules } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
+  fullSteps,
   insuranceRule,
   lawAmount,
   previousAmount,
@@ -27,8 +28,10 @@ const insurance = insuranceRule(
 );
 
 /**
- * [ESTV-assumption] rent of the ESTV calculator if no rent is entered (no legal basis): 25 % of
- * the net salaries (best fit of the ESTV gross income set 2026, residuals up to 4 CHF)
+ * [Estimate, DOCUMENT ONLY] rent if no rent is entered (no legal basis): 25 % of the net salaries,
+ * the repository's best fit of the ESTV gross income set 2026 (ESTV's own model is unknown, the
+ * residuals show it is not reproduced exactly). Resolved by the input rentExpenses (VD: net rent
+ * or rental value; ZG: net rent excl. ancillary costs) and housing (ZG owners).
  */
 export const estvAssumedRentShare = 0.25;
 
@@ -53,8 +56,9 @@ const rent: DeductionRule = {
       ) +
       h.children * tableValue(ctx, 'AbzMietePauschalKind_EK');
     const excess = Math.min(rentExpenses(ctx), maximumRent) - 0.2 * reineinkommen(ctx);
-    // rounded to the franc (as ESTV)
-    return { amount: Math.round(Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK'))) };
+    // no rounding of the deduction itself: an instruction to round it to the franc (ESTV) was
+    // NOT FOUND (law audit 2026); the taxable income is rounded by the tarif
+    return { amount: Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK')) };
   }
 };
 
@@ -92,18 +96,31 @@ const lowIncome: DeductionRule = {
  * couples, (2'800) for single parents, 1'000 per child, for net incomes up to (126'400); "Pour
  * chaque tranche de revenu net de (2'100) francs dépassant ... et jusqu'à (164'200) francs le
  * montant total de la déduction diminue de 100 francs. Au delà ..., la diminution est de 100
- * francs pour chaque tranche de revenu net de 1'000 francs." Law applied: not for cohabiting
- * persons (ESTV: 1'000 per child also for them). Net income as ESTV: before the deductions of
- * art. 39 and 42. Step of 2'100: law amount (2026)
+ * francs pour chaque tranche de revenu net de 1'000 francs."
+ * Instructions 2025, code 725 (worked table and example 3)
+ * https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2025.pdf#page=50
+ * - the 1'000 per child is granted for each child for which the taxpayer has the 0.5 quotient
+ *   share, also without an independent household alone (example 3: CHF 2'000 for two children of
+ *   a cohabiting parent); the adult supplement (1'300 / 2'800) only for married couples and
+ *   persons of art. 43 al. 2 let. c (not for cohabiting persons). [Assumption, DOCUMENT ONLY] the
+ *   taxpayer has the full 0.5 share of every entered child (the allocation between cohabiting
+ *   parents is not an input)
+ * - reduction per completed tranche (2025: none from 126'300 to 128'399, first CHF 100 at
+ *   128'400; none from 164'100 to 165'099)
+ * Net income (code 650): before the deductions of art. 39 and 42 (KEEP, unlike art. 42).
+ * Tranche width: 2'000 in 2022 (instructions 2022
+ * https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2022.pdf),
+ * 2'100 from 2023 (2025 instructions, 2026 law; 2023 / 2024: (threshold 2 - threshold 1) / 18
+ * tranches of the ESTV thresholds = 2'100, an official text for these years was not verified)
  */
-const familyStep: Record<number, number> = { 2026: 2100 };
+const familyStep: Record<number, number> = { 2022: 2000, 2023: 2100 };
 
 const family: DeductionRule = {
   id: 'SozFamAbzug_EK',
   name: 'Déduction pour couples mariés et familles monoparentales',
   apply: (ctx) => {
     const h = ctx.household;
-    if (!h.married && !h.singleParent) return undefined;
+    if (!h.married && !h.singleParent && !(h.cohabiting && h.children > 0)) return undefined;
     const amount =
       (h.married ? tableValue(ctx, 'SozVerheiratet_EK') : 0) +
       (h.singleParent ? tableValue(ctx, 'SozKindAlleinerzieher_EK') : 0) +
@@ -112,8 +129,8 @@ const family: DeductionRule = {
     const limit1 = tableValue(ctx, 'SozFamAbzugSchwellwertAus1_EK');
     const limit2 = tableValue(ctx, 'SozFamAbzugSchwellwertAus2_EK');
     const reduction =
-      100 * startedSteps(Math.min(income, limit2), limit1, lawAmount(familyStep, ctx.year)) +
-      100 * startedSteps(income, limit2, 1000);
+      100 * fullSteps(Math.min(income, limit2), limit1, lawAmount(familyStep, ctx.year)) +
+      100 * fullSteps(income, limit2, 1000);
     return { amount: Math.max(0, amount - reduction) };
   }
 };

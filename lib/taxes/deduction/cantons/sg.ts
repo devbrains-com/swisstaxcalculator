@@ -17,9 +17,14 @@ export const sg: CantonDeductionRules = {
       // beruflichen Ausbildung steht"; StB 48 Nr. 1 Ziff. 2.1.2: "Danach wird ein Kind am 1. August
       // nach Vollendung des 4. Altersjahres, d.h. mit Eintritt in den Kindergarten schulpflichtig"
       // https://www.sg.ch/content/dam/sgch/steuern-finanzen/steuern/steuerbuch/art-29-52-stg/048_1.pdf
-      // Law applied: school age from 5 at the end of the year (a child aged 4 is school age only if
-      // born before 1 August: treated as not school age); ESTV: under 7
-      childRule((age) => (age < 5 ? 'SozKinderAlterUnter7_EK' : 'SozKinderAlterUeber6_EK'))
+      // Law applied: the entered school stage (kindergarten or school: school age); [approximation,
+      // DOCUMENT ONLY] without it school age from 5 at the end of the year (a child aged 4 is of
+      // school age if born before 1 August: treated as not school age); ESTV: under 7
+      childRule((age, index, ctx) => {
+        const stage = ctx.household.childrenSchoolStage[index];
+        const schoolAge = stage ? stage !== 'preschool' : age >= 5;
+        return schoolAge ? 'SozKinderAlterUeber6_EK' : 'SozKinderAlterUnter7_EK';
+      })
     ]
   }),
   // [SG-StG-64] Art. 64 Abs. 1: "a) für jeden Steuerpflichtigen Fr. 75 000.–; b) für jedes

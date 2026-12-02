@@ -21,7 +21,9 @@ import {
  * Alleinstehende mit einem Reineinkommen bis Fr. 16'800.00. Für je Fr. 800.00 Reineinkommen mehr
  * beträgt der Abzug Fr. 150.00 weniger". Law applied: single parents get the amount of single
  * persons (ESTV: the amount of married persons, also for cohabiting persons with children); the
- * reduction per started 800 as ESTV. Law amounts (not in the ESTV data), Reineinkommen before the
+ * reduction per started 800: the official table ("Reineinkommen bis": 3'525 up to 16'800, 3'375 up
+ * to 17'600; married 7'050 up to 25'200, 6'900 up to 26'000)
+ * https://sh.ch/CMS/get/file/dddc2646-604d-45a1-8c76-731c3c172b74#page=4. Law amounts (not in the ESTV data), Reineinkommen before the
  * child deductions. AHV/IV pensioners (Ziff. 1) are not modelled.
  */
 const lowIncomeAmounts: Record<number, { married: number[]; single: number[] }> = {

@@ -23,10 +23,20 @@ import {
  * Abzug um 150 Franken vermindert. Das anrechenbare Einkommen setzt sich zusammen aus: a dem
  * steuerbaren Einkommen ohne den Abzug und b zehn Prozent des steuerbaren Vermögens." Married:
  * 2'200, limit 22'300, 300 per 2'000. Amounts from the ESTV items SozBeschEK*; the limits and
- * steps are law amounts (verified for 2026)
+ * steps are law amounts: 15'000 / 20'000 for 2022-2023 (historical law
+ * https://www.belex.sites.be.ch/api/de/versions/2139/pdf_file, Merkblatt 12 Familienbesteuerung
+ * 2023 § 6), 16'700 / 22'300 from 2024 (https://www.belex.sites.be.ch/api/de/versions/3007/pdf_file);
+ * 2027: same limits, base deductions 2'200 / 4'400
+ * (https://www.belex.sites.be.ch/api/de/versions/3502/pdf_file, overrides the ESTV items)
  */
 const lowIncomeLimits: Record<number, { single: number; married: number }> = {
-  2026: { single: 16700, married: 22300 }
+  2022: { single: 15000, married: 20000 },
+  2024: { single: 16700, married: 22300 }
+};
+
+const lowIncomeBase: Record<number, { single: number; married: number } | undefined> = {
+  2022: undefined,
+  2027: { single: 2200, married: 4400 }
 };
 
 const lowIncome: DeductionRule = {
@@ -34,8 +44,13 @@ const lowIncome: DeductionRule = {
   name: 'Sozialabzug bescheidene Einkommen',
   apply: (ctx) => {
     const married = ctx.household.married;
+    const lawBase = lawAmount(lowIncomeBase, ctx.year);
     const base =
-      tableValue(ctx, married ? 'SozBeschEKverheiratet_EK' : 'SozBeschEKledig_EK') +
+      (lawBase
+        ? married
+          ? lawBase.married
+          : lawBase.single
+        : tableValue(ctx, married ? 'SozBeschEKverheiratet_EK' : 'SozBeschEKledig_EK')) +
       ctx.household.children * tableValue(ctx, 'SozBeschEKKind_EK');
     const limits = lawAmount(lowIncomeLimits, ctx.year);
     const countable = incomeAfterDeductions(ctx) + 0.1 * ctx.taxableFortune;
@@ -66,7 +81,11 @@ export const be: CantonDeductionRules = {
       fixedRule('SozLedig_EK', (ctx) => !ctx.household.married),
       // [BE-StG-40-2] Art. 40 Abs. 2: "Verwitwete, geschiedene oder ledige Personen ... können
       // weitere 2400 Franken abziehen, sofern sie allein, mit eigenen Kindern ... einen
-      // selbstständigen Haushalt führen" (not cohabiting persons)
+      // selbstständigen Haushalt führen". Not for cohabiting persons: the Wegleitung excludes
+      // "Konkubinat" and "Wohngemeinschaft"
+      // https://www.wegleitung.sv.fin.be.ch/content/dam/sv_fin/dokumente/de/wegleitungen/2025/wl_natuerliche-personen_2025_de.pdf
+      // [DOCUMENT ONLY] a single person (relationship s) is assumed not to live with unrelated
+      // housemates (household composition is not an input)
       fixedRule('SozAlleinEigenemHaushalt_EK', (ctx) => ctx.household.single),
       // [BE-StG-40-3] Art. 40 Abs. 3 lit. a: "8300 Franken für jedes minderjährige oder in der
       // beruflichen oder schulischen Ausbildung stehende Kind"

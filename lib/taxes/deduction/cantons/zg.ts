@@ -17,15 +17,19 @@ import { rentExpenses } from './vd';
 
 /**
  * [ZG-StG-33-5] § 33 Abs. 1 Ziff. 5 a: "30 Prozent der Wohnungsmiete (exkl. Nebenkosten),
- * höchstens jedoch (10 800) Franken im Jahr" (MaxAbzMiete_EK). The rent is the entered rent, else
- * the [ESTV-assumption] of 25 % of the net salaries (residuals of 2 CHF in the ESTV set)
+ * höchstens jedoch (10 800) Franken im Jahr" (MaxAbzMiete_EK; KB ZG
+ * https://www.estv2.admin.ch/stp/kb/zg-de.pdf): tenants of the primary home only, none for an
+ * owner (housing 'owner'). The rent is the entered rent, else the [estimate, DOCUMENT ONLY] of 25 %
+ * of the net salaries (residuals of 2 CHF in the ESTV set). Percentage truncated to the franc
+ * ([convention], see percentFloor)
  */
 const rent: DeductionRule = {
   id: 'AbzMiete_EK',
   name: 'Mietzinsabzug',
-  apply: (ctx) => ({
-    amount: byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.3 * rentExpenses(ctx) + 1e-9))
-  })
+  apply: (ctx) =>
+    ctx.input.housing === 'owner'
+      ? undefined
+      : { amount: byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.3 * rentExpenses(ctx) + 1e-9)) }
 };
 
 export const zg: CantonDeductionRules = {

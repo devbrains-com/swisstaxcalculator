@@ -163,10 +163,15 @@ describe('law applied against ESTV', () => {
     expect(ours(four, 'SozKind_EK')).toBe(7600);
   });
 
-  test('[TG-StG-36] higher child deduction from 16', async () => {
+  test('[TG-StG-36] higher child deduction from 16 only in education', async () => {
     const c = findCase('TG', 'm [2,8,15,17] 120000/0');
-    expect(ours(await calculateCase(c), 'SozKind_EK')).toBe(3 * 7400 + 8500);
+    // default: the minor of 17 is not in education (base amount, as ESTV)
+    expect(ours(await calculateCase(c), 'SozKind_EK')).toBe(4 * 7400);
     expect(estv(c, 'TXT_53')).toBe(4 * 7400);
+    // in education: 8'500 after the 16th birthday (ESTV: from 18; not measured)
+    const input = getTaxInputForDetailedFixture(c, 2026);
+    input.childrenInEducation = [false, false, false, true];
+    expect(ours(await calculateTaxes(input), 'SozKind_EK')).toBe(3 * 7400 + 8500);
   });
 
   test('[SH-StG-37-1d] low income deduction of single persons for single parents', async () => {
@@ -190,11 +195,13 @@ describe('law applied against ESTV', () => {
     expect(estv(c, 'TXT_461')).toBe(300);
   });
 
-  test('[VD-LI-42] [VD-LI-42a] no single parent amounts for cohabiting persons', async () => {
+  test('[VD-LI-42] no single parent amount for cohabiting persons, art. 42a child amount', async () => {
     const c = findCase('VD', 'c [5] 60000/0');
     const result = await calculateCase(c);
-    expect(ours(result, 'SozFamAbzug_EK')).toBe(0);
+    // art. 42a: 1'000 per child also for a cohabiting parent (code 725, example 3), as ESTV
+    expect(ours(result, 'SozFamAbzug_EK')).toBe(1000);
     expect(estv(c, 'TXT_462')).toBe(1000);
+    // art. 42: no + 3'200 (art. 43 al. 2 let. c), income after the rent deduction
     expect(ours(result, 'SozBeschEK_EK')).toBe(9600);
     expect(estv(c, 'TXT_461')).toBe(12300);
   });
@@ -279,14 +286,16 @@ describe('inputs', () => {
 
 describe('examples of the law', () => {
   test('[FR-LICD-36-1] child deduction reduced by 100 per started 1 000 above 62 700', async () => {
-    // net 74'000 - professional expenses 2'220 = 71'780: 10 started steps
+    // net 74'000 - professional expenses 2'220 = 71'780 (flat insurance 4'810 + 1'140 offset by
+    // premium subsidies of 5'950): 10 started steps
     const result = await calculateTaxes(
       netInput('FR', 74000, {
         children: 1,
         childrenAges: [8],
-        deductions: { insurancePremiumsKids: 0 }
+        deductions: { premiumSubsidies: 5950 }
       })
     );
+    expect(ours(result, 'KKSpar_EK')).toBe(0);
     expect(ours(result, 'SozKind_EK')).toBe(7600);
     const high = await calculateTaxes(netInput('FR', 200000, { children: 1, childrenAges: [8] }));
     expect(ours(high, 'SozKind_EK')).toBe(7100); // minimum
@@ -299,9 +308,9 @@ describe('examples of the law', () => {
   });
 
   test('[AG-StG-42-1bis] additional social deduction by income steps', async () => {
-    // net 19'000 - 2'000 = 17'000: between 15'000 and 19'999
-    expect(ours(await calculateTaxes(netInput('AG', 19000)), 'SozBeschEK_EK')).toBe(7500);
-    expect(ours(await calculateTaxes(netInput('AG', 37000)), 'SozBeschEK_EK')).toBe(0);
+    // net 22'800 - 2'000 - flat insurance 3'800 = 17'000: between 15'000 and 19'999
+    expect(ours(await calculateTaxes(netInput('AG', 22800)), 'SozBeschEK_EK')).toBe(7500);
+    expect(ours(await calculateTaxes(netInput('AG', 41000)), 'SozBeschEK_EK')).toBe(0);
   });
 
   test('[UR-StG-38-2] second earner: the part of the lower income above 15 300', async () => {

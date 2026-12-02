@@ -92,6 +92,32 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   ) {
     fail('childrenUnder18 does not match childrenAges');
   }
+  const perChild = <T>(values: T[] | undefined, name: string, valid: (value: T) => boolean) => {
+    if (
+      values !== undefined &&
+      (!Array.isArray(values) || values.length !== taxInput.children || !values.every(valid))
+    ) {
+      fail(`Invalid ${name} (one value per child)`);
+    }
+  };
+  perChild(taxInput.childrenInEducation, 'childrenInEducation', (v) => typeof v === 'boolean');
+  perChild(taxInput.childrenSchoolStage, 'childrenSchoolStage', (v) =>
+    ['preschool', 'kindergarten', 'school'].includes(v)
+  );
+  perChild(
+    taxInput.childrenChildcareCosts,
+    'childrenChildcareCosts',
+    (v) => isFiniteNumber(v) && v >= 0
+  );
+  if (
+    taxInput.childrenChildcareCosts !== undefined &&
+    taxInput.deductions?.childcareCosts !== undefined
+  ) {
+    fail('childrenChildcareCosts can not be combined with deductions.childcareCosts');
+  }
+  if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {
+    fail('Invalid housing');
+  }
   if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
   if (personsCount < 1 || personsCount > 2) fail('Invalid number of persons');

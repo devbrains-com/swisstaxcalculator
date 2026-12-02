@@ -4,7 +4,14 @@
  * income set 2026.
  */
 import { cantonIncomeRules } from '../common';
-import { CantonDeductionRules, DeductionRule, childRule, fixedRule, fortuneRules } from '../rules';
+import {
+  CantonDeductionRules,
+  DeductionRule,
+  childRule,
+  fixedRule,
+  flatInsuranceRule,
+  fortuneRules
+} from '../rules';
 
 /**
  * [BS-StG-35] § 35 Abs. 1 lit. c-e (not cumulative, Abs. 2): "c) 19'500 Franken für alle
@@ -20,9 +27,15 @@ const personal: DeductionRule[] = [
 ];
 
 export const bs: CantonDeductionRules = {
-  // [BS-StG-27] § 27 Abs. 2: flat professional expenses 4'200; [BS-StG-32] § 32 Abs. 1 lit. g:
-  // insurance 8'400 / 4'200 (no child supplement); Abs. 2: second earner 1'100
+  // [BS-StG-27] § 27 Abs. 2: flat professional expenses 4'200; Abs. 2: second earner 1'100
   income: cantonIncomeRules({
+    // [BS-StG-32] § 32 Abs. 1 lit. g: insurance premiums and savings interest "im Pauschalbetrag"
+    // of 8'400 / 4'200 (indexed annex, no child supplement)
+    // https://www.gesetzessammlung.bs.ch/api/de/versions/6834/pdf_file. Law applied: the flat
+    // amount independent of the premiums paid (ESTV: the premiums up to the amount). Applied to
+    // all years with the ESTV amounts of the year (the wording of the 2022 version was not
+    // verified)
+    insurance: flatInsuranceRule(),
     social: [
       // [BS-StG-35] § 35 Abs. 1 lit. a: "9'000 Franken für jedes minderjährige, erwerbsunfähige
       // oder in der beruflichen oder schulischen Ausbildung stehende Kind"

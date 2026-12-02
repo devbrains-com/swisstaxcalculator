@@ -20,10 +20,11 @@ import {
  * [OW-StG-37-1f] Art. 37 Abs. 1 lit. f: "1. für Steuerpflichtige, die mit Kindern ...
  * zusammenleben und über ein Reineinkommen von unter Fr. 100 000.– verfügen, 10 % der Differenz
  * ...; 2. für Ehepaare ... ohne Kinder ... unter Fr. 75 000.–...; 3. für die übrigen
- * Steuerpflichtigen ... unter Fr. 50 000.–" (law amounts, not in the ESTV data; 2026)
+ * Steuerpflichtigen ... unter Fr. 50 000.–" (law amounts, not in the ESTV data). Stable since 2022:
+ * the archived 2022 version has the same limits https://gdb.ow.ch/api/de/versions/1725/pdf_file
  */
 const lowIncomeLimits: Record<number, { children: number; married: number; others: number }> = {
-  2026: { children: 100000, married: 75000, others: 50000 }
+  2022: { children: 100000, married: 75000, others: 50000 }
 };
 
 /** Reineinkommen of art. 37: net income less the deductions of art. 28-35 */

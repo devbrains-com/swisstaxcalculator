@@ -21,10 +21,15 @@ import {
  * autres contribuables peuvent déduire ... 2'100 francs ... diminuée de 100 francs pour chaque
  * tranche de 1'000 francs de revenu net dépassant 26'000 francs." Law applied: persons with
  * children under al. 1, the net income after the general deductions incl. insurance premiums
- * (ESTV: persons with children under al. 2, income before the insurance deduction). Law amounts
- * (2026), steps per started 1'000 as ESTV.
+ * (ESTV: persons with children under al. 2, income before the insurance deduction). Law amounts:
+ * 2022 3'600 / 2'000 with the thresholds 48'000 / 26'000 (instructions 2022, p. 4
+ * https://www.ne.ch/sites/default/files/2025-07/SCCO_F757_InstructionsContribuablesHorsCanton_PP_2022.pdf#page=4),
+ * 2026 3'800 / 2'100; 2023-2025: NOT FOUND (2022 values continued). [Provisional] steps per
+ * started 1'000 (as ESTV; an official worked value between two boundaries was NOT FOUND); the
+ * family category and the income base are supported by art. 38 and the return (KEEP).
  */
 const lowIncomeAmounts: Record<number, { family: number[]; others: number[] }> = {
+  2022: { family: [3600, 48000, 200], others: [2000, 26000, 100] },
   2026: { family: [3800, 48000, 200], others: [2100, 26000, 100] }
 };
 

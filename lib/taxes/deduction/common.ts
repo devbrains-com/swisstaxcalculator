@@ -9,8 +9,10 @@ import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecuri
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
   DeductionRule,
+  DeductionContext,
   byFormat,
   childRule,
+  childcareCostsPerChild,
   fixedRule,
   insuranceRule,
   secondEarnerRule,
@@ -146,7 +148,9 @@ const generalDeductions: DeductionRule[] = [
   {
     id: 'Custom_DeptInterest_EK',
     name: taxDeductionsGeneral.debtInterest.label.de,
-    // simplified: the limit is 50'000 plus the income of the fortune (not entered)
+    // [DBG-33-1a] private debt interest up to the taxable investment income plus 50'000.
+    // [DOCUMENT ONLY] the investment income is not an input: the limit is 50'000 (lower than the
+    // law if there is investment income)
     apply: (ctx) => ({ amount: chf(Math.min(ctx.input.deductions?.debtInterest ?? 0, 50000)) })
   },
   {
@@ -156,19 +160,32 @@ const generalDeductions: DeductionRule[] = [
   }
 ];
 
-/** Third-party childcare costs per child, limited by the table (entered costs only) */
-export const childcareCostsRule: DeductionRule = {
+/**
+ * [DBG-33-3] [StHG-9-2m] third-party childcare costs "für jedes Kind, das das 14. Altersjahr noch
+ * nicht vollendet hat", up to the maximum per child (table FremdBetr_EK, or the law amount of
+ * maximum(ctx) where the table differs from the law); entered costs only (childcareCostsPerChild)
+ */
+export const childcareCostsRuleWith = (
+  maximum?: (ctx: DeductionContext) => number | undefined
+): DeductionRule => ({
   id: 'FremdBetr_EK',
   apply: (ctx) => {
-    const costs = ctx.input.deductions?.childcareCosts ?? 0;
-    const children = ctx.household.children;
-    if (costs <= 0 || children === 0 || !tableItem(ctx, 'FremdBetr_EK')) return undefined;
-    return ctx.household.childrenAges.map((_, index) => ({
+    if (!tableItem(ctx, 'FremdBetr_EK')) return undefined;
+    const costs = childcareCostsPerChild(ctx);
+    const max = maximum?.(ctx);
+    return costs.map((cost, index) => ({
       target: `K${index + 1}`,
-      amount: byFormat(ctx, 'FremdBetr_EK', costs / children)
+      amount:
+        cost > 0
+          ? max !== undefined
+            ? Math.min(cost, max)
+            : byFormat(ctx, 'FremdBetr_EK', cost)
+          : 0
     }));
   }
-};
+});
+
+export const childcareCostsRule = childcareCostsRuleWith();
 
 /** Deductions of the earned income (before the insurance and the second earner deduction) */
 export const earnedIncomeRules: DeductionRule[] = [
@@ -190,6 +207,7 @@ export const enteredDeductionRules: DeductionRule[] = [otherDeductionsPerson, ..
 export const cantonIncomeRules = (
   options: {
     insurance?: DeductionRule;
+    childcare?: DeductionRule;
     secondEarner?: DeductionRule;
     social?: DeductionRule[];
   } = {}
@@ -197,7 +215,7 @@ export const cantonIncomeRules = (
   ...earnedIncomeRules,
   options.insurance ?? insuranceRule(),
   ...enteredDeductionRules,
-  childcareCostsRule,
+  options.childcare ?? childcareCostsRule,
   options.secondEarner ?? secondEarnerRule(),
   ...(options.social ?? [])
 ];

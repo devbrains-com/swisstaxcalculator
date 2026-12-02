@@ -20,10 +20,18 @@ import {
  * [VS-LF-32-3] Art. 32 al. 3 let. b / c LF: single persons without children "une déduction sur le
  * revenu net imposable de (21'250) francs ... se réduit de (2'125) francs par tranches de (1'580)
  * francs ... La déduction tombe dès que le revenu net imposable dépasse (35'470) francs; c) ...
- * pas accordées aux personnes vivant en union libre" (indexed amounts of the Déductions
- * forfaitaires 2026, not in the ESTV data)
+ * pas accordées aux personnes vivant en union libre". Indexed amounts (base / decrement / tranche
+ * width / final threshold, versioned together) of the SCC annual schedules "Déductions
+ * forfaitaires" https://www.vs.ch/web/scc/formulaires-declaration-d-impots-personnes-physiques
+ * (law audit 2026), not in the ESTV data
  */
-const lowIncomeAmounts: Record<number, number[]> = { 2026: [21250, 2125, 1580, 35470] };
+const lowIncomeAmounts: Record<number, number[]> = {
+  2022: [20000, 2000, 1500, 33500],
+  2023: [20750, 2075, 1550, 34700],
+  2024: [21100, 2110, 1570, 35230],
+  2025: [21250, 2125, 1580, 35470],
+  2027: [21500, 2150, 1600, 35900]
+};
 
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
@@ -50,11 +58,15 @@ export const vs: CantonDeductionRules = {
       lowIncome,
       // [VS-LF-31] art. 31 al. 1 let. b (amounts of the Déductions forfaitaires 2026): "jusqu'à 6
       // ans 7'860 · 6 ans jusqu'à 16 ans 8'940 · dès 16 ans 11'930 · déduction suppl. dès 3
-      // enfants 1'240". Ages as ESTV (the law overlaps at 6 and 16): up to 6, 7 to 16, from 17
+      // enfants 1'240". SCC guide (child deduction, status at the end of the year): "De 6 ans à
+      // 16 ans", "Dès l'âge de 16 ans" https://www.vs.ch/documents/d/scc/guide-2025_f_final#page=33
+      // Law applied: under 6, 6 to 15, from 16 at the end of the year (ESTV: up to 6, 7 to 16,
+      // from 17). Income and fortune conditions of supported adult children (SCC directive 7.09)
+      // are not modelled.
       childRule((age) =>
-        age <= 6
+        age < 6
           ? 'SozKinderAlterUnter7_EK'
-          : age <= 16
+          : age < 16
             ? 'SozKinderAlterZwischen7und16_EK'
             : age < 18
               ? 'SozKinderAltervon17Jahren_EK'
@@ -71,6 +83,14 @@ export const vs: CantonDeductionRules = {
     ]
   }),
   // [VS-LF-59] art. 59 LF: "Célibataires, veufs ou divorcés sans enfants 45'000 · Couples,
-  // veufs/veuves/divorcés avec enfants 90'000" (as ESTV also cohabiting persons with children)
-  fortune: fortuneRules({ singleParent: 'withChildren', children: 'all' })
+  // veufs/veuves/divorcés avec enfants 90'000"; al. 1 let. abis (from 2025): for persons living in
+  // a consensual union with children the global amount of 90'000 "est partagée par moitié entre
+  // elles" https://lex.vs.ch/api/fr/versions/3446/pdf_file. Law applied: 45'000 for a cohabiting
+  // parent from 2025 (ESTV: 90'000)
+  fortune: fortuneRules({
+    singleParent: 'withChildren',
+    children: 'all',
+    parentAmount: (ctx, amount) =>
+      ctx.household.cohabiting && ctx.year >= 2025 ? amount / 2 : amount
+  })
 };
