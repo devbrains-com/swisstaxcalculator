@@ -203,6 +203,7 @@ Request body (`TaxInput`):
 | `incomeType` | `'gross' \| 'net' \| 'taxable'` | yes | Which level of income `income` represents. `gross` triggers automatic AHV/IV/EO/ALV/NBU/PK deductions; `net` only the income deductions; `taxable` skips all automatic deductions. |
 | `income` | `number` | yes | Income in CHF at the level given by `incomeType`. |
 | `pkDeduction` | `number` | no | Employee pension-fund contribution (in CHF) to deduct from a gross income. |
+| `pensionFund` | `boolean` | no | Member of a pension fund (default `true`, also if the employer pays all contributions). Determines the pillar 3a maximum: with a pension fund the small maximum (7'258 in 2026), without 20 % of the earned income (max. 36'288). Pillar 3a (`deductions.pillar3a`) requires an earned income and an age of at most 70; amounts above the maximum (catch-up payments) are rejected. |
 | `deductions` | `TaxDeductionPerPersonInput` | no | Per-person deductions (see below). |
 
 `TaxDeductionPerPersonInput` — all CHF, all optional:

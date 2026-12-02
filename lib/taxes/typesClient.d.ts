@@ -20,6 +20,8 @@ export interface TaxInputPerson {
   incomeType: TaxIncomeType;
   income: number;
   pkDeduction?: number;
+  /** Member of a pension fund (BVG), default true: maximum of the pillar 3a contributions */
+  pensionFund?: boolean;
   deductions?: TaxDeductionPerPersonInput;
 }
 

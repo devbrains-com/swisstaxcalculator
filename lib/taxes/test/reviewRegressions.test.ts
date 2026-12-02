@@ -143,31 +143,69 @@ describe('pillar 3a', () => {
       .filter((d) => d.id === 'S3a_EK')
       .map((d) => [d.target, d.amountBund]);
   };
-  const earner = (income: number, pillar: number, pkDeduction?: number) => ({
+  const earner = (
+    income: number,
+    pillar: number,
+    o: Partial<TaxInputPerson> = {}
+  ): TaxInputPerson => ({
     ...person(income, 'net'),
-    pkDeduction,
-    deductions: { pillar3a: pillar }
+    deductions: { pillar3a: pillar },
+    ...o
   });
 
-  test("with a pension fund: up to 7'258 (2026)", async () => {
+  test("with a pension fund (default): up to 7'258 (2026), also without employee contributions", async () => {
     expect(await pillar3a([earner(100000, 7258)])).toEqual([['P1', 7258]]);
+    await expect(pillar3a([earner(100000, 9000, { pkDeduction: 0 })])).rejects.toThrow(
+      'exceeds the maximum of 7258'
+    );
   });
 
-  test("without a pension fund (pkDeduction 0): 20 % of the income, max. 36'288", async () => {
-    expect(await pillar3a([earner(100000, 15000, 0)])).toEqual([['P1', 15000]]);
+  test("without a pension fund: 20 % of the earned income, max. 36'288", async () => {
+    expect(await pillar3a([earner(100000, 15000, { pensionFund: false })])).toEqual([
+      ['P1', 15000]
+    ]);
+    // gross: salary less AHV/IV/EO (5.3 %) and ALV (1.1 %), not less NBU: 20 % of 93'600
+    expect(
+      await pillar3a([earner(100000, 18720, { incomeType: 'gross', pensionFund: false })])
+    ).toEqual([['P1', 18720]]);
+    // compared at Rappen: 20 % of 20'003 = 4'000.60
+    expect(await pillar3a([earner(20003, 4000.5, { pensionFund: false })])).toEqual([
+      ['P1', 4000.5]
+    ]);
   });
 
   test('amounts above the maximum are rejected (e.g. catch-up payments)', async () => {
     await expect(pillar3a([earner(100000, 14516)])).rejects.toThrow('exceeds the maximum of 7258');
-    await expect(pillar3a([earner(50000, 15000, 0)])).rejects.toThrow(
+    await expect(pillar3a([earner(50000, 15000, { pensionFund: false })])).rejects.toThrow(
       'exceeds the maximum of 10000'
     );
   });
 
-  test('a spouse without earned income can not contribute', async () => {
+  test('only with earned income and until the age of 70', async () => {
     await expect(pillar3a([earner(100000, 0), earner(0, 7258)], 'm')).rejects.toThrow(
       'Pillar 3a contribution of person 2 without earned income'
     );
+    await expect(pillar3a([earner(100000, 7000, { age: 71 })])).rejects.toThrow(
+      'after the age of 70'
+    );
+    expect(await pillar3a([earner(100000, 7000, { age: 70 })])).toEqual([['P1', 7000]]);
+  });
+
+  test('taxable incomes: no pillar 3a deduction, no eligibility check', async () => {
+    const result = await calculateTaxes(
+      input({ fortune: 100000, persons: [{ ...person(0), deductions: { pillar3a: 1000 } }] })
+    );
+    expect(result.taxesTotal).toBeGreaterThan(0);
+  });
+
+  test('a malformed contribution is an invalid input', async () => {
+    await expect(
+      calculateTaxes(
+        input({
+          persons: [{ ...person(1000, 'net'), deductions: { pillar3a: {} as unknown as number } }]
+        })
+      )
+    ).rejects.toThrow('Invalid deductions of person 1: pillar3a');
   });
 });
 

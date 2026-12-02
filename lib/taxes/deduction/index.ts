@@ -71,17 +71,35 @@ export const taxDeductionDefinitions: TaxDeductionDefinition[] = [
   },
   {
     id: 'S3a_EK',
-    // maximum of the ESTV data: with a pension fund S3aMax_mitVorsorge_EK, without (pkDeduction 0)
-    // S3aMax_ohneVorsorge_EK and 20 % of the net earned income; higher amounts (e.g. catch-up
-    // payments) are not supported and rejected
+    // [BSV] pillar 3a (calculated for gross / net incomes only):
+    // - only with earned income, until 5 years after the AHV reference age (age at the end of the
+    //   tax year at most 70)
+    // - with a pension fund (default, `pensionFund`): S3aMax_mitVorsorge_EK
+    // - without: 20 % of the earned income (gross: salary less AHV/IV/EO and ALV contributions,
+    //   ESTV circular 18a; net: the net income), max. S3aMax_ohneVorsorge_EK
+    // - higher amounts (e.g. catch-up payments) are not supported and rejected
     name: taxDeductionsPerson.pillar3a.label.de,
     rule: () => true,
     input: (taxInput, grossDeductions) =>
       taxInput.persons.map((person, index) => {
-        const withoutPensionFund = person.pkDeduction === 0;
-        const limit = withoutPensionFund
-          ? Math.floor((grossDeductions[index]?.netIncome ?? 0) * 0.2)
-          : undefined;
+        const amount = person.deductions?.pillar3a ?? 0;
+        if (amount > 0 && person.income <= 0) {
+          throw new TaxInputError(
+            `Pillar 3a contribution of person ${index + 1} without earned income`
+          );
+        }
+        if (amount > 0 && person.age > 70) {
+          throw new TaxInputError(
+            `Pillar 3a contribution of person ${index + 1} after the age of 70 (5 years after the AHV reference age)`
+          );
+        }
+        const withoutPensionFund = person.pensionFund === false;
+        const detail = grossDeductions[index];
+        const base =
+          person.incomeType === 'gross' && detail
+            ? detail.grossIncome - detail.ahvIvEo - detail.alv
+            : (detail?.netIncome ?? 0);
+        const limit = withoutPensionFund ? chf(base * 0.2) : undefined;
         return {
           target: `P${index + 1}`,
           amount: person.deductions?.pillar3a,

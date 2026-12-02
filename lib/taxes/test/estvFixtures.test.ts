@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import path from 'path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { createDeltaCheck } from './estvDeltas';
@@ -125,9 +125,9 @@ for (const file of fixtureFiles) {
       } else {
         // hand-curated sets: the cases of the checked-in manifest (data/fixtures/manifests/)
         const manifestPath = path.join(fixturesPath, 'manifests', file);
-        const expected: string[] = existsSync(manifestPath)
-          ? JSON.parse(readFileSync(manifestPath).toString())
-          : [];
+        // the manifest is required and must list cases
+        const expected: string[] = JSON.parse(readFileSync(manifestPath).toString());
+        expect(expected.length).toBeGreaterThan(0);
         check.inventory(JSON.stringify(actual) === JSON.stringify(expected));
         expect(actual).toEqual(expected);
       }

@@ -93,9 +93,8 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
     if (!incomeTypes.includes(person.incomeType)) fail(`Invalid income type of ${name}`);
     if (!isFiniteNumber(person.income) || person.income < 0) fail(`Invalid income of ${name}`);
-    // [BSV] pillar 3a contributions require an earned income
-    if ((person.deductions?.pillar3a ?? 0) > 0 && person.income <= 0) {
-      fail(`Pillar 3a contribution of ${name} without earned income`);
+    if (person.pensionFund !== undefined && typeof person.pensionFund !== 'boolean') {
+      fail(`Invalid pensionFund of ${name}`);
     }
     if (
       person.pkDeduction !== undefined &&
