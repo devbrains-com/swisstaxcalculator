@@ -52,6 +52,14 @@
                 :options="childrenOptions"
                 :step-next="true"
               />
+              <FormKit
+                v-if="(children ?? 0) > 0"
+                name="childrenAgesText"
+                type="text"
+                label="Alter der Kinder"
+                help="Alter am Ende des Steuerjahres, z.B. 3, 8 (ohne Angabe: Kinder im Schulalter)"
+                :validation="[['matches', /^\s*(\d{1,2}\s*(,\s*\d{1,2}\s*)*)?$/]]"
+              />
 
               <FormKit type="list" :name="nameof<TaxInput>((x) => x.persons)">
                 <FormKit v-for="person in personItems" :key="person" type="group">
@@ -608,8 +616,19 @@ const submit = async (value: any, node?: FormKitNode) => {
   const selectedLocationId = toNumber(value.locationId) as number;
 
   // Add cantonId accordign to locationId
+  // ages of the children ("3, 8"): only if one age per child is given
+  const { childrenAgesText, ...values } = value;
+  const childrenAges = String(childrenAgesText ?? '')
+    .split(',')
+    .map((age) => age.trim())
+    .filter((age) => age !== '')
+    .map(Number);
   const taxInput: Partial<TaxInput> = {
-    ...value,
+    ...values,
+    childrenAges:
+      childrenAges.length > 0 && childrenAges.length === toNumber(value.children)
+        ? childrenAges
+        : undefined,
     year: toNumber(value.year),
     locationId: selectedLocationId,
     children: toNumber(value.children),

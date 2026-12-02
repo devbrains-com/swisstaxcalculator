@@ -145,7 +145,8 @@ export interface TaxDeductionPerPersonInput {
 export interface TaxDeductionGeneralInput {
   insurancePremiumsKids?: number;
   childcareCosts?: number;
-  // rentExpenses?: number;
+  /** Net rent of the own home (VD, ZG rent deductions; default: ESTV assumption) */
+  rentExpenses?: number;
   debtInterest?: number;
   maintenanceCostsRealEstate?: number;
   otherDeductions?: number;

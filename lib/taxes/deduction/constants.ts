@@ -38,6 +38,9 @@ export const taxDeductionsPerson: TaxDeductionPersonFieldConfigs = {
 export const taxDeductionsGeneral: TaxDeductionGeneralFieldConfigs = {
   insurancePremiumsKids: {
     label: { de: 'Versicherungsprämien Kinder' },
+    hint: {
+      de: "Annahme ohne Angabe: 1'200 CHF pro minderjährigem Kind, 4'560 CHF pro volljährigem Kind (wie der Steuerrechner der ESTV)"
+    },
     withChildrenOnly: true,
     defaultPerChild: 1200
   },
@@ -45,12 +48,12 @@ export const taxDeductionsGeneral: TaxDeductionGeneralFieldConfigs = {
     label: { de: 'Kinder Drittbetreuungskosten' },
     withChildrenOnly: true
   },
-  // rentExpenses: {
-  //   label: { de: 'Mietausgaben' },
-  //   hint: {
-  //     de: 'Nur relevant für die Kantone ZG und VD.'
-  //   }
-  // },
+  rentExpenses: {
+    label: { de: 'Mietzins (netto)' },
+    hint: {
+      de: 'Nur relevant für die Mietzinsabzüge der Kantone ZG und VD. Annahme ohne Angabe: 25 % der Nettolöhne (wie der Steuerrechner der ESTV).'
+    }
+  },
   debtInterest: {
     label: { de: 'Schuldzinsen' }
   },
