@@ -372,6 +372,4 @@ export const isChurchOfNonMembers = (f: EstvFixtureCase, component: string) =>
   (!isMarried(f) || f.scenario.confession2 === 'other');
 
 /** Pension capital: cantons not supported (every case fails with the documented error) */
-export const capitalUnsupported = [
-  { canton: 'ZG', years: [2026], error: 'IncomeTaxFactor must be defined' }
-];
+export const capitalUnsupported: { canton: string; years: number[]; error: string }[] = [];

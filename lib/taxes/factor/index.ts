@@ -2,7 +2,6 @@ import { subtract } from '~/lib/utils/money';
 import {
   Chf,
   roundChf,
-  roundChfHalfEven,
   multiplyPercent,
   multiplyFactor,
   sum,
@@ -240,60 +239,6 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     }
   }
 
-  return {
-    taxesIncomeCanton,
-    taxesIncomeCity,
-    taxesIncomeChurch,
-    taxesFortuneCanton,
-    taxesFortuneCity,
-    taxesFortuneChurch
-  };
-};
-
-/** Plain calculation by the factors, used for the pension capital taxes */
-export const calculateTaxesCantonAndCityByFactors = (
-  taxInput: TaxInput,
-  taxesIncomeBase: Chf,
-  taxesIncomeBaseChurch: Chf,
-  taxesFortuneBase: Chf
-) => {
-  const factor = getTaxFactors(taxInput);
-
-  const taxesIncomeCanton = roundChfHalfEven(
-    multiplyPercent(taxesIncomeBase, factor.IncomeRateCanton, 5)
-  );
-  const taxesIncomeCity = roundChfHalfEven(
-    multiplyPercent(taxesIncomeBase, factor.IncomeRateCity, 5)
-  );
-
-  const taxesIncomeChurch = roundChfHalfEven(
-    sum(
-      ...taxInput.persons.map((person) =>
-        multiplyPercent(
-          taxesIncomeBaseChurch,
-          getChurchIncomeFactor(person.confession, factor) / taxInput.persons.length,
-          2
-        )
-      )
-    )
-  );
-  const taxesFortuneCanton = roundChfHalfEven(
-    multiplyPercent(taxesFortuneBase, factor.FortuneRateCanton, 5)
-  );
-  const taxesFortuneCity = roundChfHalfEven(
-    multiplyPercent(taxesFortuneBase, factor.FortuneRateCity, 5)
-  );
-  const taxesFortuneChurch = roundChfHalfEven(
-    sum(
-      ...taxInput.persons.map((person) =>
-        multiplyPercent(
-          taxesFortuneBase,
-          getChurchFortuneFactor(person.confession, factor) / taxInput.persons.length,
-          5
-        )
-      )
-    )
-  );
   return {
     taxesIncomeCanton,
     taxesIncomeCity,

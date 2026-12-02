@@ -19,6 +19,7 @@ export const CANTON = {
   AI: 2,
   FR: 7,
   AR: 3,
+  BE: 4,
   BS: 6,
   BL: 5,
   GE: 8,
@@ -28,6 +29,7 @@ export const CANTON = {
   LU: 12,
   NE: 13,
   NW: 14,
+  OW: 15,
   SG: 16,
   SH: 17,
   SO: 18,
@@ -36,7 +38,9 @@ export const CANTON = {
   TI: 21,
   UR: 22,
   VD: 23,
-  VS: 24
+  VS: 24,
+  ZG: 25,
+  ZH: 26
 } as const;
 
 /** Returns the value of the latest year <= year (values stay valid until they change) */
