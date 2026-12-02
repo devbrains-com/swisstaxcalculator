@@ -17,3 +17,5 @@ taken from the ESTV data are labelled as such.
 The scripts in [scripts/](scripts/) reproduce the ESTV reference results
 (`data/fixtures/capital/2026.json`, `data/fixtures/detailed/2026.json`) from the researched rules
 and the parsed ESTV data (`data/parsed/2026/`), run them from the repository root with python 3.
+
+| [law-audit-2026.md](law-audit-2026.md) | Audit: implementation vs. law (all cantons), corrections |
