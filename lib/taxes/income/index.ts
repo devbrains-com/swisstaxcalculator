@@ -129,7 +129,9 @@ export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
   let taxesCredit = 0;
   if (childCredit) {
     const eligibleChildren = childCredit.minorsOnly
-      ? (taxInput.childrenUnder18 ?? taxInput.children)
+      ? (taxInput.childrenUnder18 ??
+        taxInput.childrenAges?.filter((age) => age < 18).length ??
+        taxInput.children)
       : taxInput.children;
     taxesCredit = childCredit.amount * eligibleChildren;
     if (!childCredit.refundable) taxesCredit = Math.min(taxesCredit, cantonalTaxes);

@@ -80,7 +80,15 @@ export const getEstvDetailedScenarios = (): EstvDetailedScenario[] => {
     scenario('s', 70000, 0, [10]),
     scenario('m', 90000, 40000, [8, 12]),
     scenario('m', 250000, 0, [], 'protestant'),
-    scenario('c', 60000, 0, [5])
+    scenario('c', 60000, 0, [5]),
+    // age dependent child deductions, children in education, low incomes
+    scenario('s', 50000, 0, [3]),
+    scenario('m', 120000, 0, [2, 8, 15, 17]),
+    scenario('m', 100000, 60000, [19, 22], 'roman'),
+    scenario('s', 20000),
+    scenario('m', 45000, 0, [6]),
+    scenario('rp', 90000, 40000),
+    scenario('c', 60000, 0, [12], 'roman')
   ];
 };
 
@@ -121,6 +129,7 @@ export const getTaxInputForDetailedFixture = (
     year,
     children: s.childrenAges.length,
     childrenUnder18: s.childrenAges.filter((age) => age < 18).length,
+    childrenAges: s.childrenAges,
     fortune: s.fortune,
     persons: twoPersons
       ? [

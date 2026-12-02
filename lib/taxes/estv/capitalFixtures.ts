@@ -56,13 +56,15 @@ export const getEstvCapitalScenarios = (): EstvCapitalScenario[] => {
     confession2: isTwoPersonRelationship(relationship) ? confession : 'other'
   });
   return [
-    ...[50000, 250000, 1234567, 5000000].flatMap((capital) => [
+    ...[10000, 50000, 100000, 250000, 500000, 1234567, 3000000, 5000000].flatMap((capital) => [
       scenario('s', capital),
       scenario('m', capital)
     ]),
     scenario('s', 250000, 'roman'),
+    scenario('s', 500000, 'christ'),
     scenario('m', 1234567, 'protestant'),
     scenario('m', 250000, 'other', 2),
+    scenario('rp', 500000),
     scenario('c', 123456, 'other', 1)
   ];
 };

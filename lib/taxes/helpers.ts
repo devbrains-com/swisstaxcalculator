@@ -77,6 +77,21 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     fail('Invalid number of children under 18');
   }
 
+  if (
+    taxInput.childrenAges !== undefined &&
+    (!Array.isArray(taxInput.childrenAges) ||
+      taxInput.childrenAges.length !== taxInput.children ||
+      !taxInput.childrenAges.every(isNonNegativeInteger))
+  ) {
+    fail('Invalid childrenAges (one age per child)');
+  }
+  if (
+    taxInput.childrenAges !== undefined &&
+    taxInput.childrenUnder18 !== undefined &&
+    taxInput.childrenAges.filter((age) => age < 18).length !== taxInput.childrenUnder18
+  ) {
+    fail('childrenUnder18 does not match childrenAges');
+  }
   if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
   if (personsCount < 1 || personsCount > 2) fail('Invalid number of persons');

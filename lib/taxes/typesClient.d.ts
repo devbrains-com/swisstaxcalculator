@@ -42,6 +42,8 @@ export interface TaxInput {
   children: number;
   /** Number of the children under 18 (default: all children), e.g. for the TG child tax credit */
   childrenUnder18?: number;
+  /** Ages of the children at the end of the tax year (age dependent child deductions) */
+  childrenAges?: number[];
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
