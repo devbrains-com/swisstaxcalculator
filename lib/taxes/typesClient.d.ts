@@ -24,6 +24,12 @@ export interface TaxInputPerson {
   sex?: 'female' | 'male';
   /** Member of a pension fund (BVG), default true: maximum of the pillar 3a contributions */
   pensionFund?: boolean;
+  /**
+   * Actual employee contributions of a gross salary (default: calculated from the salary, the age
+   * at the end of the year and the year), e.g. past the AHV reference age or if the AHV allowance
+   * is waived
+   */
+  payrollContributions?: { ahvIvEo: number; alv: number; nbu?: number };
   deductions?: TaxDeductionPerPersonInput;
 }
 

@@ -619,7 +619,8 @@ const submit = async (value: any, node?: FormKitNode) => {
       ...person,
       age: toNumber(person.age),
       income: toNumber(person.income) ?? 0,
-      pkDeduction: toNumber(person.pkDeduction),
+      // without pension fund membership there is no employee contribution
+      pkDeduction: person.pensionFund === false ? 0 : toNumber(person.pkDeduction),
       pensionFund: person.pensionFund !== false,
       sex: person.sex ? person.sex : undefined,
       deductions: toAmounts(person.deductions as Record<string, unknown> | undefined)

@@ -72,7 +72,7 @@ Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtu
 
 | Item | Result |
 | --- | --- |
-| Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases (age 40); past the AHV reference age: no ALV, AHV allowance 16'800 (not covered by the ESTV set) |
+| Net income (AHV/IV/EO, ALV, NBU, BVG) | equal in all 182 cases (age 40); past the AHV reference age: no ALV, AHV allowance 16'800 (whole year, age at the end of the year; actual amounts with `payrollContributions`); 2022: ALV solidarity contribution 0.5 % above 148'200 (not covered by the ESTV set) |
 | Federal taxable income | equal in all 182 cases |
 | GL, ZH | equal in all cases |
 | Pillar 3a (input, gross / net incomes) | with a pension fund (`pensionFund`, default) `S3aMax_mitVorsorge_EK` (7'258 in 2026); without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV, [ESTV circular 18a](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf); net: net income), max. `S3aMax_ohneVorsorge_EK` (36'288); only with earned income and until 5 years after the AHV reference age ([BSV](https://www.bsv.admin.ch/de/die-dritte-saeule), reference age by `sex` and birth year, [AHV 21](https://www.bsv.admin.ch/de/ahv-21)); higher amounts (catch-up payments) rejected as not supported |

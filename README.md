@@ -198,13 +198,14 @@ Request body (`TaxInput`):
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `age` | `number` | yes | Age in years (affects some deductions). |
+| `age` | `number` | yes | Age in completed years at the end of the tax year (AHV reference age, pillar 3a window; whole number). |
 | `confession` | `'christ' \| 'roman' \| 'protestant' \| 'other'` | yes | Church tax is levied only for the first three; `other` means no church tax. |
 | `incomeType` | `'gross' \| 'net' \| 'taxable'` | yes | Which level of income `income` represents. `gross` triggers automatic AHV/IV/EO/ALV/NBU/PK deductions; `net` only the income deductions; `taxable` skips all automatic deductions. |
 | `income` | `number` | yes | Income in CHF at the level given by `incomeType`. |
 | `pkDeduction` | `number` | no | Employee pension-fund contribution (in CHF) to deduct from a gross income. |
 | `pensionFund` | `boolean` | no | Member of a pension fund (default `true`, also if the employer pays all contributions). Determines the pillar 3a maximum: with a pension fund the small maximum (7'258 in 2026), without 20 % of the earned income (gross: salary less AHV/IV/EO and ALV; max. 36'288). Pillar 3a (`deductions.pillar3a`) requires an earned income and is possible until 5 years after the AHV reference age; amounts above the maximum (catch-up payments) are rejected. |
 | `sex` | `'female' \| 'male'` | no | AHV reference age: women born before 1964 have a lower reference age (64 to 64 3/4). Default: reference age 65. Past the reference age: no ALV contribution and AHV allowance of 16'800 for gross salaries, pillar 3a window. |
+| `payrollContributions` | `{ ahvIvEo, alv, nbu? }` | no | Actual employee contributions of a gross salary. Default: calculated from the salary, the year and the age at the end of the year (approximation: one employer for the whole year; past the reference age for the whole year: no ALV, AHV allowance 16'800 not waived; 2022: ALV solidarity contribution 0.5 % above 148'200). Give the actual amounts e.g. in the year of reaching the reference age or if the allowance is waived. |
 | `deductions` | `TaxDeductionPerPersonInput` | no | Per-person deductions (see below). |
 
 `TaxDeductionPerPersonInput` — all CHF, all optional:

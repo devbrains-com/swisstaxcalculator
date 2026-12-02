@@ -214,6 +214,40 @@ describe('pillar 3a', () => {
     expect([detail.ahvIvEo, detail.alv]).toEqual([4410, 0]);
   });
 
+  test('actual payroll contributions (e.g. AHV allowance waived past the reference age)', async () => {
+    const waived = {
+      incomeType: 'gross' as const,
+      age: 68,
+      pensionFund: false,
+      pkDeduction: 0,
+      payrollContributions: { ahvIvEo: 5300, alv: 0 }
+    };
+    // base 100'000 - 5'300 = 94'700, 20 % = 18'940
+    await expect(pillar3a([earner(100000, 19118.08, waived)])).rejects.toThrow(
+      'exceeds the maximum of 18940'
+    );
+    expect(await pillar3a([earner(100000, 18940, waived)])).toEqual([['P1', 18940]]);
+  });
+
+  test("2022: ALV solidarity contribution of 0.5 % above 148'200", async () => {
+    const result = await calculateTaxes(
+      input({ year: 2022, persons: [{ ...person(160000, 'gross'), pkDeduction: 0 }] })
+    );
+    // 1.1 % of 148'200 = 1'630.20 + 0.5 % of 11'800 = 59 -> 1'689
+    expect(result.details.grossNetDetails![0].alv).toBe(1689);
+  });
+
+  test('conflicting inputs and ages in whole years are validated', async () => {
+    await expect(
+      calculateTaxes(
+        input({ persons: [{ ...person(100000, 'gross'), pensionFund: false, pkDeduction: 5000 }] })
+      )
+    ).rejects.toThrow('without pension fund membership');
+    await expect(
+      calculateTaxes(input({ persons: [{ ...person(100000), age: 65.22 }] }))
+    ).rejects.toThrow('Invalid age of person 1');
+  });
+
   test('the cap uses the contributions in Rappen, the request is compared in Rappen', async () => {
     // 100'050 gross: AHV 5'302.65, ALV 1'100.55 -> 20 % of 93'646.80 = 18'729.36
     const gross = { incomeType: 'gross' as const, pensionFund: false, pkDeduction: 0 };

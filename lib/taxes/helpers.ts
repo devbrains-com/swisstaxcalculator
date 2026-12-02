@@ -89,10 +89,22 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   taxInput.persons.forEach((person, index) => {
     const name = `person ${index + 1}`;
     if (typeof person !== 'object' || person === null) fail(`Invalid ${name}`);
-    if (!isFiniteNumber(person.age) || person.age < 0) fail(`Invalid age of ${name}`);
+    // age in completed years at the end of the tax year
+    if (!isNonNegativeInteger(person.age)) fail(`Invalid age of ${name}`);
     if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
     if (!incomeTypes.includes(person.incomeType)) fail(`Invalid income type of ${name}`);
     if (!isFiniteNumber(person.income) || person.income < 0) fail(`Invalid income of ${name}`);
+    validateAmounts(person.payrollContributions, `payroll contributions of ${name}`);
+    if (
+      person.payrollContributions !== undefined &&
+      (!isFiniteNumber(person.payrollContributions.ahvIvEo) ||
+        !isFiniteNumber(person.payrollContributions.alv))
+    ) {
+      fail(`Payroll contributions of ${name} require ahvIvEo and alv`);
+    }
+    if (person.pensionFund === false && (person.pkDeduction ?? 0) > 0) {
+      fail(`Pension fund contribution of ${name} without pension fund membership`);
+    }
     if (person.sex !== undefined && !['female', 'male'].includes(person.sex)) {
       fail(`Invalid sex of ${name}`);
     }

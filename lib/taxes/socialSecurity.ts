@@ -33,19 +33,32 @@ export const isPillar3aAgeEligible = (person: TaxInputPerson, year: number) =>
 const ahvAllowancePastReferenceAge = 16800;
 
 /**
- * Employee contributions to AHV/IV/EO (5.3 %), ALV (1.1 % up to the maximum salary) and NBU
- * (0.4 %); past the reference age without ALV and with the AHV allowance. exact: in Rappen
- * (default: rounded to the franc, as the ESTV calculator)
+ * Employee contributions to AHV/IV/EO (5.3 %), ALV (1.1 % up to the maximum salary; 2022: plus
+ * 0.5 % solidarity contribution above it) and NBU (0.4 % up to the maximum salary).
+ * Approximation without `payrollContributions`: one employer for the whole year, the age at the end
+ * of the year decides about the reference age (whole year past it: no ALV, AHV allowance, the
+ * allowance is not waived). Actual amounts can be given with `payrollContributions`.
+ * exact: in Rappen (default: rounded to the franc, as the ESTV calculator)
  */
 export const getEmployeeContributions = (person: TaxInputPerson, year: number, exact = false) => {
   const round = (amount: number) => (exact ? chf(amount) : roundChf(amount));
   const gross = chf(person.income);
   const insured = Math.min(gross, chf(maxSalaryNbuAlv));
+  const actual = person.payrollContributions;
+  if (actual) {
+    return {
+      ahvIvEo: round(actual.ahvIvEo),
+      alv: round(actual.alv),
+      nbu: round(actual.nbu ?? multiplyPercent(insured, 0.4, 1))
+    };
+  }
   const pastReferenceAge = isPastAhvReferenceAge(person, year);
   const ahvBase = pastReferenceAge ? Math.max(0, gross - ahvAllowancePastReferenceAge) : gross;
+  // [ALV] 2022: solidarity contribution 0.5 % of the salary above the maximum (abolished 2023)
+  const solidarity = year === 2022 ? multiplyPercent(Math.max(0, gross - insured), 0.5, 1) : 0;
   return {
     ahvIvEo: round(multiplyPercent(ahvBase, 5.3, 1)),
-    alv: pastReferenceAge ? 0 : round(multiplyPercent(insured, 1.1, 1)),
+    alv: pastReferenceAge ? 0 : round(multiplyPercent(insured, 1.1, 1) + solidarity),
     nbu: round(multiplyPercent(insured, 0.4, 1))
   };
 };
