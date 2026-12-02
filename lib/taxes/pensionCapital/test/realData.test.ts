@@ -1,91 +1,53 @@
 import { beforeAll, describe, test, expect } from 'vitest';
 import { loadTaxTarifs } from '../../tarif/provider';
-import { Chf, chf, roundChf } from '~/lib/utils/money';
-import { calculatePensionCapitalIncomeTaxes } from '..';
-import { TaxTarifGroupWithFallback } from '../../tarif/types';
-import { getPensionCreditDefinition } from '../provider';
+import { roundChf } from '~/lib/utils/money';
+import { calculatePensionCapitalSimpleTax } from '..';
+import { getPensionCapitalDefinition } from '../provider';
+import { TaxInput, TaxRelationship } from '../../typesClient';
+
+const input = (relationship: TaxRelationship, children: number, capital: number): TaxInput => ({
+  calculationType: 'capital',
+  relationship,
+  children,
+  fortune: capital,
+  year: 2022,
+  cantonId: 26,
+  locationId: 261,
+  persons: [{ age: 65, confession: 'other', income: 0, incomeType: 'taxable' }]
+});
 
 describe('pension capital', () => {
   beforeAll(() => loadTaxTarifs(0, 2022));
 
   test('get definition throws error if canton not found', () => {
-    expect(() => getPensionCreditDefinition(-1, 2022)).toThrowError();
+    expect(() => getPensionCapitalDefinition(-1, 2022)).toThrowError();
   });
 
   test('get definition returns a definition', () => {
-    expect(getPensionCreditDefinition(0, 2022)).toBeTruthy();
+    expect(getPensionCapitalDefinition(0, 2022)).toMatchObject({ tarif: 'ORDINARY' });
   });
 
-  test.each<{
-    tarifGroup: TaxTarifGroupWithFallback;
-    capital: Chf;
-    cantonId: number;
-    incomeTaxFactor: number;
-    expected: number;
-  }>([
-    {
-      tarifGroup: ['LEDIG_ALLEINE'],
-      cantonId: 0,
-      capital: chf(100000),
-      incomeTaxFactor: 0.2,
-      expected: 575
-    },
-    {
-      tarifGroup: ['LEDIG_ALLEINE'],
-      cantonId: 0,
-      capital: chf(100100),
-      incomeTaxFactor: 0.2,
-      expected: 576
-    },
-    {
-      tarifGroup: ['LEDIG_ALLEINE'],
-      cantonId: 0,
-      capital: chf(2000000),
-      incomeTaxFactor: 0.2,
-      expected: 46000
-    },
-    {
-      tarifGroup: ['LEDIG_ALLEINE'],
-      cantonId: 0,
-      capital: chf(100000000),
-      incomeTaxFactor: 0.2,
-      expected: 2300000
-    },
-    {
-      tarifGroup: ['LEDIG_KONKUBINAT'],
-      cantonId: 0,
-      capital: chf(100000),
-      incomeTaxFactor: 0.2,
-      expected: 575
-    },
-    {
-      tarifGroup: ['LEDIG_MIT_KINDER'],
-      cantonId: 0,
-      capital: chf(100000),
-      incomeTaxFactor: 0.2,
-      expected: 394
-    },
-    {
-      tarifGroup: ['VERHEIRATET'],
-      cantonId: 0,
-      capital: chf(100000),
-      incomeTaxFactor: 0.2,
-      expected: 394
-    }
-  ])(
-    'calculate income tax for $tarifGroup, $cantonId, $amount, $incomeTaxFactor -> $expected',
-    async ({ tarifGroup, cantonId, capital, incomeTaxFactor, expected }) => {
-      expect(
-        roundChf(
-          await calculatePensionCapitalIncomeTaxes({
-            tarifGroup,
-            cantonId,
-            year: 2022,
-            capital,
-            incomeTaxFactor
-          })
-        )
-      ).toBe(expected);
+  // [FED-DBG-38] one fifth of the DBG Art. 36 tarif (married tarif for married persons and
+  // persons living with children)
+  test.each<{ relationship: TaxRelationship; children: number; capital: number; expected: number }>(
+    [
+      { relationship: 's', children: 0, capital: 100000, expected: 575 },
+      { relationship: 's', children: 0, capital: 100100, expected: 576 },
+      { relationship: 's', children: 0, capital: 2000000, expected: 46000 },
+      { relationship: 's', children: 0, capital: 100000000, expected: 2300000 },
+      { relationship: 'c', children: 0, capital: 100000, expected: 575 },
+      { relationship: 's', children: 1, capital: 100000, expected: 394 },
+      { relationship: 'm', children: 0, capital: 100000, expected: 394 }
+    ]
+  )(
+    'calculate the federal tax for $relationship, $children children, $capital -> $expected',
+    ({ relationship, children, capital, expected }) => {
+      const taxes = calculatePensionCapitalSimpleTax(
+        input(relationship, children, capital),
+        0,
+        getPensionCapitalDefinition(0, 2022)
+      );
+      expect(roundChf(taxes)).toBe(expected);
     }
   );
 });

@@ -94,7 +94,8 @@ describe('pension capital', () => {
       fortune: 10000,
       taxesIncomeCanton: 80,
       taxesIncomeCity: 88,
-      taxesIncomeChurch: 12
+      // 50 x 25 % = 12.50, rounded half up (as ESTV rounds the pension capital components)
+      taxesIncomeChurch: 13
     },
     {
       cityId: 351,
