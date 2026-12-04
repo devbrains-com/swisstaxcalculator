@@ -1,0 +1,80 @@
+# CI on every pull request: unit tests (vitest) and the type check (vue-tsc). Its job `test` is meant to be a
+# required status check on master (docs/deploy.md, "CI as a required check").
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: yarn
+      - name: Install
+        run: yarn install --frozen-lockfile
+      - name: Unit tests
+        run: yarn vitest run
+      - name: Type check
+        run: yarn checktypes
+
+  # The container: build it, start it as Pod Security "restricted" runs it (read-only root, no capabilities,
+  # uid 1000) and check the calculator and the migration entrypoint. A pull request from this repository also
+  # pushes it as pr-<number>-<sha> for staging by hand (docs/deploy.md); CD never deploys these, it builds its own.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/swisstaxcalculator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4
+      - name: Build
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          platforms: linux/amd64
+          file: ./deploy/docker/Dockerfile
+          load: true
+          tags: swisstax:ci
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}-cache:buildcache
+      - name: Smoke test (restricted settings)
+        run: |
+          run() { docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 "$@"; }
+          out="$(run swisstax:ci node migrate.cjs)"
+          grep -q 'nothing to do' <<<"$out"
+          docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            --user 1000:1000 -p 3000:3000 swisstax:ci
+          for _ in $(seq 1 30); do curl -fsS localhost:3000/api/health && break; sleep 1; done
+          echo
+          curl -fsS -o /dev/null -X POST -H 'content-type: application/json' -d '{"bfs":261}' localhost:3000/api/tax-map
+          docker rm -f web
+      - name: Push pr-${{ github.event.number }}-${{ github.event.pull_request.head.sha }}
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          USERNAME: ${{ github.actor }}
+          PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          TAG: pr-${{ github.event.number }}-${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "$PASSWORD" | docker login ghcr.io -u "$USERNAME" --password-stdin
+          docker tag swisstax:ci "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG" | tail -1

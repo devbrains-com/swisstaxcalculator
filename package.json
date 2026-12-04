@@ -39,6 +39,7 @@
     "@vue/eslint-config-typescript": "^11.0.3",
     "autoprefixer": "^10.4.21",
     "cpy-cli": "^6.0.0",
+    "esbuild": "^0.25.8",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^8.10.2",
     "eslint-plugin-import": "^2.32.0",
@@ -71,6 +72,7 @@
     "test": "vitest",
     "bench": "BENCH=1 vitest run benchmark",
     "bench:check": "node benchmark/check.mjs",
-    "bench:baseline": "node benchmark/check.mjs --update"
+    "bench:baseline": "node benchmark/check.mjs --update",
+    "build:migrate": "esbuild scripts/migrate.ts --bundle --platform=node --format=cjs --target=node22 --external:pg-native --outfile=.output/migrate.cjs"
   }
 }
