@@ -123,20 +123,26 @@
           </li>
         </ul>
       </div>
+      <!-- three fixed columns: who (label over name), numbers (amount over rank), the button -->
       <div v-if="pinned && homeItem" class="pinned" :class="pinned">
-        <span class="micro">{{ store.view.value === 'k' ? 'Dein Kanton' : 'Deine Gemeinde' }}</span>
-        <span class="du">Du</span>
-        <span class="who"
-          ><b
-            ><span class="kind">{{ store.view.value === 'k' ? 'Kanton ' : 'Gemeinde ' }}</span
-            >{{ homeItem.name }}</b
-          ><span class="rank"
-            >Rang {{ chf(homeItem.rank) }} von {{ chf(allItems.length) }}</span
-          ></span
+        <span class="p-who">
+          <span class="micro">{{
+            store.view.value === 'k' ? 'Dein Kanton' : 'Deine Gemeinde'
+          }}</span>
+          <b>{{ homeItem.name }}</b>
+        </span>
+        <span class="p-num num">
+          <span class="p-val">CHF {{ chf(homeItem.value) }}</span>
+          <span class="p-rank">Rang {{ chf(homeItem.rank) }} von {{ chf(allItems.length) }}</span>
+        </span>
+        <button
+          type="button"
+          :aria-label="
+            store.view.value === 'k' ? 'Zu deinem Kanton springen' : 'Zu deiner Gemeinde springen'
+          "
+          @click="jumpHome"
         >
-        <span class="num">CHF {{ chf(homeItem.value) }}</span>
-        <button type="button" @click="jumpHome">
-          Springen
+          <span>Springen</span>
           <KarteIcon name="down" />
         </button>
       </div>

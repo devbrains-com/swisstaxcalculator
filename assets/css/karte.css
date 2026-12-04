@@ -33,13 +33,6 @@
   --kt-line: rgba(23, 32, 42, 0.55);
   --skel: #e9e5db;
   --skel-hi: #f4f1ea;
-  --mast: #17202a;
-  --mast-2: #1f2a36;
-  --mast-ink: #f6f3ec;
-  --mast-ink-2: #b9c2cc;
-  --mast-line: rgba(246, 243, 236, 0.16);
-  --mast-contour: #8fb0d0;
-  --mast-accent: #edbe8a;
   --focus: #1f5a9e;
   --shadow: 0 1px 0 rgba(23, 32, 42, 0.03), 0 14px 34px -18px rgba(23, 32, 42, 0.22);
   --shadow-pop: 0 2px 4px rgba(23, 32, 42, 0.06), 0 18px 44px -12px rgba(23, 32, 42, 0.32);
@@ -85,13 +78,6 @@
   --kt-line: rgba(236, 233, 226, 0.6);
   --skel: #232c36;
   --skel-hi: #2d3742;
-  --mast: #0a0f15;
-  --mast-2: #131a23;
-  --mast-ink: #ece9e2;
-  --mast-ink-2: #a3adb8;
-  --mast-line: rgba(236, 233, 226, 0.13);
-  --mast-contour: #5d7da0;
-  --mast-accent: #f0b877;
   --focus: #8fc0f5;
   --q1: #3fc6b6;
   --q2: #b59cf0;
@@ -213,43 +199,18 @@ body.sk-body {
     background: var(--surface);
   }
 
-  /* ───────── Masthead (dark, contour lines) ───────── */
+  /* ───────── Masthead (calm: the paper of the page, ink, hairlines) ───────── */
   .mast {
     position: relative;
     isolation: isolate;
-    background: var(--mast);
-    color: var(--mast-ink);
-    border-bottom: 1px solid var(--mast-line);
-    /* fields on the dark masthead */
-    --f-bg: rgba(246, 243, 236, 0.07);
-    --f-bg-on: var(--mast-ink);
-    --f-ink-on: var(--mast);
-    --f-line: rgba(246, 243, 236, 0.24);
-    --f-ink: var(--mast-ink);
-    --f-ink-2: var(--mast-ink-2);
-    --f-focus: var(--mast-ink);
-  }
-  .mast :focus-visible {
-    outline-color: var(--mast-accent);
-  }
-  .contours {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    pointer-events: none;
-    color: var(--mast-contour);
-    opacity: 0.34;
-    -webkit-mask-image: linear-gradient(100deg, transparent 0%, #000 34%, #000 100%);
-    mask-image: linear-gradient(100deg, transparent 0%, #000 34%, #000 100%);
+    background: var(--paper);
+    color: var(--ink);
   }
   .top {
     display: flex;
     align-items: center;
     gap: 20px;
     height: 60px;
-    border-bottom: 1px solid var(--mast-line);
   }
   .brand {
     display: flex;
@@ -265,11 +226,23 @@ body.sk-body {
     height: 26px;
     flex: none;
   }
+  /* the mark is ink on paper in both themes */
+  .mark-bg {
+    fill: var(--ink);
+  }
+  .mark-sun {
+    fill: var(--paper);
+  }
+  .mark-peak {
+    fill: var(--c5);
+  }
+  .mark-lake {
+    fill: var(--c3);
+  }
   .top .meta {
     margin-left: 6px;
     padding-left: 16px;
-    border-left: 1px solid var(--mast-line);
-    color: var(--mast-ink-2);
+    border-left: 1px solid var(--line);
   }
   .top nav {
     margin-left: auto;
@@ -277,27 +250,27 @@ body.sk-body {
     align-items: center;
     gap: 22px;
     font-size: 14px;
-    color: var(--mast-ink-2);
+    color: var(--ink-2);
   }
   .top nav a {
     color: inherit;
     text-decoration: none;
   }
   .top nav a:hover {
-    color: var(--mast-ink);
+    color: var(--ink);
   }
   .iconbtn {
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    border: 1px solid var(--f-line, var(--line));
+    border: 1px solid var(--line);
     display: grid;
     place-items: center;
-    background: var(--f-bg, var(--surface));
-    color: inherit;
+    background: var(--surface);
+    color: var(--ink);
   }
   .iconbtn:hover {
-    border-color: currentColor;
+    border-color: var(--ink-3);
   }
   .themebtn .sun {
     display: none;
@@ -312,7 +285,7 @@ body.sk-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
     gap: 18px 56px;
     align-items: center;
-    padding: 26px 0 26px;
+    padding: 14px 0 24px;
   }
   .hero h1 {
     font: 500 46px/1.05 var(--serif);
@@ -323,10 +296,6 @@ body.sk-body {
   .hero h1 em {
     font-style: italic;
     font-weight: 400;
-    color: var(--mast-accent);
-  }
-  .hero .eyebrow {
-    color: var(--mast-ink-2);
   }
   .hero-sheet-head {
     display: none;
@@ -342,12 +311,15 @@ body.sk-body {
     padding: 0 9px 0 18px;
     background: var(--surface);
     color: var(--ink);
-    border: 1.5px solid var(--surface);
+    border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--shadow);
   }
   .searchbox:focus-within {
-    border-color: var(--mast-accent);
+    border-color: var(--ink);
+    box-shadow:
+      0 0 0 1px var(--ink),
+      var(--shadow);
   }
   .searchbox .fld {
     flex: 1;
@@ -455,29 +427,29 @@ body.sk-body {
   .field > .micro {
     display: block;
     margin-bottom: 7px;
-    color: var(--f-ink-2, var(--ink-3));
+    color: var(--ink-3);
   }
   .inp {
     display: flex;
     align-items: center;
     height: 44px;
-    border: 1px solid var(--f-line, var(--line));
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--f-bg, var(--surface));
+    background: var(--surface);
     padding: 0 12px;
     gap: 8px;
-    color: var(--f-ink, var(--ink));
+    color: var(--ink);
   }
   .inp:focus-within {
-    border-color: var(--f-focus, var(--ink));
-    box-shadow: 0 0 0 1px var(--f-focus, var(--ink));
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .inp.invalid {
     border-color: var(--c6);
     box-shadow: 0 0 0 1px var(--c6);
   }
   .inp span {
-    color: var(--f-ink-2, var(--ink-3));
+    color: var(--ink-3);
     font-size: 13px;
     font-weight: 500;
   }
@@ -493,8 +465,8 @@ body.sk-body {
     display: inline-flex;
     padding: 3px;
     gap: 2px;
-    background: var(--f-bg, var(--sunken));
-    border: 1px solid var(--f-line, var(--line));
+    background: var(--sunken);
+    border: 1px solid var(--line);
     border-radius: 11px;
   }
   .seg button {
@@ -503,18 +475,18 @@ body.sk-body {
     border-radius: 8px;
     font-size: 14px;
     font-weight: 500;
-    color: var(--f-ink-2, var(--ink-2));
+    color: var(--ink-2);
     white-space: nowrap;
     transition:
       background 0.15s,
       color 0.15s;
   }
   .seg button:hover {
-    color: var(--f-ink, var(--ink));
+    color: var(--ink);
   }
   .seg button[aria-pressed='true'] {
-    background: var(--f-bg-on, var(--ink));
-    color: var(--f-ink-on, var(--paper));
+    background: var(--ink);
+    color: var(--paper);
   }
   .precise .seg {
     display: flex;
@@ -526,10 +498,10 @@ body.sk-body {
     display: flex;
     align-items: center;
     height: 44px;
-    border: 1px solid var(--f-line, var(--line));
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--f-bg, var(--surface));
-    color: var(--f-ink, var(--ink));
+    background: var(--surface);
+    color: var(--ink);
   }
   .stepper button {
     width: 42px;
@@ -550,10 +522,10 @@ body.sk-body {
     margin: 12px 2px 0;
     font-size: 12.5px;
     line-height: 1.45;
-    color: var(--f-ink-2, var(--ink-2));
+    color: var(--ink-2);
   }
   .heronote a {
-    color: var(--f-ink, var(--ink));
+    color: var(--ink);
     text-underline-offset: 3px;
   }
   .btn.donebtn {
@@ -565,7 +537,7 @@ body.sk-body {
 
   /* ───────── Workspace ───────── */
   main.wrap {
-    padding-top: 22px;
+    padding-top: 0;
   }
   .work {
     display: grid;
@@ -601,9 +573,18 @@ body.sk-body {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    touch-action: none;
     background: var(--surface);
     outline-offset: -3px;
+  }
+  /* Touch: at the full view one finger scrolls the page and two fingers zoom the map; once
+     zoomed in the map takes every touch (TaxMapRenderer.acceptZoomEvent). */
+  .stage,
+  .stage canvas {
+    touch-action: pan-y;
+  }
+  .stage.zoomed,
+  .stage.zoomed canvas {
+    touch-action: none;
   }
   .mapbg {
     position: absolute;
@@ -755,6 +736,37 @@ body.sk-body {
   }
   .zoomctl button:disabled {
     color: var(--line);
+  }
+  /* "Ctrl + scroll to zoom": appears for a moment, never in the way */
+  .maphint {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 4;
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ink) 88%, transparent);
+    color: var(--paper);
+    font-size: 12.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+  }
+  .maphint.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .maphint kbd {
+    font: 600 11.5px/1 var(--sans);
+    padding: 2px 5px;
+    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
   }
   .mapcredit {
     position: absolute;
@@ -1021,16 +1033,6 @@ body.sk-body {
     font-style: normal;
     font-weight: 500;
     opacity: 0.85;
-  }
-  .d-decade {
-    margin: 7px 0 0;
-    font-size: 12.5px;
-    color: var(--ink-2);
-    font-variant-numeric: tabular-nums;
-  }
-  .d-decade b {
-    font-weight: 600;
-    color: var(--ink);
   }
   .brk {
     margin: 10px 0 0;
@@ -1739,20 +1741,23 @@ body.sk-body {
     color: var(--ink-2);
     font-size: 14px;
   }
+  /* own row when it is scrolled out of view: who | numbers | button, nothing can overlap */
   .pinned {
     position: absolute;
     left: 8px;
     right: 8px;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 10px;
-    height: 46px;
-    padding: 0 8px 0 12px;
+    column-gap: 14px;
+    min-height: 54px;
+    padding: 8px 8px 8px 14px;
     background: var(--ink);
     color: var(--paper);
     border-radius: 12px;
     box-shadow: var(--shadow-pop);
     font-size: 13.5px;
+    line-height: 1.2;
     z-index: 3;
   }
   .pinned.top {
@@ -1761,30 +1766,39 @@ body.sk-body {
   .pinned.bottom {
     bottom: 8px;
   }
+  .pinned .p-who,
+  .pinned .p-num {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .pinned .p-num {
+    justify-items: end;
+    white-space: nowrap;
+  }
   .pinned .micro {
     color: inherit;
     opacity: 0.7;
-    flex: none;
   }
-  .pinned .du {
-    background: var(--paper);
-    color: var(--ink);
-    margin: 0;
-    display: none;
-  }
+  .pinned .micro,
   .pinned b {
-    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .pinned .num {
-    opacity: 0.85;
-    white-space: nowrap;
+  .pinned b {
+    font-weight: 600;
+    font-size: 14.5px;
+  }
+  .pinned .p-val {
+    font-weight: 600;
+  }
+  .pinned .p-rank {
+    font-size: 12px;
+    opacity: 0.75;
   }
   .pinned button {
-    margin-left: auto;
-    height: 30px;
+    height: 34px;
     padding: 0 10px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--paper) 16%, transparent);
@@ -2077,6 +2091,7 @@ body.sk-body {
       position: sticky;
       top: 0;
       z-index: 20;
+      border-bottom: 1px solid var(--line);
     }
     .mast.slim {
       position: relative;
@@ -2104,7 +2119,7 @@ body.sk-body {
       border-radius: 20px;
       background: var(--surface);
       color: var(--ink);
-      border: 1px solid var(--surface);
+      border: 1px solid var(--line);
       font-size: 14px;
     }
     .sumchip span {
@@ -2132,8 +2147,8 @@ body.sk-body {
       height: 14px;
     }
     .sumchip.cta {
-      border-color: var(--mast-accent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--mast-accent) 35%, transparent);
+      border-color: var(--ink);
+      box-shadow: 0 0 0 1px var(--ink);
     }
     .chipbar .iconbtn {
       width: 40px;
@@ -2162,19 +2177,6 @@ body.sk-body {
         transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
         visibility 0s 0.32s;
       box-shadow: var(--shadow-pop);
-      --f-bg: var(--surface);
-      --f-bg-on: var(--ink);
-      --f-ink-on: var(--paper);
-      --f-line: var(--line);
-      --f-ink: var(--ink);
-      --f-ink-2: var(--ink-3);
-      --f-focus: var(--ink);
-    }
-    .hero :focus-visible {
-      outline-color: var(--focus);
-    }
-    .hero .seg {
-      --f-bg: var(--sunken);
     }
     .hero.open {
       transform: none;
@@ -2295,6 +2297,11 @@ body.sk-body {
     .detailcol,
     .maptip {
       display: none;
+    }
+    /* below the view switch: the legend and the sheet cover the lower part of the map */
+    .maphint {
+      top: 64px;
+      bottom: auto;
     }
     .mapbar {
       left: 12px;
@@ -2485,20 +2492,24 @@ body.sk-body {
     .lhead {
       display: none;
     }
-    .pinned .micro,
-    .pinned .num {
-      display: none;
-    }
-    .pinned .du {
-      display: inline-block;
-    }
     .pinned {
-      height: 50px;
-      font-size: 15px;
+      column-gap: 10px;
+      padding-left: 12px;
     }
     .pinned button {
-      height: 36px;
+      height: 38px;
       font-size: 13.5px;
+    }
+    /* narrow phones: the arrow alone, the name keeps its room */
+    @media (max-width: 480px) {
+      .pinned button {
+        width: 38px;
+        padding: 0;
+        justify-content: center;
+      }
+      .pinned button span {
+        display: none;
+      }
     }
     .chips {
       padding: 2px 16px 10px;
@@ -3258,24 +3269,6 @@ body.sk-body {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* the pinned row says what it ranks: the municipality or, in the canton view, the canton */
-  .pinned .kind {
-    display: none;
-  }
-  .pinned .who {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    min-width: 0;
-  }
-  .pinned .who .rank {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .pinned .who .rank::before {
-    content: '· ';
-  }
-
   @media (max-width: 760px) {
     .mapbar {
       display: block;
@@ -3285,27 +3278,6 @@ body.sk-body {
     /* small screens: the legend sits right above the sheet */
     .mapkey {
       display: none;
-    }
-    .pinned .kind {
-      display: inline;
-    }
-    /* two lines: what is ranked, and its rank */
-    .pinned .who {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-      line-height: 1.1;
-    }
-    .pinned .who b {
-      max-width: 100%;
-      font-size: 14.5px;
-    }
-    .pinned .who .rank {
-      font-size: 12.5px;
-      opacity: 0.8;
-    }
-    .pinned .who .rank::before {
-      content: none;
     }
     .sheet-sum h2 small {
       font: 500 12.5px/1 var(--sans);

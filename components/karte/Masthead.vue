@@ -1,6 +1,5 @@
 <template>
   <header class="mast" :class="{ slim }">
-    <KarteContours />
     <div class="wrap">
       <div class="top">
         <NuxtLink class="brand" to="/">

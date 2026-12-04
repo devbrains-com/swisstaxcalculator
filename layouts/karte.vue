@@ -16,7 +16,9 @@ import { themeBootScript } from '~/composables/useKarteTheme';
 useHead({
   bodyAttrs: { class: 'sk-body' },
   meta: [
-    { name: 'theme-color', content: '#17202a' },
+    // the paper of the masthead (--paper)
+    { name: 'theme-color', content: '#f4f1ea', media: '(prefers-color-scheme: light)' },
+    { name: 'theme-color', content: '#0f151c', media: '(prefers-color-scheme: dark)' },
     { name: 'color-scheme', content: 'light dark' }
   ],
   link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],

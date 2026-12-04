@@ -64,6 +64,10 @@ export interface MapGeometry {
 }
 
 const REF_WIDTH = 1000;
+const MIN_ZOOM = 1;
+/** Duration of a zoom step (buttons, double click, double tap) */
+const ZOOM_STEP_MS = 250;
+const MAX_ZOOM = 24;
 
 /** Parses the TopoJSON and builds all paths (about 20 ms) */
 export const buildGeometry = (topology: Topology): MapGeometry => {
@@ -156,14 +160,6 @@ const cityLabels: [bfs: number, name: string, tier: number][] = [
   [581, 'Interlaken', 3]
 ];
 
-/** Neighbouring countries as orientation (LV95 coordinates of the label centre) */
-const countryLabels: [name: string, east: number, north: number][] = [
-  ['DEUTSCHLAND', 2_640_000, 1_289_000],
-  ['FRANKREICH', 2_521_000, 1_236_000],
-  ['ITALIEN', 2_668_000, 1_088_000],
-  ['ÖSTERREICH', 2_816_000, 1_246_000]
-];
-
 /** Offsets (px at zoom 1) of the canton abbreviations that do not fit on their centroid */
 const cantonLabelOffsets: Record<string, [number, number]> = {
   BS: [-10, -10],
@@ -199,6 +195,10 @@ export interface MapRendererOptions {
   /** Called after every zoom, pan or layout change (reposition overlays) */
   onTransform?: (transform: ZoomTransform, byUser: boolean) => void;
   reducedMotion?: () => boolean;
+  /** A plain scroll over the full view went to the page instead of zooming the map */
+  onScrollPast?: () => void;
+  /** The zoom of a double click or double tap has ended */
+  onDoubleZoomEnd?: () => void;
 }
 
 type Rgb = [number, number, number];
@@ -246,6 +246,8 @@ export class TaxMapRenderer {
   private fitTo: [number, number, number] = [1, 0, 0];
   private fitStart = 0;
   private fitMs = 0;
+  /** Largest fit at the current canvas size: the zoom limit is relative to it */
+  private widestScale = 0;
 
   private view: MapView = 'g';
   private hasData = false;
@@ -270,6 +272,9 @@ export class TaxMapRenderer {
 
   private frame = 0;
   private lastScrollThrough = 0;
+  private lastDoubleZoom = -Infinity;
+  private lastWheelZoom = 0;
+  private lastTouch = -Infinity;
   private destroyed = false;
   /** Duration of the last draw in ms (diagnostics) */
   lastDrawMs = 0;
@@ -294,7 +299,9 @@ export class TaxMapRenderer {
     this.rebuildGroups();
 
     this.zoomBehavior = d3Zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([1, 24])
+      .scaleExtent([MIN_ZOOM, MAX_ZOOM])
+      // always listen to touches: a touch screen may only show up after the page has loaded
+      .touchable(() => true)
       .filter((event: Event) => this.acceptZoomEvent(event))
       .on('zoom', (event) => {
         this.transform = event.transform;
@@ -302,33 +309,68 @@ export class TaxMapRenderer {
         this.options.onTransform?.(this.transform, Boolean(event.sourceEvent));
       });
     select(canvas).call(this.zoomBehavior).on('dblclick.zoom', null);
-    // double click and double tap zoom in (animated)
+    canvas.addEventListener('touchstart', this.noteTouch, { passive: true });
+    canvas.addEventListener('touchend', this.noteTouch, { passive: true });
+    // double click zooms in (animated); a double tap does the same, see zoomInAt
     select(canvas).on('dblclick', (event: MouseEvent) => {
       event.preventDefault();
       const rect = canvas.getBoundingClientRect();
-      this.zoomBy(2, [event.clientX - rect.left, event.clientY - rect.top], true);
+      this.zoomInAt([event.clientX - rect.left, event.clientY - rect.top]);
     });
   }
 
+  /** Zoom of a double click or double tap; both may report the same gesture, it zooms once */
+  zoomInAt(point: [number, number]) {
+    const now = performance.now();
+    if (now - this.lastDoubleZoom < 450) return;
+    this.lastDoubleZoom = now;
+    this.zoomBy(2, point, true);
+    // a pan would stop this zoom: whoever keeps a place in view does it again afterwards
+    setTimeout(() => {
+      if (!this.destroyed) this.options.onDoubleZoomEnd?.();
+    }, ZOOM_STEP_MS + 30);
+  }
+
+  /** The zoom of a double click or tap is running: no other movement meanwhile */
+  private get isDoubleZooming() {
+    return performance.now() - this.lastDoubleZoom < ZOOM_STEP_MS + 20;
+  }
+
   /**
-   * The mouse wheel zooms the map, but must not trap the page: a scroll gesture that started
-   * outside the map continues to scroll the page, and zooming out at the full view scrolls on.
+   * The wheel must not trap the page. At the full view a plain scroll (mouse wheel, two fingers
+   * on a trackpad) scrolls the page, zooming takes Ctrl or Cmd, which is also what a pinch on a
+   * trackpad sends. Once zoomed in the wheel zooms; a scroll gesture that started outside the map
+   * keeps scrolling the page, and zooming out at the full view scrolls on.
    */
   private acceptZoomEvent(event: Event) {
     if (event.type === 'wheel') {
       const wheel = event as WheelEvent;
-      if (wheel.ctrlKey || wheel.metaKey) return true;
       const now = performance.now();
       const scrolling = now - this.lastScrollThrough < 350;
-      if (scrolling || (wheel.deltaY > 0 && this.transform.k <= 1.001)) {
+      if (!wheel.ctrlKey && !wheel.metaKey && (scrolling || !this.isZoomed)) {
+        // a scroll that starts on the map (not the end of zooming out): say how to zoom
+        if (!scrolling && now - this.lastWheelZoom > 600) this.options.onScrollPast?.();
         this.lastScrollThrough = now;
         return false;
       }
+      this.lastWheelZoom = now;
       return true;
     }
-    if (event.type === 'mousedown') return (event as MouseEvent).button === 0;
+    // a tap also sends mouse events: they are not a second gesture (they would stop the zoom of
+    // a double tap)
+    if (event.type === 'mousedown')
+      return (event as MouseEvent).button === 0 && performance.now() - this.lastTouch > 800;
+    // Touch: at the full view there is nothing to move, one finger scrolls the page (the canvas
+    // has `touch-action: pan-y` then, see `zoomed` in MapView). Two fingers always zoom, and
+    // once zoomed in one finger moves the map.
+    if (event.type === 'touchstart')
+      return (event as TouchEvent).touches.length > 1 || this.isZoomed;
     return true;
   }
+
+  private noteTouch = () => {
+    this.lastTouch = performance.now();
+  };
 
   /** Tell the renderer that the page is being scrolled (wheel over the page, not the map) */
   notePageScroll() {
@@ -339,6 +381,8 @@ export class TaxMapRenderer {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     select(this.canvas).on('.zoom', null).on('dblclick', null);
+    this.canvas.removeEventListener('touchstart', this.noteTouch);
+    this.canvas.removeEventListener('touchend', this.noteTouch);
   }
 
   /* ───── configuration ───── */
@@ -366,7 +410,13 @@ export class TaxMapRenderer {
   ) {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const resized = width !== this.width || height !== this.height || dpr !== this.dpr;
+    // The fit is below the zoom: moving the country by 150 px moves a map at zoom 10 by 1500 px.
+    // Once the user has zoomed or panned, the place in the middle of the map stays where it is.
+    const keep = this.fitted && !this.isHome;
+    const previous = { scale: this.scale, k: this.transform.k };
+    const anchor = this.toReference(this.width / 2, this.height / 2);
     if (resized) {
+      this.widestScale = 0;
       this.width = width;
       this.height = height;
       this.dpr = dpr;
@@ -381,19 +431,50 @@ export class TaxMapRenderer {
       x0 + (x1 - x0 - gw * scale) / 2,
       y0 + (y1 - y0 - gh * scale) / 2
     ];
-    const tween = animate && this.fitted && !resized && !this.options.reducedMotion?.();
+    const tween = animate && this.fitted && !resized && !keep && !this.options.reducedMotion?.();
     this.fitFrom = tween ? [this.scale, this.offset[0], this.offset[1]] : target;
     this.fitTo = target;
     this.fitStart = performance.now();
     this.fitMs = tween ? 380 : 0;
     this.fitted = true;
     this.applyFit(this.fitStart);
+    // the closest zoom is the same on screen whatever the box is: a smaller fit zooms further
+    this.widestScale = Math.max(this.widestScale, scale);
+    const maxZoom = (MAX_ZOOM * this.widestScale) / scale;
     this.zoomBehavior
+      .scaleExtent([MIN_ZOOM, maxZoom])
       .extent([
         [0, 0],
         [width, height]
       ])
       .translateExtent(pan);
+    if (keep) {
+      // same size on screen, same place in the middle: only the fit below changed
+      const k = Math.min(maxZoom, (previous.k * previous.scale) / scale);
+      const view = zoomIdentity
+        .translate(
+          width / 2 - (anchor[0] * scale + target[1]) * k,
+          height / 2 - (anchor[1] * scale + target[2]) * k
+        )
+        .scale(k);
+      const viewport: [[number, number], [number, number]] = [
+        [0, 0],
+        [width, height]
+      ];
+      const canvas = select(this.canvas);
+      // the zoom event of this call draws and reports the transform
+      if (k >= MIN_ZOOM) {
+        canvas.call(
+          this.zoomBehavior.transform,
+          this.zoomBehavior.constrain()(view, viewport, pan)
+        );
+      } else {
+        // the bigger box shows more than the whole country: from where it is to the full view
+        canvas.call(this.zoomBehavior.transform, view);
+        this.reset(380);
+      }
+      return;
+    }
     this.invalidate();
     this.options.onTransform?.(this.transform, false);
   }
@@ -553,7 +634,15 @@ export class TaxMapRenderer {
 
   get isHome() {
     const t = this.transform;
-    return t.k <= 1.001 && Math.abs(t.x) < 1 && Math.abs(t.y) < 1;
+    return !this.isZoomed && Math.abs(t.x) < 1 && Math.abs(t.y) < 1;
+  }
+
+  get isZoomed() {
+    return this.transform.k > 1.001;
+  }
+
+  get isMaxZoom() {
+    return this.transform.k >= this.zoomBehavior.scaleExtent()[1] - 0.1;
   }
 
   private animated(ms: number) {
@@ -565,10 +654,11 @@ export class TaxMapRenderer {
 
   zoomBy(factor: number, point?: [number, number], byUser = false) {
     const before = this.transform.k;
-    this.animated(250).call(this.zoomBehavior.scaleBy, factor, point);
+    this.animated(ZOOM_STEP_MS).call(this.zoomBehavior.scaleBy, factor, point);
     if (byUser) {
       // programmatic zoom has no source event: report the target scale as a user zoom
-      const target = Math.max(1, Math.min(24, before * factor));
+      const [, maxZoom] = this.zoomBehavior.scaleExtent();
+      const target = Math.max(MIN_ZOOM, Math.min(maxZoom, before * factor));
       this.options.onTransform?.(zoomIdentity.scale(target), true);
     }
   }
@@ -581,8 +671,8 @@ export class TaxMapRenderer {
     );
   }
 
-  reset() {
-    this.animated(450).call(this.zoomBehavior.transform, zoomIdentity);
+  reset(ms = 450) {
+    this.animated(ms).call(this.zoomBehavior.transform, zoomIdentity);
   }
 
   /** Jump back to the full view without animation (after a resize) */
@@ -595,11 +685,13 @@ export class TaxMapRenderer {
     const shape = this.shape(view, id);
     if (!shape) return;
     const [x0, y0, x1, y1] = shape.bounds;
-    const w = (x1 - x0) * this.scale;
-    const h = (y1 - y0) * this.scale;
+    // the fit the map glides to (a detail card may just have opened), not the one on screen
+    const [scale, offsetX, offsetY] = this.fitTo;
+    const w = (x1 - x0) * scale;
+    const h = (y1 - y0) * scale;
     const k = Math.max(1.6, Math.min(maxZoom, 0.24 / Math.max(w / this.width, h / this.height)));
-    const cx = ((x0 + x1) / 2) * this.scale + this.offset[0];
-    const cy = ((y0 + y1) / 2) * this.scale + this.offset[1];
+    const cx = ((x0 + x1) / 2) * scale + offsetX;
+    const cy = ((y0 + y1) / 2) * scale + offsetY;
     this.animated(650).call(
       this.zoomBehavior.transform,
       zoomIdentity.translate(focus[0], focus[1]).scale(k).translate(-cx, -cy)
@@ -609,9 +701,40 @@ export class TaxMapRenderer {
   /** Moves the map vertically so the shape lies between top and bottom (screen px) */
   ensureVisible(view: MapView, id: number, top: number, bottom: number) {
     const point = this.centroid(view, id);
-    if (!point) return;
+    if (!point || this.isDoubleZooming) return;
     const dy = point[1] > bottom ? bottom - point[1] : point[1] < top ? top - point[1] : 0;
     if (dy) this.animated(350).call(this.zoomBehavior.translateBy, 0, dy / this.transform.k);
+  }
+
+  /**
+   * Moves the map to the left, as little as needed, so a selected shape is not below `cover`
+   * (screen px, e.g. the detail card on the right). Of a shape larger than the free part only
+   * the area around its centre (the pin and its label) has to be free. The pan limits apply.
+   */
+  uncover(view: MapView, id: number, cover: [number, number, number, number]) {
+    const shape = this.shape(view, id);
+    if (!shape || this.isDoubleZooming) return;
+    // positions in the fit the map glides to (at the full view the country moves aside itself)
+    const [scale, offsetX, offsetY] = this.fitTo;
+    const t = this.transform;
+    const screen = (x: number, y: number): [number, number] => [
+      (x * scale + offsetX) * t.k + t.x,
+      (y * scale + offsetY) * t.k + t.y
+    ];
+    const [cx, cy] = screen(...shape.centroid);
+    const [x0, y0] = screen(shape.bounds[0], shape.bounds[1]);
+    const [x1, y1] = screen(shape.bounds[2], shape.bounds[3]);
+    // the shape, of a large one the part around its centre, and always the pin with its label
+    const box = [
+      Math.min(Math.max(x0, cx - 90), cx - 70),
+      Math.min(Math.max(y0, cy - 60), cy - 12),
+      Math.max(Math.min(x1, cx + 90), cx + 70),
+      Math.max(Math.min(y1, cy + 60), cy + 36)
+    ];
+    const covered =
+      box[0] < cover[2] && box[2] > cover[0] && box[1] < cover[3] && box[3] > cover[1];
+    if (!covered) return;
+    this.animated(320).call(this.zoomBehavior.translateBy, (cover[0] - box[2]) / t.k, 0);
   }
 
   /* ───── drawing ───── */
@@ -766,27 +889,6 @@ export class TaxMapRenderer {
       ctx.fillStyle = palette.ink;
       ctx.fillText(text, x, y);
     };
-
-    // neighbouring countries (only at the full view, they are orientation not content)
-    if (zoom < 1.6) {
-      const size = k > 0.7 ? 10 : 9;
-      const spacing = k > 0.7 ? 3 : 2;
-      ctx.font = `500 ${size}px ${palette.mono}`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = palette.inkMuted;
-      ctx.globalAlpha = Math.max(0, Math.min(1, (1.6 - zoom) / 0.4)) * 0.9;
-      const spaced = 'letterSpacing' in ctx;
-      if (spaced) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
-      for (const [name, east, north] of countryLabels) {
-        const [x, y] = this.toScreen(geometry.project([east, north]));
-        const text = spaced ? name : name.split('').join(' ');
-        const w = ctx.measureText(text).width;
-        const box: [number, number, number, number] = [x - w / 2, y - 6, x + w / 2, y + 6];
-        if (inside(box) && !collides(box)) ctx.fillText(text, x, y);
-      }
-      if (spaced) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
-      ctx.globalAlpha = 1;
-    }
 
     if (this.view === 'k') {
       // canton abbreviations

@@ -17,11 +17,8 @@
         <b>{{ chf(part.value) }}</b>
       </div>
     </template>
-    <div class="key">
-      <template v-if="!detail.isHome && store.homeName.value"
-        ><u /> Wert in {{ store.homeName.value }} ·</template
-      >
-      Bund: überall gleich
+    <div v-if="!detail.isHome && store.homeName.value" class="key">
+      <u /> Strich = {{ store.homeName.value }}
     </div>
     <p v-if="note" class="d-note">{{ note }}</p>
   </div>

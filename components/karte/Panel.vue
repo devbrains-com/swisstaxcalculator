@@ -188,12 +188,6 @@
                     {{ col.isHome ? '–' : signed(col.item.diff) }}
                   </td>
                 </tr>
-                <tr v-if="store.homeDetail.value">
-                  <th scope="row">über 10 Jahre</th>
-                  <td v-for="col in columns" :key="col.item.id" class="num" :class="diffClass(col)">
-                    {{ col.isHome ? '–' : signed(col.item.diff * 10) }}
-                  </td>
-                </tr>
                 <tr>
                   <th scope="row">Steuerbelastung</th>
                   <td v-for="col in columns" :key="col.item.id" class="num">

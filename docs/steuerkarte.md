@@ -92,6 +92,25 @@ Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 m
 | `components/karte/`                                                          | masthead, inputs, map, legend, detail card, ranking (virtualized listbox), bottom sheet, details / comparison panel, tax rate curve                  |
 | `assets/css/karte.css`                                                       | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                     |
 
+Map gestures (`TaxMapRenderer`, `MapView.vue`):
+
+- The fit of the country into the canvas is below the zoom transform. When the box changes (the
+  detail card opens or closes, the window is resized) while the user has zoomed or panned,
+  `layout` keeps the place in the middle of the map where it is and adjusts the zoom instead; the
+  zoom limit is relative to the largest fit. A click only selects, it never moves the map. At the
+  full view the country glides into the free part of the map.
+- The one movement a click may cause: when the detail card would lie on the selected place, the
+  map moves left just enough to show it and its label (`uncover`, animated, within the pan
+  limits). Elsewhere, also at the other edges, nothing moves.
+- Wheel and trackpad: at the full view a plain scroll scrolls the page and a short hint says how
+  to zoom (Ctrl or Cmd + scroll; a pinch on a trackpad sends Ctrl + wheel and zooms directly).
+  Once zoomed in the wheel zooms, and zooming out at the full view scrolls on.
+- Touch: at the full view one finger scrolls the page (`touch-action: pan-y`, single touches are
+  not taken by d3-zoom), two fingers zoom. Once zoomed in (`.stage.zoomed`, `touch-action: none`)
+  one finger moves the map. A double tap zooms in like a double click; the mouse events a tap
+  also sends are ignored (they would stop that zoom), and a pan that keeps a place in view waits
+  until the zoom has ended.
+
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
 `vs=261,1711` (compared municipalities). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
@@ -110,7 +129,6 @@ removed (the panel switches from the details to the comparison). Theme: `data-th
 scripts/geo/build-geometry.sh 2026      # public/geo/ch-2026.topo.json (swiss-maps 4.7.0 + mapshaper 0.8.17)
 node scripts/geo/build-plz.mjs 2026     # public/geo/plz-2026.json (swisstopo, Amtliches Ortschaftenverzeichnis)
 node scripts/geo/fetch-wappen.mjs       # public/wappen/*.svg (Wikimedia Commons, public domain, see SOURCES.md)
-node scripts/geo/build-contours.mjs     # components/karte/Contours.vue (decoration of the masthead, needs d3-contour)
 ```
 
 The file names carry the year (`geometryUrl`, `plzUrl` in `composables/useTaxMap.ts`), so the

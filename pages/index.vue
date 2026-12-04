@@ -49,10 +49,8 @@
           </button>
         </div>
         <div class="hero-l">
-          <span class="micro eyebrow"
-            >Alle {{ municipalityCount }} Gemeinden im Vergleich zu deiner</span
-          >
-          <h1>Was würdest du <em>anderswo</em> an Steuern zahlen?</h1>
+          <span class="micro eyebrow">Alle {{ municipalityCount }} Gemeinden im Vergleich</span>
+          <h1>Wo zahlst du <em>wie viel</em> Steuern?</h1>
         </div>
         <div class="hero-r">
           <KarteLocationSearch @picked="onPicked" @message="message = $event" />
@@ -118,7 +116,7 @@ import { childrenText, chf, relationshipText } from '~/lib/steuerkarte/format';
 
 definePageMeta({ layout: 'karte' });
 
-const title = 'Steuerkarte Schweiz: Was würdest du anderswo an Steuern zahlen?';
+const title = 'Steuerkarte Schweiz: Wo zahlst du wie viel Steuern?';
 const description =
   'Vergleich deine Steuern mit allen Schweizer Gemeinden: Karte, Rangliste und Differenz in Franken, sofort neu gerechnet für deinen Lohn, Zivilstand und deine Kinder.';
 useHead({
