@@ -13,7 +13,7 @@ import { EstvFixtureLocation, isTwoPersonRelationship } from './fixtures';
  *   value for both), the cantonal reductions of the imputed rental value are not applied
  * - SCHULDZINSEN: deducted up to the imputed rental value (and the investment income) plus 50'000
  * - IMMOUNTERHALT: the higher of the entered costs and the flat rate of the jurisdiction for a
- *   building "older than 10 years" (VD: "up to 20 years"): our buildingAge 15
+ *   building "older than 10 years" (VD: "up to 20 years"): our constructionYear = year - 15
  * - MIETAUSGABEN: the rent of the VD and ZG rent deductions. ESTV does not use the imputed rental
  *   value for the VD deduction of art. 39 LI ("la valeur locative ou le loyer net"): the VD cases
  *   pass it as the rent, the other cases pass 0 (an owner pays no rent)
@@ -24,7 +24,7 @@ export interface EstvHomeScenario {
   childrenAges: number[];
   gross1: number;
   gross2: number;
-  /** Other net wealth (without the home and its mortgage) */
+  /** Other net wealth (without the home and its mortgage; negative: other debts) */
   fortune: number;
   rentalValue: number;
   interest: number;
@@ -105,6 +105,20 @@ export const getEstvHomeScenarios = (): EstvHomeScenario[] => [
     maintenance: 0,
     taxValue: 300000,
     mortgage: 360000
+  },
+  // the home is the only wealth, other debts above the other assets, the net wealth yield negative
+  // (BE art. 66: the fortune taxes at the minimum of 2.4 per mille)
+  {
+    relationship: 'm',
+    childrenAges: [],
+    gross1: 200000,
+    gross2: 0,
+    fortune: -50000,
+    rentalValue: 30000,
+    interest: 40000,
+    maintenance: 0,
+    taxValue: 1550000,
+    mortgage: 300000
   }
 ];
 
@@ -144,7 +158,7 @@ export const getTaxInputForHomeFixture = (fixture: EstvHomeFixtureCase, year: nu
     fortune: s.fortune,
     ownHome: {
       rentalValue: s.rentalValue,
-      buildingAge: estvHomeBuildingAge,
+      constructionYear: year - estvHomeBuildingAge,
       taxValue: s.taxValue,
       mortgage: s.mortgage
     },

@@ -59,7 +59,10 @@ export interface TaxMapHomeInput {
   interest?: number;
   /** Actual maintenance costs per year (the flat rate applies where it is higher) */
   maintenance?: number;
-  /** Year of construction (flat maintenance rate by age; default: 11 to 20 years old, as ESTV) */
+  /**
+   * Year of completion (flat maintenance rate by age; default: 15 years old, as ESTV; see
+   * TaxOwnHomeInput.constructionYear)
+   */
   built?: number;
   /** Tax value (Steuerwert) of the home */
   value?: number;
@@ -72,7 +75,11 @@ export interface TaxMapMoreInput {
   persons?: TaxMapPersonInput[];
   /** One entry per child (as many as `children` of the request) */
   kids?: TaxMapChildInput[];
-  /** Net wealth (assets less debts), with an own home: without the home and its mortgage */
+  /**
+   * Net wealth (assets less debts). With an own home: without the home and its mortgage, and
+   * negative if the other debts exceed the other assets (netted with the home, not below 0 in
+   * total)
+   */
   wealth?: number;
   /** Own home: rent deductions of tenants fall away (not combined with `rent`) */
   home?: TaxMapHomeInput;
@@ -116,9 +123,6 @@ export const taxMapLimits = {
   built: [1000, 2100],
   homeValue: 1_000_000_000
 } as const;
-
-/** Age of the building at the start of the tax year (an unbuilt year counts as new) */
-export const buildingAgeOf = (built: number, year: number) => Math.max(0, year - built);
 
 const confessions: readonly string[] = ['other', 'protestant', 'roman', 'christ'];
 
@@ -243,8 +247,14 @@ export const validateTaxMapMore = (
     });
   }
 
-  set(more, 'wealth', amount(body.wealth, taxMapLimits.wealth, 'more.wealth'));
-  if (body.home !== undefined && body.home !== null) {
+  const hasHome = body.home !== undefined && body.home !== null;
+  // other debts above the other assets: only with an own home (netted with the home)
+  const wealth =
+    hasHome && typeof body.wealth === 'number' && body.wealth < 0
+      ? -(amount(-body.wealth, taxMapLimits.wealth, 'more.wealth') as number)
+      : amount(body.wealth, taxMapLimits.wealth, 'more.wealth');
+  set(more, 'wealth', wealth);
+  if (hasHome) {
     const name = 'more.home';
     if (!isPlainObject(body.home)) fail(`Invalid ${name}`);
     const h = body.home as Record<string, unknown>;
@@ -312,7 +322,7 @@ export const countAdjusted = (more: TaxMapMoreInput | undefined): number => {
     if (kid.education !== undefined && kid.education !== age >= 18) count++;
     if ((kid.care ?? 0) > 0) count++;
   }
-  if ((more.wealth ?? 0) > 0) count++;
+  if ((more.wealth ?? 0) !== 0) count++;
   if (more.home) {
     // the own home itself (with its imputed rental value) and every further amount entered
     count++;

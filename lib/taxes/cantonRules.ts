@@ -446,6 +446,18 @@ export const getMaximumFortuneTaxBurden = (cantonId: number, year: number) => {
 };
 
 /**
+ * [BE-StG-66] Art. 66 StG BE (Vermögenssteuerbremse): the fortune taxes of canton, municipality
+ * and church are reduced to 25 % of the net wealth yield, but not below 2.4 per mille of the
+ * taxable fortune (the reduction never raises the taxes). The net wealth yield: the income of the
+ * movable and immovable wealth (the imputed rental value too) less the maintenance costs and the
+ * debt interest. Source: https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/privatperson/vermoegenssteuerbremse.html
+ * Applied only where the yield is known (calculateIncomeAndFortune: the own home is the only
+ * wealth). The ESTV calculator applies it with the yield of its budget.
+ */
+export const getFortuneTaxYieldLimit = (cantonId: number) =>
+  cantonId === CANTON.BE ? { percentOfYield: 25, minimumPerMille: 2.4 } : undefined;
+
+/**
  * [TI-LT-290] TI Legge tributaria Art. 290: "L'imposta personale ammonta a 40 franchi l'anno.
  * I coniugi devono ciascuno l'intera imposta personale." (The ESTV calculator shows 20 per person
  * in most municipalities.) Statutory amounts override the personal taxes probed from ESTV.

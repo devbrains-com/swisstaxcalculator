@@ -72,12 +72,13 @@ export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMap
     });
   });
 
-  // an own home counts once its imputed rental value is entered; it replaces the rent
+  // an own home counts once its imputed rental value is entered (0 too); it replaces the rent
   const home = fitHome(more.home);
   return compact<TaxMapMoreInput>({
     persons: persons.length ? persons : undefined,
     kids: kids.some((kid) => Object.keys(kid).length) ? kids : undefined,
-    wealth: positive(more.wealth),
+    // with an own home the other net wealth can be negative (other debts above the other assets)
+    wealth: home && more.wealth !== 0 ? more.wealth : positive(more.wealth),
     home,
     premiums: more.premiums,
     premiumsKids: household.children > 0 ? more.premiumsKids : undefined,
@@ -86,13 +87,17 @@ export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMap
   });
 };
 
-/** The own home without empty amounts, undefined without an imputed rental value */
+/**
+ * The own home without empty amounts, undefined without an imputed rental value. An explicit 0 of
+ * the imputed rental values is kept: it is a value of the tax bill (e.g. a federal value of 0
+ * overrides the default, the cantonal value), not an empty field.
+ */
 const fitHome = (home: Partial<TaxMapHomeInput> | undefined): TaxMapHomeInput | undefined => {
-  const rentalValue = positive(home?.rentalValue);
+  const rentalValue = home?.rentalValue;
   if (!home || rentalValue === undefined) return undefined;
   return compact<TaxMapHomeInput>({
     rentalValue,
-    rentalValueBund: positive(home.rentalValueBund),
+    rentalValueBund: home.rentalValueBund,
     interest: positive(home.interest),
     maintenance: positive(home.maintenance),
     built: home.built,
@@ -116,7 +121,8 @@ const confessionCode = (confession: TaxMapConfession) =>
  * prefix "2" for person 2 and "k<n>" for child n:
  * person: i income (person 2), a age, c confession (p, r, c), p pension fund (amount, n: none),
  * s pillar 3a, t commuting, e meals, b professional expenses · child: a age, u in education
- * (1, 0), c childcare · household: w wealth, v premiums, q premiums of the children, r rent,
+ * (1, 0), c childcare · household: w wealth, d negative wealth (with an own home: other debts
+ * above the other assets, d50000 = -50'000), v premiums, q premiums of the children, r rent,
  * o other deductions · own home (prefix "h"): m imputed rental value, f federal imputed rental
  * value, z debt interest, u maintenance, j year of construction, s tax value, y mortgage.
  */
@@ -141,7 +147,8 @@ export const encodeMore = (more: TaxMapMoreInput): string => {
     add(`k${index}`, 'u', kid.education === undefined ? undefined : kid.education ? 1 : 0);
     add(`k${index}`, 'c', kid.care);
   });
-  add('', 'w', more.wealth);
+  if (more.wealth !== undefined && more.wealth < 0) add('', 'd', -more.wealth);
+  else add('', 'w', more.wealth);
   if (more.home) {
     const home = more.home;
     add('h', 'm', home.rentalValue);
@@ -232,12 +239,17 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
     }
     const target = () => more;
     if (key === 'w') set(target, 'wealth', amount(value, taxMapLimits.wealth));
-    else if (key === 'v') set(target, 'premiums', amount(value, taxMapLimits.premiums));
+    else if (key === 'd') {
+      const debts = amount(value, taxMapLimits.wealth);
+      if (debts !== undefined) more.wealth = -debts;
+    } else if (key === 'v') set(target, 'premiums', amount(value, taxMapLimits.premiums));
     else if (key === 'q') set(target, 'premiumsKids', amount(value, taxMapLimits.premiums));
     else if (key === 'r') set(target, 'rent', amount(value, taxMapLimits.rent));
     else if (key === 'o') set(target, 'other', amount(value, taxMapLimits.other));
   }
   // a home without its imputed rental value is not a valid input (see fitMore)
   if (more.home && more.home.rentalValue === undefined) delete more.home;
+  // negative wealth only with an own home
+  if (!more.home && (more.wealth ?? 0) < 0) delete more.wealth;
   return more;
 };

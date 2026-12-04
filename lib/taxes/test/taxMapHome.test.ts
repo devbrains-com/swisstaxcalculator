@@ -37,6 +37,62 @@ describe('tax map: own home', () => {
     await reject({ home: [] });
     // a tenant's rent and an own home exclude each other
     await reject({ home, rent: 20000 });
+    // negative wealth only with an own home, within the limit
+    await reject({ wealth: -50000 });
+    await reject({ wealth: -2e9, home });
+  });
+
+  test('other debts above the other assets: netted with the home', async () => {
+    // home 900'000, mortgage 500'000, other net wealth -50'000: net wealth 350'000
+    const owner = await calculateTaxMap({
+      year: 2026,
+      income: 120000,
+      more: { wealth: -50000, home: { rentalValue: 24000, value: 900000, mortgage: 500000 } }
+    });
+    const same = await calculateTaxMap({
+      year: 2026,
+      income: 120000,
+      more: { wealth: 350000, home: { rentalValue: 24000 } }
+    });
+    expect(owner.total).toEqual(same.total);
+    expect(owner.adjusted).toBe(4);
+
+    const ledger = await calculateTaxMapLedger({
+      year: 2026,
+      income: 120000,
+      bfs: [261, 351],
+      more: { wealth: -50000, home: { rentalValue: 24000, value: 900000, mortgage: 500000 } }
+    });
+    const row = (id: string) => ledger.rows.find((r) => r.id === id)!;
+    expect(row('wealth')).toMatchObject({
+      values: [-50000, -50000],
+      note: 'Übrige Schulden über dem übrigen Vermögen'
+    });
+    expect(row('mortgage').values).toEqual([500000, 500000]);
+    // the rows add up to the taxable wealth
+    for (let column = 0; column < 2; column++) {
+      const shown =
+        row('wealth').values[column] +
+        row('homeValue').values[column] -
+        row('mortgage').values[column] -
+        row('wealthAllowance').values[column];
+      expect(shown).toBe(row('taxableWealth').values[column]);
+    }
+
+    // more debts than the home is worth: the shown parts stop at 0
+    const indebted = await calculateTaxMapLedger({
+      year: 2026,
+      income: 120000,
+      bfs: [261],
+      more: { wealth: -200000, home: { rentalValue: 24000, value: 100000, mortgage: 50000 } }
+    });
+    const at0 = (id: string) => indebted.rows.find((r) => r.id === id)!.values[0];
+    expect(at0('wealth')).toBe(-100000);
+    expect(at0('mortgage')).toBe(0);
+    expect(at0('taxableWealth')).toBe(0);
+    expect(indebted.rows.find((r) => r.id === 'wealth')!.note).toBe(
+      'Übrige Schulden zählen höchstens bis zum Vermögen'
+    );
   });
 
   test('adjusted inputs: the home and every amount entered', () => {
@@ -67,8 +123,7 @@ describe('tax map: own home', () => {
         ownHome: {
           rentalValue: 24000,
           rentalValueBund: 25000,
-          // at the start of 2026: 31 years old
-          buildingAge: 31,
+          constructionYear: 1995,
           taxValue: 700000,
           mortgage: 500000
         },

@@ -37,11 +37,16 @@ const documented: Record<string, readonly (typeof components)[number][]> = {
   // [BE-StG-66] ESTV's detailed calculator limits the fortune taxes to 25 % of the wealth yield
   // (at least 2.4 per mille of the taxable fortune), with the yield of the budget: here the
   // imputed rental value less the maintenance and the debt interest (negative: 0), other wealth
-  // without yield. Not modelled: the yield of the other wealth is not an input
+  // without yield. Not applied here: the other wealth (500'000) has a yield that is not an input
   'BE 250000': ['taxesFortuneCanton', 'taxesFortuneCity'],
+  // [BE-StG-66] applied (the home is the only wealth): canton and municipality equal ESTV at the
+  // minimum of 2.4 per mille (1'869 + 967 of 2'836.80). ESTV shows a church fortune tax of 1 franc
+  // without a confession (a rounding residue of its reduction), ours is 0
+  'BE 200000': ['taxesFortuneChurch'],
   // [VD-LI-42a] reduction per completed tranche (ESTV: per started tranche), as in the gross
   // income set
   'VD 140000': ['taxableIncomeCanton', ...incomeTaxes],
+  'VD 200000': ['taxableIncomeCanton', ...incomeTaxes],
   // [DBG-32-4] free choice between the flat rate and the actual costs: the flat 20 % (7'200) is
   // higher than the entered 2'000 (ESTV: the entered costs for the canton VD, the flat rate for
   // the federal tax)

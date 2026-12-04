@@ -18,8 +18,15 @@
  */
 import { TaxInput } from './typesClient';
 
-/** Age of the building without an input: the assumption of the ESTV calculator (see buildingAge) */
+/**
+ * Age of the building without a year of construction: the assumption of the ESTV calculator (see
+ * constructionYear)
+ */
 export const defaultBuildingAge = 15;
+
+/** Year of completion of the building (default: the tax year less defaultBuildingAge) */
+export const constructionYearOf = (input: TaxInput) =>
+  input.ownHome?.constructionYear ?? input.year - defaultBuildingAge;
 
 /** The household lives in its own home (no tenant rent deductions) */
 export const isOwner = (input: TaxInput) =>
@@ -33,8 +40,9 @@ export const rentalValueOf = (input: TaxInput, jurisdiction: 'canton' | 'bund') 
 };
 
 /**
- * Net wealth before the wealth deductions: the other net wealth plus the tax value of the home
- * less the mortgage. Debts exceeding the assets do not make the wealth negative.
+ * Net wealth before the wealth deductions: the other net wealth (negative if the other debts
+ * exceed the other assets) plus the tax value of the home less the mortgage. All assets and debts
+ * are netted first; debts exceeding the assets do not make the wealth negative.
  */
 export const netFortuneOf = (input: TaxInput) => {
   const home = input.ownHome;

@@ -53,7 +53,8 @@ CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
 without dependencies that the page uses too): per person age, confession, pension fund (own
 contribution or `'none'`), pillar 3a, commuting, meals, actual professional expenses and, for
 person 2, the salary (a part of the household income); per child age, education and childcare;
-for the household wealth, an own home (`home`: imputed rental value, mortgage interest, actual
+for the household wealth (with `home`: without the home and its mortgage, negative if the other
+debts exceed the other assets), an own home (`home`: imputed rental value, mortgage interest, actual
 maintenance costs, year of construction, tax value, mortgage; see [wohneigentum.md](wohneigentum.md),
 the same values are assumed in every municipality), insurance premiums (adults, children), rent
 (not together with `home`) and other deductions.
@@ -163,8 +164,9 @@ URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with 
 municipality shows it as a column the user only looks at, `store.peek`, which is not in the URL
 and replaces a saved one only on request) and `m`, the
 advanced inputs as dot-joined tokens (`m=a45.cr.s7258.2i60000.k0a3.w500000`: person 1 aged 45,
-roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; see
-`lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
+roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; negative
+wealth with a home `d50000`; own home `hm24000.hf0…`, an explicit 0 of the imputed rental values is
+kept; see `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
 case of the map and calculates, so it starts with the number of the map.
 

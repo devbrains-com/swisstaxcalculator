@@ -67,7 +67,13 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   if (!getParsedTaxYears().includes(taxInput.year)) {
     fail(`Tax year ${taxInput.year} is not supported`);
   }
-  if (!isFiniteNumber(taxInput.fortune) || taxInput.fortune < 0) fail('Invalid fortune');
+  // negative only with an own home: other debts above the other assets, netted with the home
+  if (
+    !isFiniteNumber(taxInput.fortune) ||
+    (taxInput.fortune < 0 && taxInput.ownHome === undefined)
+  ) {
+    fail('Invalid fortune');
+  }
   if (!isNonNegativeInteger(taxInput.children)) fail('Invalid number of children');
   if (
     taxInput.childrenUnder18 !== undefined &&
@@ -122,7 +128,7 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     const home = taxInput.ownHome as unknown;
     if (typeof home !== 'object' || home === null || Array.isArray(home)) fail('Invalid ownHome');
     const h = home as Record<string, unknown>;
-    const allowed = ['rentalValue', 'rentalValueBund', 'buildingAge', 'taxValue', 'mortgage'];
+    const allowed = ['rentalValue', 'rentalValueBund', 'constructionYear', 'taxValue', 'mortgage'];
     for (const key of Object.keys(h)) {
       if (!allowed.includes(key)) fail(`Unknown field ownHome.${key}`);
     }
@@ -133,8 +139,13 @@ export const validateTaxInput = (taxInput: TaxInput) => {
         fail(`Invalid ownHome.${key}`);
       }
     }
-    if (h.buildingAge !== undefined && !isNonNegativeInteger(h.buildingAge)) {
-      fail('Invalid ownHome.buildingAge');
+    // a year after the tax year counts as new
+    if (h.constructionYear !== undefined && !isNonNegativeInteger(h.constructionYear)) {
+      fail('Invalid ownHome.constructionYear');
+    }
+    // the rent deductions of an owner follow from the home (VD: the imputed rental value)
+    if (taxInput.deductions?.rentExpenses !== undefined) {
+      fail('ownHome can not be combined with deductions.rentExpenses');
     }
     if (taxInput.housing === 'tenant') fail('ownHome can not be combined with housing tenant');
     if (taxInput.calculationType !== 'incomeAndWealth') {

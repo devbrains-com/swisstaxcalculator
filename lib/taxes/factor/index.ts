@@ -1,12 +1,5 @@
 import { subtract } from '~/lib/utils/money';
-import {
-  Chf,
-  roundChf,
-  multiplyPercent,
-  multiplyFactor,
-  sum,
-  chf
-} from '~/lib/utils/money';
+import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '~/lib/utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
 import { TaxConfession, TaxInput } from '../typesClient';
@@ -18,6 +11,7 @@ import {
   getChurchTaxBase,
   getFamilyTaxRebate,
   getLowIncomeFortuneTaxReduction,
+  getFortuneTaxYieldLimit,
   getMaximumFortuneTaxBurden,
   getMaximumIncomeTaxBurden,
   isFamilyTaxRebateEligible,
@@ -64,7 +58,34 @@ export interface TaxesBase {
   taxableFortune: Chf;
   /** Taxable fortune, not rounded */
   taxableFortuneExact: Chf;
+  /**
+   * Net wealth yield (income of the wealth less maintenance and debt interest) where it is known
+   * (getFortuneTaxYieldLimit), else undefined
+   */
+  wealthYield?: number;
 }
+
+/**
+ * Reduces the components to the whole francs of the cap if their sum is higher: proportional
+ * shares rounded down, the remaining francs by the largest remainder (never above the cap)
+ */
+const reduceToCap = (values: Chf[], cap: number): Chf[] => {
+  const total = values.reduce((acc, v) => acc + v, 0);
+  if (total <= cap) return values;
+  const shares = values.map((v) => (v * cap) / total);
+  const allocated = shares.map(Math.floor);
+  let remaining = cap - allocated.reduce((acc, v) => acc + v, 0);
+  shares
+    .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .forEach(({ index }) => {
+      if (remaining > 0) {
+        allocated[index]++;
+        remaining--;
+      }
+    });
+  return allocated.map((v) => chf(v));
+};
 
 const subtractMin0 = (amount: Chf, reduction: number) =>
   Math.max(subtract(amount, chf(reduction)), chf(0));
@@ -220,23 +241,26 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   const maximumFortuneBurden = getMaximumFortuneTaxBurden(cantonId, year);
   if (maximumFortuneBurden) {
     const cap = Math.floor((base.taxableFortune * maximumFortuneBurden.perMille) / 1000);
-    const values = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
-    const total = values.reduce((acc, v) => acc + v, 0);
-    if (total > cap) {
-      const shares = values.map((v) => (v * cap) / total);
-      const allocated = shares.map(Math.floor);
-      let remaining = cap - allocated.reduce((acc, v) => acc + v, 0);
-      shares
-        .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
-        .sort((a, b) => b.remainder - a.remainder)
-        .forEach(({ index }) => {
-          if (remaining > 0) {
-            allocated[index]++;
-            remaining--;
-          }
-        });
-      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = allocated.map((v) => chf(v));
-    }
+    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(
+      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch],
+      cap
+    );
+  }
+
+  // [BE-StG-66] fortune taxes at most 25 % of the net wealth yield, at least 2.4 per mille of the
+  // taxable fortune; only where the yield is known
+  const yieldLimit = getFortuneTaxYieldLimit(cantonId);
+  if (yieldLimit && base.wealthYield !== undefined) {
+    const cap = Math.floor(
+      Math.max(
+        (Math.max(0, base.wealthYield) * yieldLimit.percentOfYield) / 100,
+        (base.taxableFortune * yieldLimit.minimumPerMille) / 1000
+      )
+    );
+    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(
+      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch],
+      cap
+    );
   }
 
   return {

@@ -55,8 +55,30 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_21,
   https://www.fedlex.admin.ch/eli/cc/1991/1256_1256_1256/de#art_9,
   https://www.estv2.admin.ch/stp/ds/f-besteuerung-eigenmietwerte-de.pdf
+- Conditions of the cantonal flat rate (`flatMaintenanceConditions`): the age of the building at
+  the start of the tax period (federal ordinance; AG: 1 January; other cantons not verified),
+  AR at its end ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
+  massgebenden Stichtag für die Vermögenssteuer", Art. 25 StV AR); no flat rate for a property
+  with a gross yield above TG 50'000, SH 90'000, AR 100'000, GR 145'000 (ESTV dossier
+  ch. 6.2.4.1; AR: the imputed rental value counts).
+  https://ar.ch/fileadmin/user_upload/Departement_Finanzen/Steuerverwaltung/Bibliothek/Gesetzesweisungen-Merkblaetter/03_Merkblatt_steuerliche_Behandlung_des_Liegenschaftsunterhaltes__ab_2024_.pdf
 - Details, assumptions and the ESTV comparison: [wohneigentum.md](wohneigentum.md). Code:
   `lib/taxes/ownHome.ts`, `lib/taxes/deduction/common.ts` (`maintenanceCosts`, debt interest)
+
+### [BE-StG-66] BE fortune tax limit (Vermögenssteuerbremse)
+
+- Art. 66 StG BE: the fortune taxes of canton, municipality and church are reduced to 25 % of
+  the net wealth yield (income of the movable and immovable wealth, the imputed rental value
+  too, less the maintenance costs and the debt interest), at least 2.4 per mille of the taxable
+  fortune. Official example 2: taxable 250'000, yield 20'000 − 4'000 − 14'500 = 1'500, limit
+  375, minimum 600.
+- https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/privatperson/vermoegenssteuerbremse.html
+- Applied where the yield is known: the own home is the only wealth (`TaxInput.fortune` 0 or
+  negative), yield = imputed rental value − deducted maintenance − deducted debt interest of
+  the canton. Otherwise not applied (the yield of other wealth is not an input). The reduction is
+  proportional over the components in whole francs (as the LU cap).
+- Code: `getFortuneTaxYieldLimit` (`lib/taxes/cantonRules.ts`), `lib/taxes/factor/index.ts`,
+  `getKnownWealthYield` (`lib/taxes/income/index.ts`)
 
 ## Personal tax (Personal-/Kopfsteuer)
 

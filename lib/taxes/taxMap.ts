@@ -12,13 +12,7 @@ import {
   isBvgInsured,
   isPillar3aAgeEligible
 } from './socialSecurity';
-import {
-  buildingAgeOf,
-  countAdjusted,
-  taxMapDefaults,
-  TaxMapMoreInput,
-  validateTaxMapMore
-} from './taxMapInput';
+import { countAdjusted, taxMapDefaults, TaxMapMoreInput, validateTaxMapMore } from './taxMapInput';
 import {
   TaxDeductionGeneralInput,
   TaxDeductionPerPersonInput,
@@ -360,7 +354,7 @@ const buildHousehold = ({
     };
     if (home.rentalValueBund !== undefined) input.ownHome.rentalValueBund = home.rentalValueBund;
     // without a year of construction: the engine's default (the ESTV assumption)
-    if (home.built !== undefined) input.ownHome.buildingAge = buildingAgeOf(home.built, year);
+    if (home.built !== undefined) input.ownHome.constructionYear = home.built;
     if (home.interest) general.debtInterest = home.interest;
     if (home.maintenance) general.maintenanceCostsRealEstate = home.maintenance;
   }
@@ -829,7 +823,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
         const age =
           more.home?.built === undefined
             ? 'Gebäude angenommen 11–20 Jahre alt'
-            : `Gebäude ${buildingAgeOf(more.home.built, year)} Jahre alt`;
+            : `Baujahr ${more.home.built}`;
         const flat = `Pauschale in % des Eigenmietwerts, je nach Kanton und Alter (${age})`;
         return cells.includes('input') ? `${flat}; wo höher: deine tatsächlichen Kosten` : flat;
       }
@@ -947,19 +941,27 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
   });
 
   /* wealth */
-  const wealth = household.input.fortune;
   const ownHome = household.input.ownHome;
   const homeValue = ownHome?.taxValue ?? 0;
-  // debts exceeding the assets do not make the wealth negative: the deductible part
-  const mortgage = Math.min(ownHome?.mortgage ?? 0, wealth + homeValue);
+  // other debts above the other assets (negative, only with a home) and the mortgage count up to
+  // the assets: the shown parts add up to the net wealth, which is not negative
+  const wealth = Math.max(household.input.fortune, -homeValue);
+  const mortgage = Math.max(0, Math.min(ownHome?.mortgage ?? 0, wealth + homeValue));
   const netWealth = wealth + homeValue - mortgage;
-  if (wealth > 0 || homeValue > 0 || mortgage > 0) {
+  const wealthNote = !ownHome
+    ? 'Vermögen minus Schulden'
+    : household.input.fortune < 0
+      ? wealth > household.input.fortune
+        ? 'Übrige Schulden zählen höchstens bis zum Vermögen'
+        : 'Übrige Schulden über dem übrigen Vermögen'
+      : 'Ohne Eigenheim und Hypothek';
+  if (household.input.fortune !== 0 || homeValue > 0 || (ownHome?.mortgage ?? 0) > 0) {
     rows.push({
       id: 'wealth',
       section: 'wealth',
       kind: 'net',
       label: ownHome ? 'Übriges Reinvermögen' : 'Reinvermögen',
-      note: ownHome ? 'Ohne Eigenheim und Hypothek' : 'Vermögen minus Schulden',
+      note: wealthNote,
       source: 'input',
       edit: 'verm',
       bund: null,

@@ -84,7 +84,10 @@ export interface TaxInput {
    * the tax year 2028 (its abolition, accepted on 28.9.2025, takes effect on 1.1.2029).
    */
   ownHome?: TaxOwnHomeInput;
-  /** Net wealth without the own home and its mortgage (see ownHome) */
+  /**
+   * Net wealth without the own home and its mortgage (see ownHome). With an own home it may be
+   * negative (other debts above the other assets): the total net wealth is not below 0.
+   */
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
@@ -100,11 +103,12 @@ export interface TaxOwnHomeInput {
    */
   rentalValueBund?: number;
   /**
-   * Age of the building at the start of the tax year in years (flat maintenance rate: up to 10
-   * years or older; VD up to 20 years or older). Default 15: the assumption of the ESTV
+   * Year of completion of the building (flat maintenance rate: up to 10 years old or older; VD up
+   * to 20 years or older). The age is taken at the start of the tax period for the federal tax and
+   * most cantons, at its end in AR. Default: the tax year less 15, the assumption of the ESTV
    * calculator (the rate "older than 10 years", VD "up to 20 years").
    */
-  buildingAge?: number;
+  constructionYear?: number;
   /** Tax value (Steuerwert) of the home for the wealth tax, as assessed by the canton */
   taxValue?: number;
   /** Mortgage and other debts secured by the home at the end of the year */

@@ -77,11 +77,13 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
 
   const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
 
+  const wealthYield = getKnownWealthYield(taxInput, deductionsIncome, rentalValueCanton);
   const taxesBase = calculateTaxesBase(
     taxInput,
     taxableIncomeCanton,
     taxableFortuneCanton,
-    incomeBeforeSocialDeductions
+    incomeBeforeSocialDeductions,
+    wealthYield
   );
 
   const {
@@ -111,7 +113,8 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
                 chf(income),
                 taxableFortuneCanton,
                 // [FR-LICD-37] the social deductions are the same for every income of the chart
-                socialDeductionsCanton === undefined ? undefined : income + socialDeductionsCanton
+                socialDeductionsCanton === undefined ? undefined : income + socialDeductionsCanton,
+                wealthYield
               )
             );
             return t.taxesIncomeCanton + t.taxesIncomeCity + t.taxesIncomeChurch;
@@ -123,7 +126,8 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
                 taxInput,
                 taxableIncomeCanton,
                 chf(fortune),
-                incomeBeforeSocialDeductions
+                incomeBeforeSocialDeductions,
+                wealthYield
               )
             );
             return t.taxesFortuneCanton + t.taxesFortuneCity + t.taxesFortuneChurch;
@@ -273,11 +277,33 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
   };
 };
 
+/**
+ * [BE-StG-66] Net wealth yield of the canton where it is known: the own home is the only wealth
+ * (the other net wealth is 0 or negative, i.e. no other assets with a yield). The imputed rental
+ * value less the deducted maintenance costs and debt interest of the canton. Otherwise undefined:
+ * the yield of other wealth is not an input.
+ */
+const getKnownWealthYield = (
+  taxInput: TaxInput,
+  deductionsIncome: { id: string; amountCanton: number }[],
+  rentalValueCanton: number | undefined
+) => {
+  if (!taxInput.ownHome || taxInput.fortune > 0) return undefined;
+  const deducted = (id: string) =>
+    deductionsIncome.find((item) => item.id === id)?.amountCanton ?? 0;
+  return (
+    (rentalValueCanton ?? 0) -
+    deducted('Custom_MaintenanceCostsRealEstate_EK') -
+    deducted('Custom_DeptInterest_EK')
+  );
+};
+
 const calculateTaxesBase = (
   taxInput: TaxInput,
   taxableIncomeCanton: Chf,
   taxableFortuneCanton: Chf,
-  incomeBeforeSocialDeductions: number | undefined
+  incomeBeforeSocialDeductions: number | undefined,
+  wealthYield?: number
 ): TaxesBase => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
   const calculate = (
@@ -315,7 +341,8 @@ const calculateTaxesBase = (
     fortuneBaseCity,
     taxableIncome: taxableIncomeCanton,
     taxableFortune: taxableFortuneCanton,
-    taxableFortuneExact
+    taxableFortuneExact,
+    wealthYield
   };
 };
 

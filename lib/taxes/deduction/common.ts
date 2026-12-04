@@ -6,7 +6,8 @@
 import { chf } from '~/lib/utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
-import { defaultBuildingAge, rentalValueOf } from '../ownHome';
+import { CANTON } from '../cantonRules';
+import { constructionYearOf, rentalValueOf } from '../ownHome';
 import { TaxInputPerson } from '../typesClient';
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
@@ -173,27 +174,56 @@ const otherDeductionsPerson: DeductionRule = {
 export const debtInterestAllowance = 50000;
 
 /**
- * Item of the flat maintenance rate of the own home by the age of the building at the start of the
- * tax year: [DBG-32-4] Liegenschaftskostenverordnung (SR 642.116.2) art. 5: 10 % of the imputed
- * rental value up to 10 years, 20 % if older; the cantons have their own rates (ESTV items
- * ImmoUnterhalt*_EK, e.g. BL 20 / 25 %, SH and GE 15 / 25 %, ZH, AI, SG 20 % for all ages, NE with
- * maxima). VD distinguishes up to and over 20 years (owner-occupied: 20 / 30 %, ESTV Dossier
- * "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.2).
+ * Cantonal conditions of the flat maintenance rate besides the rates of the ESTV table (ESTV
+ * Dossier "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.1):
+ * - ageAtEnd: the age of the building is taken at the end of the tax period, the cutoff date of
+ *   the wealth tax. AR: Merkblatt "Steuerliche Behandlung des Liegenschaftsunterhaltes" (ab 2024),
+ *   Art. 25 StV ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
+ *   massgebenden Stichtag für die Vermögenssteuer"). All others: at the start of the tax period
+ *   as the federal Liegenschaftskostenverordnung art. 5 (AG: 1 January, others not verified)
+ * - maxRentalValue: no flat rate for a property with a gross yield above the amount, only the
+ *   actual costs: TG 50'000, SH 90'000, AR 100'000, GR 145'000 (ESTV Dossier ch. 6.2.4.1; AR
+ *   Merkblatt: "höchstens Fr. 100'000", the imputed rental value counts). The own home is the
+ *   only property of the input: its imputed rental value is the gross yield
  */
-const flatMaintenanceItem = (ctx: DeductionContext, buildingAge: number) => {
+const flatMaintenanceConditions: Record<number, { ageAtEnd?: boolean; maxRentalValue?: number }> = {
+  [CANTON.AR]: { ageAtEnd: true, maxRentalValue: 100000 },
+  [CANTON.GR]: { maxRentalValue: 145000 },
+  [CANTON.SH]: { maxRentalValue: 90000 },
+  [CANTON.TG]: { maxRentalValue: 50000 }
+};
+
+/** Conditions of the flat maintenance rate of the jurisdiction (the federal tax: none) */
+const flatConditionsOf = (ctx: DeductionContext) =>
+  ctx.jurisdiction === 'canton' ? (flatMaintenanceConditions[ctx.input.cantonId] ?? {}) : {};
+
+/**
+ * Item of the flat maintenance rate of the own home by the age of the building: [DBG-32-4]
+ * Liegenschaftskostenverordnung (SR 642.116.2) art. 5: 10 % of the imputed rental value if the
+ * building is up to 10 years old at the start of the tax period, 20 % if older; the cantons have
+ * their own rates (ESTV items ImmoUnterhalt*_EK, e.g. BL 20 / 25 %, SH and GE 15 / 25 %, ZH, AI,
+ * SG 20 % for all ages, NE with maxima). VD distinguishes up to and over 20 years (owner-occupied:
+ * 20 / 30 %, ESTV Dossier "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.2).
+ *
+ * With the year of completion only, for the tax year Y: up to N years old at the start of Y if
+ * Y - built <= N (completed during Y - N: less than N years on 1 January of Y); at the end of Y
+ * (AR) if Y - built < N (completed during Y - N: more than N years on 31 December of Y).
+ */
+const flatMaintenanceItem = (ctx: DeductionContext) => {
+  const years = ctx.year - constructionYearOf(ctx.input);
+  const upTo = (limit: number) => (flatConditionsOf(ctx).ageAtEnd ? years < limit : years <= limit);
   if (tableItem(ctx, 'ImmoUnterhaltSelbsbewBIS20Jahre_EK')) {
-    return buildingAge <= 20
-      ? 'ImmoUnterhaltSelbsbewBIS20Jahre_EK'
-      : 'ImmoUnterhaltSelbsbewUeber20Jahre_EK';
+    return upTo(20) ? 'ImmoUnterhaltSelbsbewBIS20Jahre_EK' : 'ImmoUnterhaltSelbsbewUeber20Jahre_EK';
   }
-  return buildingAge <= 10 ? 'ImmoUnterhaltUnter11Jahre_EK' : 'ImmoUnterhaltUeber10Jahre_EK';
+  return upTo(10) ? 'ImmoUnterhaltUnter11Jahre_EK' : 'ImmoUnterhaltUeber10Jahre_EK';
 };
 
 /**
  * Maintenance costs of real estate. Own home: [DBG-32-4] [StHG-9-3] the taxpayer chooses every
  * year between the actual costs and the flat rate (all cantons, ESTV Dossier ch. 6.2.4): the higher
  * of the entered costs and the flat rate of the jurisdiction (percent of its imputed rental
- * value). Without an own home: the entered costs.
+ * value), if the flat rate is allowed (flatMaintenanceConditions). Without an own home: the
+ * entered costs.
  */
 const maintenanceCosts: DeductionRule = {
   id: 'Custom_MaintenanceCostsRealEstate_EK',
@@ -201,12 +231,14 @@ const maintenanceCosts: DeductionRule = {
   source: 'input',
   apply: (ctx) => {
     const entered = chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0);
-    const home = ctx.input.ownHome;
-    if (!home) return { amount: entered };
-    const id = flatMaintenanceItem(ctx, home.buildingAge ?? defaultBuildingAge);
-    const flat = tableItem(ctx, id)
-      ? byFormat(ctx, id, rentalValueOf(ctx.input, ctx.jurisdiction))
-      : 0;
+    if (!ctx.input.ownHome) return { amount: entered };
+    const rentalValue = rentalValueOf(ctx.input, ctx.jurisdiction);
+    const maxRentalValue = flatConditionsOf(ctx).maxRentalValue;
+    const id = flatMaintenanceItem(ctx);
+    const flat =
+      tableItem(ctx, id) && (maxRentalValue === undefined || rentalValue <= maxRentalValue)
+        ? byFormat(ctx, id, rentalValue)
+        : 0;
     return flat > entered
       ? { amount: flat, source: 'flat' as const }
       : { amount: entered, source: 'input' as const };
