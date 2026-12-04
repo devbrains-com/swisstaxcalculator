@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { estimateBvgEmployeeContribution } from '../socialSecurity';
+import { estimateBvgEmployeeContribution, isBvgInsured } from '../socialSecurity';
 
 describe('estimate of the minimal pension fund contribution (BVG)', () => {
   test.each([
@@ -31,5 +31,21 @@ describe('estimate of the minimal pension fund contribution (BVG)', () => {
     [0, 40, 2026, 0]
   ])('salary %i, age %i, year %i: %i', (salary, age, year, expected) => {
     expect(estimateBvgEmployeeContribution(salary, age, year)).toBe(expected);
+  });
+
+  test.each([
+    // [salary, age, year, insured]: above the entry threshold, from 18 to the reference age
+    [22680, 40, 2026, false],
+    [22681, 40, 2026, true],
+    [22000, 40, 2026, false],
+    [22050, 40, 2024, false],
+    [22051, 40, 2024, true],
+    [50000, 17, 2026, false],
+    [50000, 18, 2026, true],
+    [50000, 65, 2026, true],
+    [50000, 66, 2026, false],
+    [0, 40, 2026, false]
+  ])('insured: salary %i, age %i, year %i: %s', (salary, age, year, expected) => {
+    expect(isBvgInsured(salary, age, year)).toBe(expected);
   });
 });

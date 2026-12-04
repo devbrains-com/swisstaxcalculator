@@ -13,6 +13,7 @@ import {
   TaxMapResult,
   taxMapDefaultIncome
 } from '../taxMap';
+import { estimateBvgEmployeeContribution } from '../socialSecurity';
 import { TaxInput } from '../typesClient';
 
 describe('tax map', () => {
@@ -71,6 +72,74 @@ describe('tax map', () => {
     expect(result.city[i]).toBe(single.taxesIncomeCity + single.taxesFortuneCity);
     expect(result.personal[i]).toBe(single.taxesPersonnel);
     expect(result.bund).toBe(single.taxesIncomeBund);
+  });
+
+  describe('pension fund (BVG): only insured above the entry threshold', () => {
+    const zurich = (income: number, person: Partial<TaxInput['persons'][number]>): TaxInput => ({
+      calculationType: 'incomeAndWealth',
+      relationship: 's',
+      locationId: 261,
+      cantonId: 26,
+      year: 2026,
+      children: 0,
+      fortune: 0,
+      persons: [{ age: 40, confession: 'other', incomeType: 'gross', income, ...person }]
+    });
+    const totalOf = async (income: number, relationship: 's' | 'm' = 's') => {
+      const map = await calculateTaxMap({ year: 2026, income, relationship });
+      return map.total[locations.bfs.indexOf(261)];
+    };
+
+    test('Zürich, CHF 22’000, single: no pension fund, CHF 378', async () => {
+      expect(await totalOf(22000)).toBe(378);
+      const without = await calculateTaxes(zurich(22000, { pensionFund: false, pkDeduction: 0 }));
+      expect(without.taxesTotalNet).toBe(378);
+      // as a member of a pension fund (without contributions) it would be more
+      const member = await calculateTaxes(zurich(22000, { pensionFund: true, pkDeduction: 0 }));
+      expect(member.taxesTotalNet).toBe(482);
+    });
+
+    test.each([
+      // [income, pensionFund, pkDeduction]: entry threshold 2026 CHF 22'680
+      [22680, false, 0],
+      [22681, true, 189]
+    ])('salary %i: pensionFund %s, contribution %i', async (income, pensionFund, pkDeduction) => {
+      const single = await calculateTaxes(zurich(income, { pensionFund, pkDeduction }));
+      expect(await totalOf(income)).toBe(single.taxesTotalNet);
+      // and not the other way round
+      const other = await calculateTaxes(
+        zurich(income, { pensionFund: !pensionFund, pkDeduction: 0 })
+      );
+      expect(await totalOf(income)).not.toBe(other.taxesTotalNet);
+    });
+
+    test('curve: samples below the threshold are without pension fund too', async () => {
+      const detail = await calculateTaxMapDetail({ year: 2026, bfs: [261], income: 22000 });
+      const [series] = detail.series;
+      expect(series.at).toBe(378);
+      for (const income of [20000, 25000]) {
+        const insured = income > 22680;
+        const single = await calculateTaxes(
+          zurich(income, {
+            pensionFund: insured,
+            pkDeduction: insured ? estimateBvgEmployeeContribution(income, 40, 2026) : 0
+          })
+        );
+        expect(series.total[detail.incomes.indexOf(income)]).toBe(single.taxesTotalNet);
+      }
+      // the marginal rate at the income of the user: CHF 1'000 more crosses the threshold
+      const next = await totalOf(23000);
+      expect(series.marginal).toBeCloseTo((next - 378) / 10, 1);
+    });
+
+    test('married: the partner without income has no pension fund (same taxes as before)', async () => {
+      const married: TaxInput = {
+        ...zurich(100000, { pensionFund: true, pkDeduction: 3213 }),
+        relationship: 'm'
+      };
+      married.persons.push({ age: 40, confession: 'other', incomeType: 'gross', income: 0 });
+      expect(await totalOf(100000, 'm')).toBe((await calculateTaxes(married)).taxesTotalNet);
+    });
   });
 
   test('the federal tax is the same everywhere', async () => {

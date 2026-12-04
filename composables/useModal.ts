@@ -12,8 +12,11 @@ const focusable = (root: HTMLElement) =>
 /**
  * Focus handling of a sheet or dialog.
  *
- * - `open`: the focus moves into the dialog (to `initialFocus`, else to the dialog itself, unless
- *   something inside already has it) and goes back to the element that opened it on close.
+ * - `open`: the focus moves into the dialog (to `initialFocus`, else to its first focusable
+ *   element, unless something inside already has it) and goes back to the element that opened it
+ *   on close. If the focused element disappears while the dialog is open (the panel switches
+ *   from the details to the comparison, a button is no longer offered), the focus goes to the
+ *   first focusable element again instead of falling back to the page.
  * - `modal` (small screens, where the dialog covers the page): additionally Tab stays inside, the
  *   rest of the page is inert (not focusable, not clickable, hidden from screen readers) and does
  *   not scroll. Elements with `data-modal-backdrop` stay active: a tap on the backdrop closes.
@@ -27,6 +30,35 @@ export const useModal = (
   let opener: HTMLElement | null = null;
   let inerted: HTMLElement[] = [];
   let trapped: HTMLElement | undefined;
+  /** Element inside the dialog that had the focus last (to notice when it disappears) */
+  let lastInside: HTMLElement | null = null;
+  let focusRun = 0;
+
+  /**
+   * Moves the focus into the dialog. An element that just became visible may not take the focus
+   * yet: with prefers-reduced-motion every element has a (0.01 ms) transition, and a transition
+   * of the inherited `visibility` only shows the element in the next frame. So the attempt is
+   * repeated for a few frames until the focus is inside.
+   */
+  const focusInto = (el: HTMLElement) => {
+    const run = ++focusRun;
+    let tries = 0;
+    const attempt = () => {
+      if (run !== focusRun || !open() || root.value !== el) return;
+      if (el.contains(document.activeElement) && document.activeElement !== el) return;
+      const target = options.initialFocus?.(el) ?? focusable(el)[0] ?? el;
+      target.focus({ preventScroll: true });
+      if (document.activeElement === target && target !== el) return;
+      if (++tries < 30) requestAnimationFrame(attempt);
+    };
+    attempt();
+  };
+  const onFocusIn = (event: FocusEvent) => {
+    const el = root.value;
+    if (el && event.target instanceof HTMLElement && el.contains(event.target))
+      lastInside = event.target;
+    else lastInside = null;
+  };
 
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key !== 'Tab' || !trapped) return;
@@ -100,15 +132,19 @@ export const useModal = (
   watch(open, async (isOpen) => {
     if (isOpen) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.addEventListener('focusin', onFocusIn, true);
       await sync();
       const el = root.value;
       if (!el || !open()) return;
       // something inside asked for the focus itself (e.g. the search field)
       await nextTick();
-      if (!el.contains(document.activeElement)) {
-        (options.initialFocus?.(el) ?? el).focus({ preventScroll: true });
-      }
+      observe(el);
+      focusInto(el);
     } else {
+      focusRun++;
+      lastInside = null;
+      observer?.disconnect();
+      document.removeEventListener('focusin', onFocusIn, true);
       release();
       const target = opener;
       opener = null;
@@ -122,7 +158,29 @@ export const useModal = (
     if (open()) sync();
   });
 
+  // The focused element of the dialog is gone (removed from the DOM): back to the first one.
+  // Observed in the DOM, not in a component hook: the content of the dialog is rendered by other
+  // components too (slot of <Transition>).
+  let observer: MutationObserver | undefined;
+  const onMutation = () => {
+    const el = root.value;
+    if (!el || !open() || !lastInside || lastInside.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    lastInside = null;
+    focusInto(el);
+  };
+  const observe = (el: HTMLElement) => {
+    observer?.disconnect();
+    observer = new MutationObserver(onMutation);
+    observer.observe(el, { childList: true, subtree: true });
+  };
+
   onBeforeUnmount(() => {
-    if (import.meta.client) release();
+    if (!import.meta.client) return;
+    focusRun++;
+    observer?.disconnect();
+    document.removeEventListener('focusin', onFocusIn, true);
+    release();
   });
 };

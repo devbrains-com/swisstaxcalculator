@@ -146,7 +146,8 @@
           90’720, mindestens CHF 3’780. Darauf fallen 10 % Altersgutschrift an, die Hälfte davon
           zahlst du. Bei CHF 100’000 Lohn sind das CHF 3’213 im Jahr. Viele Pensionskassen
           versichern mehr als das Minimum: Dann sind deine Beiträge höher und deine Steuern etwas
-          tiefer als hier. Einzahlungen in die Säule 3a berücksichtigen wir nicht.
+          tiefer als hier. Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse.
+          Einzahlungen in die Säule 3a berücksichtigen wir nicht.
         </li>
         <li>
           Abzüge nach den üblichen Pauschalen von Bund und Kanton: Berufskosten,

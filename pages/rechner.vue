@@ -493,7 +493,7 @@ import {
   ValueLabelItem
 } from '~/lib/taxes/typesClient';
 import { childrenOptions } from '~~/lib/components/listOptions';
-import { estimateBvgEmployeeContribution } from '~/lib/taxes/socialSecurity';
+import { estimateBvgEmployeeContribution, isBvgInsured } from '~/lib/taxes/socialSecurity';
 
 const defaultInput: Partial<TaxInput> = {
   calculationType: 'incomeAndWealth',
@@ -682,16 +682,20 @@ onMounted(async () => {
       age: mapAge,
       confession: 'other',
       incomeType: 'gross',
-      pensionFund: true,
       deductions: { mealCosts: 0, travelExpenses: 0 }
     };
+    // as the map: no pension fund below the entry threshold of the BVG
+    const insured = isBvgInsured(income, mapAge, year.value);
     formNode.value?.at('persons')?.input([
       {
         ...person,
         income,
-        pkDeduction: estimateBvgEmployeeContribution(income, mapAge, year.value)
+        pensionFund: insured,
+        pkDeduction: insured ? estimateBvgEmployeeContribution(income, mapAge, year.value) : 0
       },
-      ...(civilStatus.value === 'm' ? [{ ...person, income: 0, pkDeduction: 0 }] : [])
+      ...(civilStatus.value === 'm'
+        ? [{ ...person, income: 0, pensionFund: false, pkDeduction: 0 }]
+        : [])
     ]);
     formNode.value?.at('fortune')?.input(0);
   }

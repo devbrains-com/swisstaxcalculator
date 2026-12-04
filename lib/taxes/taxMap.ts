@@ -2,7 +2,7 @@ import { taxMapGeometryYears } from './taxMapYears';
 import { dataFileExists } from './data/loader';
 import { getParsedTaxYears } from './helpers';
 import { loadLocations } from './location';
-import { estimateBvgEmployeeContribution } from './socialSecurity';
+import { estimateBvgEmployeeContribution, isBvgInsured } from './socialSecurity';
 import { TaxInput, TaxRelationship } from './typesClient';
 import { calculateTaxesBatch, TaxInputError } from '.';
 
@@ -188,17 +188,27 @@ const toTaxInput = (
   relationship: 's' | 'm',
   children: number
 ): TaxInput => {
+  // below the entry threshold of the BVG there is no pension fund: no contributions, and the
+  // person counts as not insured (pillar 3a limit, insurance deduction of some cantons)
+  const insured = isBvgInsured(income, taxMapAge, year);
   const persons: TaxInput['persons'] = [
     {
       age: taxMapAge,
       confession: 'other',
       incomeType: 'gross',
       income,
-      pkDeduction: estimateBvgEmployeeContribution(income, taxMapAge, year)
+      pensionFund: insured,
+      pkDeduction: insured ? estimateBvgEmployeeContribution(income, taxMapAge, year) : 0
     }
   ];
   if (relationship === 'm') {
-    persons.push({ age: taxMapAge, confession: 'other', incomeType: 'gross', income: 0 });
+    persons.push({
+      age: taxMapAge,
+      confession: 'other',
+      incomeType: 'gross',
+      income: 0,
+      pensionFund: false
+    });
   }
   return {
     calculationType: 'incomeAndWealth',

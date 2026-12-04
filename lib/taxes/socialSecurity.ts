@@ -81,6 +81,18 @@ const bvgLimits: [
   [2019, 21330, 24885, 85320, 3555]
 ];
 
+const bvgLimitsOf = (year: number) =>
+  bvgLimits.find(([fromYear]) => year >= fromYear) ?? bvgLimits[bvgLimits.length - 1];
+
+/**
+ * [BVG Art. 2, 7] Employees are insured in a pension fund with a yearly salary above the entry
+ * threshold, from the year after their 17th birthday until the reference age. Below it there is
+ * no pension fund (input `pensionFund: false`): no contributions, and the rules for people
+ * without a pension fund apply (pillar 3a limit, insurance deduction of some cantons).
+ */
+export const isBvgInsured = (grossSalary: number, age: number, year: number) =>
+  age >= 18 && age <= 65 && grossSalary > bvgLimitsOf(year)[1];
+
 /** [BVG Art. 16] retirement credits in percent of the coordinated salary by age (year - birth year) */
 const bvgCreditRate = (age: number) =>
   age < 25 ? 0 : age < 35 ? 7 : age < 45 ? 10 : age < 55 ? 15 : age <= 65 ? 18 : 0;
@@ -94,8 +106,7 @@ const bvgCreditRate = (age: number) =>
  * mandatory minimum are not included: real contributions are usually higher.
  */
 export const estimateBvgEmployeeContribution = (grossSalary: number, age: number, year: number) => {
-  const [, entry, coordination, upper, min] =
-    bvgLimits.find(([fromYear]) => year >= fromYear) ?? bvgLimits[bvgLimits.length - 1];
+  const [, entry, coordination, upper, min] = bvgLimitsOf(year);
   if (!(grossSalary > entry)) return 0;
   const coordinated = Math.max(min, Math.min(grossSalary, upper) - coordination);
   return Math.round((coordinated * bvgCreditRate(age)) / 100 / 2);

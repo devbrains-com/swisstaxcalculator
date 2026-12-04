@@ -42,6 +42,9 @@ pension fund are estimated with the legal minimum of the BVG
 up to the upper limit minus the coordination deduction, at least the minimum) times the
 retirement credit of the age (7 / 10 / 15 / 18 %), half of it paid by the employee. Limits per
 year in `bvgLimits` (2025/2026: 22'680, 26'460, 90'720, 3'780). CHF 100'000 at age 40: 3'213.
+Up to the entry threshold the person is not insured (`isBvgInsured`): `pensionFund: false` and no
+contribution, for the result, every sample of the curve and the hand-over to `/rechner`. Zürich,
+CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
 
 ### Input validation and limits
 
@@ -95,7 +98,10 @@ URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with 
 case of the map and calculates, so it starts with the number of the map.
 
 Sheets and dialogs (inputs sheet and details / comparison panel on small screens) use
-`composables/useModal.ts`: focus trap, inert page behind, focus back to the opener. Theme: `data-theme` on `<html>`, `localStorage` key
+`composables/useModal.ts`: focus trap, inert page behind, focus back to the opener. The focus is
+set again in the following frames if the element is not visible yet (with
+`prefers-reduced-motion` every element has a short transition) and when the focused element is
+removed (the panel switches from the details to the comparison). Theme: `data-theme` on `<html>`, `localStorage` key
 `sk-theme`.
 
 ## Static data (rebuild per year)
