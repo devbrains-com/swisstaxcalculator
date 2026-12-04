@@ -4,8 +4,7 @@ name: CD
 
 on:
   push:
-    # TEMPORARY: feature/deploy-venus builds the first image (removed before review).
-    branches: [master, feature/deploy-venus]
+    branches: [master]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
