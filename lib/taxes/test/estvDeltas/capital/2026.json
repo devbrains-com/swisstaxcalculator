@@ -1,304 +1,304 @@
 {
-  "2026 Aarau (AG 4001 500000000) {\"capital\":100000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeChurch": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1,
-    "taxesIncomeChurch": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":50000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1
-  },
-  "2026 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -11,
-    "taxesIncomeCity": -11
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -7,
-    "taxesIncomeCity": -6
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -11,
-    "taxesIncomeCity": -11,
-    "taxesIncomeChurch": -2
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -19,
-    "taxesIncomeCity": -18
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -19,
-    "taxesIncomeCity": -18
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -9,
-    "taxesIncomeCity": -9
-  },
-  "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -19,
-    "taxesIncomeCity": -18
-  },
-  "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1,
-    "taxesIncomeChurch": -1
-  },
-  "2026 Arbedo-Castione (TI 5001 651700000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 77,
-    "taxesIncomeCity": 71
-  },
-  "2026 Arbedo-Castione (TI 5001 651700000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 77,
-    "taxesIncomeCity": 71
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
-    "taxesIncomeCanton": 2,
-    "taxesIncomeCity": 2
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 3
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 3
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 3,
-    "taxesIncomeChurch": 7641
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeChurch": 1340
-  },
-  "2026 Basel (BS 2701 400000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeChurch": 2940
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 3
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 3,
-    "taxesIncomeChurch": 1
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2,
-    "taxesIncomeChurch": 1
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 4
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 2,
-    "taxesIncomeCity": 2
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 3
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 3
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 5,
-    "taxesIncomeCity": 3
-  },
-  "2026 Beckenried (NW 1501 637500000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 2
-  },
-  "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 2,
-    "taxesIncomeCity": 1
-  },
-  "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 3,
-    "taxesIncomeCity": 1
-  },
-  "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 2,
-    "taxesIncomeCity": 1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -3,
-    "taxesIncomeCity": -3
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -3,
-    "taxesIncomeCity": -3
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -3,
-    "taxesIncomeCity": -3
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -1,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -2
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -2
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": -2,
-    "taxesIncomeCity": -1
-  },
-  "2026 Brig-Glis (VS 6002 390000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": -10,
-    "taxesIncomeCity": -10
-  },
-  "2026 Châtillon (FR) (FR 2008 147302000) {\"capital\":10000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 100,
-    "taxesIncomeCity": 65
-  },
-  "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": -1
-  },
-  "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": -1
-  },
-  "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": -1
-  },
-  "2026 Egerkingen (SO 2401 462200000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": -1
-  },
-  "2026 Egerkingen (SO 2401 462200000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": -1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 1,
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCanton": 1,
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
-    "taxesIncomeCanton": 1,
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1,
-    "taxesIncomeChurch": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
-    "taxesIncomeCity": 1
-  },
-  "2026 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
-    "taxesIncomeCity": 1
-  }
+ "2026 Aarau (AG 4001 500000000) {\"capital\":100000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeChurch": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":50000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2026 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -11,
+  "taxesIncomeCity": -11
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -7,
+  "taxesIncomeCity": -6
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -11,
+  "taxesIncomeCity": -11,
+  "taxesIncomeChurch": -2
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -19,
+  "taxesIncomeCity": -18
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -19,
+  "taxesIncomeCity": -18
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -9
+ },
+ "2026 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -19,
+  "taxesIncomeCity": -18
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 77,
+  "taxesIncomeCity": 71
+ },
+ "2026 Arbedo-Castione (TI 5001 651700000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 77,
+  "taxesIncomeCity": 71
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 7641
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 1340
+ },
+ "2026 Basel (BS 2701 400000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 2940
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 3
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 4
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 3
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 3
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 3
+ },
+ "2026 Beckenried (NW 1501 637500000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 1
+ },
+ "2026 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -1
+ },
+ "2026 Brig-Glis (VS 6002 390000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -10,
+  "taxesIncomeCity": -10
+ },
+ "2026 Châtillon (FR) (FR 2008 147302000) {\"capital\":10000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 100,
+  "taxesIncomeCity": 65
+ },
+ "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2026 Egerkingen (SO 2401 462200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2026 Egerkingen (SO 2401 462200000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2026 Egerkingen (SO 2401 462200000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2026 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ }
 }
