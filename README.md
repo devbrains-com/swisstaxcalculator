@@ -28,14 +28,17 @@ Set server-side environment variables as shown in [.env.example](.env.example).
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string. The deployment accepts `postgres://USER:PASSWORD@HOST:5432/DATABASE?sslmode=no-verify`. Supply credentials through the deployment environment. |
+| `DATABASE_URL` | PostgreSQL connection string for the DML-only runtime login `swisstax_app`. The deployment accepts `postgres://USER:PASSWORD@HOST:5432/DATABASE?sslmode=no-verify`. Supply credentials through the deployment environment. |
+| `MIGRATIONS_DATABASE_URL` | Optional owner connection string (`swisstax_owner`). Boot migrations use this credential and fall back to `DATABASE_URL` when unset. |
 | `ADMIN_TOKEN` | Random shared secret for page review and usage statistics. Rotating it invalidates existing sessions and agent credentials. |
 
-Nitro applies the SQL files in `migrations/` on startup under an advisory lock. Without a database the tax calculator still works, usage logging is skipped, and database-backed admin endpoints return HTTP 503. Successful tax-map requests log the normalized inputs, timestamp, coarse device class, and elapsed milliseconds. The log contains no IP address, full user agent, or cookie.
+Nitro applies the SQL files in `migrations/` using a short-lived owner connection and a session advisory lock. Both connections must use the same database and schema. Provision schema usage and table permissions for the runtime login through the owner’s grants or default privileges. The runtime needs SELECT and INSERT on `calculation_log`, and SELECT, INSERT, UPDATE and DELETE on `design_comment`. With a single connection string, that login also needs migration privileges.
 
-Visit any page with `?admin=<ADMIN_TOKEN>` to start a browser session. Local loopback development allows admin access when the token is unset. See [reviewing live pages](docs/comments.md) for the agent workflow, logout, and stats endpoints.
+Each successful tax-map calculation can contribute one usage record. It contains the tax year, municipality (BFS), income rounded to the nearest CHF 1,000, relationship, number of children, mobile/desktop class, elapsed milliseconds and timestamp truncated to the hour (UTC). Existing rows are coarsened during migration. The log contains no IP, full user agent, or cookie. Logging drops writes during database outages or when two inserts are already in flight. The tax calculator runs without a database.
 
-To include the Postgres integration test, set `COMMENTS_TEST_DATABASE_URL` to a disposable local database and run `yarn test --run`. The test creates and removes its own schema.
+Sign in at `/admin` over HTTPS. In development, the token can be omitted only for requests to a loopback host from an actual loopback socket peer without forwarding headers. Nuxt’s dev proxy normally requires a token. See [reviewing live pages](docs/comments.md) for agent replies, logout and stats.
+
+Set `COMMENTS_TEST_DATABASE_URL` to a disposable local PostgreSQL database and run `CI=1 yarn test --run` to include database and built-server integration tests. The test login needs schema- and role-creation privileges. The suite builds Nitro, starts a loopback server, and removes its temporary schemas and role afterwards.
 
 ## 👉 Functionality
 

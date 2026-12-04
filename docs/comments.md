@@ -1,6 +1,8 @@
 # Reviewing live pages
 
-Open the page with `?admin=<ADMIN_TOKEN>` over HTTPS. The server removes the parameter and sets an HTTP-only session cookie. Open **Kommentare**, choose **Element kommentieren**, then click or tap the element. The selector, click fractions, and viewport describe the target even after the page has changed. Filters show a single page or the whole site. The owner can reply, resolve, reopen, or delete a thread. Deleting a thread also deletes its replies.
+Open `/admin` over HTTPS and enter the admin password. The form posts it to the same origin and sets a secure, HTTP-only, SameSite=Strict cookie. Return to `/admin` to sign out. Open **Kommentare**, choose **Element kommentieren**, then click or tap the element. Pins use stable IDs or test/anchor attributes where available and verify the saved element label. A changed or missing target is labelled **Position geschätzt** and shown at the saved page position. Older comments use their available click fractions as an approximation. Filters show a single page or the whole site. The owner can reply, resolve, reopen, or delete a thread. Deleting a thread also deletes its replies.
+
+`DATABASE_URL` connects the application as the runtime role. Set `MIGRATIONS_DATABASE_URL` for the schema owner when the runtime role has only DML privileges. The local dev exception requires a direct loopback socket, a loopback host, and no forwarding headers. Use `ADMIN_TOKEN` with proxied development servers.
 
 ## Agent workflow
 
@@ -29,6 +31,7 @@ The owner's last message puts an open thread **Bei Claude**. A regular agent rep
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| POST | `/api/admin/login` | Same-origin password submission (JSON field `token`), limited to ten attempts per minute per server instance |
 | GET | `/api/admin/session` | Current browser's admin flag |
 | POST | `/api/admin/logout` | Clear browser session |
 | GET, POST | `/api/admin/comments` | List comments or create a thread/reply |
