@@ -99,6 +99,9 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
   `layout` keeps the place in the middle of the map where it is and adjusts the zoom instead; the
   zoom limit is relative to the largest fit. A click only selects, it never moves the map. At the
   full view the country glides into the free part of the map.
+- Wheel and trackpad: at the full view a plain scroll scrolls the page and a short hint says how
+  to zoom (Ctrl or Cmd + scroll; a pinch on a trackpad sends Ctrl + wheel and zooms directly).
+  Once zoomed in the wheel zooms, and zooming out at the full view scrolls on.
 - Touch: at the full view one finger scrolls the page (`touch-action: pan-y`, single touches are
   not taken by d3-zoom), two fingers zoom. Once zoomed in (`.stage.zoomed`, `touch-action: none`)
   one finger moves the map. A double tap zooms in like a double click.

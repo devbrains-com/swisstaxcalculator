@@ -737,6 +737,37 @@ body.sk-body {
   .zoomctl button:disabled {
     color: var(--line);
   }
+  /* "Ctrl + scroll to zoom": appears for a moment, never in the way */
+  .maphint {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 4;
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ink) 88%, transparent);
+    color: var(--paper);
+    font-size: 12.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+  }
+  .maphint.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .maphint kbd {
+    font: 600 11.5px/1 var(--sans);
+    padding: 2px 5px;
+    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
+  }
   .mapcredit {
     position: absolute;
     right: 12px;
@@ -2264,7 +2295,8 @@ body.sk-body {
       background-size: 36px 36px;
     }
     .detailcol,
-    .maptip {
+    .maptip,
+    .maphint {
       display: none;
     }
     .mapbar {

@@ -101,6 +101,10 @@
             <KarteIcon name="reset" />
           </button>
         </div>
+        <!-- a plain scroll over the full view scrolls the page: how to zoom instead -->
+        <p class="maphint" :class="{ on: wheelHint }" aria-hidden="true">
+          <kbd>{{ zoomKey }}</kbd> + Scrollen zum Zoomen
+        </p>
         <span v-show="!detailOpen" class="mapcredit micro">Grenzen: BFS, GEOSTAT</span>
         <div class="progress" />
       </div>
@@ -369,6 +373,16 @@ const tipStyle = computed(() => {
   };
 });
 
+/* "Ctrl + scroll to zoom": shown briefly when a scroll over the map scrolled the page */
+const wheelHint = ref(false);
+const zoomKey = ref('Strg');
+let wheelHintTimer: ReturnType<typeof setTimeout> | undefined;
+const showWheelHint = () => {
+  wheelHint.value = true;
+  clearTimeout(wheelHintTimer);
+  wheelHintTimer = setTimeout(() => (wheelHint.value = false), 1800);
+};
+
 const zoomBy = (factor: number) => renderer.value?.zoomBy(factor, undefined, true);
 const resetZoom = () => {
   renderer.value?.reset();
@@ -412,9 +426,11 @@ const create = () => {
   const map = new TaxMapRenderer(canvas.value, buildGeometry(topology), readPalette(), {
     onTransform: (transform, byUser) => {
       updateOverlays();
+      if (byUser) wheelHint.value = false;
       if (byUser) store.onUserZoom(transform.k);
     },
-    reducedMotion: () => store.reducedMotion.value
+    reducedMotion: () => store.reducedMotion.value,
+    onScrollPast: showWheelHint
   });
   renderer.value = map;
   store.municipalityAt.value = (east, north) => map.municipalityAt(east, north);
@@ -433,6 +449,7 @@ onMounted(() => {
       layout();
   });
   if (stage.value) observer.observe(stage.value);
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) zoomKey.value = '⌘';
   window.addEventListener('wheel', onWheel, { passive: true });
   create();
 });
@@ -440,6 +457,7 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   window.removeEventListener('wheel', onWheel);
   cancelAnimationFrame(hoverFrame);
+  clearTimeout(wheelHintTimer);
   store.municipalityAt.value = undefined;
   renderer.value?.destroy();
 });

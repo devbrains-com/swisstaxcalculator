@@ -193,6 +193,8 @@ export interface MapRendererOptions {
   /** Called after every zoom, pan or layout change (reposition overlays) */
   onTransform?: (transform: ZoomTransform, byUser: boolean) => void;
   reducedMotion?: () => boolean;
+  /** A plain scroll over the full view went to the page instead of zooming the map */
+  onScrollPast?: () => void;
 }
 
 type Rgb = [number, number, number];
@@ -267,6 +269,7 @@ export class TaxMapRenderer {
   private frame = 0;
   private lastScrollThrough = 0;
   private lastDoubleZoom = 0;
+  private lastWheelZoom = 0;
   private destroyed = false;
   /** Duration of the last draw in ms (diagnostics) */
   lastDrawMs = 0;
@@ -318,19 +321,23 @@ export class TaxMapRenderer {
   }
 
   /**
-   * The mouse wheel zooms the map, but must not trap the page: a scroll gesture that started
-   * outside the map continues to scroll the page, and zooming out at the full view scrolls on.
+   * The wheel must not trap the page. At the full view a plain scroll (mouse wheel, two fingers
+   * on a trackpad) scrolls the page, zooming takes Ctrl or Cmd, which is also what a pinch on a
+   * trackpad sends. Once zoomed in the wheel zooms; a scroll gesture that started outside the map
+   * keeps scrolling the page, and zooming out at the full view scrolls on.
    */
   private acceptZoomEvent(event: Event) {
     if (event.type === 'wheel') {
       const wheel = event as WheelEvent;
-      if (wheel.ctrlKey || wheel.metaKey) return true;
       const now = performance.now();
       const scrolling = now - this.lastScrollThrough < 350;
-      if (scrolling || (wheel.deltaY > 0 && this.transform.k <= 1.001)) {
+      if (!wheel.ctrlKey && !wheel.metaKey && (scrolling || !this.isZoomed)) {
+        // a scroll that starts on the map (not the end of zooming out): say how to zoom
+        if (!scrolling && now - this.lastWheelZoom > 600) this.options.onScrollPast?.();
         this.lastScrollThrough = now;
         return false;
       }
+      this.lastWheelZoom = now;
       return true;
     }
     if (event.type === 'mousedown') return (event as MouseEvent).button === 0;
