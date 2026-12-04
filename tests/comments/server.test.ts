@@ -60,18 +60,36 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
     app.stderr?.on('data', (chunk) => {
       errors += chunk;
     });
+    // The server migrates with the owner login on its first use of the database.
     await vi.waitFor(
       async () => {
         expect((await fetch(origin + '/api/admin/session')).ok).toBe(true);
-        expect(
-          (await control.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n
-        ).toBeGreaterThanOrEqual(3);
+        await fetch(origin + '/api/admin/comments', {
+          headers: { authorization: 'Bearer ' + token }
+        });
+        const applied = (await control.query('SELECT name FROM schema_migrations')).rows.map(
+          (row) => row.name
+        );
+        // the optional home municipality of the tax map (calculation_log.bfs may be NULL)
+        expect(applied).toContain('004_optional_home.sql');
       },
       { timeout: 12000 }
     );
+    // The runtime login only reads the applied migrations (schema check) and has DML on the tables.
+    await control.query(`GRANT SELECT ON schema_migrations TO ${role}`);
     await control.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON design_comment TO ${role}`);
     await control.query(`GRANT SELECT, INSERT ON calculation_log TO ${role}`);
-  }, 120_000);
+    // Before the grants the schema check of the runtime login failed: the server retries after 5 seconds.
+    await vi.waitFor(
+      async () => {
+        const response = await fetch(origin + '/api/admin/comments', {
+          headers: { authorization: 'Bearer ' + token }
+        });
+        expect(response.status).toBe(200);
+      },
+      { timeout: 15000, interval: 500 }
+    );
+  }, 150_000);
 
   afterAll(async () => {
     if (app) {

@@ -9,6 +9,10 @@ import { getTaxMapLocations } from '~~/lib/taxes/taxMap';
 export default defineEventHandler(async (event) => {
   const query = getQuery(event).year;
   try {
+    // ?year=2026: four digits or nothing (no arrays, blank or other strings)
+    if (query !== undefined && !(typeof query === 'string' && /^\d{4}$/.test(query))) {
+      throw new TaxInputError('Invalid tax year');
+    }
     const locations = await getTaxMapLocations(query === undefined ? undefined : Number(query));
     setResponseHeader(event, 'Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     return locations;

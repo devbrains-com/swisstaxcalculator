@@ -12,8 +12,24 @@ export default defineNuxtConfig({
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
     '/api/**': { security: { corsHandler: { origin: '*' } } },
+    // tax map: one batch per input change (2 per second sustained); the tax rate curves are only
+    // fetched when a panel opens (at most 200 calculations per request)
+    '/api/tax-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
+    '/api/tax-map/detail': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 120, interval: 300000 }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
-    '/geo/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' } },
+    '/geo/**': {
+      headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
+    },
     '/wappen/**': { headers: { 'cache-control': 'public, max-age=2592000' } }
   },
   devServer: {

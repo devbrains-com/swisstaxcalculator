@@ -1,5 +1,5 @@
 import { TaxInputError } from '~~/lib/taxes';
-import { calculateTaxMap, TaxMapInput } from '~~/lib/taxes/taxMap';
+import { calculateTaxMap } from '~~/lib/taxes/taxMap';
 
 /**
  * Taxes of the user's situation in every municipality: POST /api/tax-map
@@ -7,10 +7,11 @@ import { calculateTaxMap, TaxMapInput } from '~~/lib/taxes/taxMap';
  * municipalities in one batch and returns only the columns the tax map needs.
  */
 export default defineEventHandler(async (event) => {
-  const body = await readBody<TaxMapInput>(event);
+  // size capped by server/middleware/0.tax-map-body.ts; shape and types are validated (400)
+  const body = await readBody<unknown>(event).catch(() => undefined);
   const start = performance.now();
   try {
-    const result = await calculateTaxMap(body ?? ({} as TaxMapInput));
+    const result = await calculateTaxMap(body);
     const totalMs = performance.now() - start;
     setResponseHeader(
       event,

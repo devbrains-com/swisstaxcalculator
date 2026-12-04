@@ -1,6 +1,8 @@
+import { taxMapGeometryYears } from './taxMapYears';
 import { dataFileExists } from './data/loader';
 import { getParsedTaxYears } from './helpers';
 import { loadLocations } from './location';
+import { estimateBvgEmployeeContribution } from './socialSecurity';
 import { TaxInput, TaxRelationship } from './typesClient';
 import { calculateTaxesBatch, TaxInputError } from '.';
 
@@ -77,11 +79,15 @@ const isCompleteTaxYear = (year: number) =>
   ) &&
   cantonIds.every((cantonId) => dataFileExists(`${year}/factors/${cantonId}.json`));
 
+export { taxMapGeometryYears };
+
 let completeYears: number[] | undefined;
 
-/** Tax years the tax map can calculate (ascending) */
+/** Tax years of the tax map: complete tax data and matching map geometry (ascending) */
 export const getTaxMapYears = () => {
-  completeYears ??= getParsedTaxYears().filter(isCompleteTaxYear);
+  completeYears ??= getParsedTaxYears().filter(
+    (year) => taxMapGeometryYears.includes(year) && isCompleteTaxYear(year)
+  );
   return completeYears;
 };
 
@@ -93,26 +99,48 @@ export const getTaxMapDefaultYear = () => {
   return past.length ? past[past.length - 1] : years[years.length - 1];
 };
 
-/** Year of the input (default year if not given), 400 for years the map cannot calculate */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Integer of a JSON body: a number, not a string, array or object (undefined / null: not given) */
+const optionalInteger = (value: unknown, name: string) => {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value)) fail(`Invalid ${name}`);
+  return value as number;
+};
+
+/** Year of the input (default year if not given), 400 for years the map cannot show */
 const resolveYear = (input: unknown) => {
-  const year = input === undefined || input === null ? getTaxMapDefaultYear() : Number(input);
-  if (!getTaxMapYears().includes(year)) fail(`Tax year ${input} is not supported`);
+  const year = optionalInteger(input, 'tax year') ?? getTaxMapDefaultYear();
+  if (!getTaxMapYears().includes(year)) fail(`Tax year ${year} is not supported`);
   return year;
 };
 
-/** Validates the user input and fills in the defaults */
-export const normalizeTaxMapInput = (input: TaxMapInput) => {
-  const year = resolveYear(input.year);
-  const bfs = input.bfs === undefined || input.bfs === null ? null : Number(input.bfs);
-  if (bfs !== null && !Number.isInteger(bfs)) fail('Invalid municipality');
-  const income = input.income === undefined ? taxMapDefaultIncome : Number(input.income);
-  if (!Number.isFinite(income) || income < 0 || income > maxIncome) fail('Invalid income');
-  const relationship = input.relationship ?? 's';
+/**
+ * Validates the user input (shape and types first: nothing is converted) and fills in the
+ * defaults. Every invalid input is a TaxInputError (HTTP 400).
+ */
+export const normalizeTaxMapInput = (input: unknown) => {
+  if (!isPlainObject(input)) fail('Invalid request body');
+  const body = input as Record<string, unknown>;
+  const year = resolveYear(body.year);
+  const bfs = optionalInteger(body.bfs, 'municipality') ?? null;
+  if (bfs !== null && bfs <= 0) fail('Invalid municipality');
+  const income =
+    body.income === undefined || body.income === null ? taxMapDefaultIncome : body.income;
+  if (typeof income !== 'number' || !Number.isFinite(income) || income < 0 || income > maxIncome)
+    fail('Invalid income');
+  const relationship = body.relationship ?? 's';
   if (relationship !== 's' && relationship !== 'm') fail('Invalid relationship');
-  const children = input.children === undefined ? 0 : Number(input.children);
-  if (!Number.isInteger(children) || children < 0 || children > 20)
-    fail('Invalid number of children');
-  return { year, bfs, income: Math.round(income), relationship, children };
+  const children = optionalInteger(body.children, 'number of children') ?? 0;
+  if (children < 0 || children > 20) fail('Invalid number of children');
+  return {
+    year,
+    bfs,
+    income: Math.round(income as number),
+    relationship: relationship as 's' | 'm',
+    children
+  };
 };
 
 /** FNV-1a hash (32 bit, hex) */
@@ -128,7 +156,7 @@ const hash = (text: string) => {
 const locationsByYear = new Map<number, TaxMapLocations>();
 
 /** Municipalities of the year in the order of the tax map columns (default: latest complete year) */
-export const getTaxMapLocations = async (yearInput?: number): Promise<TaxMapLocations> => {
+export const getTaxMapLocations = async (yearInput?: unknown): Promise<TaxMapLocations> => {
   const year = resolveYear(yearInput);
   let locations = locationsByYear.get(year);
   if (!locations) {
@@ -146,7 +174,13 @@ export const getTaxMapLocations = async (yearInput?: number): Promise<TaxMapLoca
   return locations;
 };
 
-/** Simple case: gross salary, no church, no wealth; married = single earner (refined later) */
+/** Age of the earner: decides about the pension fund contributions (no age input yet) */
+export const taxMapAge = 40;
+
+/**
+ * Simple case: an employee with a gross salary and the minimal pension fund contributions of
+ * the BVG, no church, no wealth; married = single earner.
+ */
 const toTaxInput = (
   location: { BfsID: number; CantonID: number },
   year: number,
@@ -155,10 +189,16 @@ const toTaxInput = (
   children: number
 ): TaxInput => {
   const persons: TaxInput['persons'] = [
-    { age: 40, confession: 'other', incomeType: 'gross', income }
+    {
+      age: taxMapAge,
+      confession: 'other',
+      incomeType: 'gross',
+      income,
+      pkDeduction: estimateBvgEmployeeContribution(income, taxMapAge, year)
+    }
   ];
   if (relationship === 'm') {
-    persons.push({ age: 40, confession: 'other', incomeType: 'gross', income: 0 });
+    persons.push({ age: taxMapAge, confession: 'other', incomeType: 'gross', income: 0 });
   }
   return {
     calculationType: 'incomeAndWealth',
@@ -173,7 +213,7 @@ const toTaxInput = (
 };
 
 /** Calculates the taxes of the user input in every municipality of the year (one batch) */
-export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResult> => {
+export const calculateTaxMap = async (rawInput: unknown): Promise<TaxMapResult> => {
   const { year, bfs, income, relationship, children } = normalizeTaxMapInput(rawInput);
   const locations = (await loadLocations(year)).list;
   const { version } = await getTaxMapLocations(year);
@@ -237,6 +277,8 @@ export interface TaxMapDetailResult {
     bfs: number;
     /** Taxes to pay at every income of the curve */
     total: number[];
+    /** Taxes to pay at the income of the user (the value of the map) */
+    at: number;
     /** Marginal rate at the income of the user in % (tax on the next 1'000 francs) */
     marginal: number;
   }[];
@@ -254,17 +296,23 @@ const curveMaxIncome = (income: number) => {
   return (step ?? magnitude * 10) * curveSteps;
 };
 
-/** Calculates the tax rate curve of the user input in up to four municipalities */
-export const calculateTaxMapDetail = async (
-  rawInput: TaxMapDetailInput
-): Promise<TaxMapDetailResult> => {
+/**
+ * Calculates the tax rate curve of the user input in up to four municipalities. Cost: 50
+ * calculations per municipality (48 incomes of the curve and two for the income of the user), at
+ * most 200 per request (about 5 ms).
+ */
+export const calculateTaxMapDetail = async (rawInput: unknown): Promise<TaxMapDetailResult> => {
+  if (!isPlainObject(rawInput)) fail('Invalid request body');
+  const body = rawInput as Record<string, unknown>;
   const { year, income, relationship, children } = normalizeTaxMapInput({
-    ...rawInput,
+    ...body,
     bfs: undefined
   });
-  const raw: unknown = rawInput.bfs;
-  const ids = (Array.isArray(raw) ? raw : [raw]).map(Number);
+  const raw = body.bfs;
+  const ids = (Array.isArray(raw) ? raw : [raw]) as number[];
   if (ids.length < 1 || ids.length > taxMapDetailMaxLocations) fail('Invalid municipalities');
+  if (!ids.every((id) => typeof id === 'number' && Number.isInteger(id) && id > 0))
+    fail('Invalid municipalities');
   if (new Set(ids).size !== ids.length) fail('Duplicate municipality');
   const byBfs = new Map((await loadLocations(year)).list.map((l) => [l.BfsID, l]));
   const locations = ids.map(
@@ -286,6 +334,7 @@ export const calculateTaxMapDetail = async (
     return {
       bfs: location.BfsID,
       total: total.slice(0, incomes.length),
+      at,
       marginal: Math.round(((next - at) / marginalStep) * 1000) / 10
     };
   });

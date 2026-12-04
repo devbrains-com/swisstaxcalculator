@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
 import { getTaxLocations } from '../location';
@@ -7,7 +8,7 @@ import {
   getTaxMapDefaultYear,
   getTaxMapLocations,
   getTaxMapYears,
-  TaxMapInput,
+  taxMapGeometryYears,
   TaxMapLocations,
   TaxMapResult,
   taxMapDefaultIncome
@@ -57,7 +58,10 @@ describe('tax map', () => {
       year: 2026,
       children: 0,
       fortune: 0,
-      persons: [{ age: 40, confession: 'other', incomeType: 'gross', income: 100000 }]
+      // minimal BVG contribution of an employee aged 40: (90'720 - 26'460) x 10 % / 2
+      persons: [
+        { age: 40, confession: 'other', incomeType: 'gross', income: 100000, pkDeduction: 3213 }
+      ]
     };
     const single = await calculateTaxes(input);
     const i = locations.bfs.indexOf(261);
@@ -104,16 +108,36 @@ describe('tax map', () => {
     expect((await calculateTaxMap({ bfs: null })).home).toBeNull();
   });
 
-  test.each<[string, TaxMapInput]>([
+  test.each<[string, unknown]>([
     ['unknown municipality', { bfs: 999999 }],
-    ['non numeric municipality', { bfs: 'abc' as unknown as number }],
+    ['non numeric municipality', { bfs: 'abc' }],
     ['fractional municipality', { bfs: 261.5 }],
     ['bad year', { bfs: 261, year: 1999 }],
     ['incomplete year (no deduction tables)', { bfs: 261, year: 2027 }],
-    ['non numeric year', { bfs: 261, year: 'abc' as unknown as number }],
+    ['year without map geometry', { bfs: 261, year: 2025 }],
+    ['non numeric year', { bfs: 261, year: 'abc' }],
+    ['year as a numeric string', { year: '2026' }],
+    ['blank year', { year: '' }],
+    ['municipality as a string', { bfs: '261' }],
+    ['municipality as an array', { bfs: [261] }],
+    ['municipality as an object', { bfs: { id: 261 } }],
+    ['municipality zero', { bfs: 0 }],
+    ['blank income', { income: '' }],
+    ['income as a string', { income: '100000' }],
+    ['income as an array', { income: [100000] }],
+    ['income NaN', { income: NaN }],
+    ['income infinite', { income: Infinity }],
+    ['income as a boolean', { income: true }],
+    ['children as a string', { children: '2' }],
+    ['children as an object', { children: {} }],
+    ['relationship as an array', { relationship: ['s'] }],
+    ['body is an array', []],
+    ['body is a string', 'income=1'],
+    ['body is null', null],
+    ['body is missing', undefined],
     ['negative income', { bfs: 261, income: -1 }],
-    ['non numeric income', { bfs: 261, income: 'abc' as unknown as number }],
-    ['relationship c', { bfs: 261, relationship: 'c' as 's' }],
+    ['non numeric income', { bfs: 261, income: 'abc' }],
+    ['relationship c', { bfs: 261, relationship: 'c' }],
     ['negative children', { bfs: 261, children: -1 }],
     ['fractional children', { bfs: 261, children: 1.5 }]
   ])('rejects invalid input: %s', async (_, input) => {
@@ -155,14 +179,41 @@ describe('tax map', () => {
       expect(detail.series).toHaveLength(1);
     });
 
+    test('exact values at the income of the user', async () => {
+      const income = 123456;
+      const detail = await calculateTaxMapDetail({
+        bfs: [1701],
+        income,
+        relationship: 'm',
+        children: 1
+      });
+      const map = await calculateTaxMap({ income, relationship: 'm', children: 1 });
+      const next = await calculateTaxMap({ income: income + 1000, relationship: 'm', children: 1 });
+      const i = locations.bfs.indexOf(1701);
+      expect(detail.series[0].at).toBe(map.total[i]);
+      expect(detail.series[0].marginal).toBeCloseTo((next.total[i] - map.total[i]) / 10, 1);
+    });
+
     test.each<[string, unknown]>([
       ['no municipality', undefined],
       ['unknown municipality', 999999],
       ['too many municipalities', [261, 1711, 351, 2701, 5586]],
       ['duplicate', [261, 261]],
-      ['empty', []]
+      ['empty', []],
+      ['a string', '261'],
+      ['strings in the list', ['261']],
+      ['nested arrays', [[261]]],
+      ['an object', { id: 261 }],
+      ['a fraction', 261.5]
     ])('rejects %s', async (_, bfs) => {
-      await expect(calculateTaxMapDetail({ bfs: bfs as number })).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxMapDetail({ bfs })).rejects.toThrow(TaxInputError);
+    });
+    test.each<[string, unknown]>([
+      ['an array', [261]],
+      ['null', null],
+      ['a string', 'bfs=261']
+    ])('rejects a body that is %s', async (_, body) => {
+      await expect(calculateTaxMapDetail(body)).rejects.toThrow(TaxInputError);
     });
     test('rejects an incomplete year', async () => {
       await expect(calculateTaxMapDetail({ bfs: 261, year: 2027 })).rejects.toThrow(TaxInputError);
@@ -178,6 +229,12 @@ describe('tax map', () => {
       // data/parsed/2027 exists, but the deduction tables (e.g. of the confederation) are missing
       expect(getTaxMapYears()).toContain(2026);
       expect(getTaxMapYears()).not.toContain(2027);
+      // complete tax data, but no map geometry of that year
+      expect(getTaxMapYears()).not.toContain(2025);
+      for (const year of taxMapGeometryYears) {
+        expect(existsSync(`public/geo/ch-${year}.topo.json`)).toBe(true);
+        expect(existsSync(`public/geo/plz-${year}.json`)).toBe(true);
+      }
     });
 
     test.each([
@@ -185,8 +242,8 @@ describe('tax map', () => {
       // the folder of the new year exists, its data is incomplete: stay on the last complete year
       ['2027-01-01T00:30:00Z', 2026],
       ['2031-06-01T12:00:00Z', 2026],
-      ['2025-03-01T12:00:00Z', 2025],
-      // before the first year with data: latest complete year
+      // before the first year of the map: latest year of the map
+      ['2025-03-01T12:00:00Z', 2026],
       ['2019-06-01T12:00:00Z', 2026]
     ])('default year at %s is %i', async (now, year) => {
       vi.useFakeTimers({ toFake: ['Date'] });
