@@ -58,6 +58,7 @@
       class="msheet"
       :class="{ open: showDetail }"
       aria-label="Ausgewählter Ort"
+      tabindex="-1"
       :inert="!showDetail"
       @keydown.esc="store.closeDetail()"
     >
@@ -104,11 +105,31 @@ const dockText = computed(() => {
 const closeDrawer = () => {
   store.drawer.value = false;
 };
+/** "Rangliste" in the detail: the focus goes back to the list, not to the close button */
+let toList = false;
 const backToList = () => {
+  toList = true;
   store.closeDetail();
   store.focusCard.value = false;
   store.drawer.value = true;
 };
+
+// a selection in the drawer closes it and shows the detail in place of the dock: the focus
+// follows into the detail (the dock, the opener of the drawer, is away)
+watch(showDetail, (shown) => {
+  if (!shown) return;
+  let tries = 0;
+  const attempt = () => {
+    const el = detail.value;
+    if (!el || !showDetail.value) return;
+    // not while the user already moved on inside the detail
+    if (el.contains(document.activeElement) && document.activeElement !== el) return;
+    el.focus({ preventScroll: true });
+    // the drawer gives the focus back to its opener when it closes: take it again for a moment
+    if (++tries < 12) requestAnimationFrame(attempt);
+  };
+  nextTick(attempt);
+});
 
 /* dragging the grip down closes the drawer */
 let drag: { y: number; moved: number } | undefined;
@@ -135,6 +156,12 @@ const onDragEnd = () => {
 // the drawer is modal: the focus stays in it, the page behind it is inert and does not scroll
 const drawerOpen = () => store.drawer.value && mobile.value;
 useModal(drawer, drawerOpen, drawerOpen, {
-  initialFocus: (el) => el.querySelector<HTMLElement>('.drawer-grip .iconbtn')
+  initialFocus: (el) => {
+    const target = toList ? '.list' : '.drawer-grip .iconbtn';
+    return el.querySelector<HTMLElement>(target);
+  }
+});
+watch(drawerOpen, (open) => {
+  if (!open) toList = false;
 });
 </script>

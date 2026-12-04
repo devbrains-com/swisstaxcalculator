@@ -251,8 +251,8 @@
               <button
                 class="btn sm"
                 type="button"
-                :disabled="!pillarMax(index)"
-                @click="store.patchPerson(index, { pillar3a: pillarMax(index) })"
+                :disabled="!pillarMax(index) || !store.resultCurrent.value"
+                @click="setPillarMax(index)"
               >
                 Maximum
               </button>
@@ -585,6 +585,14 @@ const setOwnPension = async (index: number) => {
 
 /* ───── pillar 3a ───── */
 const pillarMax = (index: number) => facts(index)?.pillar3aMax ?? 0;
+/**
+ * The maximum comes with the result: right after an input changed (pension fund, salary, age) it
+ * is still the one of the input before. Only a maximum of the current input is taken over.
+ */
+const setPillarMax = (index: number) => {
+  if (!store.resultCurrent.value || !pillarMax(index)) return;
+  store.patchPerson(index, { pillar3a: pillarMax(index) });
+};
 const pillarHint = (index: number) => {
   const max = pillarMax(index);
   if (!max) return 'Für diese Person ist keine Einzahlung abziehbar.';

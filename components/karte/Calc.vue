@@ -7,7 +7,7 @@
             · Steuerjahr {{ store.year.value }}</template
           ></span
         >
-        <h2 id="sk-calc-title">
+        <h2 id="sk-calc-title" tabindex="-1">
           So rechnen wir<template v-if="reference">
             <em> für {{ reference }}</em></template
           >
@@ -19,7 +19,7 @@
         Tarife{{ store.year.value ? ` ${store.year.value}` : '' }}. Jede Zeile sagt, woher ihr Wert
         stammt.
       </p>
-      <dl class="key" aria-label="Woher die Werte kommen">
+      <dl class="calc-key" aria-label="Woher die Werte kommen">
         <div>
           <dt><span class="src in">eingegeben</span></dt>
           <dd>Das hast du uns gesagt.</dd>

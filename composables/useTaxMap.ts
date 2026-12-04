@@ -328,7 +328,33 @@ const createTaxMap = () => {
   const isCompared = (bfs: number) => compare.value.includes(bfs);
   const toggleCompare = (bfs: number) => {
     if (isCompared(bfs)) compare.value = compare.value.filter((id) => id !== bfs);
-    else if (compare.value.length < MAX_COMPARE) compare.value = [...compare.value, bfs];
+    else if (compare.value.length < MAX_COMPARE) {
+      compare.value = [...compare.value, bfs];
+      if (peek.value === bfs) peek.value = null;
+    }
+  };
+  /**
+   * A municipality the user only looks at ("Details"): a column of the table that is not part of
+   * the saved comparison and not in the link. With three saved municipalities it takes the place
+   * of the last one on screen only; replacing that one is a choice of its own (keepPeek).
+   */
+  const peek = ref<number | null>(null);
+  /** The saved municipality that is not shown while the user looks at another one */
+  const hiddenByPeek = computed(() =>
+    peek.value !== null && compare.value.length >= MAX_COMPARE
+      ? compare.value[MAX_COMPARE - 1]
+      : null
+  );
+  /** Saves the municipality the user looks at (it replaces the hidden one if all are taken) */
+  const keepPeek = () => {
+    const bfs = peek.value;
+    if (bfs === null) return;
+    compare.value = [...compare.value.slice(0, MAX_COMPARE - 1), bfs];
+    peek.value = null;
+    ledgerColumn.value = bfs;
+  };
+  const closePeek = () => {
+    peek.value = null;
   };
   const compareDetails = computed(() =>
     compare.value
@@ -343,7 +369,9 @@ const createTaxMap = () => {
   /** Columns of the calculation: the home municipality (the reference) and the compared ones */
   const ledgerIds = computed(() => {
     const ids: number[] = home.value === null ? [] : [home.value];
-    for (const id of compare.value) if (!ids.includes(id)) ids.push(id);
+    const hidden = hiddenByPeek.value;
+    for (const id of compare.value) if (!ids.includes(id) && id !== hidden) ids.push(id);
+    if (peek.value !== null && !ids.includes(peek.value)) ids.push(peek.value);
     return ids.slice(0, 1 + MAX_COMPARE);
   });
   const taxKey = () => `${income.value}|${relationship.value}|${children.value}|${moreKey.value}`;
@@ -440,12 +468,13 @@ const createTaxMap = () => {
       : undefined;
 
   /**
-   * "Details": the calculation of a municipality, row by row. A municipality that is not the
-   * home becomes a column of the comparison (it replaces the last one if all three are taken).
+   * "Details": the calculation of a municipality, row by row. A municipality that is neither the
+   * home nor compared is shown as a column the user only looks at (peek): the saved comparison
+   * and the link stay as they are. The focus moves to the heading of the calculation.
    */
   const showCalculation = (bfs?: number | null) => {
     if (typeof bfs === 'number' && bfs !== home.value) {
-      if (!isCompared(bfs)) compare.value = [...compare.value.slice(0, MAX_COMPARE - 1), bfs];
+      peek.value = isCompared(bfs) ? null : bfs;
       ledgerColumn.value = bfs;
     }
     if (isMobileNow()) {
@@ -453,9 +482,15 @@ const createTaxMap = () => {
       select(null);
     }
     nextTick(() => {
-      document
-        .getElementById('berechnung')
-        ?.scrollIntoView({ behavior: reducedMotion.value ? 'auto' : 'smooth', block: 'start' });
+      const section = document.getElementById('berechnung');
+      section?.scrollIntoView({
+        behavior: reducedMotion.value ? 'auto' : 'smooth',
+        block: 'start'
+      });
+      // after the sheets of small screens gave the focus back to their opener
+      const focus = () => document.getElementById('sk-calc-title')?.focus({ preventScroll: true });
+      focus();
+      setTimeout(focus, 80);
     });
   };
 
@@ -520,7 +555,9 @@ const createTaxMap = () => {
   /** Shows the municipalities of a canton (from the canton detail): the canton stays framed */
   const showMunicipalitiesOf = (code: string) => {
     setView('g');
-    focusCard.value = true;
+    // small screens: the card would cover the map it just framed. The chip on the map keeps the
+    // name of the canton, the card closes
+    focusCard.value = !isMobileNow();
     focusCanton(code);
   };
   /** Closes the detail: the selection, or the card of the framed canton (the frame stays) */
@@ -536,6 +573,7 @@ const createTaxMap = () => {
     // the home municipality is always part of the comparison, not a pinned one
     if (bfs !== null && compare.value.includes(bfs))
       compare.value = compare.value.filter((id) => id !== bfs);
+    if (peek.value === bfs) peek.value = null;
   };
 
   /* ───── requests ───── */
@@ -564,7 +602,12 @@ const createTaxMap = () => {
   };
 
   /** Input (taxKey) of the result on screen */
-  let resultKey = '';
+  const resultKey = ref('');
+  /**
+   * The result on screen belongs to the current input. Values the page takes from the result (the
+   * pillar 3a maximum, the estimated pension fund) are only valid while this is true.
+   */
+  const resultCurrent = computed(() => result.value !== undefined && resultKey.value === taxKey());
 
   const calculate = async () => {
     if (income.value === undefined) return;
@@ -576,7 +619,7 @@ const createTaxMap = () => {
     const key = taxKey();
     clearTimeout(staleTimer);
     // the home municipality does not change the taxes: nothing to dim for it
-    if (result.value && key !== resultKey) {
+    if (result.value && key !== resultKey.value) {
       staleTimer = setTimeout(() => {
         if (current === sequence) stale.value = true;
       }, STALE_AFTER_MS);
@@ -610,7 +653,7 @@ const createTaxMap = () => {
       // list and result are committed together: the model never sees one without the other
       if (list !== locations.value) locations.value = list;
       result.value = data;
-      resultKey = key;
+      resultKey.value = key;
       error.value = undefined;
       timing.value = entry;
       timings.push(entry);
@@ -799,10 +842,11 @@ const createTaxMap = () => {
       { immediate: true }
     );
     watch(curveKey, (key) => key && loadCurve(), { immediate: true });
-    // the second column of small screens is always one of the compared municipalities
+    // the second column of small screens is always one of the columns on screen
     watch(
-      compare,
-      (list) => {
+      ledgerIds,
+      (ids) => {
+        const list = ids.filter((id) => id !== home.value);
         const column = ledgerColumn.value;
         if (column === 'bund' || (column !== null && list.includes(column))) return;
         ledgerColumn.value = list[0] ?? null;
@@ -887,6 +931,7 @@ const createTaxMap = () => {
     viewModel,
     ready,
     stale,
+    resultCurrent,
     error,
     isMobile,
     reducedMotion,
@@ -918,6 +963,10 @@ const createTaxMap = () => {
     homeDetail,
     isCompared,
     toggleCompare,
+    peek,
+    hiddenByPeek,
+    keepPeek,
+    closePeek,
     ledger,
     ledgerIds,
     ledgerStale,

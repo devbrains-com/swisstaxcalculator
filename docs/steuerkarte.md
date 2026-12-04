@@ -58,7 +58,8 @@ Everything is optional, an empty object is the simple case above. The browser on
 user entered; `buildHousehold` in `lib/taxes/taxMap.ts` turns it into the input of the engine for
 all municipalities in the one batch.
 
-- Strict validation (`validateTaxMapMore`): unknown fields, wrong types, amounts outside
+- Strict validation (`normalizeTaxMapInput`, `validateTaxMapMore`): unknown fields (also at the
+  top level of the request), wrong types, amounts outside
   `taxMapLimits`, more persons than the civil status has, children entries that do not match
   `children` → 400. Amounts that depend on other inputs are capped instead (pillar 3a at the
   legal maximum, the pension fund contribution and the salary of person 2 at the salary), so
@@ -73,7 +74,18 @@ federal tax and of each municipality, taxable income and wealth, the taxes and t
 the same household as the batch, so its totals are the values of the map (tests in
 `lib/taxes/test/taxMapMore.test.ts`). Every deduction carries where its value comes from
 (`source`: `input`, `estimate`, `flat`, `law`), a marker the deduction rules set without changing
-any calculated value, and `edit`, the group of «Mehr Angaben» that changes it.
+any calculated value, and `edit`, the group of «Mehr Angaben» that changes it. `source` of a row
+is the origin in the first municipality that has the row; where a municipality differs (an entered
+premium is a flat amount of the law in Aargau) the row carries `sources` per municipality and the
+table shows the marker in that cell.
+
+Children: an adult child who is not in education is no dependent child. The engine removes it
+before anything is calculated (`withDependentChildren`, `[FED-DEPENDENT-CHILD]` in
+`docs/legal-references.md`): no child deduction, no parent tariff, no child credit, also in the
+cantons. The table says so in the row of the federal tax.
+
+Marginal rate: the table and the curve vary the household income with the same function
+(`householdAt`): person 2 keeps its salary as far as the household income allows.
 
 ### Input validation and limits
 
@@ -144,7 +156,9 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
   until the zoom has ended.
 
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
-`vs=261,1711` (compared municipalities, the columns of the calculation table) and `m`, the
+`vs=261,1711` (compared municipalities, the columns of the calculation table; «Details» of another
+municipality shows it as a column the user only looks at, `store.peek`, which is not in the URL
+and replaces a saved one only on request) and `m`, the
 advanced inputs as dot-joined tokens (`m=a45.cr.s7258.2i60000.k0a3.w500000`: person 1 aged 45,
 roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; see
 `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens

@@ -344,6 +344,11 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
+// the search belongs to the view: a canton name finds nothing among the municipalities (and
+// would hide all but one after "Gemeinden anzeigen")
+watch(store.view, () => {
+  query.value = '';
+});
 // a new filter or view starts at the top
 watch([query, store.cantonFilter, store.view], () => {
   activeIndex.value = -1;

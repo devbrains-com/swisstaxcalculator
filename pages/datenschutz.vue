@@ -180,10 +180,11 @@
         Jede dieser Annahmen kannst du in der Berechnung unter «Mehr Angaben» ersetzen: Alter und
         Konfession (mit Kirchensteuer), den Lohn der zweiten Person, Alter, Ausbildung und
         Betreuungskosten der Kinder, deinen Pensionskassenbeitrag, Einzahlungen in die Säule 3a,
-        Fahrkosten, Versicherungsprämien und dein Vermögen (mit Vermögenssteuer). Dazu kommen
-        auswärtige Verpflegung, tatsächliche Berufskosten, die Miete (Mietzinsabzug in Zug und
-        Waadt) und übrige Abzüge. Jede Änderung rechnet alle Gemeinden neu; Karte, Rangliste und
-        Berechnung zeigen immer dieselben Zahlen.
+        Fahrkosten, Versicherungsprämien und dein Vermögen (mit Vermögenssteuer). Ein volljähriges
+        Kind, das nicht in Ausbildung ist, zählt steuerlich nicht mehr als Kind: kein Kinderabzug
+        und kein Elterntarif. Dazu kommen auswärtige Verpflegung, tatsächliche Berufskosten, die
+        Miete (Mietzinsabzug in Zug und Waadt) und übrige Abzüge. Jede Änderung rechnet alle
+        Gemeinden neu; Karte, Rangliste und Berechnung zeigen immer dieselben Zahlen.
       </p>
       <p>
         Noch nicht möglich sind Renten statt Lohn, Wohneigentum (Eigenmietwert), Erträge aus

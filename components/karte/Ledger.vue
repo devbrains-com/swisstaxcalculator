@@ -74,136 +74,200 @@
         Nettolohn zusammen <b>{{ chf(netTogether) }}</b>
       </div>
 
-      <!-- small screens: two columns, the second one is chosen here -->
-      <div class="cmpbar">
-        <div class="pick" role="group" aria-label="Vergleich mit">
-          <span class="micro">Vergleich mit</span>
-          <button
-            v-for="column in columns.slice(1)"
-            :key="column.bfs"
-            type="button"
-            :aria-pressed="second?.bfs === column.bfs"
-            @click="store.ledgerColumn.value = column.bfs"
+      <!-- a municipality the user only looks at: not saved, nothing is replaced silently -->
+      <div v-if="peek" class="peeknote" role="status">
+        <p>
+          <b>{{ peek.name }}</b> siehst du dir nur an: nicht in deinem Vergleich und nicht im Link
+          gespeichert.<template v-if="peek.hidden">
+            Dein Vergleich ist voll, <b>{{ peek.hidden }}</b> ist solange ausgeblendet.</template
           >
-            {{ column.name }}
+        </p>
+        <div>
+          <button class="btn sm" type="button" @click="endPeek(true)">
+            {{ peek.hidden ? `${peek.hidden} ersetzen` : 'In den Vergleich aufnehmen' }}
           </button>
-          <button type="button" :aria-pressed="!second" @click="store.ledgerColumn.value = 'bund'">
-            Bund
-          </button>
-          <button v-if="columns.length <= maxCompare" type="button" class="add" @click="toMap">
-            + Gemeinde
-          </button>
-        </div>
-        <div class="heads">
-          <div><span class="micro">Steuern pro Jahr</span></div>
-          <div class="home">
-            <span class="nm">{{ columns[0].name }}</span>
-            <span class="micro">{{ columns[0].role }}</span>
-            <span class="tot">{{ chf(columns[0].total) }}</span>
-            <span class="dl">&nbsp;</span>
-          </div>
-          <div v-if="second">
-            <span class="nm">{{ second.name }}</span>
-            <span class="micro">Kanton {{ second.canton }}</span>
-            <span class="tot">{{ chf(second.total) }}</span>
-            <span class="dl" :class="second.cls">{{ signed(second.diff) }}</span>
-          </div>
-          <div v-else>
-            <span class="nm">Bund</span>
-            <span class="micro">überall</span>
-            <span class="tot">{{ chf(ledger.bund) }}</span>
-            <span class="dl">im Total</span>
-          </div>
+          <button class="btn sm" type="button" @click="endPeek(false)">Ansicht schliessen</button>
         </div>
       </div>
 
-      <!-- sticky column heads -->
-      <div class="tb head" :style="gridStyle">
-        <div class="tools">
-          <button
-            v-if="columns.length > 1"
-            class="tog"
-            type="button"
-            :aria-pressed="onlyDifferences"
-            @click="onlyDifferences = !onlyDifferences"
-          >
-            <i aria-hidden="true" />Nur Unterschiede
-          </button>
-          <button v-else class="btn sm dashed" type="button" @click="toMap">
-            <KarteIcon name="plus" />Gemeinde vergleichen
-          </button>
-        </div>
-        <div class="srch"><span class="micro">Herkunft</span></div>
-        <div class="ch">
-          <span class="nm">Bund</span>
-          <span class="micro">überall gleich</span>
-          <span class="tot bund">{{ chf(ledger.bund) }}</span>
-          <span class="dl">in jedem Total</span>
-        </div>
-        <div
-          v-for="(column, index) in columns"
-          :key="column.bfs"
-          class="ch"
-          :class="{ home: index === 0 }"
-        >
-          <span class="nm" :title="column.name">{{ column.name }}</span>
-          <span class="micro"
-            >{{ index === 0 ? `${column.role} · ${column.canton}` : column.canton
-            }}<button
-              v-if="index > 0"
+      <div
+        class="lg-table"
+        role="table"
+        :aria-label="`Berechnung der Steuern: ${columns.map((column) => column.name).join(', ')}`"
+      >
+        <!-- small screens: two columns, the second one is chosen here -->
+        <div class="cmpbar">
+          <div class="pick" role="group" aria-label="Vergleich mit">
+            <span class="micro">Vergleich mit</span>
+            <button
+              v-for="column in columns.slice(1)"
+              :key="column.bfs"
               type="button"
-              :aria-label="`${column.name} aus dem Vergleich entfernen`"
-              @click="store.toggleCompare(column.bfs)"
+              :class="{ peek: column.peek }"
+              :aria-pressed="second?.bfs === column.bfs"
+              @click="store.ledgerColumn.value = column.bfs"
             >
-              <KarteIcon name="close" /></button
-          ></span>
-          <span class="tot">{{ chf(column.total) }}</span>
-          <span class="dl" :class="index === 0 ? '' : column.cls">{{
-            index === 0 ? 'pro Jahr' : signed(column.diff)
-          }}</span>
-        </div>
-      </div>
-
-      <template v-for="section in sections" :key="section.id">
-        <div class="tb sub" :style="gridStyle">
-          <div class="lab">
-            <span class="no">{{ section.no }}</span>
-            <h3>{{ section.title }}</h3>
+              {{ column.name }}
+            </button>
+            <button
+              type="button"
+              :aria-pressed="!second"
+              @click="store.ledgerColumn.value = 'bund'"
+            >
+              Bund
+            </button>
+            <button v-if="columns.length <= maxCompare" type="button" class="add" @click="toMap">
+              + Gemeinde
+            </button>
           </div>
-          <div class="srcc" />
-          <div v-for="(cell, i) in section.blanks" :key="i" class="n" :class="cell" />
+          <div class="heads" role="row">
+            <div role="columnheader">
+              <button
+                class="tog"
+                type="button"
+                :aria-pressed="onlyDifferences"
+                @click="onlyDifferences = !onlyDifferences"
+              >
+                <i aria-hidden="true" />Nur Unterschiede
+              </button>
+              <span class="micro">Steuern pro Jahr</span>
+            </div>
+            <div class="home" role="columnheader">
+              <span class="nm">{{ columns[0].name }}</span>
+              <span class="micro">{{ columns[0].role }}</span>
+              <span class="tot">{{ chf(columns[0].total) }}</span>
+              <span class="dl">&nbsp;</span>
+            </div>
+            <div v-if="second" role="columnheader">
+              <span class="nm">{{ second.name }}</span>
+              <span class="micro"
+                >{{ second.peek ? 'Ansicht · ' : 'Kanton ' }}{{ second.canton }}</span
+              >
+              <span class="tot">{{ chf(second.total) }}</span>
+              <span class="dl" :class="second.cls">{{ signed(second.diff) }}</span>
+            </div>
+            <div v-else role="columnheader">
+              <span class="nm">Bund</span>
+              <span class="micro">überall</span>
+              <span class="tot">{{ chf(ledger.bund) }}</span>
+              <span class="dl">im Total</span>
+            </div>
+          </div>
         </div>
-        <div
-          v-for="row in section.rows"
-          :key="row.id"
-          class="tb"
-          :class="[row.cls, { hide: onlyDifferences && row.same && row.hideable }]"
-          :style="gridStyle"
-        >
-          <div class="lab">
-            <b>{{ row.label }}</b>
-            <span v-if="row.source || row.note" class="meta">
+
+        <!-- sticky column heads -->
+        <div class="tb head" role="row" :style="gridStyle">
+          <div class="tools" role="columnheader">
+            <span class="sr-only">Position</span>
+            <button
+              v-if="columns.length > 1"
+              class="tog"
+              type="button"
+              :aria-pressed="onlyDifferences"
+              @click="onlyDifferences = !onlyDifferences"
+            >
+              <i aria-hidden="true" />Nur Unterschiede
+            </button>
+            <button v-else class="btn sm dashed" type="button" @click="toMap">
+              <KarteIcon name="plus" />Gemeinde vergleichen
+            </button>
+          </div>
+          <div class="srch" role="columnheader"><span class="micro">Herkunft</span></div>
+          <div class="ch" role="columnheader">
+            <span class="nm">Bund</span>
+            <span class="micro">überall gleich</span>
+            <span class="tot bund">{{ chf(ledger.bund) }}</span>
+            <span class="dl">in jedem Total</span>
+          </div>
+          <div
+            v-for="(column, index) in columns"
+            :key="column.bfs"
+            class="ch"
+            :class="{ home: index === 0, peek: column.peek }"
+            role="columnheader"
+          >
+            <span class="nm" :title="column.name">{{ column.name }}</span>
+            <span class="micro"
+              >{{
+                index === 0
+                  ? `${column.role} · ${column.canton}`
+                  : column.peek
+                    ? `Ansicht · ${column.canton}`
+                    : column.canton
+              }}<button
+                v-if="index > 0"
+                type="button"
+                :aria-label="
+                  column.peek
+                    ? `Ansicht von ${column.name} schliessen`
+                    : `${column.name} aus dem Vergleich entfernen`
+                "
+                @click="column.peek ? store.closePeek() : store.toggleCompare(column.bfs)"
+              >
+                <KarteIcon name="close" /></button
+            ></span>
+            <span class="tot">{{ chf(column.total) }}</span>
+            <span class="dl" :class="index === 0 ? '' : column.cls">{{
+              index === 0 ? 'pro Jahr' : signed(column.diff)
+            }}</span>
+          </div>
+        </div>
+
+        <template v-for="section in sections" :key="section.id">
+          <div class="tb sub" role="row" :style="gridStyle">
+            <div class="lab" role="rowheader" :aria-colspan="section.blanks.length + 2">
+              <span class="no">{{ section.no }}</span>
+              <h3>{{ section.title }}</h3>
+            </div>
+            <div class="srcc" aria-hidden="true" />
+            <div
+              v-for="(cell, i) in section.blanks"
+              :key="i"
+              class="n"
+              :class="cell"
+              aria-hidden="true"
+            />
+          </div>
+          <div
+            v-for="row in section.rows"
+            :key="row.id"
+            class="tb"
+            :class="[row.cls, { hide: onlyDifferences && row.same && row.hideable }]"
+            role="row"
+            :style="gridStyle"
+          >
+            <div class="lab" role="rowheader">
+              <b>{{ row.label }}</b>
+              <span v-if="row.source || row.note" class="meta">
+                <KarteSource
+                  v-if="row.source"
+                  :source="row.source"
+                  :edit="row.edit"
+                  :label="row.label"
+                />{{ row.note }}
+              </span>
+            </div>
+            <div class="srcc" role="cell">
               <KarteSource
                 v-if="row.source"
                 :source="row.source"
                 :edit="row.edit"
                 :label="row.label"
-              />{{ row.note }}
-            </span>
+              />
+            </div>
+            <div v-for="(cell, i) in row.cells" :key="i" class="n" :class="cell.cls" role="cell">
+              <!-- the origin of this cell where it is not the one of the row -->
+              <span
+                v-if="cell.source"
+                class="src cs"
+                :class="sourceClass[cell.source]"
+                :title="`Hier ${sourceLabel[cell.source]}`"
+                ><span class="sr-only">{{ sourceLabel[cell.source] }}:</span></span
+              >{{ cell.text }}<small v-if="cell.small">{{ cell.small }}</small>
+            </div>
           </div>
-          <div class="srcc">
-            <KarteSource
-              v-if="row.source"
-              :source="row.source"
-              :edit="row.edit"
-              :label="row.label"
-            />
-          </div>
-          <div v-for="(cell, i) in row.cells" :key="i" class="n" :class="cell.cls">
-            {{ cell.text }}<small v-if="cell.small">{{ cell.small }}</small>
-          </div>
-        </div>
-      </template>
+        </template>
+      </div>
 
       <div v-if="missing.length" class="notin">
         <b>Noch nicht eingerechnet:</b>
@@ -224,7 +288,8 @@
             Steuern gegenüber {{ columns[0].name }}, <span class="dear">orange</span> erhöht sie;
             die kleine Zahl darunter ist die Differenz. Grau ist gleich wie in
             {{ columns[0].name }}. Ein Strich heisst: Diesen Abzug oder diese Steuer gibt es dort
-            nicht.
+            nicht. Ein Zeichen vor einem Betrag heisst: Dort stammt der Wert aus einer anderen
+            Quelle als in der Spalte «Herkunft», zum Beispiel aus einer Pauschale des Kantons.
           </template>
           <template v-else>
             <b>Vergleichen:</b> Wähl auf der Karte oder in der Rangliste eine Gemeinde und dann
@@ -265,6 +330,8 @@ interface Column {
   total: number;
   diff: number;
   cls: string;
+  /** A municipality the user only looks at: not part of the saved comparison */
+  peek: boolean;
 }
 const columns = computed<Column[]>(() => {
   const data = ledger.value;
@@ -281,9 +348,22 @@ const columns = computed<Column[]>(() => {
       role: column.bfs === store.home.value ? 'Wohnort' : 'Referenz',
       total: column.total,
       diff,
-      cls: diff === 0 ? '' : diff < 0 ? 'cheap' : 'dear'
+      cls: diff === 0 ? '' : diff < 0 ? 'cheap' : 'dear',
+      peek: column.bfs === store.peek.value
     };
   });
+});
+const nameOf = (bfs: number) => {
+  const locations = store.locations.value;
+  const index = locations?.indexByBfs.get(bfs);
+  return index === undefined ? String(bfs) : (locations?.display[index] ?? String(bfs));
+};
+/** The municipality the user only looks at, and the saved one it hides while all are taken */
+const peek = computed(() => {
+  const column = columns.value.find((entry) => entry.peek);
+  if (!column) return undefined;
+  const hidden = store.hiddenByPeek.value;
+  return { name: column.name, hidden: hidden === null ? undefined : nameOf(hidden) };
 });
 /** Small screens: the column next to the first one (undefined: the confederation) */
 const second = computed(() => {
@@ -320,7 +400,21 @@ interface Cell {
   cls: string;
   text: string;
   small?: string;
+  /** Origin of this cell, if it is not the one of the row */
+  source?: TaxDeductionSource;
 }
+const sourceClass: Record<TaxDeductionSource, string> = {
+  input: 'in',
+  estimate: 'est',
+  flat: 'flat',
+  law: 'law'
+};
+const sourceLabel: Record<TaxDeductionSource, string> = {
+  input: 'eingegeben',
+  estimate: 'geschätzt',
+  flat: 'pauschal',
+  law: 'nach Gesetz'
+};
 interface Row {
   id: string;
   cls: string;
@@ -360,30 +454,40 @@ const toRow = (row: TaxMapLedgerRow): Row => {
   const base = row.values[0];
   const plain = row.kind === 'net' || row.id === 'taxBund';
   const cells: Cell[] = [];
+  /** the origin of a cell where it is not the one named for the row */
+  const other = (source: TaxDeductionSource | null | undefined, value: number | null) =>
+    source && source !== row.source && value ? source : undefined;
   if (showBund.value && !bundSecond.value) {
     cells.push({
       cls: 'bund',
-      text: row.bund === null ? '' : format(row, row.bund)
+      text: row.bund === null ? '' : format(row, row.bund),
+      source: other(row.sourceBund, row.bund)
     });
   }
   shown.value.forEach((index, position) => {
     const value = row.values[index];
     const nil = value === 0 && dashes(row);
-    if (position === 0) return cells.push({ cls: 'home', text: format(row, value) });
+    const source = other(row.sources?.[index], value);
+    if (position === 0) return cells.push({ cls: 'home', text: format(row, value), source });
     const differs = Math.round(value * 100) !== Math.round(base * 100);
     cells.push({
       cls: nil ? 'nil' : plain || !differs ? 'eq0' : better(row, value, base) ? 'cheap' : 'dear',
       text: format(row, value),
       // the difference to the first column, unless it is the amount itself
-      small: differs && !plain && base !== 0 && !nil ? difference(row, value, base) : undefined
+      small: differs && !plain && base !== 0 && !nil ? difference(row, value, base) : undefined,
+      source
     });
   });
   if (bundSecond.value) {
     cells.push({
       cls: row.bund === null ? 'nil' : row.bund === base ? 'eq0' : 'bund',
-      text: row.bund === null ? '–' : format(row, row.bund)
+      text: row.bund === null ? '–' : format(row, row.bund),
+      source: other(row.sourceBund, row.bund)
     });
   }
+  // "Nur Unterschiede" compares the columns on screen (small screens: two)
+  const onScreen = shown.value.map((index) => row.values[index]);
+  if (bundSecond.value) onScreen.push(row.bund ?? NaN);
   return {
     id: row.id,
     cls: { result: 'res', total: 'total', rate: 'rate' }[row.kind as string] ?? '',
@@ -392,7 +496,7 @@ const toRow = (row: TaxMapLedgerRow): Row => {
     source: row.source,
     edit: row.edit,
     cells,
-    same: row.values.every((value) => value === base),
+    same: onScreen.every((value) => value === base),
     hideable: row.kind === 'deduction' || row.kind === 'tax' || row.kind === 'credit'
   };
 };
@@ -426,6 +530,12 @@ const missing = computed(() => {
   return list;
 });
 
+/** Keeps or closes the municipality the user looks at; the note disappears, the focus stays here */
+const endPeek = (keep: boolean) => {
+  if (keep) store.keepPeek();
+  else store.closePeek();
+  document.getElementById('sk-calc-title')?.focus({ preventScroll: true });
+};
 const chooseHome = () => {
   store.openInputs(true);
   if (!store.isMobile.value) window.scrollTo({ top: 0, behavior: 'smooth' });

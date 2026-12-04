@@ -415,6 +415,99 @@ describe('tax map: advanced inputs', () => {
       expect(ledger.columns[0].total).toBe(at(map.total, 2701));
     });
 
+    test('an adult child who is not in education is no child: no parent tariff, no credit', async () => {
+      const zurich = (more?: TaxMapMoreInput, children = 1, relationship = 's') =>
+        calculateTaxMapLedger({
+          year: 2026,
+          bfs: [261],
+          income: 100000,
+          relationship,
+          children,
+          more
+        });
+      const none = await zurich(undefined, 0);
+      const working = await zurich({ kids: [{ age: 24, education: false }] });
+      const student = await zurich({ kids: [{ age: 24 }] });
+      // [FED-DEPENDENT-CHILD] the federal tax of a single person without children, not the parent
+      // tariff less 263 per child
+      expect(none.bund).toBe(1721);
+      expect(working.bund).toBe(1721);
+      expect(student.bund).toBeLessThan(1000);
+      expect(working.columns[0].total).toBe(none.columns[0].total);
+      expect(row(working, 'taxableIncome')).toEqual(row(none, 'taxableIncome'));
+      expect(row(working, 'SozKind_EK')).toBeUndefined();
+      expect(row(student, 'SozKind_EK')!.note).toBe('1 Kind, 24 Jahre');
+      expect(row(working, 'taxBund')!.note).toMatch(/volljähriges Kind ohne Ausbildung zählt/);
+      expect(row(student, 'taxBund')!.note).toMatch(/^Nach Abzug von 263 je Kind/);
+
+      // one of two children: the family is taxed as with one child
+      const two = await zurich({ kids: [{ age: 24, education: false }, { age: 9 }] }, 2, 'm');
+      const one = await zurich({ kids: [{ age: 9 }] }, 1, 'm');
+      expect(two.bund).toBe(one.bund);
+      expect(two.columns[0].total).toBe(one.columns[0].total);
+      expect(row(two, 'SozKind_EK')!.note).toBe('1 Kind, 9 Jahre');
+
+      // the whole map: also the cantonal tariffs, splitting and child credits (SH, TG, VD, FR)
+      const map = (more: TaxMapMoreInput | undefined, children: number) =>
+        calculateTaxMap({ year: 2026, income: 100000, children, more });
+      const mapNone = await map(undefined, 0);
+      const mapWorking = await map({ kids: [{ age: 24, education: false }] }, 1);
+      expect(mapWorking.total).toEqual(mapNone.total);
+      expect(mapWorking.bund).toBe(mapNone.bund);
+      // a minor always counts, also when not in education
+      const mapMinor = await map({ kids: [{ age: 17, education: false }] }, 1);
+      expect(mapMinor.total).toEqual((await map({ kids: [{ age: 17 }] }, 1)).total);
+      expect(mapMinor.bund).toBeLessThan(mapNone.bund);
+    });
+
+    test('the marginal rate of the table is the one of the curve and of a fresh calculation', async () => {
+      // person 2 earns more than the household income: its salary is capped, and so is the
+      // salary the extra 1'000 francs go to
+      for (const [income, second] of [
+        [100000, 125000],
+        [225000, 125000],
+        [100000, 40000]
+      ]) {
+        const request = {
+          year: 2026,
+          bfs: [261, 1711],
+          income,
+          relationship: 'm',
+          more: { persons: [{}, { income: second }] }
+        };
+        const ledger = await calculateTaxMapLedger(request);
+        const detail = await calculateTaxMapDetail(request);
+        const fresh = await calculateTaxMapLedger({ ...request, income: income + 1000 });
+        const marginal = row(ledger, 'marginalRate')!.values;
+        expect(marginal).toEqual(detail.series.map((series) => series.marginal));
+        expect(marginal).toEqual(
+          ledger.columns.map(
+            (column, i) => Math.round(((fresh.columns[i].total - column.total) / 1000) * 1000) / 10
+          )
+        );
+        expect(marginal.every((rate) => rate > 0 && rate < 60)).toBe(true);
+      }
+    });
+
+    test('the origin is per municipality: an entered premium is a flat rate of the law elsewhere', async () => {
+      // Zürich deducts the entered premiums (below its maximum), other cantons a fixed amount
+      const ledger = await calculateTaxMapLedger({
+        year: 2026,
+        bfs: [261, 4001, 1711],
+        income: 100000,
+        more: { premiums: 2000 }
+      });
+      const premiums = row(ledger, 'KKSpar_EK')!;
+      expect(premiums.values).toEqual([2000, 3800, 2000]);
+      // the row names the origin of the first municipality, the cells say where it differs:
+      // Aargau deducts a flat amount whatever the premiums are
+      expect(premiums.source).toBe('input');
+      expect(premiums.sources).toEqual(['input', 'flat', 'input']);
+      expect(premiums.sourceBund).toBeUndefined();
+      // rows with one origin everywhere carry no cells
+      expect(row(single, 'SozLedig_EK')!.sources).toBeUndefined();
+    });
+
     test.each<[string, unknown]>([
       ['no municipality', undefined],
       ['unknown municipality', 999999],
@@ -424,6 +517,17 @@ describe('tax map: advanced inputs', () => {
       ['a string', '261']
     ])('rejects %s', async (_, bfs) => {
       await expect(calculateTaxMapLedger({ bfs })).rejects.toThrow(TaxInputError);
+    });
+
+    test('unknown fields of a request are rejected, not ignored', async () => {
+      const typo = { year: 2026, income: 100000, typo: 5 };
+      await expect(calculateTaxMap(typo)).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxMap(typo)).rejects.toThrow('Unknown field typo');
+      await expect(calculateTaxMapLedger({ ...typo, bfs: [261] })).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxMapDetail({ ...typo, bfs: [261] })).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxMap({ year: 2026, income: 100000, kids: 2 })).rejects.toThrow(
+        TaxInputError
+      );
     });
   });
 });

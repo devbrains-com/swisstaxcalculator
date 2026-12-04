@@ -152,6 +152,16 @@ const resolveYear = (input: unknown) => {
   return year;
 };
 
+/** The fields of a request: anything else is an error (a typo is not silently ignored) */
+const requestKeys: readonly string[] = [
+  'year',
+  'bfs',
+  'income',
+  'relationship',
+  'children',
+  'more'
+];
+
 /**
  * Validates the user input (shape and types first: nothing is converted) and fills in the
  * defaults. Every invalid input is a TaxInputError (HTTP 400).
@@ -159,6 +169,9 @@ const resolveYear = (input: unknown) => {
 export const normalizeTaxMapInput = (input: unknown) => {
   if (!isPlainObject(input)) fail('Invalid request body');
   const body = input as Record<string, unknown>;
+  for (const key of Object.keys(body)) {
+    if (!requestKeys.includes(key)) fail(`Unknown field ${key}`);
+  }
   const year = resolveYear(body.year);
   const bfs = optionalInteger(body.bfs, 'municipality') ?? null;
   if (bfs !== null && bfs <= 0) fail('Invalid municipality');
@@ -242,14 +255,17 @@ const federalDeductionItem = (year: number, id: string) =>
  * social security contributions, pillar 3a at its legal maximum (the engine rejects more).
  * Requires the federal deduction table of the year (loadTaxDeductionTables(0, year)).
  */
-const buildHousehold = (
-  { year, income, relationship, children, more }: Omit<TaxMapSpec, 'bfs' | 'adjusted'>,
-  extraIncome = 0
-): Household => {
+const buildHousehold = ({
+  year,
+  income,
+  relationship,
+  children,
+  more
+}: Omit<TaxMapSpec, 'bfs' | 'adjusted'>): Household => {
   const married = relationship === 'm';
-  // person 2 earns its part of the household income, person 1 the rest (and any extra franc)
+  // person 2 earns its part of the household income, person 1 the rest
   const second = married ? Math.min(more.persons?.[1]?.income ?? 0, income) : 0;
-  const incomes = married ? [income - second + extraIncome, second] : [income + extraIncome];
+  const incomes = married ? [income - second, second] : [income];
   const premiums = more.premiums === undefined ? undefined : more.premiums / incomes.length;
   const facts: TaxMapPersonFacts[] = [];
 
@@ -340,6 +356,14 @@ const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
     pensionSource: household.persons[index].pension,
     pillar3aMax: household.persons[index].pillar3a.maximum
   }));
+
+/**
+ * The household with another household income: the one way an income is varied (the curve and
+ * the marginal rate of the map, the table and the curve). Person 2 keeps its salary as far as the
+ * household income allows, amounts that depend on the salary are capped again.
+ */
+const householdAt = (spec: Omit<TaxMapSpec, 'bfs' | 'adjusted'>, income: number) =>
+  buildHousehold({ ...spec, income });
 
 const toTaxInput = (
   household: Household,
@@ -466,9 +490,7 @@ export const calculateTaxMapDetail = async (rawInput: unknown): Promise<TaxMapDe
   // the curve and two more incomes for the marginal rate at the income of the user
   const grid = [...incomes, income, income + marginalStep];
   await loadTaxDeductionTables(0, year);
-  // the household at every income of the curve: person 2 keeps its salary as far as the
-  // household income allows, amounts that depend on the salary are capped (buildHousehold)
-  const households = grid.map((gross) => buildHousehold({ ...spec, income: gross }));
+  const households = grid.map((gross) => householdAt(spec, gross));
   const results = await calculateTaxesBatch(
     locations.flatMap((location) => households.map((household) => toTaxInput(household, location)))
   );
@@ -534,8 +556,18 @@ export interface TaxMapLedgerRow {
   label: string;
   /** Short explanation: what was assumed, entered or limited */
   note?: string;
-  /** Where the value comes from (none: a sum or result) */
+  /**
+   * Where the value comes from (none: a sum or result): the origin in the first municipality that
+   * has the row, else the federal one
+   */
   source?: TaxDeductionSource;
+  /**
+   * Origin per municipality (null: no value there), only if one differs from `source`: the same
+   * input can be the entered amount in one canton and a flat rate of the law in another
+   */
+  sources?: (TaxDeductionSource | null)[];
+  /** Origin of the federal value, only if it differs from `source` */
+  sourceBund?: TaxDeductionSource;
   edit?: TaxMapEditGroup;
   /** Value of the federal tax (null: the confederation has no such row) */
   bund: number | null;
@@ -628,7 +660,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
 
   await loadTaxDeductionTables(0, year);
   const household = buildHousehold(spec);
-  const more1000 = buildHousehold(spec, marginalStep);
+  const more1000 = householdAt(spec, income + marginalStep);
   const results = await calculateTaxesBatch(
     locations.flatMap((location) => [
       toTaxInput(household, location),
@@ -661,24 +693,50 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
   const rows: TaxMapLedgerRow[] = [];
 
   /* income deductions: one row per deduction, summed over persons and children */
-  type Sum = { bund: number; values: number[]; source?: TaxDeductionSource; name: string };
+  type Sum = {
+    bund: number;
+    values: number[];
+    /** origin per municipality and of the federal value */
+    sources: (TaxDeductionSource | undefined)[];
+    sourceBund?: TaxDeductionSource;
+    /** origin of the row: the first municipality that has it, else the federal one */
+    source?: TaxDeductionSource;
+    name: string;
+  };
   const sums = new Map<string, Sum>();
   at.forEach((result, column) => {
     for (const item of result.details.deductionsIncome) {
       let sum = sums.get(item.id);
       if (!sum) {
-        sums.set(item.id, (sum = { bund: 0, values: locations.map(() => 0), name: item.name }));
+        sum = {
+          bund: 0,
+          values: locations.map(() => 0),
+          sources: locations.map(() => undefined),
+          name: item.name
+        };
+        sums.set(item.id, sum);
       }
       sum.values[column] += item.amountCanton;
+      if (item.amountCanton > 0) {
+        sum.sources[column] = strongerSource(sum.sources[column], item.source);
+      }
       // the federal deductions are the same in every municipality: taken from the first one
-      if (column === 0) sum.bund += item.amountBund;
-      if (item.amountCanton > 0) sum.source = strongerSource(sum.source, item.source);
-      if (item.amountBund > 0) sum.source = strongerSource(sum.source, item.sourceBund);
+      if (column === 0) {
+        sum.bund += item.amountBund;
+        if (item.amountBund > 0) sum.sourceBund = strongerSource(sum.sourceBund, item.sourceBund);
+      }
     }
   });
+  const rowSource = (sum: Sum) => sum.sources.find((source) => source) ?? sum.sourceBund;
 
   const federal = (id: string) => federalDeductionItem(year, id);
-  const kids = Array.from({ length: children }, (_, i) => more.kids?.[i] ?? {});
+  // only dependent children count (minors and adult children in education, as in the engine)
+  const allKids = Array.from({ length: children }, (_, i) => more.kids?.[i] ?? {});
+  const kids = allKids.filter((kid) => {
+    const age = kid.age ?? taxMapDefaults.childAge;
+    return age < 18 || (kid.education ?? true);
+  });
+  const independentKids = allKids.length - kids.length;
   const kidAges = kids.map((kid) => kid.age ?? taxMapDefaults.childAge);
   const agesEntered = kids.some((kid) => kid.age !== undefined);
   const cantonsOf = (values: number[]) =>
@@ -722,13 +780,14 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
         const adults = relationship === 'm' ? 2 : 1;
         const entered = more.premiums !== undefined;
         let total = more.premiums ?? adults * taxMapDefaults.premiumAdult;
-        total +=
-          more.premiumsKids ??
-          kidAges.reduce(
-            (acc, age) =>
-              acc + (age < 18 ? taxMapDefaults.premiumMinorChild : taxMapDefaults.premiumAdult),
-            0
-          );
+        total += !kids.length
+          ? 0
+          : (more.premiumsKids ??
+            kidAges.reduce(
+              (acc, age) =>
+                acc + (age < 18 ? taxMapDefaults.premiumMinorChild : taxMapDefaults.premiumAdult),
+              0
+            ));
         const estimated = sum.source === 'estimate';
         const what = estimated
           ? `Prämien ${entered || more.premiumsKids !== undefined ? 'teils ' : ''}geschätzt, zusammen ${chfText(total)}`
@@ -749,7 +808,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       case 'ZweitVerdiener_EK':
         return 'Weil ihr beide verdient';
       case 'SozKind_EK': {
-        const count = children === 1 ? '1 Kind' : `${children} Kinder`;
+        const count = kids.length === 1 ? '1 Kind' : `${kids.length} Kinder`;
         return agesEntered
           ? `${count}, ${joinAnd(kidAges.map(String))} Jahre`
           : `${count}, Alter angenommen: ${taxMapDefaults.childAge} Jahre`;
@@ -791,25 +850,34 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
     else {
       target.bund += sum.bund;
       target.values = target.values.map((value, i) => value + sum.values[i]);
-      target.source = strongerSource(target.source, sum.source);
+      target.sources = target.sources.map((source, i) => strongerSource(source, sum.sources[i]));
+      target.sourceBund = strongerSource(target.sourceBund, sum.sourceBund);
     }
   }
+  for (const sum of merged.values()) sum.source = rowSource(sum);
   [...merged.entries()]
     .sort(([a], [b]) => order(a) - order(b))
     .forEach(([id, sum]) => {
       if (!(sum.bund > 0) && !sum.values.some((value) => value > 0)) return;
       const known = ledgerDeductions[order(id)];
-      rows.push({
+      const source = sum.source ?? 'law';
+      const row: TaxMapLedgerRow = {
         id,
         section: 'income',
         kind: 'deduction',
         label: known?.[1] ?? sum.name,
         note: noteOf(id, sum),
-        source: sum.source ?? 'law',
+        source,
         edit: known?.[2],
         bund: sum.bund,
         values: sum.values
-      });
+      };
+      // the origin per cell where it is not the one of the row
+      if (sum.sources.some((cell) => cell && cell !== source)) {
+        row.sources = sum.sources.map((cell) => cell ?? null);
+      }
+      if (sum.sourceBund && sum.sourceBund !== source) row.sourceBund = sum.sourceBund;
+      rows.push(row);
     });
   rows.push({
     id: 'taxableIncome',
@@ -874,9 +942,16 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
     kind: 'tax',
     label: 'Direkte Bundessteuer',
     note:
-      children > 0
-        ? `Nach Abzug von ${chfText(getBundTaxReductionPerChild(year))} je Kind vom Steuerbetrag`
-        : undefined,
+      [
+        kids.length > 0
+          ? `Nach Abzug von ${chfText(getBundTaxReductionPerChild(year))} je Kind vom Steuerbetrag`
+          : '',
+        independentKids > 0
+          ? `${independentKids === 1 ? 'Ein volljähriges Kind' : `${independentKids} volljährige Kinder`} ohne Ausbildung ${independentKids === 1 ? 'zählt' : 'zählen'} steuerlich nicht mehr: kein Kinderabzug, kein Elterntarif`
+          : ''
+      ]
+        .filter(Boolean)
+        .join('. ') || undefined,
     source: 'law',
     bund,
     values: each(() => bund)
