@@ -1,3 +1,4 @@
+import { dataFileExists } from './data/loader';
 import { getParsedTaxYears } from './helpers';
 import { loadLocations } from './location';
 import { TaxInput, TaxRelationship } from './typesClient';
@@ -6,8 +7,8 @@ import { calculateTaxesBatch, TaxInputError } from '.';
 /** Input of the tax map: only what the user entered */
 export interface TaxMapInput {
   year?: number;
-  /** BFS number of the home municipality */
-  bfs: number;
+  /** BFS number of the home municipality (optional: the taxes do not depend on it) */
+  bfs?: number | null;
   /** Yearly gross income of the household (default: 100'000) */
   income?: number;
   relationship?: Extract<TaxRelationship, 's' | 'm'>;
@@ -15,17 +16,33 @@ export interface TaxMapInput {
 }
 
 /**
+ * Municipalities of a year in the fixed order of the tax map columns (static per data version,
+ * cached by the client): GET /api/tax-map/locations
+ */
+export interface TaxMapLocations {
+  year: number;
+  /** Changes whenever the municipalities or their order change */
+  version: string;
+  bfs: number[];
+  name: string[];
+  /** Canton abbreviation (ZH, BE, ...) */
+  canton: string[];
+}
+
+/**
  * Taxes of all municipalities of a year, column-oriented (index i of every array belongs to
- * municipality bfs[i]), only what the page needs. The federal tax is the same everywhere.
+ * municipality i of TaxMapLocations with the same version), only what the page needs. The
+ * federal tax is the same everywhere.
  */
 export interface TaxMapResult {
   year: number;
-  home: number;
+  /** Version of the TaxMapLocations the columns are aligned to */
+  version: string;
+  home: number | null;
   income: number;
   relationship: 's' | 'm';
   children: number;
   bund: number;
-  bfs: number[];
   canton: number[];
   city: number[];
   church: number[];
@@ -39,22 +56,55 @@ export interface TaxMapResult {
 export const taxMapDefaultIncome = 100000;
 const maxIncome = 100_000_000;
 
-const currentYear = () => {
-  const years = getParsedTaxYears();
-  const year = new Date().getFullYear();
-  return years.includes(year) ? year : years[years.length - 1];
-};
-
 const fail = (message: string): never => {
   throw new TaxInputError(message);
 };
 
+const cantonIds = Array.from({ length: 26 }, (_, i) => i + 1);
+
+/**
+ * true if all data the gross income batch needs is present (see data/preload.ts): locations,
+ * personal taxes, tarifs and deductions of the confederation (0) and every canton, tax factors of
+ * every canton. Years in preparation (e.g. tarifs without the deduction tables) are not complete.
+ */
+const isCompleteTaxYear = (year: number) =>
+  dataFileExists(`${year}/locations.json`) &&
+  dataFileExists(`${year}/personalTaxes.json`) &&
+  [0, ...cantonIds].every(
+    (cantonId) =>
+      dataFileExists(`${year}/tarifs/${cantonId}.json`) &&
+      dataFileExists(`${year}/deductions/${cantonId}.json`)
+  ) &&
+  cantonIds.every((cantonId) => dataFileExists(`${year}/factors/${cantonId}.json`));
+
+let completeYears: number[] | undefined;
+
+/** Tax years the tax map can calculate (ascending) */
+export const getTaxMapYears = () => {
+  completeYears ??= getParsedTaxYears().filter(isCompleteTaxYear);
+  return completeYears;
+};
+
+/** Latest complete tax year up to the current calendar year (else the latest complete year) */
+export const getTaxMapDefaultYear = () => {
+  const years = getTaxMapYears();
+  const current = new Date().getFullYear();
+  const past = years.filter((year) => year <= current);
+  return past.length ? past[past.length - 1] : years[years.length - 1];
+};
+
+/** Year of the input (default year if not given), 400 for years the map cannot calculate */
+const resolveYear = (input: unknown) => {
+  const year = input === undefined || input === null ? getTaxMapDefaultYear() : Number(input);
+  if (!getTaxMapYears().includes(year)) fail(`Tax year ${input} is not supported`);
+  return year;
+};
+
 /** Validates the user input and fills in the defaults */
 export const normalizeTaxMapInput = (input: TaxMapInput) => {
-  const year = input.year === undefined ? currentYear() : Number(input.year);
-  if (!getParsedTaxYears().includes(year)) fail(`Tax year ${input.year} is not supported`);
-  const bfs = Number(input.bfs);
-  if (!Number.isInteger(bfs)) fail('Invalid municipality');
+  const year = resolveYear(input.year);
+  const bfs = input.bfs === undefined || input.bfs === null ? null : Number(input.bfs);
+  if (bfs !== null && !Number.isInteger(bfs)) fail('Invalid municipality');
   const income = input.income === undefined ? taxMapDefaultIncome : Number(input.income);
   if (!Number.isFinite(income) || income < 0 || income > maxIncome) fail('Invalid income');
   const relationship = input.relationship ?? 's';
@@ -65,22 +115,52 @@ export const normalizeTaxMapInput = (input: TaxMapInput) => {
   return { year, bfs, income: Math.round(income), relationship, children };
 };
 
-/** Calculates the taxes of the user input in every municipality of the year (one batch) */
-export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResult> => {
-  const { year, bfs, income, relationship, children } = normalizeTaxMapInput(rawInput);
-  const locations = (await loadLocations(year)).list;
-  if (!locations.some((location) => location.BfsID === bfs)) {
-    fail(`Municipality ${bfs} does not exist in ${year}`);
+/** FNV-1a hash (32 bit, hex) */
+const hash = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
   }
+  return (h >>> 0).toString(16).padStart(8, '0');
+};
 
-  // Simple case: gross salary, no church, no wealth; married = single earner (refined later)
+const locationsByYear = new Map<number, TaxMapLocations>();
+
+/** Municipalities of the year in the order of the tax map columns (default: latest complete year) */
+export const getTaxMapLocations = async (yearInput?: number): Promise<TaxMapLocations> => {
+  const year = resolveYear(yearInput);
+  let locations = locationsByYear.get(year);
+  if (!locations) {
+    const list = (await loadLocations(year)).list;
+    const bfs = list.map((location) => location.BfsID);
+    locations = {
+      year,
+      version: `${year}-${hash(bfs.join(','))}`,
+      bfs,
+      name: list.map((location) => location.BfsName),
+      canton: list.map((location) => location.Canton)
+    };
+    locationsByYear.set(year, locations);
+  }
+  return locations;
+};
+
+/** Simple case: gross salary, no church, no wealth; married = single earner (refined later) */
+const toTaxInput = (
+  location: { BfsID: number; CantonID: number },
+  year: number,
+  income: number,
+  relationship: 's' | 'm',
+  children: number
+): TaxInput => {
   const persons: TaxInput['persons'] = [
     { age: 40, confession: 'other', incomeType: 'gross', income }
   ];
   if (relationship === 'm') {
     persons.push({ age: 40, confession: 'other', incomeType: 'gross', income: 0 });
   }
-  const inputs: TaxInput[] = locations.map((location) => ({
+  return {
     calculationType: 'incomeAndWealth',
     relationship,
     locationId: location.BfsID,
@@ -89,7 +169,21 @@ export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResu
     children,
     fortune: 0,
     persons
-  }));
+  };
+};
+
+/** Calculates the taxes of the user input in every municipality of the year (one batch) */
+export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResult> => {
+  const { year, bfs, income, relationship, children } = normalizeTaxMapInput(rawInput);
+  const locations = (await loadLocations(year)).list;
+  const { version } = await getTaxMapLocations(year);
+  if (bfs !== null && !locations.some((location) => location.BfsID === bfs)) {
+    fail(`Municipality ${bfs} does not exist in ${year}`);
+  }
+
+  const inputs = locations.map((location) =>
+    toTaxInput(location, year, income, relationship, children)
+  );
 
   const start = performance.now();
   const results = await calculateTaxesBatch(inputs);
@@ -98,12 +192,12 @@ export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResu
   const n = results.length;
   const result: TaxMapResult = {
     year,
+    version,
     home: bfs,
     income,
     relationship,
     children,
     bund: results[0]?.taxesIncomeBund ?? 0,
-    bfs: new Array(n),
     canton: new Array(n),
     city: new Array(n),
     church: new Array(n),
@@ -112,7 +206,6 @@ export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResu
     calcMs: Math.round(calcMs * 10) / 10
   };
   results.forEach((r, i) => {
-    result.bfs[i] = locations[i].BfsID;
     result.canton[i] = r.taxesIncomeCanton + r.taxesFortuneCanton;
     result.city[i] = r.taxesIncomeCity + r.taxesFortuneCity;
     result.church[i] = r.taxesIncomeChurch + r.taxesFortuneChurch;
@@ -120,4 +213,81 @@ export const calculateTaxMap = async (rawInput: TaxMapInput): Promise<TaxMapResu
     result.total[i] = r.taxesTotalNet;
   });
   return result;
+};
+
+/** Input of the detail of single municipalities: the user input and the municipalities */
+export interface TaxMapDetailInput extends Omit<TaxMapInput, 'bfs'> {
+  /** BFS numbers (1 to 4: the selected municipality, the home, compared ones) */
+  bfs: number | number[];
+}
+
+/**
+ * Taxes of the user's household over the gross income in single municipalities: the series of
+ * the tax rate curve (effective rate = total / income, marginal rate = slope). Only what the
+ * chart needs.
+ */
+export interface TaxMapDetailResult {
+  year: number;
+  income: number;
+  relationship: 's' | 'm';
+  children: number;
+  /** Gross incomes of the curve (ascending, equal steps) */
+  incomes: number[];
+  series: {
+    bfs: number;
+    /** Taxes to pay at every income of the curve */
+    total: number[];
+    /** Marginal rate at the income of the user in % (tax on the next 1'000 francs) */
+    marginal: number;
+  }[];
+}
+
+export const taxMapDetailMaxLocations = 4;
+const curveSteps = 48;
+const marginalStep = 1000;
+
+/** Upper end of the curve: at least 240'000 and 2.4 times the income, rounded up to a nice step */
+const curveMaxIncome = (income: number) => {
+  const target = Math.min(Math.max(240_000, income * 2.4), maxIncome);
+  const magnitude = 10 ** Math.floor(Math.log10(target / curveSteps));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((m) => m * curveSteps >= target);
+  return (step ?? magnitude * 10) * curveSteps;
+};
+
+/** Calculates the tax rate curve of the user input in up to four municipalities */
+export const calculateTaxMapDetail = async (
+  rawInput: TaxMapDetailInput
+): Promise<TaxMapDetailResult> => {
+  const { year, income, relationship, children } = normalizeTaxMapInput({
+    ...rawInput,
+    bfs: undefined
+  });
+  const raw: unknown = rawInput.bfs;
+  const ids = (Array.isArray(raw) ? raw : [raw]).map(Number);
+  if (ids.length < 1 || ids.length > taxMapDetailMaxLocations) fail('Invalid municipalities');
+  if (new Set(ids).size !== ids.length) fail('Duplicate municipality');
+  const byBfs = new Map((await loadLocations(year)).list.map((l) => [l.BfsID, l]));
+  const locations = ids.map(
+    (id) => byBfs.get(id) ?? fail(`Municipality ${id} does not exist in ${year}`)
+  );
+
+  const max = curveMaxIncome(income);
+  const incomes = Array.from({ length: curveSteps }, (_, i) => ((i + 1) * max) / curveSteps);
+  // the curve and two more incomes for the marginal rate at the income of the user
+  const grid = [...incomes, income, income + marginalStep];
+  const results = await calculateTaxesBatch(
+    locations.flatMap((location) =>
+      grid.map((gross) => toTaxInput(location, year, gross, relationship, children))
+    )
+  );
+  const series = locations.map((location, l) => {
+    const total = grid.map((_, i) => results[l * grid.length + i].taxesTotalNet);
+    const [at, next] = total.slice(incomes.length);
+    return {
+      bfs: location.BfsID,
+      total: total.slice(0, incomes.length),
+      marginal: Math.round(((next - at) / marginalStep) * 1000) / 10
+    };
+  });
+  return { year, income, relationship, children, incomes, series };
 };

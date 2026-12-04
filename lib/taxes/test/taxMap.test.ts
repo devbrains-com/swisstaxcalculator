@@ -1,24 +1,48 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
 import { getTaxLocations } from '../location';
-import { calculateTaxMap, TaxMapInput, TaxMapResult, taxMapDefaultIncome } from '../taxMap';
+import {
+  calculateTaxMap,
+  calculateTaxMapDetail,
+  getTaxMapDefaultYear,
+  getTaxMapLocations,
+  getTaxMapYears,
+  TaxMapInput,
+  TaxMapLocations,
+  TaxMapResult,
+  taxMapDefaultIncome
+} from '../taxMap';
 import { TaxInput } from '../typesClient';
 
 describe('tax map', () => {
   let result: TaxMapResult;
+  let locations: TaxMapLocations;
 
   beforeAll(async () => {
     result = await calculateTaxMap({ year: 2026, bfs: 261, income: 100000, relationship: 's' });
+    locations = await getTaxMapLocations(2026);
+  });
+
+  test('locations: every municipality of the year once, in the order of locations.json', async () => {
+    const list = await getTaxLocations(2026);
+    expect(locations.year).toBe(2026);
+    expect(locations.bfs).toHaveLength(2110);
+    expect(new Set(locations.bfs).size).toBe(locations.bfs.length);
+    expect(locations.bfs).toEqual(list.map((l) => l.BfsID));
+    expect(locations.name).toEqual(list.map((l) => l.BfsName));
+    expect(locations.canton).toEqual(list.map((l) => l.Canton));
+    expect(locations.version).toMatch(/^2026-[0-9a-f]{8}$/);
+    expect((await getTaxMapLocations()).version).toBe(locations.version);
+    await expect(getTaxMapLocations(1999)).rejects.toThrow(TaxInputError);
   });
 
   test('contains every municipality of the year with aligned columns', () => {
-    expect(result.bfs).toHaveLength(2110);
+    expect(result.version).toBe(locations.version);
+    expect(result).not.toHaveProperty('bfs');
     for (const column of [result.canton, result.city, result.church, result.personal]) {
-      expect(column).toHaveLength(result.bfs.length);
+      expect(column).toHaveLength(locations.bfs.length);
     }
-    expect(result.total).toHaveLength(result.bfs.length);
-    expect(new Set(result.bfs).size).toBe(result.bfs.length);
-    expect(result.bfs).toContain(261);
+    expect(result.total).toHaveLength(locations.bfs.length);
     expect(result.total.every((t) => Number.isFinite(t) && t > 0)).toBe(true);
     expect(result.church.every((t) => t === 0)).toBe(true);
     expect(result.calcMs).toBeGreaterThanOrEqual(0);
@@ -36,7 +60,7 @@ describe('tax map', () => {
       persons: [{ age: 40, confession: 'other', incomeType: 'gross', income: 100000 }]
     };
     const single = await calculateTaxes(input);
-    const i = result.bfs.indexOf(261);
+    const i = locations.bfs.indexOf(261);
     expect(result.home).toBe(261);
     expect(result.total[i]).toBe(single.taxesTotalNet);
     expect(result.canton[i]).toBe(single.taxesIncomeCanton + single.taxesFortuneCanton);
@@ -55,7 +79,7 @@ describe('tax map', () => {
     const married = await calculateTaxMap({ year: 2026, bfs: 261, relationship: 'm', children: 2 });
     const cantonOf = new Map((await getTaxLocations(2026)).map((l) => [l.BfsID, l.Canton]));
     married.total.forEach((t, i) => {
-      if (['SH', 'TG'].includes(cantonOf.get(married.bfs[i]) ?? '')) {
+      if (['SH', 'TG'].includes(cantonOf.get(locations.bfs[i]) ?? '')) {
         expect(t).toBeLessThan(parts(married, i));
       } else {
         expect(t).toBeCloseTo(parts(married, i), 2);
@@ -73,10 +97,20 @@ describe('tax map', () => {
     expect(r.total).toEqual(result.total);
   });
 
+  test('the home municipality is optional and does not change the taxes', async () => {
+    const r = await calculateTaxMap({ year: 2026, income: 100000 });
+    expect(r.home).toBeNull();
+    expect(r.total).toEqual(result.total);
+    expect((await calculateTaxMap({ bfs: null })).home).toBeNull();
+  });
+
   test.each<[string, TaxMapInput]>([
     ['unknown municipality', { bfs: 999999 }],
-    ['missing municipality', {} as TaxMapInput],
+    ['non numeric municipality', { bfs: 'abc' as unknown as number }],
+    ['fractional municipality', { bfs: 261.5 }],
     ['bad year', { bfs: 261, year: 1999 }],
+    ['incomplete year (no deduction tables)', { bfs: 261, year: 2027 }],
+    ['non numeric year', { bfs: 261, year: 'abc' as unknown as number }],
     ['negative income', { bfs: 261, income: -1 }],
     ['non numeric income', { bfs: 261, income: 'abc' as unknown as number }],
     ['relationship c', { bfs: 261, relationship: 'c' as 's' }],
@@ -84,5 +118,84 @@ describe('tax map', () => {
     ['fractional children', { bfs: 261, children: 1.5 }]
   ])('rejects invalid input: %s', async (_, input) => {
     await expect(calculateTaxMap(input)).rejects.toThrow(TaxInputError);
+  });
+
+  describe('detail (tax rate curve)', () => {
+    test('series over the gross income, consistent with the map', async () => {
+      const detail = await calculateTaxMapDetail({ year: 2026, bfs: [261, 1711], income: 100000 });
+      expect(detail.income).toBe(100000);
+      expect(detail.incomes).toHaveLength(48);
+      expect(detail.incomes[0]).toBeGreaterThan(0);
+      expect(detail.incomes[47]).toBe(240000);
+      expect(detail.series.map((s) => s.bfs)).toEqual([261, 1711]);
+      for (const series of detail.series) {
+        expect(series.total).toHaveLength(48);
+        // taxes never fall with a higher income
+        series.total.forEach((t, i) => i && expect(t).toBeGreaterThanOrEqual(series.total[i - 1]));
+        expect(series.marginal).toBeGreaterThan(5);
+        expect(series.marginal).toBeLessThan(60);
+      }
+      // a point of the curve equals the map of that income
+      const i = 20;
+      const map = await calculateTaxMap({ year: 2026, income: detail.incomes[i] });
+      expect(detail.series[0].total[i]).toBe(map.total[locations.bfs.indexOf(261)]);
+      expect(detail.series[1].total[i]).toBe(map.total[locations.bfs.indexOf(1711)]);
+      // Zug is cheaper than Zurich
+      expect(detail.series[1].total[i]).toBeLessThan(detail.series[0].total[i]);
+    });
+
+    test('the curve covers high incomes', async () => {
+      const detail = await calculateTaxMapDetail({
+        bfs: 261,
+        income: 400000,
+        relationship: 'm',
+        children: 2
+      });
+      expect(detail.incomes[47]).toBe(960_000);
+      expect(detail.series).toHaveLength(1);
+    });
+
+    test.each<[string, unknown]>([
+      ['no municipality', undefined],
+      ['unknown municipality', 999999],
+      ['too many municipalities', [261, 1711, 351, 2701, 5586]],
+      ['duplicate', [261, 261]],
+      ['empty', []]
+    ])('rejects %s', async (_, bfs) => {
+      await expect(calculateTaxMapDetail({ bfs: bfs as number })).rejects.toThrow(TaxInputError);
+    });
+    test('rejects an incomplete year', async () => {
+      await expect(calculateTaxMapDetail({ bfs: 261, year: 2027 })).rejects.toThrow(TaxInputError);
+    });
+  });
+
+  describe('tax year', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('only years with all data of the gross income batch are offered', () => {
+      // data/parsed/2027 exists, but the deduction tables (e.g. of the confederation) are missing
+      expect(getTaxMapYears()).toContain(2026);
+      expect(getTaxMapYears()).not.toContain(2027);
+    });
+
+    test.each([
+      ['2026-12-04T12:00:00Z', 2026],
+      // the folder of the new year exists, its data is incomplete: stay on the last complete year
+      ['2027-01-01T00:30:00Z', 2026],
+      ['2031-06-01T12:00:00Z', 2026],
+      ['2025-03-01T12:00:00Z', 2025],
+      // before the first year with data: latest complete year
+      ['2019-06-01T12:00:00Z', 2026]
+    ])('default year at %s is %i', async (now, year) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(now));
+      expect(getTaxMapDefaultYear()).toBe(year);
+      const r = await calculateTaxMap({ bfs: 261 });
+      expect(r.year).toBe(year);
+      expect(r.total).toHaveLength((await getTaxMapLocations()).bfs.length);
+      expect((await getTaxMapLocations()).year).toBe(year);
+    });
   });
 });
