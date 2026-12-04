@@ -157,6 +157,18 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
     });
   });
 
+  it('logs a calculation without a home municipality (quick start of the tax map)', async () => {
+    const res = await post('/api/tax-map', { year: 2026, income: 80000 });
+    expect(res.status).toBe(200);
+    expect((await res.json()).home).toBeNull();
+    await vi.waitFor(async () => {
+      const rows = (
+        await control.query('SELECT income, bfs FROM calculation_log WHERE bfs IS NULL')
+      ).rows;
+      expect(rows).toEqual([{ income: 80000, bfs: null }]);
+    });
+  });
+
   it('drops excess analytics while inserts are blocked', async () => {
     const blocker = await control.connect();
     const initial = (await blocker.query('SELECT count(*)::int AS n FROM calculation_log')).rows[0]
