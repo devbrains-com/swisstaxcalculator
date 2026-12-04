@@ -51,36 +51,59 @@
       >
 
       <KarteBreakdown :detail="detail" />
+      <p v-if="fuss" class="d-fuss num">
+        <span>Steuerfuss</span>
+        <template v-if="fuss.city"
+          >Gemeinde <b>{{ fuss.city }} %</b> ·
+        </template>
+        Kanton <b>{{ fuss.canton }} %</b>
+      </p>
 
+      <!-- with a home municipality the next step is to compare, not to move -->
       <div class="d-act">
         <button
+          v-if="!detail.isHome && hasHome"
           class="btn"
-          :class="{ pri: detail.isHome }"
+          :class="{ pri: !compared }"
+          type="button"
+          :aria-pressed="compared"
+          :disabled="!compared && store.compare.value.length >= MAX_COMPARE"
+          :title="compared ? 'Aus dem Vergleich entfernen' : `Zum Vergleich (max. ${MAX_COMPARE})`"
+          @click="store.toggleCompare(detail.item.id)"
+        >
+          <KarteIcon :name="compared ? 'check' : 'plus'" />
+          {{ compared ? 'Im Vergleich' : 'Vergleichen' }}
+        </button>
+        <button
+          class="btn"
+          :class="{ pri: detail.isHome || (hasHome && compared) }"
           type="button"
           title="So rechnen wir: Zeile für Zeile"
           @click="store.showCalculation(detail.item.id)"
         >
           <KarteIcon name="table" /> Details
         </button>
-        <button
-          v-if="!detail.isHome"
-          class="btn"
-          type="button"
-          :aria-pressed="store.isCompared(detail.item.id)"
-          :disabled="!store.isCompared(detail.item.id) && store.compare.value.length >= MAX_COMPARE"
-          :title="
-            store.isCompared(detail.item.id)
-              ? 'Aus dem Vergleich entfernen'
-              : `Zum Vergleich (max. ${MAX_COMPARE})`
-          "
-          @click="store.toggleCompare(detail.item.id)"
-        >
-          <KarteIcon :name="store.isCompared(detail.item.id) ? 'check' : 'plus'" />
-          {{ store.isCompared(detail.item.id) ? 'Im Vergleich' : 'Vergleich' }}
-        </button>
-        <button v-if="!detail.isHome" class="btn pri wide" type="button" @click="setHome">
-          Als Wohnort setzen
-        </button>
+        <template v-if="!detail.isHome">
+          <button v-if="hasHome" class="d-set" type="button" @click="setHome">
+            Als Wohnort setzen
+          </button>
+          <template v-else>
+            <button
+              class="btn"
+              type="button"
+              :aria-pressed="compared"
+              :disabled="!compared && store.compare.value.length >= MAX_COMPARE"
+              :title="
+                compared ? 'Aus dem Vergleich entfernen' : `Zum Vergleich (max. ${MAX_COMPARE})`
+              "
+              @click="store.toggleCompare(detail.item.id)"
+            >
+              <KarteIcon :name="compared ? 'check' : 'plus'" />
+              {{ compared ? 'Im Vergleich' : 'Vergleichen' }}
+            </button>
+            <button class="btn pri wide" type="button" @click="setHome">Als Wohnort setzen</button>
+          </template>
+        </template>
       </div>
     </div>
 
@@ -122,9 +145,11 @@
         <div>
           <b>Kanton</b
           ><span>{{
-            detail.cantonTax[0] === detail.cantonTax[1]
-              ? 'im ganzen Kanton gleich'
-              : 'je nach Gemeinde'
+            cantonFuss
+              ? `Steuerfuss ${cantonFuss.canton}`
+              : detail.cantonTax[0] === detail.cantonTax[1]
+                ? 'im ganzen Kanton gleich'
+                : 'je nach Gemeinde'
           }}</span
           ><b class="num">{{ range(detail.cantonTax[0], detail.cantonTax[1]) }}</b>
         </div>
@@ -133,7 +158,10 @@
           ><b class="num">{{ chf(detail.personal) }}</b>
         </div>
         <div>
-          <b>Gemeinde</b><span>je nach Gemeinde{{ churchNote }}</span
+          <b>Gemeinde</b
+          ><span
+            >{{ cantonFuss?.city ? `Steuerfuss ${cantonFuss.city}` : 'je nach Gemeinde'
+            }}{{ churchNote }}</span
           ><b class="num">{{ range(detail.parts[0], detail.parts[detail.parts.length - 1]) }}</b>
         </div>
       </div>
@@ -183,7 +211,8 @@
 import type { Detail } from '~/composables/useTaxMap';
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
-import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
+import { cantonMultipliers } from '~/lib/steuerkarte/model';
+import { chf, chfAbs, signed, steuerfuss } from '~/lib/steuerkarte/format';
 
 const props = defineProps<{ detail: Detail; context: 'card' | 'sheet' }>();
 const store = useTaxMapStore();
@@ -263,8 +292,32 @@ const range = (low: number, high: number) =>
   low === high ? chf(low) : `${chf(low)} – ${chf(high)}`;
 /** The municipal part contains the church tax of the persons with a confession */
 const churchNote = computed(() =>
-  store.moreFitted.value.persons?.some((person) => person.confession) ? ', mit Kirchensteuer' : ''
+  store.moreFitted.value.persons?.some(
+    (person) => person.confession && person.confession !== 'other'
+  )
+    ? ', mit Kirche'
+    : ''
 );
+
+/* ───── Steuerfuss ───── */
+const hasHome = computed(() => store.home.value !== null);
+const compared = computed(() => store.isCompared(props.detail.item.id));
+/** Published multipliers of the municipality and its canton (Basel: one tax, no municipal one) */
+const fuss = computed(() => {
+  const locations = store.locations.value;
+  if (props.detail.kind !== 'g' || !locations?.rateCanton) return undefined;
+  const index = props.detail.item.index;
+  const canton = locations.rateCanton[index];
+  const city = locations.rateCity?.[index];
+  if (!canton) return undefined;
+  return { canton: steuerfuss(canton), city: city ? steuerfuss(city) : '' };
+});
+/** The multiplier(s) of the canton and the range of the ones of its municipalities */
+const cantonFuss = computed(() => {
+  const locations = store.locations.value;
+  if (props.detail.kind !== 'k' || !locations) return undefined;
+  return cantonMultipliers(locations, locations.byCanton[props.detail.item.index] ?? []);
+});
 const toCantons = () => {
   const canton = props.detail.item.canton;
   store.setView('k');

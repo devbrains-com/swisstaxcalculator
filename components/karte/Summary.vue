@@ -1,10 +1,45 @@
 <template>
   <section class="result" aria-live="polite" aria-label="Dein Wohnort im Vergleich">
-    <!-- first load -->
-    <div v-if="!store.ready.value" aria-hidden="true">
-      <span class="sk-line" style="width: 38%" />
-      <span class="sk-line" style="width: 70%; height: 26px; margin: 12px 0 16px" />
-      <span class="sk-line" style="width: 100%; height: 40px" />
+    <!-- first load: the lines lie over an invisible copy of the summary that follows (quick
+         start, home, compared municipalities: `data-sk-sum` on <html> says which, before the
+         first paint), so the card is exactly as high and nothing below it moves -->
+    <div v-if="!store.ready.value" class="result-wait" aria-hidden="true">
+      <div class="lines">
+        <span class="sk-line" style="width: 38%" />
+        <span class="sk-line" style="width: 70%; height: 26px; margin: 12px 0 16px" />
+        <span class="sk-line" style="width: 100%; height: 40px" />
+      </div>
+      <div class="ghost g-cta">
+        <div class="rhead"><span class="micro">So startest du</span></div>
+        <p class="cta">Wo wohnst du?</p>
+        <p class="cta-text">Bis dahin: Vergleich mit dem Schweizer Median, CHF 10’000</p>
+        <div class="cta-act"><span class="btn pri">Wohnort wählen</span></div>
+      </div>
+      <div class="ghost g-home">
+        <div class="rhead"><span class="micro">Dein Wohnort heute</span></div>
+        <div class="rmain">
+          <p class="place">Ort<span class="kt">ZH</span></p>
+          <div class="amount">
+            <strong><small>CHF</small>10’000</strong>
+            <span>pro Jahr</span>
+          </div>
+        </div>
+        <div class="facts">
+          <div v-for="n in 4" :key="n" class="fact" :class="{ rank: n === 1 }">
+            <b class="num">1’000</b>
+            <span>Orte</span>
+          </div>
+        </div>
+      </div>
+      <div class="ghost g-cmp cmpbar-side">
+        <div class="r">
+          <span class="micro">Im Vergleich</span>
+          <span class="tocalc">Zur Berechnung <KarteIcon name="down" /></span>
+        </div>
+        <ul>
+          <li><span class="cmpchip">Ort</span><span class="cmpx" /></li>
+        </ul>
+      </div>
     </div>
 
     <!-- quick start: no home yet -->
@@ -15,9 +50,8 @@
       </div>
       <p class="cta">Wo wohnst du?</p>
       <p class="cta-text">
-        Wähl deinen Wohnort: Dann siehst du deinen Rang und in wie vielen Gemeinden du weniger oder
-        mehr zahlen würdest. Bis dahin vergleicht die Karte mit dem Schweizer Median (CHF
-        {{ chf(store.model.value?.reference ?? 0) }}).
+        Bis dahin: Vergleich mit dem Schweizer Median, CHF
+        {{ chf(store.model.value?.reference ?? 0) }}
       </p>
       <div class="cta-act">
         <button class="btn pri" type="button" @click="store.openInputs(true)">

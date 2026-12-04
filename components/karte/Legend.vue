@@ -30,19 +30,28 @@
     </div>
   </div>
   <div class="lg-read">
-    <span class="lg-t">{{ title }}</span>
+    <span class="lg-t"
+      >{{ title }}
+      <KarteInfo label="Erklärung: Legende" title="Legende">
+        <p>
+          Balkenhöhe = Anzahl {{ unit }} in der Klasse. Fahr über eine Klasse oder tipp sie an: Die
+          Karte hebt sie hervor.
+        </p>
+        <p v-if="store.view.value === 'k'">
+          Kantone zeigen den Median ihrer Gemeinden. Jede Gemeinde zählt gleich.
+        </p>
+        <p v-if="store.result.value">
+          Die Bundessteuer (CHF {{ chf(store.result.value.bund) }}) ist überall gleich und färbt die
+          Karte nie.
+        </p>
+      </KarteInfo>
+    </span>
+    <!-- always one line: nothing moves when a class is highlighted -->
     <p v-if="store.highlightClass.value && model">
       <b>{{ chf(counts[store.highlightClass.value]) }} {{ unit }}:</b>
       {{ classText(store.highlightClass.value) }}
     </p>
-    <p v-else>Balkenhöhe = Anzahl {{ unit }}. Fahr über eine Klasse, um sie hervorzuheben.</p>
-    <p v-if="store.view.value === 'k'">
-      Kantone zeigen den <b>Median ihrer Gemeinden</b> (jede Gemeinde zählt gleich).
-    </p>
-    <p v-else-if="store.result.value">
-      Bundessteuer <b>CHF {{ chf(store.result.value.bund) }}</b
-      >: überall gleich, färbt die Karte nie.
-    </p>
+    <p v-else>Balkenhöhe = Anzahl {{ unit }}</p>
   </div>
 </template>
 

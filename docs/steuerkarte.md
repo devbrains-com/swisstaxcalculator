@@ -9,7 +9,7 @@ production server has no Vue renderer) and only call the API on the client.
 
 | Request                      | When                                                                                                 | Payload                                                                                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons in the order of the result columns, 47 KB (17 KB gzip)                                                                      |
+| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons and the published multipliers (`rateCanton`, `rateCity`) in the order of the result columns, about 60 KB (20 KB gzip)       |
 | `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children, more? }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
 | `POST /api/tax-map/ledger`   | with every result, for the home municipality and the compared ones (debounced 120 ms)                | `{ bfs: number[] (max. 4), income, …, more? }` → the rows of the calculation table («Berechnung») with a column per municipality, about 3 KB            |
 | `POST /api/tax-map/detail`   | when the tax rate curve below the calculation table is opened                                        | `{ bfs: number[] (max. 4), income, …, more? }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
@@ -83,6 +83,45 @@ is the origin in the first municipality that has the row; where a municipality d
 premium is a flat amount of the law in Aargau) the row carries `sources` per municipality and the
 table shows the marker in that cell.
 
+The page shows three words for the four origins (`lib/steuerkarte/source.ts`): «eingegeben»
+(`input`), «Annahme» (`estimate` and `flat`: ours until the user replaces it) and «Gesetz»
+(`law`). A default the user set counts as entered also where it equals the assumption (age 40,
+no confession, a child aged 10, no meals away from home): `fitMore` keeps such values, so the
+address, the server and the table know them, and `countAdjusted` still counts them as 0. No meal
+deduction is assumed: it depends on the workplace, not on the salary, and the simple case of the
+engine (and the ESTV fixtures) has none.
+
+Section «Steuern» of the table, per level: a caption (`kind: 'group'`), the taxable income the
+level starts from (the federal one in every column: it is the same everywhere), and for canton,
+municipality and church the calculation as it was made: what the multiplier applies to (`basis`,
+with cents), the multiplier (`factor`, `op: '×'`), where a rule of the canton changes the product
+its amount (`adjust`, signed: family rebate and deduction per child in the Valais and Neuchâtel,
+minimum tax, maximum burden in Lucerne and the Vaud), with wealth the wealth tax of the level
+(`op: '+'`), and the tax (`op: '='`). The rows of a column always add up: basis × factor +
+adjust + wealth tax = tax, to the franc (the city of Basel: two halves, each rounded). A base of
+its own gets its own row: «Einfache Steuer Gemeinde» where the municipalities have their own
+tariff (Valais), «Grundlage Kirchensteuer» where the church taxes something else than the simple
+tax (Uri and Baselland: the taxable income, Jura: the cantonal tax, Valais: the municipal tax).
+A couple of two confessions pays the church tax of each person on its half, so the table carries
+both calculations (`baseChurch1`, `rateChurch1`, `baseChurch2` with `op: '+'`, `rateChurch2`):
+the half of what the church of the person taxes (Liestal: the taxable income for the reformed,
+the simple tax for the Roman Catholic person) times the multiplier of that church, added up. The
+multiplier of the canton is the applied one (Geneva, Vaud: the published one after the legal
+surcharges and reductions; the note names both). The wealth tax has its own multipliers in some
+cantons: its calculation per municipality is in the note of its row, as a product only where the
+product is the amount (not with Geneva's supplement, Lucerne's maximum burden, the reduction of
+Basel-Stadt or the brake of Berne). The note also says what is multiplied, from the basis the
+engine used: for canton and municipality the simple tax on the taxable wealth, for the church
+per canton (Uri: 0.3 per mille of the taxable wealth, Jura: the cantonal wealth tax, Baselland
+by confession), per person for a couple of two confessions. The engine returns all of it as
+`details.basis` (`TaxBasis`, `lib/taxes/factor/index.ts`: base, rate and the rules that applied,
+per level, for income and wealth, and `church.persons` with the base, the multiplier and the
+share of every person that pays church tax); nothing is derived on the page, and a test checks every formula of the table
+in all 26 cantons (`taxMapMore.test.ts`). The confederation has its own tariff and no multiplier.
+Differences in the compared columns are always `value there − value at home`, also against zero
+(a tax of 0, a deduction only one canton knows); the colour says what it does to the taxes. The
+simple tax and the multipliers of another canton are not coloured: they are not comparable.
+
 Children: an adult child who is not in education is no dependent child. The engine removes it
 before anything is calculated (`withDependentChildren`, `[FED-DEPENDENT-CHILD]` in
 `docs/legal-references.md`): no child deduction, no parent tariff, no child credit, also in the
@@ -136,7 +175,7 @@ Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 m
 | `composables/useTaxMap.ts`                                                   | state of the page (input, requests, URL, selection, comparison), provide/inject                                                                         |
 | `lib/steuerkarte/mapRenderer.ts`                                             | Canvas 2D renderer: one `Path2D` per feature built once, recolouring in one pass, d3-zoom, hit testing with bounding boxes + `isPointInPath`, labels    |
 | `lib/steuerkarte/model.ts`, `detail.ts`, `search.ts`, `format.ts`, `lv95.ts` | pure functions with tests in `lib/steuerkarte/test`                                                                                                     |
-| `lib/steuerkarte/more.ts`                                                    | advanced inputs on the page: what applies to the household (`fitMore`) and the compact URL form (`encodeMore`, `decodeMore`)                            |
+| `lib/steuerkarte/more.ts`, `storage.ts`, `source.ts`                         | advanced inputs on the page (`fitMore`, `encodeMore`, `decodeMore`), the state kept in the browser, the three words for the origin of a value           |
 | `components/karte/`                                                          | masthead, inputs, map, legend, detail card, ranking (virtualized listbox; a drawer behind a dock on phones), «Berechnung» (`Calc`, `Profile`, `Ledger`) |
 | `assets/css/karte.css`, `karte-berechnung.css`                               | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                        |
 
@@ -170,11 +209,70 @@ kept; see `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
 case of the map and calculates, so it starts with the number of the map.
 
+Browser storage (`lib/steuerkarte/storage.ts`, key `sk-angaben-v1`): every input (home, income,
+civil status, children, «Mehr Angaben» with the amounts remembered per mode, added fields, the
+comparison, the view of the map) is written to `localStorage` 200 ms after a change and on
+`pagehide`, and restored on load. An address with any state parameter is a whole state and wins;
+the stored state only adds to it if the address is the stored state itself (a reload). The format
+is versioned by the key, reading validates every field (`parseStored`, `sanitizeMore`; a
+remembered amount against the limit of its own field) and ignores what is invalid, every access
+is in try/catch. The pristine state is never stored. «Angaben löschen» (`store.clearAll`, and the
+button on `/datenschutz`) resets everything except the theme and removes the entry. Nothing of
+it is sent anywhere.
+
+Deleted stays deleted: the stored state carries an id (`StoredState.id`) from its first write to
+its deletion. Before a page writes, and on every `storage` event and `pageshow` from the page
+cache, it looks at the storage (`storageVerdict`): if its inputs were stored and are gone, they
+were deleted elsewhere (another tab, the privacy page), so the page starts over and writes
+nothing back; if other inputs are there, it takes those. The page also notes the id in the
+session history (`history.state.skAngaben`) for every address it writes itself. Going back to
+such an address after the inputs were deleted restores nothing (`isDeletedOwnAddress`); an
+address without the note is a link someone opened, and wins as before. The address and the note
+are written with `router.replace` (`writeUrl`, with `force`, because the note also changes where
+the address does not), never with `history.replaceState`: the router keeps the address of the
+current entry itself and writes it again with the next navigation, so an address it does not
+know of would be undone there (the deleted inputs back in the address, without the note).
+«Angaben löschen» therefore also empties the query of the current entry. The address is left
+alone while a navigation to another page is under way.
+
+Remembered amounts (pension fund, premiums, rent: kept while «Annahme» or «keine» is chosen)
+follow the field: the active amount of a restored or linked state is the remembered one, a
+cleared field forgets it. A cleared field holds 0 with nothing remembered, an entered 0 is
+remembered as 0; the stored state keeps that difference (`restoredRemembered`: a field of the
+stored state that holds 0 is left as stored, a link carries no memory, so its amounts count as
+entered), and after a reload «Eigener Betrag» of a cleared field starts from the assumption
+again.
+
+Explanations: `components/karte/Info.vue` is the one pattern for text that is not needed to read
+a number: an info button that opens a popover (wide screens) or a small sheet (up to 760 px),
+teleported into `#sk-pop` of the layout. Enter, Space, click or tap open it and the focus moves
+into it once it is rendered and placed. Escape, the close button and a tap on the backdrop of the
+sheet close it and the focus returns to the button; after a click elsewhere the focus follows the
+click, or returns to the button if it would be lost. The small sheet keeps Tab inside itself
+(`data-focus-scope`): a modal sheet it was opened from leaves the keys to it (`useModal`). The
+popover is rendered at the end of the document, so Tab is handled at its edge: from its last
+element it closes and the tab order of the page goes on after the button (the focus is put on
+the button and the browser moves on from there), Shift+Tab from its first element ends on the
+button.
+
+No layout shift while loading: the summary card shows its skeleton lines over an invisible copy
+of what follows (quick start, home, compared municipalities). Which one is known before the first
+paint: a script in `<head>` (`summaryBootScript`, next to the theme script) reads the address and
+the stored inputs by the rules of the restore and sets `data-sk-sum` on `<html>`. That script
+only runs for the page the server rendered; every mount of the map sets the attribute again from
+the inputs it restored (`summaryTokens`, in `init`), so the skeleton also fits after coming back
+from another page. On small
+screens the server-rendered ranking card takes no room (it is a drawer there) and the compared
+municipalities are one row that scrolls sideways.
+
 Small screens (up to 760 px): the page scrolls normally (map, summary, calculation) and the
 ranking is a modal drawer behind a dock at the bottom; the list scrolls inside the drawer and the
 own row is a footer below it, so nothing lies over the rows. A selection shows its detail in a
 sheet in place of the dock, «Rangliste» goes back to the list where it was. The overlays are
-teleported into `#sk-overlays` (`pages/index.vue`). The comments button of the admin sits above
+teleported into `#sk-overlays` (`pages/index.vue`). Content that is in the page on wide screens
+and in a sheet on small ones uses `components/karte/Move.vue`, not `<Teleport disabled>`: a
+disabled Teleport that is hydrated takes nodes of its target for its anchors and fails when the
+page is left, so a client-side navigation away from the map never finished. The comments button of the admin sits above
 the dock (`--page-dock`).
 
 Sheets and dialogs (inputs sheet, ranking drawer and «Mehr Angaben» on small screens) use

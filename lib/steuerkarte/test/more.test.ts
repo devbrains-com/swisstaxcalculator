@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { countAdjusted, validateTaxMapMore } from '../../taxes/taxMapInput';
 import type { TaxMapHomeInput, TaxMapMoreInput } from '../../taxes/taxMapInput';
 import { calculateTaxMap } from '../../taxes/taxMap';
-import { decodeMore, encodeMore, fitMore } from '../more';
+import { decodeMore, encodeMore, fitMore, sanitizeMore } from '../more';
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -56,21 +56,39 @@ describe('Mehr Angaben: state, household and address', () => {
     ).toEqual(single);
   });
 
-  test('nothing entered, or only defaults: nothing is sent', () => {
+  test('nothing entered: nothing is sent; a value the user set stays, also at the assumption', () => {
     expect(fitMore({}, { relationship: 'm', children: 3 })).toEqual({});
+    // amounts of zero are nothing entered
     expect(
       fitMore(
         {
-          persons: [
-            { age: 40, confession: 'other', pillar3a: 0 },
-            { income: 0, pillar3a: 5000 }
-          ],
-          kids: [{ age: 10, care: 0 }],
+          persons: [{ pillar3a: 0 }, { income: 0, pillar3a: 5000 }],
+          kids: [{ care: 0 }],
           wealth: 0
         },
         { relationship: 'm', children: 1 }
       )
     ).toEqual({});
+    // age 40, no confession, no meals away from home and a child aged 10 are the assumptions:
+    // once set they are entered
+    const touched = fitMore(
+      { persons: [{ age: 40, confession: 'other', meals: 0 }], kids: [{ age: 10 }, {}] },
+      { relationship: 's', children: 2 }
+    );
+    expect(touched).toEqual({
+      persons: [{ age: 40, confession: 'other', meals: 0 }],
+      kids: [{ age: 10 }, {}]
+    });
+    // they do not count as adjusted (the calculation is the simple case) and survive the address
+    expect(countAdjusted(touched)).toBe(0);
+    expect(encodeMore(touched)).toBe('a40.cn.e0.k0a10');
+    expect(decodeMore('a40.cn.e0.k0a10')).toEqual({
+      persons: [{ age: 40, confession: 'other', meals: 0 }],
+      kids: [{ age: 10 }]
+    });
+    expect(
+      validateTaxMapMore(touched, { income: 90000, relationship: 's', children: 2 }, fail)
+    ).toEqual(touched);
     // a person 2 without a salary has no pension fund or pillar 3a inputs, but age and confession
     expect(
       fitMore(
@@ -200,6 +218,40 @@ describe('Mehr Angaben: state, household and address', () => {
     test('address: a home without its imputed rental value, values out of range', () => {
       expect(decodeMore('hz9000.hj1995')).toEqual({});
       expect(decodeMore('hm24000.hj999.hx5.hs-1')).toEqual({ home: { rentalValue: 24000 } });
+    });
+  });
+
+  test('browser storage: keeps what does not apply right now, drops what is invalid', () => {
+    // person 2 and a third child stay in the stored state of a single person without children
+    expect(sanitizeMore(state)).toEqual(state);
+    expect(sanitizeMore(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    expect(sanitizeMore(undefined)).toEqual({});
+    expect(sanitizeMore('a40')).toEqual({});
+    expect(sanitizeMore([1, 2])).toEqual({});
+    expect(
+      sanitizeMore({
+        persons: [
+          { income: 50000, age: 17, confession: 'jedi', pension: -1, pillar3a: 1.5, meals: 9999 },
+          { income: 50000, age: 41, pension: 'none', hacked: true },
+          { age: 50 }
+        ],
+        kids: ['x', { age: 26, education: 'yes', care: 300 }],
+        wealth: '100',
+        premiums: 0,
+        rent: 1e12,
+        unknown: 1
+      })
+    ).toEqual({
+      persons: [{}, { income: 50000, age: 41, pension: 'none' }],
+      kids: [{}, { care: 300 }],
+      premiums: 0
+    });
+    // an own home is kept with its imputed rental value, negative other wealth only with it
+    const home = { rentalValue: 24000, interest: 9000, built: 1995, value: 700000 };
+    expect(sanitizeMore({ home, wealth: -50000 })).toEqual({ home, wealth: -50000 });
+    expect(sanitizeMore({ home: { interest: 9000 }, wealth: -50000 })).toEqual({});
+    expect(sanitizeMore({ home: { rentalValue: 24000, built: 999, mortgage: -1 } })).toEqual({
+      home: { rentalValue: 24000 }
     });
   });
 });

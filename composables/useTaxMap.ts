@@ -1,4 +1,5 @@
 import type { InjectionKey } from 'vue';
+import type { LocationQueryRaw } from 'vue-router';
 import type { Topology } from 'topojson-specification';
 import type {
   TaxMapDetailResult,
@@ -14,6 +15,23 @@ import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { decodeMore, encodeMore, fitMore } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
+import {
+  activeAmounts,
+  HISTORY_TAG,
+  isDeletedOwnAddress,
+  newStorageId,
+  readStored,
+  rememberedAmount,
+  restoredRemembered,
+  STATE_PARAMS,
+  STORAGE_KEY,
+  storageAvailable,
+  storageVerdict,
+  SUMMARY_ATTR,
+  summaryTokens,
+  writeStored
+} from '~/lib/steuerkarte/storage';
+import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
 import { BASEL_BFS, buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
 import type {
   CantonAggregate,
@@ -42,6 +60,8 @@ const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
 const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
 const plzUrl = (year: number) => `/geo/plz-${year}.json`;
 const INCOME_DEBOUNCE_MS = 250;
+const STORE_DEBOUNCE_MS = 200;
+/** Parameters of the address that carry the calculation: a link with one of them is a whole state */
 const LEDGER_DEBOUNCE_MS = 120;
 const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
@@ -115,6 +135,8 @@ export interface Timing {
 }
 
 const createTaxMap = () => {
+  const router = useRouter();
+
   /* ───── input ───── */
   const home = ref<number | null>(null);
   const incomeText = ref(chf(DEFAULT_INCOME));
@@ -155,25 +177,99 @@ const createTaxMap = () => {
   const patchMore = (patch: Partial<Omit<TaxMapMoreInput, 'persons' | 'kids'>>) => {
     more.value = { ...more.value, ...patch };
   };
+  /**
+   * Salaries: the household income is the sum of the persons. Person 2 earns what is entered for
+   * it (at most the household income), person 1 the rest.
+   */
+  const secondIncome = computed(() =>
+    relationship.value === 'm'
+      ? Math.min(more.value.persons?.[1]?.income ?? 0, income.value ?? 0)
+      : 0
+  );
+  const personIncome = (index: number) =>
+    index === 0 ? (income.value ?? 0) - secondIncome.value : secondIncome.value;
+  /**
+   * A salary entered per person: the other one stays, the household income follows. The salary
+   * is at most what the household limit leaves next to the other one (never at its cost).
+   */
+  const otherIncome = (index: number) =>
+    relationship.value === 'm' ? personIncome(index === 0 ? 1 : 0) : 0;
+  /** Highest salary of a person: what the household limit leaves next to the other salary */
+  const personIncomeMax = (index: number) => MAX_INCOME - otherIncome(index);
+  const setPersonIncome = (index: number, value: number | undefined) => {
+    const other = otherIncome(index);
+    const amount = Math.min(value ?? 0, MAX_INCOME - other);
+    if (relationship.value === 'm') patchPerson(1, { income: index === 1 ? amount : other });
+    incomeText.value = chf(amount + other);
+  };
+
+  /**
+   * Amounts the user typed, kept while another mode is chosen: back on "Eigener Betrag" the
+   * amount is there again.
+   */
+  const remembered = ref<Remembered>({});
+  /** Follows the field: a cleared field forgets its amount, an older number never comes back */
+  const remember = (key: RememberedKey, value: number | undefined) => {
+    const next = { ...remembered.value };
+    const amount = rememberedAmount(key, value);
+    if (amount === undefined) delete next[key];
+    else next[key] = amount;
+    remembered.value = next;
+  };
+  /**
+   * The remembered amounts of a restored state (a link, the storage): what is in a field wins over
+   * what was typed some time before. `stored`: the memory the state was stored with; it tells a
+   * cleared field from an entered 0 (restoredRemembered).
+   */
+  const seedRemembered = (stored?: Remembered) => {
+    remembered.value = restoredRemembered(activeAmounts(more.value), stored);
+  };
+  const pensionKey = (index: number): RememberedKey => (index === 0 ? 'pension0' : 'pension1');
+  /** Pension fund of a person: the assumption, an own amount (the one typed before) or none */
+  const setPensionMode = (index: number, mode: 'estimate' | 'own' | 'none', fallback = 0) => {
+    if (mode === 'estimate') patchPerson(index, { pension: undefined });
+    else if (mode === 'none') patchPerson(index, { pension: 'none' });
+    else patchPerson(index, { pension: remembered.value[pensionKey(index)] ?? fallback });
+  };
+  const setPension = (index: number, value: number | undefined) => {
+    patchPerson(index, { pension: value ?? 0 });
+    remember(pensionKey(index), value);
+  };
+  /** An amount of the household that is assumed until entered (premiums, rent) */
+  const setOwn = (
+    key: 'premiums' | 'premiumsKids' | 'rent',
+    own: boolean,
+    fallback: number | undefined = undefined
+  ) => patchMore({ [key]: own ? (remembered.value[key] ?? fallback ?? 0) : undefined });
+  const setOwnAmount = (key: 'premiums' | 'premiumsKids' | 'rent', value: number | undefined) => {
+    patchMore({ [key]: value ?? 0 });
+    remember(key, value);
+  };
+
   /** Open group of the "Mehr Angaben" panel, and the fields added with "Weitere Angabe" */
   const profileGroup = ref<ProfileGroup | null>(null);
   const extraFields = ref<ExtraField[]>([]);
   /** Small screens: the "Mehr Angaben" sheet is open */
   const profileOpen = ref(false);
-  const focusProfileRequest = ref(0);
+  /** Request to focus a field of the open group (id: that field, else the first one) */
+  const focusProfileRequest = shallowRef<{ n: number; id?: string }>({ n: 0 });
   const resetMore = () => {
     more.value = {};
     extraFields.value = [];
+    remembered.value = {};
   };
-  /** Opens the field behind a value of the calculation ("geschätzt" -> enter it yourself) */
-  const editGroup = (group: ProfileGroup) => {
+  /**
+   * Opens the field behind a value of the calculation and moves the focus there: the badge of a
+   * value ("Annahme", "eingegeben") is the shortcut to change it.
+   */
+  const editGroup = (group: ProfileGroup, fieldId?: string) => {
     // a single person has no "Person 2", the first person is "Du"
     const target: ProfileGroup = group === 'p2' && relationship.value !== 'm' ? 'p1' : group;
     if (EXTRA_FIELDS.includes(target) && !extraFields.value.includes(target as ExtraField))
       extraFields.value = [...extraFields.value, target as ExtraField];
     profileGroup.value = target;
     if (isMobileNow()) profileOpen.value = true;
-    focusProfileRequest.value++;
+    focusProfileRequest.value = { n: focusProfileRequest.value.n + 1, id: fieldId };
   };
 
   /* ───── data ───── */
@@ -721,6 +817,16 @@ const createTaxMap = () => {
   };
 
   /* ───── URL ───── */
+  /** Fields behind "Weitere Angabe hinzufügen" that have a value: they are shown */
+  const extrasOf = (entered: TaxMapMoreInput) => {
+    const shown: ExtraField[] = [];
+    if (entered.persons?.some((person) => person.meals)) shown.push('essen');
+    if (entered.persons?.some((person) => person.expenses)) shown.push('beruf');
+    if (entered.rent !== undefined) shown.push('miete');
+    if (entered.premiumsKids !== undefined) shown.push('kkkinder');
+    if (entered.other) shown.push('uebrige');
+    return shown;
+  };
   const readUrl = () => {
     const query = new URLSearchParams(window.location.search);
     const number = (name: string) => {
@@ -742,15 +848,7 @@ const createTaxMap = () => {
     }
     compare.value = parseCompare(query.get('vs'));
     more.value = decodeMore(query.get('m'));
-    // fields behind "Weitere Angabe hinzufügen" that came with the link are shown
-    const linked = more.value;
-    const shown: ExtraField[] = [];
-    if (linked.persons?.some((person) => person.meals)) shown.push('essen');
-    if (linked.persons?.some((person) => person.expenses)) shown.push('beruf');
-    if (linked.rent !== undefined) shown.push('miete');
-    if (linked.premiumsKids !== undefined) shown.push('kkkinder');
-    if (linked.other) shown.push('uebrige');
-    extraFields.value = shown;
+    extraFields.value = extrasOf(more.value);
     const urlView = query.get('view');
     if (urlView === 'g' || urlView === 'k') {
       view.value = urlView;
@@ -758,8 +856,8 @@ const createTaxMap = () => {
     }
   };
 
-  const writeUrl = () => {
-    const query = new URLSearchParams(window.location.search);
+  /** Writes the state into a query (the parameters of the calculation, nothing else is touched) */
+  const stateQuery = (query: URLSearchParams) => {
     const set = (name: string, value: string | undefined) =>
       value === undefined ? query.delete(name) : query.set(name, value);
     set('bfs', home.value === null ? undefined : String(home.value));
@@ -774,13 +872,199 @@ const createTaxMap = () => {
     set('view', viewPinned ? view.value : undefined);
     set('vs', compare.value.length ? compare.value.join(',') : undefined);
     set('m', moreKey.value || undefined);
-    // readable list in the address: vs=261,1711
-    const search = query.toString().replace(/%2C/g, ',');
-    const url = window.location.pathname + (search ? `?${search}` : '') + window.location.hash;
-    if (url !== window.location.pathname + window.location.search + window.location.hash) {
-      // keep the state of vue-router, only the address changes
-      window.history.replaceState(window.history.state, '', url);
+    return query;
+  };
+  /**
+   * Id of the inputs of this page in the storage (StoredState.id), and whether the storage holds
+   * them under this id (read or written here): only then their absence means "deleted elsewhere".
+   */
+  let storageId: string | undefined;
+  let storageKnown = false;
+  const ensureStorageId = () => (storageId ??= newStorageId());
+  const historyTag = () =>
+    (window.history.state as Record<string, unknown> | null)?.[HISTORY_TAG] as unknown;
+  /**
+   * Writes the state into the address of the current history entry, and notes there (history
+   * state) that this page wrote it, and for which inputs: after they are deleted, going back to
+   * the entry restores nothing (a link someone opens has no such note).
+   *
+   * Through the router, never with history.replaceState: the router keeps the address and the
+   * state of the current entry itself and writes them again with the next navigation. An address
+   * it does not know of would be undone there (deleted inputs back in the address, without the
+   * note). `force`: the note also changes where the address stays the same.
+   */
+  let urlPending: string | undefined;
+  let urlRun = 0;
+  /** A navigation to another page is under way: the address of this one is left alone */
+  let leaving = false;
+  let disposed = false;
+  const writeUrl = () => {
+    if (disposed || leaving) return;
+    const route = router.currentRoute.value;
+    const state = stateQuery(new URLSearchParams());
+    // everything that is not part of the state stays (a campaign parameter)
+    const query: LocationQueryRaw = {};
+    for (const [name, value] of Object.entries(route.query)) {
+      if (!STATE_PARAMS.includes(name)) query[name] = value;
     }
+    let inputs = false;
+    state.forEach((value, name) => {
+      query[name] = value;
+      inputs = true;
+    });
+    const tag = inputs ? ensureStorageId() : undefined;
+    const to = { path: route.path, query, hash: route.hash };
+    const target = `${router.resolve(to).fullPath}\n${tag ?? ''}`;
+    const noted = historyTag();
+    const current = `${route.fullPath}\n${typeof noted === 'string' ? noted : ''}`;
+    // already there, or on its way
+    if (target === (urlPending ?? current)) return;
+    const run = ++urlRun;
+    urlPending = target;
+    router
+      .replace({ ...to, force: true, state: { [HISTORY_TAG]: tag } })
+      .catch(() => undefined)
+      .finally(() => {
+        if (run === urlRun) urlPending = undefined;
+      });
+  };
+
+  /* ───── browser storage: the inputs survive a reload ───── */
+  const storageLimits = {
+    maxIncome: MAX_INCOME,
+    maxChildren: MAX_CHILDREN,
+    extraFields: EXTRA_FIELDS
+  };
+  const snapshot = (): Omit<StoredState, 'id'> => ({
+    v: 1,
+    home: home.value,
+    income: income.value ?? null,
+    relationship: relationship.value,
+    children: children.value,
+    more: more.value,
+    remembered: remembered.value,
+    extraFields: extraFields.value,
+    compare: compare.value,
+    view: viewPinned ? view.value : null,
+    search: stateQuery(new URLSearchParams()).toString()
+  });
+  /** The state of a first visit: it is never stored, "Angaben löschen" leaves nothing behind */
+  const pristine = JSON.stringify({ ...snapshot(), search: '' });
+  let persistTimer: ReturnType<typeof setTimeout> | undefined;
+  let persistReady = false;
+  /** Everything back to the first visit (the storage and the address are not touched) */
+  const resetState = () => {
+    home.value = null;
+    incomeText.value = chf(DEFAULT_INCOME);
+    relationship.value = 's';
+    children.value = 0;
+    resetMore();
+    compare.value = [];
+    peek.value = null;
+    selected.value = null;
+    profileGroup.value = null;
+    cantonFilter.value = null;
+    focusCard.value = false;
+    viewPinned = false;
+    const first: MapView = isMobileNow() ? 'k' : 'g';
+    if (view.value !== first) setView(first, 'init');
+    storageId = undefined;
+    storageKnown = false;
+  };
+  /** Takes the stored inputs as the state of the page */
+  const applyStored = (stored: StoredState) => {
+    home.value = stored.home;
+    if (stored.income !== null) incomeText.value = chf(stored.income);
+    relationship.value = stored.relationship;
+    children.value = stored.children;
+    more.value = stored.more;
+    seedRemembered(stored.remembered);
+    extraFields.value = [...new Set([...stored.extraFields, ...extrasOf(stored.more)])].filter(
+      (field): field is ExtraField => EXTRA_FIELDS.includes(field)
+    );
+    compare.value = stored.compare;
+    if (stored.view) {
+      view.value = stored.view;
+      viewPinned = true;
+    }
+    storageId = stored.id;
+    storageKnown = true;
+  };
+  /**
+   * Looks at the storage before anything is written, and whenever another tab changes it: inputs
+   * that were deleted elsewhere (the privacy page, "Angaben löschen" in another tab) are not
+   * written back, this page starts over too; inputs entered anew elsewhere replace the ones here.
+   * True: the state of the page was replaced, there is nothing of its own left to write.
+   */
+  const syncStorage = () => {
+    const stored = readStored(storageLimits);
+    const verdict = storageVerdict(storageKnown ? storageId : undefined, stored?.id);
+    if (verdict === 'write') return false;
+    clearTimeout(persistTimer);
+    resetState();
+    if (verdict === 'adopt' && stored) applyStored(stored);
+    writeUrl();
+    return true;
+  };
+  const persist = () => {
+    if (!persistReady || syncStorage()) return;
+    const state = snapshot();
+    if (JSON.stringify(state) === pristine) {
+      // nothing entered (any more): nothing is kept, and nothing is known to be stored
+      if (storageKnown) writeStored(null);
+      storageKnown = false;
+      return;
+    }
+    storageKnown = writeStored({ ...state, id: ensureStorageId() });
+  };
+  const schedulePersist = () => {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
+  };
+  /**
+   * Restores the inputs. A link wins: an address with parameters of the calculation is a whole
+   * state of its own (what it does not name is the default, not the stored value). The stored
+   * state then only adds, if the link is the stored state itself (a reload), what a link cannot
+   * carry: the amounts remembered per mode and the inputs that do not apply right now.
+   * An address this page wrote itself for inputs that were deleted since is not a link: it
+   * restores nothing (going back in the history does not bring deleted inputs back).
+   */
+  const restore = () => {
+    const stored = readStored(storageLimits);
+    const query = new URLSearchParams(window.location.search);
+    const linked = STATE_PARAMS.some((name) => query.has(name));
+    const deleted = linked && isDeletedOwnAddress(historyTag(), stored?.id, storageAvailable());
+    if (linked && !deleted) {
+      readUrl();
+      if (stored) {
+        storageId = stored.id;
+        storageKnown = true;
+      }
+      if (stored && stored.search === stateQuery(new URLSearchParams()).toString()) {
+        more.value = stored.more;
+        extraFields.value = [...new Set([...stored.extraFields, ...extraFields.value])].filter(
+          (field): field is ExtraField => EXTRA_FIELDS.includes(field)
+        );
+        seedRemembered(stored.remembered);
+      } else {
+        // another state than the stored one: its own amounts are the ones to remember (a link
+        // carries no memory: an amount of 0 in it is an entered 0)
+        seedRemembered();
+      }
+      // notes the address as the one of these inputs
+      writeUrl();
+      return;
+    }
+    if (stored) applyStored(stored);
+    // the address shows the restored state right away: it can be shared as it is
+    if (stored || deleted) writeUrl();
+  };
+  /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
+  const clearAll = () => {
+    resetState();
+    clearTimeout(persistTimer);
+    writeStored(null);
+    writeUrl();
   };
 
   /* ───── lifecycle ───── */
@@ -794,10 +1078,33 @@ const createTaxMap = () => {
     mobileQuery.addEventListener('change', onMobile);
     motionQuery.addEventListener('change', onMotion);
 
-    readUrl();
+    restore();
     // small screens start with the 26 cantons, zooming in shows the municipalities
     if (!viewPinned && isMobile.value) view.value = 'k';
     mounted.value = true;
+    persistReady = true;
+    // What the summary will show, for its skeleton (it reserves that height): from the restored
+    // inputs, on every mount. The script in <head> only knows the page the server rendered; a map
+    // mounted later (back from another page) would keep the variant of that first load.
+    watch(
+      [home, compare],
+      () =>
+        document.documentElement.setAttribute(
+          SUMMARY_ATTR,
+          summaryTokens(home.value !== null, compare.value.length > 0)
+        ),
+      { immediate: true }
+    );
+    // the address of this page is left alone while a navigation to another one is under way
+    // (writing it would cancel that navigation); if it fails, the address is brought up to date
+    const stopBefore = router.beforeEach((to, from) => {
+      leaving = to.path !== from.path;
+    });
+    const stopAfter = router.afterEach((_to, _from, failure) => {
+      if (!leaving || !failure) return;
+      leaving = false;
+      writeUrl();
+    });
 
     loadFirstLocations().catch((err) => {
       error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
@@ -826,6 +1133,12 @@ const createTaxMap = () => {
       debounceTimer = setTimeout(calculate, INCOME_DEBOUNCE_MS);
     });
     watch([home, income, relationship, children, view, compare, moreKey], writeUrl);
+    watch(
+      [home, income, relationship, children, view, compare, more, remembered, extraFields],
+      schedulePersist
+    );
+    // a state that came with a link is kept too
+    schedulePersist();
     // an unknown municipality in the address (other year, typo) is not a home
     watch(locations, (list) => {
       if (!list) return;
@@ -860,7 +1173,32 @@ const createTaxMap = () => {
       profileOpen.value = false;
     });
 
+    // leaving the page must not lose the last input
+    const flush = () => {
+      clearTimeout(persistTimer);
+      persist();
+    };
+    window.addEventListener('pagehide', flush);
+    // another tab deleted or replaced the inputs: nothing of the old ones is written back
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === STORAGE_KEY) syncStorage();
+    };
+    window.addEventListener('storage', onStorage);
+    // back from the page cache of the browser: the storage may have changed meanwhile
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) syncStorage();
+    };
+    window.addEventListener('pageshow', onPageShow);
+
     return () => {
+      // the page is left: its address belongs to the next one
+      disposed = true;
+      stopBefore();
+      stopAfter();
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
+      flush();
       mobileQuery.removeEventListener('change', onMobile);
       motionQuery.removeEventListener('change', onMotion);
       clearTimeout(debounceTimer);
@@ -915,6 +1253,15 @@ const createTaxMap = () => {
     patchKid,
     patchMore,
     resetMore,
+    clearAll,
+    personIncome,
+    personIncomeMax,
+    setPersonIncome,
+    remembered,
+    setPensionMode,
+    setPension,
+    setOwn,
+    setOwnAmount,
     profileGroup,
     extraFields,
     profileOpen,

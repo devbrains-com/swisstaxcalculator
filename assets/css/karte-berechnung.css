@@ -45,6 +45,33 @@
     color: var(--ink-2);
   }
 
+  /* ───────── Summary card while loading ─────────
+     The skeleton lines lie over an invisible copy of the summary that follows: the quick start,
+     or the home municipality, with or without compared municipalities. Which one is known before
+     the first paint (data-sk-sum on <html>, from the stored inputs and the address), so the card
+     has its final height from the start and nothing below it moves. */
+  .result-wait {
+    position: relative;
+  }
+  .result-wait .lines {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .result-wait .ghost {
+    visibility: hidden;
+  }
+  .result-wait .g-home,
+  .result-wait .g-cmp {
+    display: none;
+  }
+  :root[data-sk-sum~='home'] & .result-wait .g-home,
+  :root[data-sk-sum~='cmp'] & .result-wait .g-cmp {
+    display: block;
+  }
+  :root[data-sk-sum~='home'] & .result-wait .g-cta {
+    display: none;
+  }
+
   /* ───────── Summary card: the compared municipalities ───────── */
   .cmpbar-side {
     margin: 0 -18px;
@@ -336,6 +363,158 @@
     margin-top: 9px;
   }
 
+  /* ───────── Explanations behind an info button (KarteInfo) ───────── */
+  .info {
+    display: inline-flex;
+    vertical-align: middle;
+    flex: none;
+  }
+  .info-btn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--ink-3);
+  }
+  /* the touch target is larger than the sign */
+  .info-btn::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  .info-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+  }
+  .info-btn:hover,
+  .info.open .info-btn {
+    color: var(--ink);
+    background: var(--same-bg);
+  }
+  #sk-pop {
+    position: relative;
+    z-index: 90;
+  }
+  .info-pop {
+    position: fixed;
+    z-index: 2;
+    padding: 12px 14px 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-m);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+    font: 400 13px/1.5 var(--sans);
+    color: var(--ink-2);
+    text-align: left;
+    white-space: normal;
+    letter-spacing: 0;
+  }
+  .info-pop:focus {
+    outline: none;
+  }
+  .info-title {
+    display: block;
+    font: 500 16px/1.25 var(--serif);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin: 0 0 5px;
+  }
+  .info-x {
+    float: right;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin: -5px -7px 2px 8px;
+    border-radius: 50%;
+    color: var(--ink-3);
+  }
+  .info-x:hover {
+    background: var(--same-bg);
+    color: var(--ink);
+  }
+  .info-x svg {
+    width: 13px;
+    height: 13px;
+  }
+  .info-body p {
+    margin: 0;
+  }
+  .info-body p + p {
+    margin-top: 7px;
+  }
+  .info-body b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .info-body a {
+    color: var(--ink);
+    text-underline-offset: 3px;
+  }
+  .info-body .src {
+    margin-right: 4px;
+  }
+  .info-body dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    margin: 0;
+  }
+  .info-body dt,
+  .info-body dd {
+    margin: 0;
+  }
+  /* small screens: a small sheet at the bottom */
+  .info-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: rgba(15, 21, 28, 0.38);
+  }
+  .info-pop.sheet {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 72dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    font-size: 15px;
+    animation: sk-info-up 0.22s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .info-pop.sheet .info-title {
+    font-size: 19px;
+    margin-bottom: 8px;
+  }
+  .info-pop.sheet .info-x {
+    width: 40px;
+    height: 40px;
+    margin: -10px -10px 0 10px;
+  }
+  .info-pop.sheet .info-x svg {
+    width: 16px;
+    height: 16px;
+  }
+  @keyframes sk-info-up {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .info-pop.sheet {
+      animation: none;
+    }
+  }
+
   /* ───────── Berechnung ───────── */
   .calc {
     padding: 54px 0 8px;
@@ -361,42 +540,21 @@
   .calc-head h2 em {
     font-style: italic;
   }
-  .calc-head .lead {
-    grid-column: 1;
-    max-width: 66ch;
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.5;
-    color: var(--ink-2);
-  }
-  .calc-head .lead b {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .calc-key {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    display: grid;
+  .calc-head .micro {
+    display: flex;
+    align-items: center;
     gap: 7px;
-    align-self: end;
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-    font-size: 12.5px;
-    color: var(--ink-2);
-    max-width: 330px;
   }
-  .calc-key > div {
-    display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
-    gap: 8px;
-    align-items: baseline;
+  /* the three words every value of the calculation is marked with */
+  .calc-key {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding-bottom: 6px;
   }
-  .calc-key dt,
-  .calc-key dd {
-    margin: 0;
+  .calc-key .src {
+    font-size: 11.5px;
   }
   .src {
     display: inline-flex;
@@ -488,6 +646,9 @@
     min-height: 0;
   }
   .pf-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     padding: 16px 18px 13px;
   }
   .pf-head h3 {
@@ -595,23 +756,46 @@
     margin-top: 10px;
   }
   .fl > label,
-  .fl .lab {
+  .fl .lab,
+  .kid .lab,
+  .lab.solo {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    align-items: center;
+    gap: 7px;
+    min-height: 20px;
     font-size: 12.5px;
     font-weight: 550;
     margin-bottom: 5px;
   }
   .fl > label em,
-  .fl .lab em {
+  .lab em {
     font-style: normal;
     font-weight: 400;
     color: var(--ink-3);
-    margin-right: auto;
   }
-  .fl > label em.tag {
-    margin-right: 0;
+  /* the explanation sits at the end of the label row */
+  .lab > .info {
+    margin-left: auto;
+  }
+  .lab.solo {
+    margin: 10px 0 0;
+  }
+  .ownamt {
+    margin-top: 7px;
+  }
+  /* the household income is the sum of both salaries */
+  .sumline {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 7px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .sumline b {
+    margin-left: auto;
+    font-weight: 550;
+    color: var(--ink-2);
   }
   .fl .inp {
     height: 38px;
@@ -700,11 +884,6 @@
   .kid .micro {
     grid-column: 1 / -1;
   }
-  .kid .lab {
-    font-size: 12.5px;
-    font-weight: 550;
-    margin-bottom: 5px;
-  }
   .kid .fl {
     margin: 0;
   }
@@ -777,8 +956,21 @@
     text-underline-offset: 3px;
   }
   .pf-more {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 9px;
     padding: 11px 18px 12px;
     position: relative;
+  }
+  .pf-more .addmenu {
+    flex: 1 1 100%;
+  }
+  .addmenu button:disabled {
+    color: var(--ink-3);
+  }
+  .addmenu button:disabled:hover {
+    background: none;
   }
   .pf-more > button {
     display: inline-flex;
@@ -839,9 +1031,24 @@
     color: var(--ink-2);
     background: var(--sunken);
   }
-  .pf-foot b {
+  .pf-foot p {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 24px;
+    margin: 0;
+  }
+  .pf-clear {
+    margin-left: auto;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+  .pf-clear:hover {
     color: var(--ink);
-    font-weight: 600;
+    text-decoration-color: currentColor;
   }
   .pf-foot a {
     color: var(--ink);
@@ -1006,14 +1213,31 @@
     font-size: 14px;
     display: block;
   }
-  .tb .lab .meta {
-    display: block;
-    font-size: 12px;
-    line-height: 1.35;
-    color: var(--ink-3);
-    margin-top: 1px;
+  .tb .lab b .info {
+    margin: -3px 0 -2px 3px;
   }
-  .tb .lab .meta .src {
+  /* the last word and the info button stay together */
+  .tb .lab .nw {
+    white-space: nowrap;
+  }
+  /* × and = in front of a label: simple tax × multiplier = tax */
+  .tb .lab .op {
+    display: inline-block;
+    width: 17px;
+    font: 500 13.5px/1 var(--mono);
+    font-style: normal;
+    color: var(--ink-3);
+  }
+  /* a label that wraps stays right of its sign */
+  .tb.opr .lab b {
+    padding-left: 17px;
+    text-indent: -17px;
+  }
+  .tb.opr .lab b > * {
+    text-indent: 0;
+  }
+  /* small screens: the origin below the label */
+  .tb .lab .meta {
     display: none;
   }
   .tb .n {
@@ -1042,6 +1266,10 @@
   }
   .tb .n.nil {
     color: var(--line);
+  }
+  /* differs, but not comparable (another tariff): no colour */
+  .tb .n.aux {
+    color: var(--ink-2);
   }
   /* the difference to the first column, below the amount */
   .tb .n small {
@@ -1174,8 +1402,11 @@
     color: var(--ink-2);
   }
   .peeknote p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0;
-    flex: 1 1 280px;
+    flex: 1 1 200px;
   }
   .peeknote b {
     color: var(--ink);
@@ -1261,6 +1492,46 @@
   }
   .tb.res .n.eq0 {
     font-weight: 550;
+  }
+  /* taxable income inside "Steuern": where the taxes of a level start from */
+  .tb.tin .lab b,
+  .tb.tin .n {
+    font-weight: 650;
+  }
+  .tb.tin .n.eq0 {
+    font-weight: 550;
+  }
+  /* who levies the taxes below: a caption, no values */
+  .tb.cap > div {
+    border-bottom: 0;
+    border-top: 1px solid var(--line);
+    margin-top: -1px;
+    padding-top: 15px;
+    padding-bottom: 1px;
+  }
+  .tb.sub + .tb.cap > div {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 7px;
+  }
+  /* the simple tax and the multipliers explain the tax below them */
+  .tb.aid .lab b {
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .tb.aid .n {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .tb.aid .n.cheap {
+    color: var(--cheap-ink);
+  }
+  .tb.aid .n.dear {
+    color: var(--dear-ink);
+  }
+  .tb.aid .n.nil {
+    color: var(--line);
   }
   /* the total: one large calm row */
   .tb.total {
@@ -1351,33 +1622,28 @@
   }
   .ledger-foot {
     display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    padding: 16px 22px 18px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 14px 22px 16px;
     font-size: 12.5px;
-    line-height: 1.5;
     color: var(--ink-2);
   }
-  .ledger-foot p {
-    margin: 0;
+  .ledger-foot .k {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
   }
-  .ledger-foot svg {
-    width: 16px;
-    height: 16px;
-    margin-top: 1px;
-    color: var(--ink-3);
+  .ledger-foot .k.cheap::before,
+  .ledger-foot .k.dear::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--cheap-ink);
   }
-  .ledger-foot b {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .ledger-foot .cheap {
-    color: var(--cheap-ink);
-    font-weight: 600;
-  }
-  .ledger-foot .dear {
-    color: var(--dear-ink);
-    font-weight: 600;
+  .ledger-foot .k.dear::before {
+    background: var(--dear-ink);
   }
 
   /* tax rate curve of the columns, on request */
@@ -1427,15 +1693,6 @@
     .pf-wrap {
       position: static;
       max-height: none;
-    }
-    .calc-head {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .calc-key {
-      grid-column: 1;
-      grid-row: auto;
-      max-width: none;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .tb {
       grid-template-columns: minmax(0, 1fr) 96px repeat(var(--cols), 104px);
@@ -1539,9 +1796,25 @@
       padding-left: 14px;
       padding-right: 14px;
     }
+    /* the ranking is a drawer here: the copy the server renders into the column takes no room */
+    .side > .listcard:not(.drawer) {
+      display: none;
+    }
     .cmpbar-side {
       margin: 0 -14px;
       padding: 9px 12px 11px 14px;
+    }
+    /* one row of chips that scrolls sideways: its height does not depend on the names */
+    .cmpbar-side ul {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cmpbar-side ul::-webkit-scrollbar {
+      display: none;
+    }
+    .cmpbar-side li {
+      flex: none;
     }
     .cmpx {
       width: 30px;
@@ -1563,18 +1836,9 @@
     .calc-head h2 {
       font-size: 28px;
     }
-    .calc-head .lead {
-      font-size: 14px;
-      margin-top: 9px;
-    }
     .calc-key {
-      margin-top: 14px;
-      max-width: none;
-      gap: 6px;
-      padding: 10px 12px;
-    }
-    .calc-key > div {
-      grid-template-columns: 82px minmax(0, 1fr);
+      margin-top: 12px;
+      padding-bottom: 0;
     }
     .calc-grid {
       display: block;
@@ -1813,20 +2077,18 @@
       align-self: start;
     }
     .tb .lab .meta {
+      display: block;
       grid-column: 1 / -1;
       grid-row: 2;
-      font-size: 12.5px;
-      line-height: 1.4;
-      padding: 3px 10px 0 0;
+      line-height: 1.2;
+      padding: 4px 10px 0 0;
       margin: 0;
     }
-    .tb .lab .meta .src {
-      display: inline-flex;
-      margin-right: 9px;
-      vertical-align: 1px;
+    .tb.opr .lab b {
+      padding-left: 17px;
     }
-    .tb .lab .meta button.src {
-      margin: -3px 4px -3px -5px;
+    .tb.opr .lab .meta {
+      padding-left: 17px;
     }
     .tb > .n {
       grid-row: 1;
@@ -1851,8 +2113,29 @@
       grid-column: 1 / -1;
       padding: 16px 0 0;
     }
-    .tb.sub > .n {
+    .tb.sub > .n,
+    .tb.cap > .n {
       display: none;
+    }
+    .tb.cap {
+      border-bottom: 0;
+      border-top: 1px solid var(--line);
+      margin-top: -1px;
+    }
+    .tb.sub + .tb.cap {
+      border-top: 0;
+      margin-top: 0;
+    }
+    .tb.cap::after {
+      height: 0;
+    }
+    .tb.cap .lab {
+      display: flex;
+      grid-column: 1 / -1;
+      padding: 14px 0 0;
+    }
+    .tb.sub + .tb.cap .lab {
+      padding-top: 6px;
     }
     .tb.res {
       border-top: 1px solid var(--ink);
@@ -1902,7 +2185,7 @@
       padding: 2px 14px 16px;
     }
     .disclaimer {
-      margin: 18px 0 0;
+      margin: 12px 2px 0;
     }
     .errorbar {
       margin: 10px 0;
@@ -2107,6 +2390,7 @@
       position: static;
       flex: none;
       border-radius: 0;
+      border-width: 1px 0 0;
       box-shadow: none;
       padding: 9px 12px calc(9px + env(safe-area-inset-bottom)) 14px;
       column-gap: 10px;
@@ -2220,9 +2504,6 @@
       min-height: 0;
     }
     .isheet .pf-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px;
       padding: 18px 14px 12px;
     }
     .isheet .pf-head .iconbtn {
@@ -2230,7 +2511,7 @@
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      margin: -4px 0 0;
+      margin: -4px 0 -4px auto;
     }
     .isheet .pf-head p {
       grid-column: 1 / -1;

@@ -16,6 +16,7 @@ import { wgs84ToLv95 } from '../lv95';
 import type { MapItem } from '../model';
 import {
   buildModel,
+  cantonMultipliers,
   classBreaks,
   classOf,
   median,
@@ -38,7 +39,9 @@ const locations = prepareLocations({
     'Dübendorf',
     'Schaffhausen'
   ],
-  canton: ['ZH', 'ZG', 'NE', 'SG', 'AG', 'ZH', 'SH']
+  canton: ['ZH', 'ZG', 'NE', 'SG', 'AG', 'ZH', 'SH'],
+  rateCanton: [98, 82, 125, 105, 112, 98, 79],
+  rateCity: [119, 51, 73, 118, 100, 96, 91]
 } satisfies TaxMapLocations);
 
 const result = (total: number[], extra: Partial<TaxMapResult> = {}): TaxMapResult => ({
@@ -190,8 +193,27 @@ describe('model', () => {
       version: 'test',
       bfs: [2701, 2703, 261],
       name: ['Basel', 'Riehen', 'Zürich'],
-      canton: ['BS', 'BS', 'ZH']
+      canton: ['BS', 'BS', 'ZH'],
+      rateCanton: [200, 100, 98],
+      rateCity: [0, 40, 119]
     });
+    // the card of the canton: both cantonal multipliers with where they apply, and the
+    // municipal range (the city of Basel has none)
+    const bs = prepareLocations({
+      year: 2026,
+      version: 'test',
+      bfs: [2701, 2702, 2703, 261, 66],
+      name: ['Basel', 'Bettingen', 'Riehen', 'Zürich', 'Opfikon'],
+      canton: ['BS', 'BS', 'BS', 'ZH', 'ZH'],
+      rateCanton: [100, 50, 50, 95, 95],
+      rateCity: [0, 37.5, 40, 119, 94]
+    });
+    expect(cantonMultipliers(bs, [0, 1, 2])).toEqual({
+      canton: '50 % in Bettingen und Riehen, 100 % in Basel (Kanton und Stadt)',
+      city: '37,5–40 %'
+    });
+    expect(cantonMultipliers(bs, [3, 4])).toEqual({ canton: '95 %', city: '94–119 %' });
+    expect(cantonMultipliers(bs, [])).toBeUndefined();
     const r = result([11000, 10000, 12000], {
       canton: [5000, 5000, 6000],
       city: [5000, 4000, 5000]
