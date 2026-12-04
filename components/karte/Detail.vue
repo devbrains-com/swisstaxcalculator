@@ -54,13 +54,6 @@
         ><i aria-hidden="true">{{ pill.sign }}</i
         >{{ pill.text }}<em v-if="pill.extra">{{ pill.extra }}</em></span
       >
-      <p v-if="decade" class="d-decade">
-        über 10 Jahre:
-        <b
-          >CHF {{ chfAbs(detail.item.diff * 10) }}
-          {{ detail.item.diff < 0 ? 'günstiger' : 'teurer' }}</b
-        >
-      </p>
 
       <KarteBreakdown v-if="detail.kind === 'g'" :detail="detail" />
 
@@ -179,11 +172,6 @@ const pill = computed(() => {
         extra: pct === undefined ? '' : `(+${pct} %)`
       };
 });
-
-/** The difference over ten years makes small yearly amounts tangible */
-const decade = computed(
-  () => props.detail.item.cls !== 4 && !(props.detail.kind === 'g' && props.detail.isHome)
-);
 
 const cantonRows = computed(() =>
   props.detail.kind === 'k'

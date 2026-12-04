@@ -5,6 +5,7 @@
       <div
         ref="stage"
         class="stage"
+        :class="{ zoomed: zoom > 1.001 }"
         tabindex="0"
         role="group"
         aria-label="Karte. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt die ganze Schweiz."
@@ -17,7 +18,8 @@
           :aria-label="canvasLabel"
           @pointermove="onPointerMove"
           @pointerleave="onPointerLeave"
-          @pointerdown="tip = undefined"
+          @pointerdown="onPointerDown"
+          @pointerup="onPointerUp"
           @click="onClick"
         />
         <div v-if="!renderer" class="mapskel" aria-hidden="true">
@@ -77,12 +79,7 @@
           </button>
         </div>
         <div class="zoomctl" :class="{ 'at-home': atHome }">
-          <button
-            type="button"
-            aria-label="Hineinzoomen"
-            :disabled="zoom >= 23.9"
-            @click="zoomBy(1.8)"
-          >
+          <button type="button" aria-label="Hineinzoomen" :disabled="atMax" @click="zoomBy(1.8)">
             <KarteIcon name="plus" />
           </button>
           <button
@@ -136,6 +133,7 @@ const canvas = ref<HTMLCanvasElement>();
 const renderer = shallowRef<TaxMapRenderer>();
 const zoom = ref(1);
 const atHome = ref(true);
+const atMax = ref(false);
 const pointing = ref(false);
 const duPin = ref<[number, number]>();
 const selPin = ref<{ at: [number, number]; label?: string }>();
@@ -231,6 +229,7 @@ const updateOverlays = () => {
   if (!map) return;
   zoom.value = map.zoom;
   atHome.value = map.isHome;
+  atMax.value = map.isMaxZoom;
   const home = store.home.value;
   duPin.value = home === null || !store.ready.value ? undefined : map.centroid('g', home);
   const selected = store.selected.value;
@@ -316,6 +315,30 @@ const onPointerLeave = () => {
   store.hovered.value = null;
   pointing.value = false;
   tip.value = undefined;
+};
+/* A double tap zooms in like a double click (not every touch browser sends `dblclick`) */
+let touchDown: { at: [number, number]; time: number } | undefined;
+let lastTap: { at: [number, number]; time: number } | undefined;
+const near = (a: [number, number], b: [number, number], distance: number) =>
+  Math.hypot(a[0] - b[0], a[1] - b[1]) <= distance;
+const onPointerDown = (event: PointerEvent) => {
+  tip.value = undefined;
+  touchDown =
+    event.pointerType === 'touch' && event.isPrimary
+      ? { at: pointerPosition(event), time: event.timeStamp }
+      : undefined;
+};
+const onPointerUp = (event: PointerEvent) => {
+  const down = touchDown;
+  touchDown = undefined;
+  if (!down || event.pointerType !== 'touch' || !event.isPrimary) return;
+  const at = pointerPosition(event);
+  // a tap: short and in place (a pan or a page scroll is not one)
+  if (event.timeStamp - down.time > 350 || !near(at, down.at, 12)) return (lastTap = undefined);
+  if (lastTap && event.timeStamp - lastTap.time < 400 && near(at, lastTap.at, 36)) {
+    lastTap = undefined;
+    renderer.value?.zoomInAt(at);
+  } else lastTap = { at, time: event.timeStamp };
 };
 const onClick = (event: MouseEvent) => {
   if (!renderer.value || !store.ready.value) return;
