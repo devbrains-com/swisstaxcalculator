@@ -39,7 +39,7 @@
         <tbody>
           <tr>
             <td>Gemeinde</td>
-            <td>die gewählte Wohngemeinde</td>
+            <td>die gewählte Wohngemeinde (leer, solange du keine gewählt hast)</td>
           </tr>
           <tr>
             <td>Bruttoeinkommen</td>
@@ -55,7 +55,10 @@
           </tr>
           <tr>
             <td>Geräteklasse</td>
-            <td>Mobil oder Desktop</td>
+            <td>
+              Mobil oder Desktop, abgeleitet aus der Browserkennung (User-Agent); die Kennung selbst
+              speichern wir nicht
+            </td>
           </tr>
           <tr>
             <td>Antwortzeit</td>
@@ -71,7 +74,14 @@
       <h3>Was wir nicht speichern</h3>
       <ul>
         <li>
-          <b>Keine IP-Adresse</b> und <b>kein User-Agent</b> (Browserkennung) im Nutzungsprotokoll.
+          <b>Keine IP-Adresse</b>, nirgends: nicht im Nutzungsprotokoll und auch sonst auf dem
+          ganzen Weg deiner Anfrage nicht. Der vorgeschaltete Server (Reverse Proxy) führt kein
+          Zugriffsprotokoll, die Anwendung schreibt keine IP-Adressen in ihre Protokolle, und die
+          Datenbank sieht nur unseren eigenen Server.
+        </li>
+        <li>
+          <b>Kein User-Agent</b> (Browserkennung). Wir leiten daraus nur ab, ob du mobil oder am
+          Desktop bist.
         </li>
         <li>
           <b>Keine Cookies</b> für Besucherinnen und Besucher. Das einzige Cookie der Seite ist ein
@@ -107,21 +117,20 @@
 
       <h3>Technik und Dritte</h3>
       <p>
-        Die Karte lädt nichts von fremden Servern: Schriften, Kartengeometrie und Wappen liegen bei
-        uns. Um dir die Seite zu schicken, sieht unser Server technisch bedingt deine IP-Adresse;
-        ins Nutzungsprotokoll schreiben wir sie nicht. Der Server steht bei Hetzner in Europa.
+        Die Seite lädt nichts von fremden Servern: Schriften, Kartengeometrie und Wappen liegen bei
+        uns. Das gilt auch für den <NuxtLink to="/rechner">detaillierten Rechner</NuxtLink>. Um dir
+        die Seite zu schicken, verarbeitet unser Server technisch bedingt deine IP-Adresse;
+        gespeichert oder protokolliert wird sie nicht.
       </p>
-      <p>
-        Eine Ausnahme: Der ältere <NuxtLink to="/rechner">Steuerrechner im Detail</NuxtLink> lädt
-        seine Schrift (Inter) von rsms.me. Dabei erfährt dieser Anbieter deine IP-Adresse.
-      </p>
+      <p>Webserver und Datenbank stehen bei Hetzner, Rechenzentrum Nürnberg (Deutschland).</p>
 
       <h2 id="methodik">Methodik</h2>
       <p>
         Die Karte beantwortet eine Frage: Was würdest du mit deinem Lohn in jeder anderen Gemeinde
         an Steuern zahlen? Bei jeder Änderung rechnet der Server alle Gemeinden der Schweiz in einem
         Durchgang neu, mit dem Steuerrecht des Bundes, aller 26 Kantone und den Steuerfüssen der
-        Gemeinden für das Steuerjahr 2026.
+        Gemeinden. Das Steuerjahr steht auf der Karte; Gemeindegrenzen, Gemeindeliste und
+        Postleitzahlen sind immer die dieses Jahres.
       </p>
 
       <h3>Der einfache Fall, den wir rechnen</h3>
@@ -129,10 +138,15 @@
         <li>
           Dein Bruttolohn ist das einzige Einkommen. Kein Vermögen, also keine Vermögenssteuer.
         </li>
+        <li>Vom Bruttolohn gehen die Beiträge an AHV/IV/EO, ALV und Nichtberufsunfall ab.</li>
         <li>
-          Vom Bruttolohn gehen die Beiträge an AHV/IV/EO, ALV und Nichtberufsunfall ab. Beiträge an
-          die Pensionskasse und Einzahlungen in die Säule 3a berücksichtigen wir nicht; damit fallen
-          die Steuern eher etwas zu hoch aus.
+          Dazu kommen die Beiträge an die Pensionskasse. Wie hoch deine sind, wissen wir nicht; wir
+          schätzen sie nach dem gesetzlichen Minimum (BVG) für das Alter 40: Versichert ist ab einem
+          Jahreslohn über CHF 22’680 der Lohnteil zwischen CHF 26’460 (Koordinationsabzug) und CHF
+          90’720, mindestens CHF 3’780. Darauf fallen 10 % Altersgutschrift an, die Hälfte davon
+          zahlst du. Bei CHF 100’000 Lohn sind das CHF 3’213 im Jahr. Viele Pensionskassen
+          versichern mehr als das Minimum: Dann sind deine Beiträge höher und deine Steuern etwas
+          tiefer als hier. Einzahlungen in die Säule 3a berücksichtigen wir nicht.
         </li>
         <li>
           Abzüge nach den üblichen Pauschalen von Bund und Kanton: Berufskosten,
@@ -179,6 +193,15 @@
         </li>
       </ul>
 
+      <h3>Negative Beträge und Steuersätze</h3>
+      <p>
+        Einige Kantone zahlen eine Gutschrift pro Kind aus, auch wenn sie höher ist als die Steuer
+        (zum Beispiel Schaffhausen). Dann ist der Betrag negativ: eine Rückerstattung. Wir zeigen
+        ihn mit Minuszeichen. Die <b>Steuerbelastung</b> ist der Betrag geteilt durch den
+        Bruttolohn, der <b>Grenzsteuersatz</b> der Anteil, der von CHF 1’000 mehr Lohn an die
+        Steuern geht. Beide Werte sind an deinem Lohn exakt gerechnet, auch in der Kurve.
+      </p>
+
       <h3>Wie wir prüfen</h3>
       <p>
         Wir vergleichen unsere Berechnung laufend mit dem Steuerrechner der Eidgenössischen
@@ -192,7 +215,7 @@
           <b>Das ist eine Modellrechnung, keine Steuerrechnung.</b> Deine tatsächlichen Steuern
           hängen von deinen Abzügen, deinem Vermögen, deiner Konfession und weiteren Umständen ab.
           Für deinen genauen Fall nimm den
-          <NuxtLink to="/rechner">Steuerrechner im Detail</NuxtLink> oder frag dein Steueramt. Alle
+          <NuxtLink to="/rechner">detaillierten Rechner</NuxtLink> oder frag dein Steueramt. Alle
           Angaben ohne Gewähr.
         </p>
       </div>
@@ -231,8 +254,8 @@
           <tr>
             <td>Gemeinde- und Kantonsgrenzen, Seen</td>
             <td>
-              Bundesamt für Statistik (BFS), GEOSTAT, generalisierte Gemeindegrenzen, Stand 2026;
-              aufbereitet mit
+              Bundesamt für Statistik (BFS), GEOSTAT, generalisierte Gemeindegrenzen zum Stand des
+              Steuerjahres; aufbereitet mit
               <a href="https://github.com/interactivethings/swiss-maps" rel="noopener"
                 >swiss-maps</a
               >
@@ -248,7 +271,9 @@
           </tr>
           <tr>
             <td>Schriften</td>
-            <td>Fraunces, Geist und Geist Mono (SIL Open Font License), bei uns gehostet</td>
+            <td>
+              Fraunces, Geist, Geist Mono und Inter (SIL Open Font License), alle bei uns gehostet
+            </td>
           </tr>
         </tbody>
       </table>

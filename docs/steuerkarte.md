@@ -12,13 +12,62 @@ production server has no Vue renderer) and only call the API on the client.
 | `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons in the order of the result columns, 47 KB (17 KB gzip)                                                               |
 | `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
 | `POST /api/tax-map/detail`   | when the details of a municipality or the comparison are opened                                      | `{ bfs: number[] (max. 4), income, … }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
-| `/geo/ch-2026.topo.json`     | once, static                                                                                         | geometry, 358 KB (85 KB brotli)                                                                                                                  |
-| `/geo/plz-2026.json`         | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                              |
+| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry, 358 KB (85 KB brotli)                                                                                                                  |
+| `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                              |
 
 The home municipality is optional and does not change the taxes; it is only sent so the usage
-log knows it. The server selects the latest **complete** tax year (`getTaxMapYears()` in
-`lib/taxes/taxMap.ts`: locations, personal taxes, tarifs, deductions and factors of all cantons),
-years in preparation answer with 400.
+log knows it.
+
+### Tax year: one source
+
+The server decides the tax year: the latest year that is **complete** (`getTaxMapYears()` in
+`lib/taxes/taxMap.ts`: locations, personal taxes, tarifs, deductions and factors of all cantons)
+**and has map geometry** (`taxMapGeometryYears` in `lib/taxes/taxMapYears.ts`). Any other year
+answers with 400: municipalities and BFS numbers change every year (Moutier 2027), taxes of one
+year are never shown on the borders of another. The page takes the year from the result
+(`store.year`) and uses it for everything: geometry and postal code files, masthead, footer,
+summary, the link to the calculator. The geometry of the latest year with map data is fetched in
+parallel with the first calculation and only used if it is the year of the result.
+
+A new year: add the tax data, build the two files of the year (below) and add the year to
+`taxMapGeometryYears` (a test checks that the files exist).
+
+### Simple case and pension fund
+
+`toTaxInput` in `lib/taxes/taxMap.ts`: an employee aged 40 with the gross salary as the only
+income, no wealth, no church tax, married = single earner. The employee contributions to the
+pension fund are estimated with the legal minimum of the BVG
+(`estimateBvgEmployeeContribution` in `lib/taxes/socialSecurity.ts`, tests in
+`lib/taxes/test/bvgEstimate.test.ts`): above the entry threshold the coordinated salary (salary
+up to the upper limit minus the coordination deduction, at least the minimum) times the
+retirement credit of the age (7 / 10 / 15 / 18 %), half of it paid by the employee. Limits per
+year in `bvgLimits` (2025/2026: 22'680, 26'460, 90'720, 3'780). CHF 100'000 at age 40: 3'213.
+
+### Input validation and limits
+
+- Bodies are validated before any conversion (`normalizeTaxMapInput`, `calculateTaxMapDetail`):
+  a JSON object with numbers (`year`, `bfs`, `income`, `children`) and `relationship` `s` / `m`.
+  Arrays, objects, strings (also numeric or blank ones), NaN, fractions and unknown municipalities
+  answer with 400, never with 500 or a silent default. `?year=` of the locations must be four
+  digits.
+- Body size: `server/middleware/0.tax-map-body.ts` reads the body of both POST routes itself, up
+  to 1024 bytes (a valid body has about 100), and answers 413 beyond that. It does not rely on
+  `Content-Length`, chunked bodies are cut off after the limit.
+- Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms). `/api/tax-map/detail`
+  is at most 4 municipalities × 50 incomes = 200 calculations per request (2 to 3 ms) and is
+  only called when a panel opens.
+- Rate limits per IP address (nuxt-security, `routeRules` in `nuxt.config.ts`): `/api/tax-map`
+  600 per 5 minutes (typing recalculates, debounced to at most 4 per second), `/api/tax-map/detail`
+  120 per 5 minutes, everything else the default of 150.
+
+### Exact values at the income of the user
+
+The detail response carries, per municipality, the taxes at the income of the user (`at`) and the
+marginal rate there (`marginal`, from CHF 1'000 more). The panel adds both as exact points to the
+lines of the chart (`withSample` in `lib/steuerkarte/detail.ts`), so the marker "Dein Lohn", the
+readout and the numbers above the chart are the same values. Totals keep their sign (`chf`): a
+refund (child credits above the tax, e.g. Schaffhausen) is negative, and the rate axis goes below
+zero. Only phrases like "CHF 300 günstiger" use the magnitude (`chfAbs`).
 
 Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 ms):
 
@@ -41,7 +90,12 @@ Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 m
 | `assets/css/karte.css`                                                       | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                     |
 
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
-`vs=261,1711` (compared municipalities). Theme: `data-theme` on `<html>`, `localStorage` key
+`vs=261,1711` (compared municipalities). The link "Detaillierter Rechner" opens
+`/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
+case of the map and calculates, so it starts with the number of the map.
+
+Sheets and dialogs (inputs sheet and details / comparison panel on small screens) use
+`composables/useModal.ts`: focus trap, inert page behind, focus back to the opener. Theme: `data-theme` on `<html>`, `localStorage` key
 `sk-theme`.
 
 ## Static data (rebuild per year)
@@ -53,15 +107,16 @@ node scripts/geo/fetch-wappen.mjs       # public/wappen/*.svg (Wikimedia Commons
 node scripts/geo/build-contours.mjs     # components/karte/Contours.vue (decoration of the masthead, needs d3-contour)
 ```
 
-The file names carry the year (`GEOMETRY_URL`, `PLZ_URL` in `composables/useTaxMap.ts`), so the
+The file names carry the year (`geometryUrl`, `plzUrl` in `composables/useTaxMap.ts`), so the
 files can be cached for long. Geometry: generalized municipality boundaries of the BFS (GEOSTAT)
 in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `cantons`, `lakes`,
 `country`.
 
 ## Measurements (production build, local, 2110 municipalities)
 
-- input change → recoloured map: median 33 ms, max 53 ms (round trip 21 ms, batch 18 ms, model
-  1.3 ms, first frame of the colour transition); `window.__steuerkarte.timings` in the browser
-- JavaScript of `/`: 177 KB brotli (184 KB gzip, 561 KB raw) in 12 files, of which the page
-  chunk with d3 is 55 KB gzip; CSS 10 KB; fonts 201 KB (4 woff2 files)
+- input change → recoloured map: median 20 ms, max 51 ms (round trip 15 ms, batch 11 ms, model
+  1 ms, first frame of the colour transition); `window.__steuerkarte.timings` in the browser
+- JavaScript of `/`: 189 KB transferred (591 KB raw) in 18 files; CSS 10 KB; fonts 201 KB
+  (4 woff2 files); geometry 85 KB
+- `/api/tax-map/detail` with four municipalities (200 calculations): 2 to 3 ms
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)
