@@ -1,7 +1,9 @@
 <template>
   <div class="precise">
     <div class="field f-income">
-      <label class="micro" for="sk-income">Bruttolohn pro Jahr</label>
+      <label class="micro" for="sk-income">{{
+        store.relationship.value === 'm' ? 'Bruttolohn Haushalt pro Jahr' : 'Bruttolohn pro Jahr'
+      }}</label>
       <div class="inp" :class="{ invalid }">
         <span>CHF</span>
         <input

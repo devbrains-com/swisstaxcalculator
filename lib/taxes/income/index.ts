@@ -1,6 +1,7 @@
 import { subtract } from '~/lib/utils/money';
 import { sum, roundChfMin0, chf, Chf, roundChf, toAmount } from '~/lib/utils/money';
 import { calculateGrossNetDetails, calculateDeductions } from '../deduction';
+import { getChildrenAges } from '../deduction/household';
 import { calculateTaxesCantonAndCity } from '../factor';
 import { preloadTaxData } from '../data/preload';
 import { TaxesBase } from '../factor';
@@ -28,8 +29,37 @@ export const calculateTaxesIncomeAndFortuneSync = (taxInput: TaxInput): TaxResul
   return calculateIncomeAndFortune(taxInput);
 };
 
+/**
+ * [FED-DEPENDENT-CHILD] The input without the children who are not dependent: an adult child who
+ * is not in education is no child for the taxes. Not only the child deductions fall away (DBG
+ * art. 35 al. 1 let. a) but everything that depends on living with dependent children: the
+ * parent tariff and its reduction per child (DBG art. 36 al. 2bis; ESTV Kreisschreiben Nr. 30 of
+ * 21.12.2010, ch. 13.4.2 and 13.4.3), and the cantonal equivalents (tariff for single parents,
+ * splitting per child, child credits, deductions per child). Minors always count. Incapacity
+ * for work is not modelled.
+ */
+export const withDependentChildren = (taxInput: TaxInput): TaxInput => {
+  // the usual case (adult children are in education unless stated otherwise): nothing to do
+  if (!taxInput.childrenInEducation?.includes(false)) return taxInput;
+  const inEducation = taxInput.childrenInEducation;
+  const ages = getChildrenAges(taxInput);
+  const dependent = ages.map((age, index) => age < 18 || inEducation[index]);
+  if (!dependent.includes(false)) return taxInput;
+  const pick = <T>(values: T[] | undefined) => values?.filter((_, index) => dependent[index]);
+  const childrenAges = pick(ages) as number[];
+  return {
+    ...taxInput,
+    children: childrenAges.length,
+    childrenAges,
+    childrenInEducation: pick(inEducation),
+    childrenSchoolStage: pick(taxInput.childrenSchoolStage),
+    childrenChildcareCosts: pick(taxInput.childrenChildcareCosts)
+  };
+};
+
 /** Income and fortune taxes of a validated input (data loaded) */
-export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
+export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
+  const taxInput = withDependentChildren(input);
   assertTaxLocation(taxInput);
   const {
     taxableIncomeBund,
@@ -133,7 +163,7 @@ export const calculateIncomeAndFortune = (taxInput: TaxInput): TaxResult => {
   }
 
   const result: TaxResult = {
-    input: taxInput,
+    input,
     taxesIncomeCanton: taxesIncomeCanton,
     taxesIncomeCity: taxesIncomeCity,
     taxesIncomeChurch: taxesIncomeChurch,
@@ -208,7 +238,9 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
         amountCanton: toAmount(item.amountCanton),
         amountBund: toAmount(item.amountBund),
         name: item.name,
-        target: item.target
+        target: item.target,
+        source: item.source,
+        sourceBund: item.sourceBund
       })
     ),
     deductionsFortune: deductionsFortune.map(
@@ -217,7 +249,9 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
         amountCanton: toAmount(item.amountCanton),
         amountBund: toAmount(item.amountBund),
         name: item.name,
-        target: item.target
+        target: item.target,
+        source: item.source,
+        sourceBund: item.sourceBund
       })
     ),
     taxableFortuneCanton,

@@ -3,10 +3,11 @@
     <div class="foot">
       <p>
         <b>Berechnung</b>
-        <template v-if="year">Steuerjahr {{ year }}. </template>Einkommenssteuern von Bund, Kanton
-        und Gemeinde sowie Personalsteuer, gerechnet aus dem Bruttolohn mit den üblichen
-        Pauschalabzügen und dem gesetzlichen Minimum an Pensionskassenbeiträgen. Modellrechnung ohne
-        Gewähr: deine Steuerrechnung kann abweichen.
+        <template v-if="year">Steuerjahr {{ year }}. </template>Steuern von Bund, Kanton und
+        Gemeinde sowie Personalsteuer, gerechnet aus dem Bruttolohn. Was wir dabei schätzen oder
+        pauschal abziehen, steht Zeile für Zeile in der
+        <NuxtLink to="/#berechnung">Berechnung</NuxtLink>. Modellrechnung ohne Gewähr: deine
+        Steuerrechnung kann abweichen.
         <NuxtLink to="/datenschutz#methodik">So rechnen wir</NuxtLink>
       </p>
       <p>

@@ -26,6 +26,22 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   https://www.fedlex.admin.ch/eli/oc/2024/479/de, https://www.fedlex.admin.ch/eli/cc/2026/486/de
 - Code: `lib/taxes/income/index.ts` (`bundTaxReductionPerChild`)
 
+### [FED-DEPENDENT-CHILD] Children who count for the parent tariff and the child credits
+
+- DBG Art. 36 Abs. 2bis: the parent tariff (married tariff and the reduction per child) is for
+  persons who live with children **or persons in need of support whose maintenance they mainly
+  pay for**. ESTV Kreisschreiben Nr. 30 of 21.12.2010: ch. 13.4.2 grants the parent tariff for
+  minor children, ch. 13.4.3 for adult children in education («in Analogie zum Kinderabzug»,
+  DBG Art. 35 Abs. 1 lit. a). An adult child who is not in education therefore gives neither the
+  child deduction nor the parent tariff nor the reduction per child.
+- Applied to the whole calculation: such a child is removed from the input before anything is
+  calculated (`withDependentChildren`), so the cantonal rules that depend on dependent children
+  (tariff for single parents, splitting per child, child credits of SH and TG, deductions per
+  child) follow the same condition. Incapacity for work is not modelled.
+- https://www.estv.admin.ch/dam/de/sd-web/2YuHXYYJMbn9/dbst-ks-2010-1-030-d-de.pdf#page=23
+- https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_36
+- Code: `lib/taxes/income/index.ts` (`withDependentChildren`)
+
 ## Personal tax (Personal-/Kopfsteuer)
 
 ### [PERS-ESTV] ESTV brochure "Personalsteuer – Kopfsteuer"
@@ -95,30 +111,30 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 The ESTV calculator does not apply a global rule: it rounds per canton and follows the cantonal law
 in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/rounding.md`.
 
-| Canton | Income | Fortune | Legal basis |
-| --- | --- | --- | --- |
-| BE | 100 | 1'000 | StG Art. 42 Abs. 4 / Art. 65 Abs. 4 |
-| LU | 100 | 1'000 | StG § 57 Abs. 3 / § 60 Abs. 2 |
-| UR | 100 | 1'000 | StG Art. 40 Abs. 2 / Art. 55 Abs. 3 (ESTV does not round) |
-| SZ | 100 | 1'000 | StG § 36 Abs. 3 / § 48 Abs. 2 |
-| OW | 100 | 1'000 | StG Art. 38 Abs. 2 / Art. 55 Abs. 2 |
-| NW | 100 | 1'000 | StV § 80 |
-| GL | 100 | 1'000 | tarif in steps of 100 / StG Art. 46 Abs. 2 |
-| ZG | 100 | 1'000 | VO § 43 Abs. 1 |
-| FR | 100 | 1'000 | LICD Art. 37 al. 4 / Art. 62 al. 2 |
-| BS | 100 | 1'000 | StG § 36 Abs. 3 / § 50 Abs. 3 |
-| SH | 100 | 1'000 | StG Art. 38 Abs. 4 / Art. 49 Abs. 1 |
-| AR | 100 | 1'000 | StG Art. 39 Abs. 2 / Art. 52 Abs. 3 |
-| AI | 100 | 1'000 | StG Art. 38 Abs. 5 / Art. 45 Abs. 3 |
-| SG | 100 | 1'000 | practice / StG Art. 65 Abs. 2 |
-| AG | 100 | 1'000 | StG § 43 Abs. 3 / § 55 Abs. 2 |
-| TI | 100 | 1'000 | LT Art. 35 cpv. 3 / Art. 49 cpv. 3 |
-| VD | 100 | 1'000 | LI Art. 46 / Art. 59 al. 3 |
-| VS | 100 | 1'000 | LF art. 32 al. 2 / art. 60 al. 2 |
-| NE | 100 | 1'000 | LCdir art. 40 al. 4 / art. 53 al. 4 |
-| JU | 100 | 1'000 | LI art. 150 |
-| ZH, BL, TG | 100 | 1'000 | no rule in the law, administrative practice (ESTV) |
-| SO, GR, GE | none | none | no rounding rule in the law (GR: official calculator does not round the fortune; ESTV rounds it) |
+| Canton     | Income | Fortune | Legal basis                                                                                      |
+| ---------- | ------ | ------- | ------------------------------------------------------------------------------------------------ |
+| BE         | 100    | 1'000   | StG Art. 42 Abs. 4 / Art. 65 Abs. 4                                                              |
+| LU         | 100    | 1'000   | StG § 57 Abs. 3 / § 60 Abs. 2                                                                    |
+| UR         | 100    | 1'000   | StG Art. 40 Abs. 2 / Art. 55 Abs. 3 (ESTV does not round)                                        |
+| SZ         | 100    | 1'000   | StG § 36 Abs. 3 / § 48 Abs. 2                                                                    |
+| OW         | 100    | 1'000   | StG Art. 38 Abs. 2 / Art. 55 Abs. 2                                                              |
+| NW         | 100    | 1'000   | StV § 80                                                                                         |
+| GL         | 100    | 1'000   | tarif in steps of 100 / StG Art. 46 Abs. 2                                                       |
+| ZG         | 100    | 1'000   | VO § 43 Abs. 1                                                                                   |
+| FR         | 100    | 1'000   | LICD Art. 37 al. 4 / Art. 62 al. 2                                                               |
+| BS         | 100    | 1'000   | StG § 36 Abs. 3 / § 50 Abs. 3                                                                    |
+| SH         | 100    | 1'000   | StG Art. 38 Abs. 4 / Art. 49 Abs. 1                                                              |
+| AR         | 100    | 1'000   | StG Art. 39 Abs. 2 / Art. 52 Abs. 3                                                              |
+| AI         | 100    | 1'000   | StG Art. 38 Abs. 5 / Art. 45 Abs. 3                                                              |
+| SG         | 100    | 1'000   | practice / StG Art. 65 Abs. 2                                                                    |
+| AG         | 100    | 1'000   | StG § 43 Abs. 3 / § 55 Abs. 2                                                                    |
+| TI         | 100    | 1'000   | LT Art. 35 cpv. 3 / Art. 49 cpv. 3                                                               |
+| VD         | 100    | 1'000   | LI Art. 46 / Art. 59 al. 3                                                                       |
+| VS         | 100    | 1'000   | LF art. 32 al. 2 / art. 60 al. 2                                                                 |
+| NE         | 100    | 1'000   | LCdir art. 40 al. 4 / art. 53 al. 4                                                              |
+| JU         | 100    | 1'000   | LI art. 150                                                                                      |
+| ZH, BL, TG | 100    | 1'000   | no rule in the law, administrative practice (ESTV)                                               |
+| SO, GR, GE | none   | none    | no rounding rule in the law (GR: official calculator does not round the fortune; ESTV rounds it) |
 
 - Code: `lib/taxes/cantonRules.ts` (`getTaxableAmountRounding`)
 
@@ -285,8 +301,8 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - LF VS art. 32 al. 4 / art. 178 al. 5: indexation of the rate determining income (compensation of
   the cold progression); official calculation method (vs.ch "Calcul de l'impôt cantonal / communal"):
   1. round the income down to 100, 2. divide by 1.10 per 10 % step and by 1.0x for the remainder,
-  truncating to the franc after each step, 3. rate with 4 decimals (rounded), 4. rate applied to the
-  income. Cantonal indexation: 2022 160 %, 2023 164 %, 2024 167 %, 2025–2027 173 %.
+     truncating to the franc after each step, 3. rate with 4 decimals (rounded), 4. rate applied to the
+     income. Cantonal indexation: 2022 160 %, 2023 164 %, 2024 167 %, 2025–2027 173 %.
   - https://www.vs.ch/documents/508074/628286/Calcul_IC_site_FR.pdf/1b3253e2-8f6c-9115-a982-4b0c1fa4a2d8
   - https://www.vs.ch/documents/508074/628286/Calcul_COM_site_FR.pdf/22b1b25c-608c-2163-17a2-4d616b786ab0
   - Communal indexation per municipality 2022–2026:
@@ -336,8 +352,8 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
   2025 example: married 25'713, 46'925, 65'682, 82'953, 99'257 for 1–5 children.
   L(n) = first + step × (n − 1): 2022 201'100 / 22'300, 2023 206'600 / 22'900, 2024 210'100 /
   23'300, 2025 212'900 / 23'600.
-- https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2022.pdf (…_2023,
-  …_2024, …_2025.pdf)
+- https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2022.pdf (…\_2023,
+  …\_2024, …\_2025.pdf)
 - The 2026 / 2027 instructions are not published yet, the 2025 values are used provisionally.
 - ESTV calculator deviation: applies thresholds of 200'900 + 22'300 per child (2025, 2026).
 - Code: `lib/taxes/cantonRules.ts` (`getQuotientChildCapThreshold`)
@@ -356,7 +372,6 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
   reduced by 12 % (LRIPP 2027 cancelled).
 - https://www.estv2.admin.ch/stp/kb/vd-fr.pdf
 - Code: `lib/taxes/cantonRules.ts` (`vdCantonalIncomeFactors`, `vdCantonalFortuneFactors`)
-
 
 ## Pension capital (Kapitalleistungen aus Vorsorge)
 
@@ -698,26 +713,26 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ## Deviations of the ESTV calculator from the law
 
-| Rule | Law | ESTV calculator |
-| --- | --- | --- |
-| [TI-LT-290] | 40 CHF per person | 20 CHF in most municipalities |
-| [UR-StG-40-55] | income /100, fortune /1'000 rounded down | no rounding |
-| [LU-StG-62] Abs. 2 | fortune taxes max. 3.0 ‰ (2020–2023: 3.5 ‰) | not applied |
-| [SH-StG-38] | uniform 9.9 % above 210'100 | tarif table continued |
-| [VS-LF] art. 32 al. 3 lit. c | no family rebate for cohabiting couples | rebate granted with children |
-| [VS-LF] calculation method | truncation per step, rate with 4 decimals | exact division |
-| [VD-LI-43] | 212'900 + 23'600 per child (2025) | 200'900 + 22'300 per child |
-| [SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] [SO-StG-44] | top rate on the whole income | tarif table continued |
-| [GR-StG-64] [ROUND] | fortune not rounded, 1.7 ‰ of the whole fortune | rounded to 1'000 |
-| [FR-LICD-37] | stepped rate scale, minimal rate for families | linear interpolation |
-| [TI-LT-35] | thresholds of Art. 35 LT | ESTV export 2026/2027 shifted by +100 CHF |
-| [AG-StGV-29] | simple tax rounded down to the franc | not rounded |
-| [TG-StP-37] | rate of half the income rounded to 4 decimals, tax to 5 Rappen | not rounded |
-| [ROUND] FR | income rounded down to 100 (LICD Art. 37 al. 4) | not rounded |
-| [ROUND] NE | fortune rounded down to 1'000 (LCdir art. 53 al. 4) | not rounded in 2022–2024 |
-| [UR-StG-59] household | church personal tax if a spouse is a member | first person only |
-| [PERS] SO | church parish personal tax per person | first person for both spouses |
-| [UR-StG-59] | no church personal tax for christ catholics | +30 |
+| Rule                                                        | Law                                                            | ESTV calculator                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------- |
+| [TI-LT-290]                                                 | 40 CHF per person                                              | 20 CHF in most municipalities             |
+| [UR-StG-40-55]                                              | income /100, fortune /1'000 rounded down                       | no rounding                               |
+| [LU-StG-62] Abs. 2                                          | fortune taxes max. 3.0 ‰ (2020–2023: 3.5 ‰)                    | not applied                               |
+| [SH-StG-38]                                                 | uniform 9.9 % above 210'100                                    | tarif table continued                     |
+| [VS-LF] art. 32 al. 3 lit. c                                | no family rebate for cohabiting couples                        | rebate granted with children              |
+| [VS-LF] calculation method                                  | truncation per step, rate with 4 decimals                      | exact division                            |
+| [VD-LI-43]                                                  | 212'900 + 23'600 per child (2025)                              | 200'900 + 22'300 per child                |
+| [SG-StG-50] [NW-StG-40] [AR-StG-39] [SZ-StG-36] [SO-StG-44] | top rate on the whole income                                   | tarif table continued                     |
+| [GR-StG-64] [ROUND]                                         | fortune not rounded, 1.7 ‰ of the whole fortune                | rounded to 1'000                          |
+| [FR-LICD-37]                                                | stepped rate scale, minimal rate for families                  | linear interpolation                      |
+| [TI-LT-35]                                                  | thresholds of Art. 35 LT                                       | ESTV export 2026/2027 shifted by +100 CHF |
+| [AG-StGV-29]                                                | simple tax rounded down to the franc                           | not rounded                               |
+| [TG-StP-37]                                                 | rate of half the income rounded to 4 decimals, tax to 5 Rappen | not rounded                               |
+| [ROUND] FR                                                  | income rounded down to 100 (LICD Art. 37 al. 4)                | not rounded                               |
+| [ROUND] NE                                                  | fortune rounded down to 1'000 (LCdir art. 53 al. 4)            | not rounded in 2022–2024                  |
+| [UR-StG-59] household                                       | church personal tax if a spouse is a member                    | first person only                         |
+| [PERS] SO                                                   | church parish personal tax per person                          | first person for both spouses             |
+| [UR-StG-59]                                                 | no church personal tax for christ catholics                    | +30                                       |
 
 ## Known data issues of the ESTV export
 

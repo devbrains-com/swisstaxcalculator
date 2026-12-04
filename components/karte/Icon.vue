@@ -20,7 +20,11 @@ const paths = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   chevron: 'm6 9 6 6 6-6',
   check: 'm5 12.5 4.5 4.5L19 7.5',
-  chart: 'M4 19h16M5 15l4.5-5 3.5 3L19 6'
+  chart: 'M4 19h16M5 15l4.5-5 3.5 3L19 6',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  left: 'M19 12H5M11 6l-6 6 6 6',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  table: 'M4 5h16v14H4zM4 10h16M10 10v9'
 } as const;
 
 defineProps<{ name: keyof typeof paths }>();

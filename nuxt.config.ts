@@ -26,6 +26,13 @@ export default defineNuxtConfig({
         rateLimiter: { tokensPerInterval: 120, interval: 300000 }
       }
     },
+    // calculation table: recalculated with every input change like the map (8 calculations)
+    '/api/tax-map/ledger': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
     '/geo/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }

@@ -7,13 +7,14 @@ production server has no Vue renderer) and only call the API on the client.
 
 ## Data flow
 
-| Request                      | When                                                                                                 | Payload                                                                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons in the order of the result columns, 47 KB (17 KB gzip)                                                               |
-| `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
-| `POST /api/tax-map/detail`   | when the details of a municipality or the comparison are opened                                      | `{ bfs: number[] (max. 4), income, … }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
-| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry, 358 KB (85 KB brotli)                                                                                                                  |
-| `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                              |
+| Request                      | When                                                                                                 | Payload                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons in the order of the result columns, 47 KB (17 KB gzip)                                                                      |
+| `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children, more? }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
+| `POST /api/tax-map/ledger`   | with every result, for the home municipality and the compared ones (debounced 120 ms)                | `{ bfs: number[] (max. 4), income, …, more? }` → the rows of the calculation table («Berechnung») with a column per municipality, about 3 KB            |
+| `POST /api/tax-map/detail`   | when the tax rate curve below the calculation table is opened                                        | `{ bfs: number[] (max. 4), income, …, more? }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
+| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry, 358 KB (85 KB brotli)                                                                                                                         |
+| `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                                     |
 
 The home municipality is optional and does not change the taxes; it is only sent so the usage
 log knows it.
@@ -46,6 +47,46 @@ Up to the entry threshold the person is not insured (`isBvgInsured`): `pensionFu
 contribution, for the result, every sample of the curve and the hand-over to `/rechner`. Zürich,
 CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
 
+### Advanced inputs («Mehr Angaben»)
+
+`more` of the three POST routes (`TaxMapMoreInput` in `lib/taxes/taxMapInput.ts`, a module
+without dependencies that the page uses too): per person age, confession, pension fund (own
+contribution or `'none'`), pillar 3a, commuting, meals, actual professional expenses and, for
+person 2, the salary (a part of the household income); per child age, education and childcare;
+for the household wealth, insurance premiums (adults, children), rent and other deductions.
+Everything is optional, an empty object is the simple case above. The browser only sends what the
+user entered; `buildHousehold` in `lib/taxes/taxMap.ts` turns it into the input of the engine for
+all municipalities in the one batch.
+
+- Strict validation (`normalizeTaxMapInput`, `validateTaxMapMore`): unknown fields (also at the
+  top level of the request), wrong types, amounts outside
+  `taxMapLimits`, more persons than the civil status has, children entries that do not match
+  `children` → 400. Amounts that depend on other inputs are capped instead (pillar 3a at the
+  legal maximum, the pension fund contribution and the salary of person 2 at the salary), so
+  changing the income never turns a valid link into an error.
+- Not exposed, because the engine does not calculate them correctly for the map yet: pension
+  income, home ownership (imputed rental value), investment income, cohabitation.
+- `countAdjusted` is the number behind «3 Angaben angepasst» and the only thing the usage log
+  keeps of these inputs (`calculation_log.adjusted`, migration `005_adjusted_inputs.sql`).
+
+The calculation table (`calculateTaxMapLedger`): gross → net per person, the deductions of the
+federal tax and of each municipality, taxable income and wealth, the taxes and the rates. It uses
+the same household as the batch, so its totals are the values of the map (tests in
+`lib/taxes/test/taxMapMore.test.ts`). Every deduction carries where its value comes from
+(`source`: `input`, `estimate`, `flat`, `law`), a marker the deduction rules set without changing
+any calculated value, and `edit`, the group of «Mehr Angaben» that changes it. `source` of a row
+is the origin in the first municipality that has the row; where a municipality differs (an entered
+premium is a flat amount of the law in Aargau) the row carries `sources` per municipality and the
+table shows the marker in that cell.
+
+Children: an adult child who is not in education is no dependent child. The engine removes it
+before anything is calculated (`withDependentChildren`, `[FED-DEPENDENT-CHILD]` in
+`docs/legal-references.md`): no child deduction, no parent tariff, no child credit, also in the
+cantons. The table says so in the row of the federal tax.
+
+Marginal rate: the table and the curve vary the household income with the same function
+(`householdAt`): person 2 keeps its salary as far as the household income allows.
+
 ### Input validation and limits
 
 - Bodies are validated before any conversion (`normalizeTaxMapInput`, `calculateTaxMapDetail`):
@@ -53,20 +94,22 @@ CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
   Arrays, objects, strings (also numeric or blank ones), NaN, fractions and unknown municipalities
   answer with 400, never with 500 or a silent default. `?year=` of the locations must be four
   digits.
-- Body size: `server/middleware/0.tax-map-body.ts` reads the body of both POST routes itself, up
-  to 1024 bytes (a valid body has about 100), and answers 413 beyond that. It does not rely on
-  `Content-Length`, chunked bodies are cut off after the limit.
-- Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms). `/api/tax-map/detail`
-  is at most 4 municipalities × 50 incomes = 200 calculations per request (2 to 3 ms) and is
-  only called when a panel opens.
+- Body size: `server/middleware/0.tax-map-body.ts` reads the body of the three POST routes
+  itself, up to 4096 bytes (a body with every advanced input of a couple with nine children has
+  about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
+  are cut off after the limit.
+- Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
+  input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
+  the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
+  200 calculations per request (2 to 3 ms) and is only called when the curve is opened.
 - Rate limits per IP address (nuxt-security, `routeRules` in `nuxt.config.ts`): `/api/tax-map`
-  600 per 5 minutes (typing recalculates, debounced to at most 4 per second), `/api/tax-map/detail`
-  120 per 5 minutes, everything else the default of 150.
+  and `/api/tax-map/ledger` 600 per 5 minutes (typing recalculates, debounced to at most 4 per
+  second), `/api/tax-map/detail` 120 per 5 minutes, everything else the default of 150.
 
 ### Exact values at the income of the user
 
 The detail response carries, per municipality, the taxes at the income of the user (`at`) and the
-marginal rate there (`marginal`, from CHF 1'000 more). The panel adds both as exact points to the
+marginal rate there (`marginal`, from CHF 1'000 more). The curve adds both as exact points to the
 lines of the chart (`withSample` in `lib/steuerkarte/detail.ts`), so the marker "Dein Lohn", the
 readout and the numbers above the chart are the same values. Totals keep their sign (`chf`): a
 refund (child credits above the tax, e.g. Schaffhausen) is negative, and the rate axis goes below
@@ -83,14 +126,15 @@ Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 m
 
 ## Code
 
-| Path                                                                         | Content                                                                                                                                              |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pages/index.vue`, `layouts/karte.vue`                                       | page, fonts (self-hosted), theme boot script                                                                                                         |
-| `composables/useTaxMap.ts`                                                   | state of the page (input, requests, URL, selection, comparison), provide/inject                                                                      |
-| `lib/steuerkarte/mapRenderer.ts`                                             | Canvas 2D renderer: one `Path2D` per feature built once, recolouring in one pass, d3-zoom, hit testing with bounding boxes + `isPointInPath`, labels |
-| `lib/steuerkarte/model.ts`, `detail.ts`, `search.ts`, `format.ts`, `lv95.ts` | pure functions with tests in `lib/steuerkarte/test`                                                                                                  |
-| `components/karte/`                                                          | masthead, inputs, map, legend, detail card, ranking (virtualized listbox), bottom sheet, details / comparison panel, tax rate curve                  |
-| `assets/css/karte.css`                                                       | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                     |
+| Path                                                                         | Content                                                                                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pages/index.vue`, `layouts/karte.vue`                                       | page, fonts (self-hosted), theme boot script                                                                                                            |
+| `composables/useTaxMap.ts`                                                   | state of the page (input, requests, URL, selection, comparison), provide/inject                                                                         |
+| `lib/steuerkarte/mapRenderer.ts`                                             | Canvas 2D renderer: one `Path2D` per feature built once, recolouring in one pass, d3-zoom, hit testing with bounding boxes + `isPointInPath`, labels    |
+| `lib/steuerkarte/model.ts`, `detail.ts`, `search.ts`, `format.ts`, `lv95.ts` | pure functions with tests in `lib/steuerkarte/test`                                                                                                     |
+| `lib/steuerkarte/more.ts`                                                    | advanced inputs on the page: what applies to the household (`fitMore`) and the compact URL form (`encodeMore`, `decodeMore`)                            |
+| `components/karte/`                                                          | masthead, inputs, map, legend, detail card, ranking (virtualized listbox; a drawer behind a dock on phones), «Berechnung» (`Calc`, `Profile`, `Ledger`) |
+| `assets/css/karte.css`, `karte-berechnung.css`                               | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                        |
 
 Map gestures (`TaxMapRenderer`, `MapView.vue`):
 
@@ -112,15 +156,27 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
   until the zoom has ended.
 
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
-`vs=261,1711` (compared municipalities). The link "Detaillierter Rechner" opens
+`vs=261,1711` (compared municipalities, the columns of the calculation table; «Details» of another
+municipality shows it as a column the user only looks at, `store.peek`, which is not in the URL
+and replaces a saved one only on request) and `m`, the
+advanced inputs as dot-joined tokens (`m=a45.cr.s7258.2i60000.k0a3.w500000`: person 1 aged 45,
+roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; see
+`lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
 case of the map and calculates, so it starts with the number of the map.
 
-Sheets and dialogs (inputs sheet and details / comparison panel on small screens) use
+Small screens (up to 760 px): the page scrolls normally (map, summary, calculation) and the
+ranking is a modal drawer behind a dock at the bottom; the list scrolls inside the drawer and the
+own row is a footer below it, so nothing lies over the rows. A selection shows its detail in a
+sheet in place of the dock, «Rangliste» goes back to the list where it was. The overlays are
+teleported into `#sk-overlays` (`pages/index.vue`). The comments button of the admin sits above
+the dock (`--page-dock`).
+
+Sheets and dialogs (inputs sheet, ranking drawer and «Mehr Angaben» on small screens) use
 `composables/useModal.ts`: focus trap, inert page behind, focus back to the opener. The focus is
 set again in the following frames if the element is not visible yet (with
 `prefers-reduced-motion` every element has a short transition) and when the focused element is
-removed (the panel switches from the details to the comparison). Theme: `data-theme` on `<html>`, `localStorage` key
+removed. Theme: `data-theme` on `<html>`, `localStorage` key
 `sk-theme`.
 
 ## Static data (rebuild per year)

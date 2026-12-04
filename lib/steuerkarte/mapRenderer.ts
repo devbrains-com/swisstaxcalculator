@@ -264,6 +264,8 @@ export class TaxMapRenderer {
   private transitionMs = 0;
 
   private highlightClass = 0;
+  /** Framed canton of the municipality view: the rest of the country is faded */
+  private focus?: Shape;
   private home?: Shape;
   private selected?: Shape;
   private hovered?: Shape;
@@ -534,6 +536,14 @@ export class TaxMapRenderer {
     this.invalidate();
   }
 
+  /** Frames a canton (outlined, the other cantons faded); null removes the frame */
+  setFocusCanton(canton: number | null) {
+    const shape = canton === null ? undefined : this.geometry.cantonById.get(canton);
+    if (shape === this.focus) return;
+    this.focus = shape;
+    this.invalidate();
+  }
+
   setHome(bfs: number | null) {
     this.home = bfs === null ? undefined : this.geometry.municipalityById.get(bfs);
     this.invalidate();
@@ -681,7 +691,18 @@ export class TaxMapRenderer {
   }
 
   /** Zooms to a municipality or canton; `focus` is the screen point it should be centred on */
-  flyTo(view: MapView, id: number, focus: [number, number], maxZoom = view === 'k' ? 2.4 : 6) {
+  /**
+   * Moves the shape to the focus point. `fill` is the share of the map the shape takes (default:
+   * a place with its surroundings; a framed canton fills most of the free part of the map).
+   */
+  flyTo(
+    view: MapView,
+    id: number,
+    focus: [number, number],
+    maxZoom = view === 'k' ? 2.4 : 6,
+    fill = 0.24,
+    free: [number, number] = [this.width, this.height]
+  ) {
     const shape = this.shape(view, id);
     if (!shape) return;
     const [x0, y0, x1, y1] = shape.bounds;
@@ -689,7 +710,10 @@ export class TaxMapRenderer {
     const [scale, offsetX, offsetY] = this.fitTo;
     const w = (x1 - x0) * scale;
     const h = (y1 - y0) * scale;
-    const k = Math.max(1.6, Math.min(maxZoom, 0.24 / Math.max(w / this.width, h / this.height)));
+    const k = Math.max(
+      fill > 0.24 ? 1 : 1.6,
+      Math.min(maxZoom, fill / Math.max(w / free[0], h / free[1]))
+    );
     const cx = ((x0 + x1) / 2) * scale + offsetX;
     const cy = ((y0 + y1) / 2) * scale + offsetY;
     this.animated(650).call(
@@ -830,6 +854,14 @@ export class TaxMapRenderer {
       ctx.stroke(geometry.cantonMesh);
     }
 
+    // a framed canton: the other cantons fade into the paper
+    if (this.focus && this.view === 'g') {
+      ctx.globalAlpha = 0.74;
+      ctx.fillStyle = palette.surface;
+      for (const canton of geometry.cantons) if (canton !== this.focus) ctx.fill(canton.path);
+      ctx.globalAlpha = 1;
+    }
+
     // lakes on top (municipality polygons include the lake surface)
     ctx.fillStyle = palette.lake;
     ctx.fill(geometry.lakes);
@@ -855,6 +887,7 @@ export class TaxMapRenderer {
       ctx.lineWidth = line * px;
       ctx.stroke(shape.path);
     };
+    if (this.focus && this.view === 'g') outline(this.focus, 4.2, 1.8);
     if (this.selected !== this.home) outline(this.selected, 4.6, 2.2);
     outline(this.home, 5.5, 2.6);
     if (this.hovered !== this.selected && this.hovered !== this.home) outline(this.hovered, 0, 1.6);

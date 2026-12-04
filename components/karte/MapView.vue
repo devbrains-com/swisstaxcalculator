@@ -61,22 +61,27 @@
             </button>
           </div>
           <!-- short key above the fold, the full legend is below the map -->
-          <p v-if="store.ready.value" class="mapkey">
+          <p v-if="store.ready.value && !focused" class="mapkey">
             <span><i style="background: var(--c2)" />Blau: tiefer</span>
             <span aria-hidden="true">·</span>
             <span
               ><i style="background: var(--c6)" />Orange: höher als <b>{{ keyReference }}</b></span
             >
           </p>
-          <!-- small screens: the pinned municipalities (larger screens: in the summary card) -->
-          <button
-            v-if="store.compare.value.length"
-            class="cmp-pill"
-            type="button"
-            @click="store.openPanel('compare')"
-          >
-            Vergleich · {{ store.compare.value.length }} <KarteIcon name="arrow" />
-          </button>
+          <!-- a framed canton: its municipalities, the rest of the country faded -->
+          <div v-if="focused" class="focuschip">
+            <span
+              >Kanton {{ focused.name
+              }}<span class="only-d"> · {{ focused.count }} Gemeinden</span></span
+            >
+            <button
+              type="button"
+              aria-label="Rahmen entfernen, ganze Schweiz zeigen"
+              @click="store.focusCanton(null)"
+            >
+              <KarteIcon name="close" />
+            </button>
+          </div>
         </div>
         <div class="zoomctl" :class="{ 'at-home': atHome }">
           <button type="button" aria-label="Hineinzoomen" :disabled="atMax" @click="zoomBy(1.8)">
@@ -125,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { chf, chfAbs } from '~/lib/steuerkarte/format';
 import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
 import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
@@ -147,7 +153,19 @@ let size: [number, number] = [0, 0];
 /** What the colors compare with: the home municipality, without one the Swiss median */
 const keyReference = computed(() => store.homeName.value ?? 'der Schweizer Median');
 
-const DETAIL_INSET = 316;
+/** The framed canton of the municipality view */
+const focused = computed(() => {
+  const code = store.view.value === 'g' ? store.cantonFilter.value : null;
+  if (!code) return undefined;
+  const number = cantonNumber(code);
+  return {
+    number,
+    name: cantonName(code),
+    count: store.locations.value?.byCanton[number]?.length ?? 0
+  };
+});
+
+const DETAIL_INSET = 336;
 const detailOpen = computed(
   () => !store.isMobile.value && store.selectedDetail.value !== undefined
 );
@@ -175,7 +193,6 @@ const readPalette = (): MapPalette => {
 };
 
 /* ───── layout ───── */
-const sheetHalf = () => Math.round((stage.value?.clientHeight ?? 0) * 0.44);
 
 const layout = (animate = false) => {
   const el = stage.value;
@@ -186,17 +203,17 @@ const layout = (animate = false) => {
   if (!width || !height) return;
   size = [width, height];
   if (store.isMobile.value) {
-    // the country sits between the view switch and the legend above the half open sheet
+    // the country sits below the view switch
     map.layout(
       width,
       height,
       [
-        [14, 62],
-        [width - 14, Math.max(220, height - sheetHalf() - 96)]
+        [10, 58],
+        [width - 10, height - 10]
       ],
       [
-        [-width * 0.3, -height * 0.6],
-        [width * 1.3, height * 1.6]
+        [-width * 0.3, -height * 0.3],
+        [width * 1.3, height * 1.3]
       ]
     );
   } else {
@@ -220,10 +237,7 @@ const layout = (animate = false) => {
 /** Screen point a selected place is centred on: the part of the map that is not covered */
 const focusPoint = (): [number, number] => {
   const [width, height] = size;
-  if (store.isMobile.value) {
-    const sheet = Math.min(store.sheet.height || sheetHalf(), height * 0.6);
-    return [width / 2, (height - sheet - 40) / 2 + 30];
-  }
+  if (store.isMobile.value) return [width / 2, (height + 48) / 2];
   return [(width - (detailOpen.value ? DETAIL_INSET : 0)) / 2, height / 2];
 };
 
@@ -436,6 +450,7 @@ const create = () => {
   });
   renderer.value = map;
   store.municipalityAt.value = (east, north) => map.municipalityAt(east, north);
+  map.setFocusCanton(focused.value?.number ?? null);
   layout();
   recolor(true);
   document.fonts?.ready.then(() => map.invalidate());
@@ -515,27 +530,36 @@ watch(
   },
   { flush: 'post' }
 );
-// small screens: keep the selected place visible above the sheet
-const liftSelection = () => {
-  const map = renderer.value;
-  const selected = store.selected.value;
-  if (!map || !store.isMobile.value || selected === null || store.sheet.dragging) return;
-  map.ensureVisible(store.view.value, selected, 84, size[1] - store.sheet.height - 110);
-};
-watch(() => [store.selected.value, store.sheet.height] as const, liftSelection);
 // the first tap of a double tap selects, the second zooms: show the place once the zoom has ended
 let lastMapSelect = -Infinity;
 const afterDoubleZoom = () => {
   if (performance.now() - lastMapSelect > 1500) return;
-  if (store.isMobile.value) liftSelection();
-  else uncoverSelection();
+  if (!store.isMobile.value) uncoverSelection();
 };
 watch(store.flyRequest, (request) => {
   const map = renderer.value;
   if (!request || !map || !map.has(request.view, request.id)) return;
-  // wait for the detail card or sheet so the place is centred in the free part of the map
-  nextTick(() => map.flyTo(request.view, request.id, focusPoint()));
+  // wait for the detail card so the place is centred in the free part of the map
+  nextTick(() => {
+    if (!request.fill) return map.flyTo(request.view, request.id, focusPoint());
+    // a framed canton fills the free part of the map
+    const inset = detailOpen.value ? DETAIL_INSET : 0;
+    const top = store.isMobile.value ? 58 : 60;
+    map.flyTo(request.view, request.id, focusPoint(), 8, 0.78, [
+      size[0] - inset - 40,
+      size[1] - top - 20
+    ]);
+  });
 });
+watch(store.resetMapRequest, () => resetZoom());
+watch(
+  focused,
+  (canton) => {
+    renderer.value?.setFocusCanton(canton?.number ?? null);
+    updateOverlays();
+  },
+  { flush: 'post' }
+);
 // one column (tablet): the list is below the map. A selection in the list brings the detail card
 // on the map into view, closing it goes back to the row.
 let returnScroll: number | undefined;
@@ -543,7 +567,10 @@ watch(store.selected, async (selected) => {
   if (store.isMobile.value) return;
   const behavior = store.reducedMotion.value ? 'auto' : 'smooth';
   if (selected === null) {
-    if (returnScroll !== undefined) window.scrollTo({ top: returnScroll, behavior });
+    // "Gemeinden anzeigen" keeps the card of the canton: the map stays in view
+    if (returnScroll !== undefined && !store.focusCard.value) {
+      window.scrollTo({ top: returnScroll, behavior });
+    }
     returnScroll = undefined;
     return;
   }

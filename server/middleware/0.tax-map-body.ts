@@ -1,8 +1,11 @@
 import type { IncomingMessage } from 'node:http';
 import { createError, defineEventHandler, getRequestHeader, setResponseHeader } from 'h3';
 
-/** The largest valid body (four municipalities, all fields) has about 100 bytes */
-export const taxMapMaxBodyBytes = 1024;
+/**
+ * The largest valid body (a couple with every advanced input and 20 children with age, education
+ * and childcare costs) has about 1'500 bytes; a usual one stays below 300.
+ */
+export const taxMapMaxBodyBytes = 4096;
 
 /**
  * Reads the body up to the limit. Undefined if it is larger: reading stops there, the rest is
@@ -37,12 +40,13 @@ const readLimited = (req: IncomingMessage, limit: number) =>
   });
 
 /**
- * Size cap of the bodies of POST /api/tax-map and /api/tax-map/detail. The body is read here with
+ * Size cap of the bodies of POST /api/tax-map, /api/tax-map/detail and /api/tax-map/ledger. The body is read here with
  * a limit (not trusting Content-Length: chunked bodies have none) before anything else reads it;
  * the handlers get it from h3 (readBody) afterwards.
  */
 export default defineEventHandler(async (event) => {
-  if (event.method !== 'POST' || !/^\/api\/tax-map(\/detail)?\/?(\?|$)/.test(event.path)) return;
+  if (event.method !== 'POST' || !/^\/api\/tax-map(\/(detail|ledger))?\/?(\?|$)/.test(event.path))
+    return;
   const req = event.node.req as IncomingMessage & { rawBody?: Buffer };
   const tooLarge = () => {
     setResponseHeader(event, 'Connection', 'close');

@@ -11,6 +11,7 @@ import '@fontsource-variable/fraunces/opsz-italic.css';
 import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';
 import '~/assets/css/karte.css';
+import '~/assets/css/karte-berechnung.css';
 import { themeBootScript } from '~/composables/useKarteTheme';
 
 useHead({

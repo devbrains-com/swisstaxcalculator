@@ -1,0 +1,200 @@
+import { taxMapDefaults, taxMapLimits } from '../taxes/taxMapInput';
+import type {
+  TaxMapChildInput,
+  TaxMapConfession,
+  TaxMapMoreInput,
+  TaxMapPersonInput
+} from '../taxes/taxMapInput';
+
+/**
+ * "Mehr Angaben" on the page: the state is the object the server validates (TaxMapMoreInput).
+ * This module fits it to the household (contextual fields only), and writes and reads it as one
+ * compact parameter of the address, so a link carries the whole calculation.
+ */
+
+/** Children under 14 can have third-party childcare costs, from 16 "in education" is asked */
+export const CARE_BELOW_AGE = 14;
+export const EDUCATION_FROM_AGE = 16;
+
+export interface MoreHousehold {
+  relationship: 's' | 'm';
+  children: number;
+}
+
+const positive = (value: number | undefined) =>
+  value !== undefined && value > 0 ? value : undefined;
+
+const compact = <T extends object>(object: T): T => {
+  const result = {} as T;
+  for (const key of Object.keys(object) as (keyof T)[]) {
+    if (object[key] !== undefined) result[key] = object[key];
+  }
+  return result;
+};
+
+/**
+ * The advanced inputs that apply to the household, without the values of the simple case: what
+ * is sent to the server and written to the address. Inputs of a person 2 of a single person, of
+ * children that are no longer there or of a person without a salary are left out (the state keeps
+ * them: switching back brings them back).
+ */
+export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMapMoreInput => {
+  const married = household.relationship === 'm';
+  const persons = (married ? [0, 1] : [0]).map((index): TaxMapPersonInput => {
+    const person = more.persons?.[index] ?? {};
+    // person 1 earns the rest of the household income, person 2 only what is entered
+    const earns = index === 0 || (person.income ?? 0) > 0;
+    return compact<TaxMapPersonInput>({
+      income: index === 1 ? positive(person.income) : undefined,
+      age: person.age === taxMapDefaults.age ? undefined : person.age,
+      confession: person.confession === 'other' ? undefined : person.confession,
+      pension: earns ? person.pension : undefined,
+      pillar3a: earns ? positive(person.pillar3a) : undefined,
+      travel: earns ? positive(person.travel) : undefined,
+      meals: earns ? positive(person.meals) : undefined,
+      expenses: earns ? positive(person.expenses) : undefined
+    });
+  });
+  while (persons.length && !Object.keys(persons[persons.length - 1]).length) persons.pop();
+
+  const kids = Array.from({ length: household.children }, (_, index): TaxMapChildInput => {
+    const kid = more.kids?.[index] ?? {};
+    const age = kid.age ?? taxMapDefaults.childAge;
+    return compact<TaxMapChildInput>({
+      age: age === taxMapDefaults.childAge ? undefined : age,
+      // adult children count as in education unless the user says otherwise
+      education:
+        age >= EDUCATION_FROM_AGE && kid.education !== undefined && kid.education !== age >= 18
+          ? kid.education
+          : undefined,
+      care: age < CARE_BELOW_AGE ? positive(kid.care) : undefined
+    });
+  });
+
+  return compact<TaxMapMoreInput>({
+    persons: persons.length ? persons : undefined,
+    kids: kids.some((kid) => Object.keys(kid).length) ? kids : undefined,
+    wealth: positive(more.wealth),
+    premiums: more.premiums,
+    premiumsKids: household.children > 0 ? more.premiumsKids : undefined,
+    rent: more.rent,
+    other: positive(more.other)
+  });
+};
+
+/* ───── address: m=a45.cr.s7258.2i60000.k0a3.w500000 ───── */
+
+const confessionCodes: Record<string, TaxMapConfession> = {
+  p: 'protestant',
+  r: 'roman',
+  c: 'christ'
+};
+const confessionCode = (confession: TaxMapConfession) =>
+  Object.keys(confessionCodes).find((code) => confessionCodes[code] === confession);
+
+/**
+ * Writes the inputs as tokens joined by dots. A token is a field letter and its value, with the
+ * prefix "2" for person 2 and "k<n>" for child n:
+ * person: i income (person 2), a age, c confession (p, r, c), p pension fund (amount, n: none),
+ * s pillar 3a, t commuting, e meals, b professional expenses · child: a age, u in education
+ * (1, 0), c childcare · household: w wealth, v premiums, q premiums of the children, r rent,
+ * o other deductions.
+ */
+export const encodeMore = (more: TaxMapMoreInput): string => {
+  const tokens: string[] = [];
+  const add = (prefix: string, key: string, value: number | string | undefined) => {
+    if (value !== undefined) tokens.push(`${prefix}${key}${value}`);
+  };
+  (more.persons ?? []).forEach((person, index) => {
+    const prefix = index === 0 ? '' : '2';
+    add(prefix, 'i', person.income);
+    add(prefix, 'a', person.age);
+    add(prefix, 'c', person.confession && confessionCode(person.confession));
+    add(prefix, 'p', person.pension === 'none' ? 'n' : person.pension);
+    add(prefix, 's', person.pillar3a);
+    add(prefix, 't', person.travel);
+    add(prefix, 'e', person.meals);
+    add(prefix, 'b', person.expenses);
+  });
+  (more.kids ?? []).forEach((kid, index) => {
+    add(`k${index}`, 'a', kid.age);
+    add(`k${index}`, 'u', kid.education === undefined ? undefined : kid.education ? 1 : 0);
+    add(`k${index}`, 'c', kid.care);
+  });
+  add('', 'w', more.wealth);
+  add('', 'v', more.premiums);
+  add('', 'q', more.premiumsKids);
+  add('', 'r', more.rent);
+  add('', 'o', more.other);
+  return tokens.join('.');
+};
+
+const MAX_KIDS = 20;
+
+/** Reads the parameter of the address; tokens that are unknown or out of range are ignored */
+export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
+  const more: TaxMapMoreInput = {};
+  const person = (index: number) => {
+    more.persons ??= [];
+    while (more.persons.length <= index) more.persons.push({});
+    return more.persons[index];
+  };
+  const kid = (index: number) => {
+    more.kids ??= [];
+    while (more.kids.length <= index) more.kids.push({});
+    return more.kids[index];
+  };
+  const amount = (text: string, max: number) => {
+    if (!/^\d{1,10}$/.test(text)) return undefined;
+    const value = Number(text);
+    return value <= max ? value : undefined;
+  };
+  const within = (text: string, [min, max]: readonly [number, number]) => {
+    const value = amount(text, max);
+    return value !== undefined && value >= min ? value : undefined;
+  };
+  const set = <T extends object, K extends keyof T>(
+    target: () => T,
+    key: K,
+    value: T[K] | undefined
+  ) => {
+    if (value !== undefined) target()[key] = value;
+  };
+
+  for (const token of (raw ?? '').split('.')) {
+    const match = token.match(/^(2|k\d{1,2})?([a-z])([0-9]+|[a-z])$/);
+    if (!match) continue;
+    const [, prefix, key, value] = match;
+    if (prefix?.startsWith('k')) {
+      const index = Number(prefix.slice(1));
+      if (index >= MAX_KIDS) continue;
+      const target = () => kid(index);
+      if (key === 'a') set(target, 'age', within(value, taxMapLimits.childAge));
+      else if (key === 'u' && (value === '0' || value === '1'))
+        kid(index).education = value === '1';
+      else if (key === 'c') set(target, 'care', amount(value, taxMapLimits.care));
+      continue;
+    }
+    if (prefix === '2' || 'iacpsteb'.includes(key)) {
+      const index = prefix === '2' ? 1 : 0;
+      const target = () => person(index);
+      if (key === 'i' && index === 1) set(target, 'income', amount(value, taxMapLimits.income));
+      else if (key === 'a') set(target, 'age', within(value, taxMapLimits.age));
+      else if (key === 'c') set(target, 'confession', confessionCodes[value]);
+      else if (key === 'p')
+        set(target, 'pension', value === 'n' ? 'none' : amount(value, taxMapLimits.pension));
+      else if (key === 's') set(target, 'pillar3a', amount(value, taxMapLimits.pillar3a));
+      else if (key === 't') set(target, 'travel', amount(value, taxMapLimits.travel));
+      else if (key === 'e') set(target, 'meals', amount(value, taxMapLimits.meals));
+      else if (key === 'b') set(target, 'expenses', amount(value, taxMapLimits.expenses));
+      continue;
+    }
+    const target = () => more;
+    if (key === 'w') set(target, 'wealth', amount(value, taxMapLimits.wealth));
+    else if (key === 'v') set(target, 'premiums', amount(value, taxMapLimits.premiums));
+    else if (key === 'q') set(target, 'premiumsKids', amount(value, taxMapLimits.premiums));
+    else if (key === 'r') set(target, 'rent', amount(value, taxMapLimits.rent));
+    else if (key === 'o') set(target, 'other', amount(value, taxMapLimits.other));
+  }
+  return more;
+};

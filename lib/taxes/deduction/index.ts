@@ -71,7 +71,8 @@ const applyRules = (
         name:
           result.name ?? rule.name ?? table?.itemsById.get(tableId)?.name.de ?? 'Unbekannter Abzug',
         target: result.target ?? '',
-        amount
+        amount,
+        source: result.source ?? rule.source ?? 'law'
       });
     }
   }
@@ -83,12 +84,13 @@ const merge = (canton: DeductionAmount[], bund: DeductionAmount[]): TaxDeduction
   const items: TaxDeductionResultItem[] = [];
   const byKey = new Map<string, TaxDeductionResultItem>();
   for (const d of canton) {
-    const item = {
+    const item: TaxDeductionResultItem = {
       id: d.id,
       name: d.name,
       target: d.target,
       amountCanton: d.amount,
-      amountBund: 0
+      amountBund: 0,
+      source: d.source
     };
     items.push(item);
     byKey.set(`${d.id}|${d.target}`, item);
@@ -97,13 +99,15 @@ const merge = (canton: DeductionAmount[], bund: DeductionAmount[]): TaxDeduction
     const item = byKey.get(`${d.id}|${d.target}`);
     if (item) {
       item.amountBund = d.amount;
+      item.sourceBund = d.source;
     } else {
       items.push({
         id: d.id,
         name: d.name,
         target: d.target,
         amountCanton: 0,
-        amountBund: d.amount
+        amountBund: d.amount,
+        sourceBund: d.source
       });
     }
   }

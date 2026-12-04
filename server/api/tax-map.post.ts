@@ -3,8 +3,10 @@ import { calculateTaxMap } from '~~/lib/taxes/taxMap';
 
 /**
  * Taxes of the user's situation in every municipality: POST /api/tax-map
- * { year?, bfs, income?, relationship?: 's' | 'm', children? }. The server calculates all
- * municipalities in one batch and returns only the columns the tax map needs.
+ * { year?, bfs, income?, relationship?: 's' | 'm', children?, more? } (more: the advanced inputs of
+ * lib/taxes/taxMapInput.ts). The server calculates all municipalities in one batch and returns
+ * only the columns the tax map needs. The usage log never stores the advanced inputs, only how
+ * many of them were adjusted.
  */
 export default defineEventHandler(async (event) => {
   // size capped by server/middleware/0.tax-map-body.ts; shape and types are validated (400)

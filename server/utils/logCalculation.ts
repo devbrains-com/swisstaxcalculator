@@ -19,7 +19,9 @@ export function logCalculation(event: H3Event, result: TaxMapResult, responseMs:
     result.relationship,
     result.children,
     clientKind,
-    responseMs
+    responseMs,
+    // "Mehr Angaben": only how many fields were adjusted, never their values
+    Math.min(result.adjusted, 32767)
   ];
   // Nitro can drain the background write on shutdown without delaying the HTTP response.
   inFlight++;
@@ -28,8 +30,8 @@ export function logCalculation(event: H3Event, result: TaxMapResult, responseMs:
       const db = await database();
       await db.query(
         `INSERT INTO calculation_log
-      (year, bfs, income, relationship, children, client_kind, response_ms)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      (year, bfs, income, relationship, children, client_kind, response_ms, adjusted)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         values
       );
     })()

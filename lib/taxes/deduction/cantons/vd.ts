@@ -38,6 +38,10 @@ export const estvAssumedRentShare = 0.25;
 export const rentExpenses = (ctx: Parameters<DeductionRule['apply']>[0]) =>
   ctx.input.deductions?.rentExpenses ?? estvAssumedRentShare * ctx.household.netIncome;
 
+/** Marker of the rent deductions: the rent was entered or is the estimate */
+export const rentSource = (ctx: Parameters<DeductionRule['apply']>[0]) =>
+  ctx.input.deductions?.rentExpenses === undefined ? ('estimate' as const) : ('input' as const);
+
 /**
  * [VD-LI-39] Art. 39 LI: "La valeur locative ou le loyer net ... qui excède 20% de son revenu
  * net, peut être déduit jusqu'à concurrence de (6'800) francs au maximum"; the rent can not exceed
@@ -58,7 +62,10 @@ const rent: DeductionRule = {
     const excess = Math.min(rentExpenses(ctx), maximumRent) - 0.2 * reineinkommen(ctx);
     // no rounding of the deduction itself: an instruction to round it to the franc (ESTV) was
     // NOT FOUND (law audit 2026); the taxable income is rounded by the tarif
-    return { amount: Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK')) };
+    return {
+      amount: Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK')),
+      source: rentSource(ctx)
+    };
   }
 };
 
