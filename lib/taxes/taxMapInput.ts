@@ -44,13 +44,45 @@ export interface TaxMapChildInput {
   care?: number;
 }
 
+/**
+ * Owner-occupied home (Wohneigentum), taxed in the system of the imputed rental value until the tax
+ * year 2028 (abolished from 2029). The amounts are those of the user's own tax assessment and are
+ * assumed to be the same in every municipality: the canton of the home really assesses the imputed
+ * rental value and the tax value by its own method (see docs/wohneigentum.md).
+ */
+export interface TaxMapHomeInput {
+  /** Imputed rental value (Eigenmietwert) per year, cantonal; required for an own home */
+  rentalValue: number;
+  /** Imputed rental value of the federal tax, if the tax bill shows another one */
+  rentalValueBund?: number;
+  /** Mortgage interest and other private debt interest per year */
+  interest?: number;
+  /** Actual maintenance costs per year (the flat rate applies where it is higher) */
+  maintenance?: number;
+  /**
+   * Year of completion (flat maintenance rate by age; default: 15 years old, as ESTV; see
+   * TaxOwnHomeInput.constructionYear)
+   */
+  built?: number;
+  /** Tax value (Steuerwert) of the home */
+  value?: number;
+  /** Mortgage (debt) */
+  mortgage?: number;
+}
+
 export interface TaxMapMoreInput {
   /** Person 1 and, for married couples, person 2 */
   persons?: TaxMapPersonInput[];
   /** One entry per child (as many as `children` of the request) */
   kids?: TaxMapChildInput[];
-  /** Net wealth (assets less debts) */
+  /**
+   * Net wealth (assets less debts). With an own home: without the home and its mortgage, and
+   * negative if the other debts exceed the other assets (netted with the home, not below 0 in
+   * total)
+   */
   wealth?: number;
+  /** Own home: rent deductions of tenants fall away (not combined with `rent`) */
+  home?: TaxMapHomeInput;
   /** Insurance premiums of the adults per year (default: the estimate of 4'560 per adult) */
   premiums?: number;
   /** Insurance premiums of the children per year (default: the estimate per child) */
@@ -84,7 +116,12 @@ export const taxMapLimits = {
   wealth: 1_000_000_000,
   premiums: 100_000,
   rent: 500_000,
-  other: 1_000_000
+  other: 1_000_000,
+  rentalValue: 1_000_000,
+  interest: 1_000_000,
+  maintenance: 1_000_000,
+  built: [1000, 2100],
+  homeValue: 1_000_000_000
 } as const;
 
 const confessions: readonly string[] = ['other', 'protestant', 'roman', 'christ'];
@@ -144,7 +181,11 @@ export const validateTaxMapMore = (
     if (v !== undefined) target[key] = v;
   };
 
-  keys(body, ['persons', 'kids', 'wealth', 'premiums', 'premiumsKids', 'rent', 'other'], 'more');
+  keys(
+    body,
+    ['persons', 'kids', 'wealth', 'home', 'premiums', 'premiumsKids', 'rent', 'other'],
+    'more'
+  );
   const more: TaxMapMoreInput = {};
 
   if (body.persons !== undefined && body.persons !== null) {
@@ -206,7 +247,44 @@ export const validateTaxMapMore = (
     });
   }
 
-  set(more, 'wealth', amount(body.wealth, taxMapLimits.wealth, 'more.wealth'));
+  const hasHome = body.home !== undefined && body.home !== null;
+  // other debts above the other assets: only with an own home (netted with the home)
+  const wealth =
+    hasHome && typeof body.wealth === 'number' && body.wealth < 0
+      ? -(amount(-body.wealth, taxMapLimits.wealth, 'more.wealth') as number)
+      : amount(body.wealth, taxMapLimits.wealth, 'more.wealth');
+  set(more, 'wealth', wealth);
+  if (hasHome) {
+    const name = 'more.home';
+    if (!isPlainObject(body.home)) fail(`Invalid ${name}`);
+    const h = body.home as Record<string, unknown>;
+    keys(
+      h,
+      ['rentalValue', 'rentalValueBund', 'interest', 'maintenance', 'built', 'value', 'mortgage'],
+      name
+    );
+    const rentalValue = amount(h.rentalValue, taxMapLimits.rentalValue, `${name}.rentalValue`);
+    if (rentalValue === undefined) fail(`Missing ${name}.rentalValue`);
+    // a tenant's rent and an own home exclude each other
+    if (body.rent !== undefined && body.rent !== null)
+      fail('more.rent and more.home exclude each other');
+    const home: TaxMapHomeInput = { rentalValue: rentalValue as number };
+    set(
+      home,
+      'rentalValueBund',
+      amount(h.rentalValueBund, taxMapLimits.rentalValue, `${name}.rentalValueBund`)
+    );
+    set(home, 'interest', amount(h.interest, taxMapLimits.interest, `${name}.interest`));
+    set(
+      home,
+      'maintenance',
+      amount(h.maintenance, taxMapLimits.maintenance, `${name}.maintenance`)
+    );
+    set(home, 'built', integer(h.built, taxMapLimits.built, `${name}.built`));
+    set(home, 'value', amount(h.value, taxMapLimits.homeValue, `${name}.value`));
+    set(home, 'mortgage', amount(h.mortgage, taxMapLimits.homeValue, `${name}.mortgage`));
+    more.home = home;
+  }
   set(more, 'premiums', amount(body.premiums, taxMapLimits.premiums, 'more.premiums'));
   if (body.premiumsKids !== undefined && body.premiumsKids !== null) {
     if (household.children === 0) fail('Invalid more.premiumsKids (no children)');
@@ -244,7 +322,18 @@ export const countAdjusted = (more: TaxMapMoreInput | undefined): number => {
     if (kid.education !== undefined && kid.education !== age >= 18) count++;
     if ((kid.care ?? 0) > 0) count++;
   }
-  if ((more.wealth ?? 0) > 0) count++;
+  if ((more.wealth ?? 0) !== 0) count++;
+  if (more.home) {
+    // the own home itself (with its imputed rental value) and every further amount entered
+    count++;
+    const home = more.home;
+    if (home.rentalValueBund !== undefined) count++;
+    if ((home.interest ?? 0) > 0) count++;
+    if ((home.maintenance ?? 0) > 0) count++;
+    if (home.built !== undefined) count++;
+    if ((home.value ?? 0) > 0) count++;
+    if ((home.mortgage ?? 0) > 0) count++;
+  }
   if (more.premiums !== undefined) count++;
   if (more.premiumsKids !== undefined) count++;
   if (more.rent !== undefined) count++;

@@ -13,13 +13,14 @@ import {
   fortuneRules,
   ownChildcareRule
 } from '../rules';
+import { isOwner } from '../../ownHome';
 import { rentExpenses, rentSource } from './vd';
 
 /**
  * [ZG-StG-33-5] § 33 Abs. 1 Ziff. 5 a: "30 Prozent der Wohnungsmiete (exkl. Nebenkosten),
  * höchstens jedoch (10 800) Franken im Jahr" (MaxAbzMiete_EK; KB ZG
  * https://www.estv2.admin.ch/stp/kb/zg-de.pdf): tenants of the primary home only, none for an
- * owner (housing 'owner'). The rent is the entered rent, else the [estimate, DOCUMENT ONLY] of 25 %
+ * owner (housing 'owner' or ownHome). The rent is the entered rent, else the [estimate, DOCUMENT ONLY] of 25 %
  * of the net salaries (residuals of 2 CHF in the ESTV set). Percentage truncated to the franc
  * ([convention], see percentFloor)
  */
@@ -27,7 +28,7 @@ const rent: DeductionRule = {
   id: 'AbzMiete_EK',
   name: 'Mietzinsabzug',
   apply: (ctx) =>
-    ctx.input.housing === 'owner'
+    isOwner(ctx.input)
       ? undefined
       : {
           amount: byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.3 * rentExpenses(ctx) + 1e-9)),

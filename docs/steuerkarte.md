@@ -53,7 +53,11 @@ CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
 without dependencies that the page uses too): per person age, confession, pension fund (own
 contribution or `'none'`), pillar 3a, commuting, meals, actual professional expenses and, for
 person 2, the salary (a part of the household income); per child age, education and childcare;
-for the household wealth, insurance premiums (adults, children), rent and other deductions.
+for the household wealth (with `home`: without the home and its mortgage, negative if the other
+debts exceed the other assets), an own home (`home`: imputed rental value, mortgage interest, actual
+maintenance costs, year of construction, tax value, mortgage; see [wohneigentum.md](wohneigentum.md),
+the same values are assumed in every municipality), insurance premiums (adults, children), rent
+(not together with `home`) and other deductions.
 Everything is optional, an empty object is the simple case above. The browser only sends what the
 user entered; `buildHousehold` in `lib/taxes/taxMap.ts` turns it into the input of the engine for
 all municipalities in the one batch.
@@ -65,7 +69,7 @@ all municipalities in the one batch.
   legal maximum, the pension fund contribution and the salary of person 2 at the salary), so
   changing the income never turns a valid link into an error.
 - Not exposed, because the engine does not calculate them correctly for the map yet: pension
-  income, home ownership (imputed rental value), investment income, cohabitation.
+  income, investment income, cohabitation.
 - `countAdjusted` is the number behind «3 Angaben angepasst» and the only thing the usage log
   keeps of these inputs (`calculation_log.adjusted`, migration `005_adjusted_inputs.sql`).
 
@@ -160,8 +164,9 @@ URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with 
 municipality shows it as a column the user only looks at, `store.peek`, which is not in the URL
 and replaces a saved one only on request) and `m`, the
 advanced inputs as dot-joined tokens (`m=a45.cr.s7258.2i60000.k0a3.w500000`: person 1 aged 45,
-roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; see
-`lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
+roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; negative
+wealth with a home `d50000`; own home `hm24000.hf0…`, an explicit 0 of the imputed rental values is
+kept; see `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
 case of the map and calculates, so it starts with the number of the map.
 

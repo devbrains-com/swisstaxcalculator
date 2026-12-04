@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { countAdjusted, validateTaxMapMore } from '../../taxes/taxMapInput';
-import type { TaxMapMoreInput } from '../../taxes/taxMapInput';
+import type { TaxMapHomeInput, TaxMapMoreInput } from '../../taxes/taxMapInput';
+import { calculateTaxMap } from '../../taxes/taxMap';
 import { decodeMore, encodeMore, fitMore } from '../more';
 
 const fail = (message: string): never => {
@@ -104,5 +105,101 @@ describe('Mehr Angaben: state, household and address', () => {
     });
     // the salary of person 1 is not an input
     expect(decodeMore('i50000')).toEqual({});
+  });
+
+  describe('own home', () => {
+    const household = { relationship: 's' as const, children: 0 };
+
+    test('fits: only with an imputed rental value, without empty amounts, instead of the rent', () => {
+      expect(
+        fitMore({ home: { interest: 9000 } as TaxMapHomeInput, rent: 20000 }, household)
+      ).toEqual({ rent: 20000 });
+      // an explicit 0 is a value of the tax bill: the home stays
+      expect(fitMore({ home: { rentalValue: 0, interest: 9000 }, rent: 20000 }, household)).toEqual(
+        { home: { rentalValue: 0, interest: 9000 } }
+      );
+      expect(
+        fitMore(
+          {
+            home: { rentalValue: 24000, interest: 9000, maintenance: 0, built: 1995, mortgage: 0 },
+            rent: 20000
+          },
+          household
+        )
+      ).toEqual({ home: { rentalValue: 24000, interest: 9000, built: 1995 } });
+    });
+
+    test('address: lossless, the server accepts what the page sends', () => {
+      const more = fitMore(
+        {
+          wealth: 80000,
+          home: {
+            rentalValue: 24000,
+            rentalValueBund: 26000,
+            interest: 9000,
+            maintenance: 7000,
+            built: 1995,
+            value: 700000,
+            mortgage: 500000
+          }
+        },
+        household
+      );
+      const text = encodeMore(more);
+      expect(text).toBe('w80000.hm24000.hf26000.hz9000.hu7000.hj1995.hs700000.hy500000');
+      expect(decodeMore(text)).toEqual(more);
+      expect(validateTaxMapMore(more, { income: 100000, ...household }, fail)).toEqual(more);
+      expect(countAdjusted(more)).toBe(8);
+    });
+
+    test('address: an explicit 0 of the imputed rental values round-trips', async () => {
+      for (const home of [
+        { rentalValue: 0 },
+        { rentalValue: 24000, rentalValueBund: 0 },
+        { rentalValue: 0, rentalValueBund: 0, interest: 9000 }
+      ]) {
+        const more = fitMore({ home }, household);
+        expect(more).toEqual({ home });
+        expect(decodeMore(encodeMore(more))).toEqual(more);
+        expect(validateTaxMapMore(more, { income: 100000, ...household }, fail)).toEqual(more);
+      }
+      expect(encodeMore({ home: { rentalValue: 0 } })).toBe('hm0');
+      expect(encodeMore({ home: { rentalValue: 24000, rentalValueBund: 0 } })).toBe('hm24000.hf0');
+      // the federal value 0 reaches the calculation: less federal tax than the default (24'000)
+      const bund = async (text: string) =>
+        (
+          await calculateTaxMap({
+            year: 2026,
+            income: 120000,
+            more: fitMore(decodeMore(text), household)
+          })
+        ).bund;
+      expect(await bund('hm24000.hf0')).toBeLessThan(await bund('hm24000'));
+      expect(await bund('hm24000.hf0')).toBe(
+        (await calculateTaxMap({ year: 2026, income: 120000, more: { home: { rentalValue: 0 } } }))
+          .bund
+      );
+    });
+
+    test('address: negative other wealth with an own home (other debts)', () => {
+      const more = fitMore(
+        { wealth: -50000, home: { rentalValue: 24000, value: 900000, mortgage: 500000 } },
+        household
+      );
+      expect(more.wealth).toBe(-50000);
+      const text = encodeMore(more);
+      expect(text).toBe('d50000.hm24000.hs900000.hy500000');
+      expect(decodeMore(text)).toEqual(more);
+      expect(validateTaxMapMore(more, { income: 100000, ...household }, fail)).toEqual(more);
+      expect(countAdjusted(more)).toBe(4);
+      // without a home: no negative wealth
+      expect(fitMore({ wealth: -50000 }, household)).toEqual({});
+      expect(decodeMore('d50000')).toEqual({});
+    });
+
+    test('address: a home without its imputed rental value, values out of range', () => {
+      expect(decodeMore('hz9000.hj1995')).toEqual({});
+      expect(decodeMore('hm24000.hj999.hx5.hs-1')).toEqual({ home: { rentalValue: 24000 } });
+    });
   });
 });

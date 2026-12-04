@@ -8,6 +8,7 @@ import { federalIncomeRules } from './common';
 import { getCantonDeductionRules } from './cantons';
 import { DeductionAmount, DeductionContext, DeductionRule } from './rules';
 import { TaxDeductionTableExtended } from './types';
+import { netFortuneOf, rentalValueOf } from '../ownHome';
 
 export { calculateDeductionByFormat } from './rules';
 
@@ -139,16 +140,24 @@ export const calculateDeductions = (
   );
   let fortuneDeductions = 0;
   for (const d of cantonFortune) fortuneDeductions += d.amount;
-  const taxableFortune = roundChfMin0(chf(taxInput.fortune) - fortuneDeductions);
+  const taxableFortune = roundChfMin0(chf(netFortuneOf(taxInput)) - fortuneDeductions);
 
+  // the imputed rental value of the own home is income of the household: part of the net income
+  // the income dependent deductions are calculated from (Reineinkommen), per jurisdiction
+  const withRentalValue = (jurisdiction: 'canton' | 'bund'): Household => {
+    const rentalValue = rentalValueOf(taxInput, jurisdiction);
+    return rentalValue > 0
+      ? { ...household, netIncome: household.netIncome + chf(rentalValue) }
+      : household;
+  };
   const cantonIncome = applyRules(
     rules.income,
-    { ...base, jurisdiction: 'canton', taxableFortune },
+    { ...base, household: withRentalValue('canton'), jurisdiction: 'canton', taxableFortune },
     getTaxDecutionTable(taxInput.cantonId, taxInput.year, 'EINKOMMENSSTEUER')
   );
   const bundIncome = applyRules(
     federalIncomeRules,
-    { ...base, jurisdiction: 'bund', taxableFortune },
+    { ...base, household: withRentalValue('bund'), jurisdiction: 'bund', taxableFortune },
     getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER')
   );
 

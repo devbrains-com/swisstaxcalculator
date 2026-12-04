@@ -59,8 +59,8 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 
 | Canton | Rule | Missing input |
 | --- | --- | --- |
-| BE | Art. 66 fortune tax limit | wealth yield |
-| BS | § 52 fortune tax limit | wealth yield |
+| BE | Art. 66 fortune tax limit | wealth yield (ESTV's detailed calculator applies it with the yield of its budget, 0 if none is entered; its simple calculator does not). Applied here where the full yield is known: an own home as the only wealth, no other assets or debts ([BE-StG-66](legal-references.md#be-stg-66-be-fortune-tax-limit-vermögenssteuerbremse)) |
+| BS | § 52 fortune tax limit | wealth yield (as BE) |
 | AG | § 56 limit to 70 % of the net income | net income |
 | TI | Art. 49a wealth tax brake (on request) | wealth yield, request |
 | NW, OW | Real estate minimum taxes | real estate |
@@ -142,6 +142,18 @@ Conventions where the law is silent (kept, labelled in the code): percentages tr
 Year coverage of law amounts (`lawAmount`: a key applies until the next key): NOT FOUND and continued from the previous version: FR child limit and low income 2023–2025 (2022 values), FR fortune before 2026 and 2027 steps/single amounts (2026 values), NE 2023–2025 (2022 values), UR 2023–2024 second earner threshold (2022 value), GE reduced child amount before 2026 (full amount), LU childcare maximum before 2026 (ESTV item). Stable rules verified for their periods: OW low income limits since 2022, AG low income steps (archived version), SH Entlastungsabzug 2022–2029, BE limits from 2024 and 2027 base 2'200/4'400. The ESTV deduction tables for 2027 are not published: 2027 calculations with gross / net incomes are rejected, the 2027 law amounts are prepared.
 
 Not modeled: incapacity for work of adult children, education away from home, support and AHV/IV pensioner deductions, FR / VD / GE life insurance and savings interest parts, GE half charges, VS income and fortune conditions of supported children (directive 7.09), SZ assessment of the pending capital tax appeal (pension capital section).
+
+## Own home (2026)
+
+Reference: ESTV detailed calculator with the budget entries for the imputed rental value, debt interest and maintenance, [`data/fixtures/home/2026.json`](../data/fixtures/home/2026.json): Zürich, Bern, Luzern, Zug, Lausanne, Genève, 5 households each. Rules and assumptions: [wohneigentum.md](wohneigentum.md). Test: [`estvHomeFixtures.test.ts`](../lib/taxes/test/estvHomeFixtures.test.ts), every difference pinned per case.
+
+| Item | Result |
+| --- | --- |
+| All components | equal in 24 of 30 cases (ZH, LU, ZG, GE: all cases) |
+| BE 250'000 | fortune taxes: ESTV applies the art. 66 limit with the yield of the home; not applied here, the other wealth (500'000) has a yield that is not an input |
+| BE 200'000 (home only) | art. 66 applied: canton and municipality equal (the minimum of 2.4 ‰); ESTV shows a church fortune tax of 1 franc without a confession, ours 0 |
+| VD 250'000 | maintenance: flat rate 7'200 > entered 2'000 deducted (ESTV: the entered costs for the canton) |
+| VD 140'000 + 50'000, VD 200'000, VD 45'000 | the VD art. 42a / art. 42 differences of the gross income set |
 
 ## Pension capital (2026)
 

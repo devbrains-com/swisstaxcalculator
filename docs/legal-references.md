@@ -42,6 +42,52 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_36
 - Code: `lib/taxes/income/index.ts` (`withDependentChildren`)
 
+### [DBG-21-1b] [DBG-32-4] [DBG-33-1a] [StHG-9-2a] Own home (Wohneigentum)
+
+- Imputed rental value as income: DBG Art. 21 Abs. 1 lit. b, StHG Art. 7 Abs. 1. Debt interest
+  "im Umfang der nach den Artikeln 20, 20a und 21 steuerbaren Vermögenserträge und weiterer
+  50 000 Franken": DBG Art. 33 Abs. 1 lit. a, StHG Art. 9 Abs. 2 lit. a. Maintenance costs, flat
+  rate or actual costs by choice: DBG Art. 32 Abs. 2 and 4, Liegenschaftskostenverordnung
+  (SR 642.116.2) Art. 5 (10 % up to 10 years, 20 % if older), StHG Art. 9 Abs. 3; cantonal rates
+  from the ESTV deduction tables (`ImmoUnterhalt*_EK`). Wealth: StHG Art. 13, 14.
+- In force until the tax year 2028: the abolition of the imputed rental value (vote of
+  28.9.2025) takes effect on 1.1.2029 (Federal Council, 1.4.2026).
+- https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_21,
+  https://www.fedlex.admin.ch/eli/cc/1991/1256_1256_1256/de#art_9,
+  https://www.estv2.admin.ch/stp/ds/f-besteuerung-eigenmietwerte-de.pdf
+- Conditions of the cantonal flat rate (`flatMaintenanceConditions`): the age of the building at
+  the start of the tax period (federal ordinance; AG: 1 January; other cantons not verified),
+  at its end in AR ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
+  massgebenden Stichtag für die Vermögenssteuer", Art. 25 StV AR), TG ("für Gebäude, die am Ende
+  der Steuerperiode bis zu zehn Jahre alt sind", § 9 Abs. 2 StV TG) and SH ("bei einem Alter des
+  Gebäudes bis zu 10 Jahren am Ende der Steuerperiode", § 22 Abs. 1 StV SH). No flat rate for a
+  property with a gross yield above SH 90'000 (§ 22 Abs. 2 StV SH), AR 100'000 (Merkblatt; the
+  imputed rental value counts), GR indexed (Art. 35 Abs. 3 StG GR; Wegleitung 2022 p. 62
+  145'000, 2023 p. 62 and 2024 p. 63 149'000, 2025 p. 62 153'000; 2026 not published: 153'000).
+  TG § 10 Abs. 1 Ziff. 3 StV (50'000) repealed 28.6.2022, in force 1.7.2022 (ABl. 26/2022).
+  https://ar.ch/fileadmin/user_upload/Departement_Finanzen/Steuerverwaltung/Bibliothek/Gesetzesweisungen-Merkblaetter/03_Merkblatt_steuerliche_Behandlung_des_Liegenschaftsunterhaltes__ab_2024_.pdf,
+  https://www.rechtsbuch.tg.ch/api/de/versions/2927/pdf_file (StV TG, Stand 1.1.2025, § 9, § 10
+  and the change table), https://steuerpraxis.tg.ch/steuerpraxis/2026-09/stp-34-nr-1-liegenschaftsunterhalt,
+  https://rechtsbuch.sh.ch/app/de/texts_of_law/641.111 (Stand 1.1.2026),
+  https://www.gr.ch/DE/institutionen/verwaltung/dfg/stv/steuererklaerung/einkommens_und_vermoegenssteuer/Seiten/wegleitungen_merkblaetter.aspx
+- Details, assumptions and the ESTV comparison: [wohneigentum.md](wohneigentum.md). Code:
+  `lib/taxes/ownHome.ts`, `lib/taxes/deduction/common.ts` (`maintenanceCosts`, debt interest)
+
+### [BE-StG-66] BE fortune tax limit (Vermögenssteuerbremse)
+
+- Art. 66 StG BE: the fortune taxes of canton, municipality and church are reduced to 25 % of
+  the net wealth yield (income of the movable and immovable wealth, the imputed rental value
+  too, less the maintenance costs and the debt interest), at least 2.4 per mille of the taxable
+  fortune. Official example 2: taxable 250'000, yield 20'000 − 4'000 − 14'500 = 1'500, limit
+  375, minimum 600.
+- https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/privatperson/vermoegenssteuerbremse.html
+- Applied where the full yield is known: the own home is the only wealth (`TaxInput.fortune`
+  exactly 0; a negative other net wealth can hide assets with a yield), yield = imputed rental value − deducted maintenance − deducted debt interest of
+  the canton. Otherwise not applied (the yield of other wealth is not an input). The reduction is
+  proportional over the components in whole francs (as the LU cap).
+- Code: `getFortuneTaxYieldLimit` (`lib/taxes/cantonRules.ts`), `lib/taxes/factor/index.ts`,
+  `getKnownWealthYield` (`lib/taxes/income/index.ts`)
+
 ## Personal tax (Personal-/Kopfsteuer)
 
 ### [PERS-ESTV] ESTV brochure "Personalsteuer – Kopfsteuer"

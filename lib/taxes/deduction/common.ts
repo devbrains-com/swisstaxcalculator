@@ -6,6 +6,8 @@
 import { chf } from '~/lib/utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
+import { byYear, CANTON } from '../cantonRules';
+import { constructionYearOf, rentalValueOf } from '../ownHome';
 import { TaxInputPerson } from '../typesClient';
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
@@ -168,6 +170,97 @@ const otherDeductionsPerson: DeductionRule = {
     }))
 };
 
+/** Debt interest deductible beyond the investment income [DBG-33-1a] [StHG-9-2a] */
+export const debtInterestAllowance = 50000;
+
+/**
+ * Cantonal conditions of the flat maintenance rate besides the rates of the ESTV table:
+ * - ageAtEnd: the age of the building is taken at the end of the tax period. AR: Merkblatt
+ *   "Steuerliche Behandlung des Liegenschaftsunterhaltes" (ab 2024), Art. 25 StV ("Das Alter der
+ *   Liegenschaft bestimmt sich nach dem für die Steuerperiode massgebenden Stichtag für die
+ *   Vermögenssteuer"). TG: § 9 Abs. 2 StV (RB 640.11, "für Gebäude, die am Ende der
+ *   Steuerperiode bis zu zehn Jahre alt sind"; Steuerpraxis StP 34 Nr. 1). SH: § 22 Abs. 1 StV
+ *   (SHR 641.111, "bei einem Alter des Gebäudes bis zu 10 Jahren am Ende der Steuerperiode").
+ *   All others: at the start of the tax period as the federal Liegenschaftskostenverordnung
+ *   art. 5 (AG: 1 January, others not verified)
+ * - maxRentalValue (per tax year, see byYear): no flat rate for a property with a gross yield
+ *   above the amount, only the actual costs. AR 100'000 (Merkblatt: "höchstens Fr. 100'000", the
+ *   imputed rental value counts). SH 90'000 (§ 22 Abs. 2 StV: "deren Bruttomietertrag
+ *   Fr. 90'000.00 übersteigt", not indexed). GR, indexed (Art. 35 Abs. 3 StG; Wegleitung
+ *   Primärsteuerpflichtige 2022 p. 62: 145'000; 2023 p. 62 and 2024 p. 63: 149'000; 2025 p. 62
+ *   and Praxisfestlegung StG 35 "Liegenschaftenunterhalt" of 5.3.2026: 153'000; 2026 not
+ *   published, the latest value). TG: none, § 10 Abs. 1 Ziff. 3 StV (50'000) repealed on
+ *   28.6.2022, in force 1.7.2022 (ABl. 26/2022): not in force at the end of the tax period 2022.
+ *   The own home is the only property of the input: its imputed rental value is the gross yield
+ */
+const flatMaintenanceConditions: Record<
+  number,
+  { ageAtEnd?: boolean; maxRentalValue?: Record<number, number> }
+> = {
+  [CANTON.AR]: { ageAtEnd: true, maxRentalValue: { 2022: 100000 } },
+  [CANTON.GR]: { maxRentalValue: { 2022: 145000, 2023: 149000, 2025: 153000 } },
+  [CANTON.SH]: { ageAtEnd: true, maxRentalValue: { 2022: 90000 } },
+  [CANTON.TG]: { ageAtEnd: true }
+};
+
+/** Conditions of the flat maintenance rate of the jurisdiction (the federal tax: none) */
+const flatConditionsOf = (ctx: DeductionContext) => {
+  const conditions =
+    ctx.jurisdiction === 'canton' ? flatMaintenanceConditions[ctx.input.cantonId] : undefined;
+  return {
+    ageAtEnd: conditions?.ageAtEnd ?? false,
+    maxRentalValue: conditions?.maxRentalValue && byYear(conditions.maxRentalValue, ctx.year)
+  };
+};
+
+/**
+ * Item of the flat maintenance rate of the own home by the age of the building: [DBG-32-4]
+ * Liegenschaftskostenverordnung (SR 642.116.2) art. 5: 10 % of the imputed rental value if the
+ * building is up to 10 years old at the start of the tax period, 20 % if older; the cantons have
+ * their own rates (ESTV items ImmoUnterhalt*_EK, e.g. BL 20 / 25 %, SH and GE 15 / 25 %, ZH, AI,
+ * SG 20 % for all ages, NE with maxima). VD distinguishes up to and over 20 years (owner-occupied:
+ * 20 / 30 %, ESTV Dossier "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.2).
+ *
+ * With the year of completion only, for the tax year Y: up to N years old at the start of Y if
+ * Y - built <= N (completed during Y - N: less than N years on 1 January of Y); at the end of Y
+ * (AR, TG, SH) if Y - built < N (completed during Y - N: more than N years on 31 December of Y).
+ */
+const flatMaintenanceItem = (ctx: DeductionContext) => {
+  const years = ctx.year - constructionYearOf(ctx.input);
+  const upTo = (limit: number) => (flatConditionsOf(ctx).ageAtEnd ? years < limit : years <= limit);
+  if (tableItem(ctx, 'ImmoUnterhaltSelbsbewBIS20Jahre_EK')) {
+    return upTo(20) ? 'ImmoUnterhaltSelbsbewBIS20Jahre_EK' : 'ImmoUnterhaltSelbsbewUeber20Jahre_EK';
+  }
+  return upTo(10) ? 'ImmoUnterhaltUnter11Jahre_EK' : 'ImmoUnterhaltUeber10Jahre_EK';
+};
+
+/**
+ * Maintenance costs of real estate. Own home: [DBG-32-4] [StHG-9-3] the taxpayer chooses every
+ * year between the actual costs and the flat rate (all cantons, ESTV Dossier ch. 6.2.4): the higher
+ * of the entered costs and the flat rate of the jurisdiction (percent of its imputed rental
+ * value), if the flat rate is allowed (flatMaintenanceConditions). Without an own home: the
+ * entered costs.
+ */
+const maintenanceCosts: DeductionRule = {
+  id: 'Custom_MaintenanceCostsRealEstate_EK',
+  name: taxDeductionsGeneral.maintenanceCostsRealEstate.label.de,
+  source: 'input',
+  apply: (ctx) => {
+    const entered = chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0);
+    if (!ctx.input.ownHome) return { amount: entered };
+    const rentalValue = rentalValueOf(ctx.input, ctx.jurisdiction);
+    const maxRentalValue = flatConditionsOf(ctx).maxRentalValue;
+    const id = flatMaintenanceItem(ctx);
+    const flat =
+      tableItem(ctx, id) && (maxRentalValue === undefined || rentalValue <= maxRentalValue)
+        ? byFormat(ctx, id, rentalValue)
+        : 0;
+    return flat > entered
+      ? { amount: flat, source: 'flat' as const }
+      : { amount: entered, source: 'input' as const };
+  }
+};
+
 /** Entered general deductions (other deductions, debt interest, maintenance of real estate) */
 const generalDeductions: DeductionRule[] = [
   {
@@ -180,17 +273,20 @@ const generalDeductions: DeductionRule[] = [
     id: 'Custom_DeptInterest_EK',
     name: taxDeductionsGeneral.debtInterest.label.de,
     source: 'input',
-    // [DBG-33-1a] private debt interest up to the taxable investment income plus 50'000.
-    // [DOCUMENT ONLY] the investment income is not an input: the limit is 50'000 (lower than the
-    // law if there is investment income)
-    apply: (ctx) => ({ amount: chf(Math.min(ctx.input.deductions?.debtInterest ?? 0, 50000)) })
+    // [DBG-33-1a] [StHG-9-2a] private debt interest "im Umfang der nach den Artikeln 20, 20a und 21
+    // steuerbaren Vermögenserträge und weiterer 50 000 Franken": the imputed rental value of the
+    // jurisdiction is such an income (art. 21 al. 1 let. b DBG). [DOCUMENT ONLY] other investment
+    // income is not an input: the limit is lower than the law if there is any
+    apply: (ctx) => ({
+      amount: chf(
+        Math.min(
+          ctx.input.deductions?.debtInterest ?? 0,
+          debtInterestAllowance + rentalValueOf(ctx.input, ctx.jurisdiction)
+        )
+      )
+    })
   },
-  {
-    id: 'Custom_MaintenanceCostsRealEstate_EK',
-    name: taxDeductionsGeneral.maintenanceCostsRealEstate.label.de,
-    source: 'input',
-    apply: (ctx) => ({ amount: chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0) })
-  }
+  maintenanceCosts
 ];
 
 /**

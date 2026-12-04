@@ -27,6 +27,14 @@ import {
   getEstvDetailedScenarios,
   queryEstvDetailed
 } from './detailedFixtures';
+import {
+  EstvHomeFixtureCase,
+  EstvHomeScenario,
+  estvHomeLocations,
+  getEstvHomeScenarios,
+  homeCaseName,
+  queryEstvHome
+} from './homeFixtures';
 
 export const estvFixturesBasePath = './data/fixtures/';
 
@@ -280,6 +288,39 @@ export const generateEstvDetailedFixtures = (year: number, onlyMissing = false) 
     onlyMissing
   });
 
+/** Owner set (own home): main towns of ZH, BE, LU, ZG, VD and GE, home/<year>.json */
+export const getEstvHomeJobs = (year: number) =>
+  (
+    JSON.parse(
+      fs.readFileSync(path.resolve(`./data/parsed/${year}/locations.json`)).toString()
+    ) as TaxLocation[]
+  )
+    .filter((l) => estvHomeLocations.includes(l.BfsID))
+    .flatMap((l) =>
+      getEstvHomeScenarios().map((scenario) => ({
+        location: {
+          TaxLocationID: l.TaxLocationID,
+          BfsID: l.BfsID,
+          CantonID: l.CantonID,
+          Canton: l.Canton,
+          BfsName: l.BfsName
+        },
+        scenario
+      }))
+    );
+
+export const generateEstvHomeFixtures = (year: number, onlyMissing = false) =>
+  runEstvJobs<EstvHomeScenario, EstvHomeFixtureCase>({
+    fileName: `home/${year}.json`,
+    year,
+    source:
+      'https://swisstaxcalculator.estv.admin.ch API_calculateTaxBudget + API_calculateDetailedTaxes (owner set)',
+    jobs: getEstvHomeJobs(year),
+    caseName: homeCaseName,
+    query: (job) => queryEstvHome(year, job.location, job.scenario),
+    onlyMissing
+  });
+
 export { capitalCaseName };
 
 export const writeEstvFixtures = (
@@ -304,6 +345,7 @@ const args = process.argv.slice(2);
 const fixtureSet: EstvFixtureSet = args.includes('--coverage') ? 'coverage' : 'full';
 const capitalSet = args.includes('--capital');
 const detailedSet = args.includes('--detailed');
+const homeSet = args.includes('--home');
 const onlyMissing = args.includes('--missing');
 const years = args
   .filter((a) => !a.startsWith('--'))
@@ -314,7 +356,7 @@ const years = args
 if (require.main === module) {
   if (years.length === 0) {
     console.log(
-      'Usage: yarn fixtures <year>[,<year>,...] [--coverage | --capital | --detailed] [--missing]'
+      'Usage: yarn fixtures <year>[,<year>,...] [--coverage | --capital | --detailed | --home] [--missing]'
     );
     process.exit(1);
   }
@@ -322,6 +364,7 @@ if (require.main === module) {
     for (const year of years) {
       if (capitalSet) await generateEstvCapitalFixtures(year, onlyMissing);
       else if (detailedSet) await generateEstvDetailedFixtures(year, onlyMissing);
+      else if (homeSet) await generateEstvHomeFixtures(year, onlyMissing);
       else await generateEstvFixtures(year, fixtureSet, onlyMissing);
     }
   })().catch((err) => {
