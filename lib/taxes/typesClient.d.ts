@@ -169,7 +169,38 @@ export interface TaxDeductionResultItemDisplay {
   sourceBund?: TaxDeductionSource;
 }
 
+/**
+ * What the cantonal, municipal and church taxes were calculated from (display only): the simple
+ * tax (einfache Steuer) of the tariff and the multipliers (Steuerfuss) in percent of it, as
+ * applied. Tax = simple tax x multiplier, unless a rule of the canton changes the amount
+ * afterwards (rebates, minimum and maximum burdens): compare with the taxes of the result.
+ */
+export interface TaxBasis {
+  simpleIncomeCanton: number;
+  /** Simple tax of the municipal tariff (the cantonal one unless the canton has an own one) */
+  simpleIncomeCity: number;
+  simpleFortuneCanton: number;
+  simpleFortuneCity: number;
+  /** Cantonal multiplier as applied (incl. cantonal surcharges and reductions, e.g. GE, VD) */
+  rateIncomeCanton: number;
+  rateIncomeCity: number;
+  rateFortuneCanton: number;
+  rateFortuneCity: number;
+  /** Church multiplier of the household (the rate of each person on its share; 0: none) */
+  rateIncomeChurch: number;
+  rateFortuneChurch: number;
+  /**
+   * What the church multiplier applies to: the simple tax, the cantonal or the municipal tax or
+   * the taxable amounts (undefined: no church tax, or the persons differ)
+   */
+  churchBase?: 'simple' | 'cantonTax' | 'cityTax' | 'taxable';
+  /** Published income multipliers (Steuerfuss) of the canton and the municipality in percent */
+  published: { canton: number; city: number };
+}
+
 export interface TaxDeductionResult {
+  /** Simple tax and multipliers of the cantonal taxes (income and wealth calculation only) */
+  basis?: TaxBasis;
   grossNetDetails?: TaxGrossNetDetail[];
   /** Sum of the net salaries (without the imputed rental value) */
   netIncomeCanton: number;

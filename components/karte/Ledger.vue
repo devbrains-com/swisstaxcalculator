@@ -7,10 +7,6 @@
     <!-- nothing to calculate for yet -->
     <div v-if="!store.ledgerIds.value.length" class="ledger-empty">
       <h3>Für welche Gemeinde?</h3>
-      <p>
-        Wähl deinen Wohnort: Dann steht hier Zeile für Zeile, wie aus deinem Bruttolohn die Steuern
-        werden, und was davon geschätzt ist.
-      </p>
       <button class="btn pri" type="button" @click="chooseHome">Wohnort wählen</button>
     </div>
     <div v-else-if="!ledger" class="ledger-empty" :aria-hidden="!store.ledgerError.value">
@@ -40,7 +36,8 @@
           <span class="l">Bruttolohn</span><b>{{ chf(person.gross) }}</b>
           <KarteSource
             source="input"
-            :edit="ledger.relationship === 'm' ? 'p2' : undefined"
+            :edit="person.person === 2 ? 'p2' : 'p1'"
+            :field="`sk-m-income-${person.person - 1}`"
             label="Bruttolohn"
           />
         </div>
@@ -64,7 +61,12 @@
         </div>
         <div data-op="−">
           <span class="l">Pensionskasse</span><b>{{ chf(person.pension) }}</b>
-          <KarteSource :source="pensionSource(person)" edit="pk" label="Pensionskasse" />
+          <KarteSource
+            :source="pensionSource(person)"
+            edit="pk"
+            :field="`sk-m-pk-${person.person - 1}`"
+            label="Pensionskasse"
+          />
         </div>
         <div class="sum" data-op="=">
           <span class="l">Nettolohn</span><b>{{ chf(person.net) }}</b>
@@ -77,10 +79,12 @@
       <!-- a municipality the user only looks at: not saved, nothing is replaced silently -->
       <div v-if="peek" class="peeknote" role="status">
         <p>
-          <b>{{ peek.name }}</b> siehst du dir nur an: nicht in deinem Vergleich und nicht im Link
-          gespeichert.<template v-if="peek.hidden">
-            Dein Vergleich ist voll, <b>{{ peek.hidden }}</b> ist solange ausgeblendet.</template
-          >
+          <b>{{ peek.name }}</b> · nur Ansicht
+          <KarteInfo label="Erklärung: Ansicht" title="Nur Ansicht">
+            Nicht in deinem Vergleich und nicht im Link gespeichert.<template v-if="peek.hidden">
+              Dein Vergleich ist voll, {{ peek.hidden }} ist solange ausgeblendet.</template
+            >
+          </KarteInfo>
         </p>
         <div>
           <button class="btn sm" type="button" @click="endPeek(true)">
@@ -236,35 +240,65 @@
             role="row"
             :style="gridStyle"
           >
-            <div class="lab" role="rowheader">
-              <b>{{ row.label }}</b>
-              <span v-if="row.source || row.note" class="meta">
+            <!-- who levies the taxes below -->
+            <template v-if="row.kind === 'group'">
+              <div class="lab" role="rowheader" :aria-colspan="section.blanks.length + 2">
+                <span class="micro">{{ row.label }}</span>
+              </div>
+              <div class="srcc" aria-hidden="true" />
+              <div
+                v-for="(cell, i) in section.blanks"
+                :key="i"
+                class="n"
+                :class="cell"
+                aria-hidden="true"
+              />
+            </template>
+            <template v-else>
+              <div class="lab" role="rowheader">
+                <b
+                  ><i v-if="row.op" class="op" aria-hidden="true">{{ row.op }}</i
+                  ><template v-if="row.note"
+                    >{{ row.head
+                    }}<span class="nw"
+                      >{{ row.tail }}
+                      <KarteInfo :label="`Erklärung: ${row.label}`" :title="row.label">
+                        {{ row.note }}
+                      </KarteInfo></span
+                    ></template
+                  ><template v-else>{{ row.label }}</template></b
+                >
+                <span v-if="row.source" class="meta">
+                  <KarteSource
+                    :source="row.source"
+                    :edit="row.edit"
+                    :field="row.field"
+                    :label="row.label"
+                  />
+                </span>
+              </div>
+              <div class="srcc" role="cell">
                 <KarteSource
                   v-if="row.source"
                   :source="row.source"
                   :edit="row.edit"
+                  :field="row.field"
                   :label="row.label"
-                />{{ row.note }}
-              </span>
-            </div>
-            <div class="srcc" role="cell">
-              <KarteSource
-                v-if="row.source"
-                :source="row.source"
-                :edit="row.edit"
-                :label="row.label"
-              />
-            </div>
-            <div v-for="(cell, i) in row.cells" :key="i" class="n" :class="cell.cls" role="cell">
-              <!-- the origin of this cell where it is not the one of the row -->
-              <span
-                v-if="cell.source"
-                class="src cs"
-                :class="sourceClass[cell.source]"
-                :title="`Hier ${sourceLabel[cell.source]}`"
-                ><span class="sr-only">{{ sourceLabel[cell.source] }}:</span></span
-              >{{ cell.text }}<small v-if="cell.small">{{ cell.small }}</small>
-            </div>
+                />
+              </div>
+              <div v-for="(cell, i) in row.cells" :key="i" class="n" :class="cell.cls" role="cell">
+                <!-- the origin of this cell where it is not the one of the row -->
+                <span
+                  v-if="cell.source"
+                  class="src cs"
+                  :class="sourceNames[cell.source][0]"
+                  :title="`Hier: ${sourceNames[cell.source][1]}`"
+                  ><span class="sr-only">{{ sourceNames[cell.source][1] }}:</span></span
+                >{{ cell.text
+                }}<i v-if="cell.star" class="star" title="Zusätzliche Regeln des Kantons">*</i
+                ><small v-if="cell.small">{{ cell.small }}</small>
+              </div>
+            </template>
           </div>
         </template>
       </div>
@@ -280,22 +314,25 @@
           <KarteIcon name="plus" />{{ item.label }}
         </button>
       </div>
-      <div class="ledger-foot">
-        <KarteIcon name="info" />
-        <p>
-          <template v-if="columns.length > 1">
-            <b>In den Vergleichsspalten farbig:</b> <span class="cheap">blau</span> senkt deine
-            Steuern gegenüber {{ columns[0].name }}, <span class="dear">orange</span> erhöht sie;
-            die kleine Zahl darunter ist die Differenz. Grau ist gleich wie in
-            {{ columns[0].name }}. Ein Strich heisst: Diesen Abzug oder diese Steuer gibt es dort
-            nicht. Ein Zeichen vor einem Betrag heisst: Dort stammt der Wert aus einer anderen
-            Quelle als in der Spalte «Herkunft», zum Beispiel aus einer Pauschale des Kantons.
-          </template>
-          <template v-else>
-            <b>Vergleichen:</b> Wähl auf der Karte oder in der Rangliste eine Gemeinde und dann
-            «Vergleich». Sie steht hier als weitere Spalte, bis zu {{ maxCompare }} Gemeinden.
-          </template>
-        </p>
+      <div v-if="columns.length > 1" class="ledger-foot">
+        <span class="k cheap">tiefere Steuern</span>
+        <span class="k dear">höhere Steuern</span>
+        <span class="k diff">klein: Differenz zu {{ columns[0].name }}</span>
+        <KarteInfo label="Erklärung: Farben und Zeichen" title="Farben und Zeichen">
+          <p>
+            <b>Blau</b> senkt, <b>orange</b> erhöht deine Steuern gegenüber {{ columns[0].name }}.
+            Die kleine Zahl ist die Differenz: Wert dort minus Wert in {{ columns[0].name }}.
+          </p>
+          <p><b>Grau</b>: gleich. <b>Strich</b>: Das gibt es dort nicht.</p>
+          <p>
+            <b>Zeichen vor einem Betrag</b>: Dort gilt eine andere Herkunft als in der Spalte
+            «Herkunft», zum Beispiel eine Pauschale des Kantons.
+          </p>
+          <p>
+            <b>Stern (*)</b>: Der Kanton kennt zusätzliche Regeln. Einfache Steuer mal Steuerfuss
+            ergibt dort nicht genau den Betrag.
+          </p>
+        </KarteInfo>
       </div>
       <KarteRateCurve />
     </template>
@@ -307,7 +344,8 @@ import type { ProfileGroup } from '~/composables/useTaxMap';
 import type { TaxMapLedgerPerson, TaxMapLedgerRow } from '~/lib/taxes/taxMap';
 import type { TaxDeductionSource } from '~/lib/taxes/typesClient';
 import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
-import { chf, signed } from '~/lib/steuerkarte/format';
+import { chf, signed, steuerfuss } from '~/lib/steuerkarte/format';
+import { sameSource, sourceNames } from '~/lib/steuerkarte/source';
 
 /**
  * The calculation as a ledger: from the gross to the net salary, then the deductions, the taxable
@@ -402,102 +440,155 @@ interface Cell {
   small?: string;
   /** Origin of this cell, if it is not the one of the row */
   source?: TaxDeductionSource;
+  /** Simple tax times this multiplier is not the tax below: a rule of the canton applies */
+  star?: boolean;
 }
-const sourceClass: Record<TaxDeductionSource, string> = {
-  input: 'in',
-  estimate: 'est',
-  flat: 'flat',
-  law: 'law'
-};
-const sourceLabel: Record<TaxDeductionSource, string> = {
-  input: 'eingegeben',
-  estimate: 'geschätzt',
-  flat: 'pauschal',
-  law: 'nach Gesetz'
-};
 interface Row {
   id: string;
+  kind: TaxMapLedgerRow['kind'];
   cls: string;
   label: string;
+  /** The label up to its last word, and the last word: the info button never wraps alone */
+  head: string;
+  tail: string;
+  op?: string;
   note?: string;
   source?: TaxDeductionSource;
   edit?: ProfileGroup;
+  /** Field of "Mehr Angaben" the badge puts the focus on */
+  field?: string;
   cells: Cell[];
   same: boolean;
   hideable: boolean;
 }
+/** Fields the badge of a row leads to (default: the first field of its group) */
+const rowFields: Record<string, string> = {
+  taxChurch: 'sk-m-conf-0',
+  KKSpar_EK: 'sk-m-kk',
+  AbzMiete_EK: 'sk-m-miete'
+};
 
 const format = (row: TaxMapLedgerRow, value: number) => {
   if (row.kind === 'rate') return `${percent(value)} %`;
-  const minus = row.kind === 'deduction' || row.kind === 'credit';
   if (value === 0 && dashes(row)) return '–';
+  if (row.kind === 'factor') return `${steuerfuss(value)} %`;
+  const minus = row.kind === 'deduction' || row.kind === 'credit';
   return minus && value > 0 ? `−${chf(value)}` : chf(value);
 };
-/** Zero means "does not exist there" (a deduction, the church or personal tax) */
+/** Zero means "does not exist there" (a deduction, a multiplier, the church or personal tax) */
 const dashes = (row: TaxMapLedgerRow) =>
   row.kind === 'deduction' ||
   row.kind === 'credit' ||
+  row.kind === 'factor' ||
   (row.kind === 'tax' && row.id !== 'taxBund' && row.id !== 'taxCanton');
-/** What the user sees: deductions and credits are negative amounts */
-const displayed = (row: TaxMapLedgerRow, value: number) =>
-  row.kind === 'deduction' || row.kind === 'credit' ? -value : value;
 /** More of a deduction lowers the taxes, more of anything else raises them */
 const better = (row: TaxMapLedgerRow, value: number, base: number) =>
   row.kind === 'deduction' || row.kind === 'credit' ? value > base : value < base;
+/**
+ * The difference below an amount: the value there minus the value in the first column, for every
+ * row (a deduction that is 2’300 lower reads −2’300). The colour says what it does to the taxes.
+ */
 const difference = (row: TaxMapLedgerRow, value: number, base: number) => {
-  const diff = displayed(row, value) - displayed(row, base);
-  if (row.kind === 'rate') return `${diff > 0 ? '+' : '−'}${percent(Math.abs(diff))} Pp.`;
+  const diff = value - base;
+  const sign = diff > 0 ? '+' : '−';
+  if (row.kind === 'rate') return `${sign}${percent(Math.abs(diff))} Pp.`;
+  if (row.kind === 'factor') return `${sign}${steuerfuss(Math.abs(diff))} Pp.`;
   return signed(diff);
 };
 
 const toRow = (row: TaxMapLedgerRow): Row => {
   const base = row.values[0];
-  const plain = row.kind === 'net' || row.id === 'taxBund';
+  const data = ledger.value;
+  const cantonOf = (index: number) => data?.columns[index]?.canton;
+  /**
+   * Rows that are not coloured: the same everywhere (net salary, everything of the confederation)
+   * or not comparable between cantons (the simple tax and the multipliers of another tariff)
+   */
+  const plain = (index: number) =>
+    row.kind === 'net' ||
+    row.kind === 'basis' ||
+    row.id === 'taxBund' ||
+    row.id === 'taxableIncomeBund' ||
+    (row.kind === 'factor' && cantonOf(index) !== cantonOf(0));
   const cells: Cell[] = [];
   /** the origin of a cell where it is not the one named for the row */
   const other = (source: TaxDeductionSource | null | undefined, value: number | null) =>
-    source && source !== row.source && value ? source : undefined;
-  if (showBund.value && !bundSecond.value) {
-    cells.push({
-      cls: 'bund',
-      text: row.bund === null ? '' : format(row, row.bund),
-      source: other(row.sourceBund, row.bund)
+    source && !sameSource(source, row.source) && value ? source : undefined;
+  if (row.kind !== 'group') {
+    if (showBund.value && !bundSecond.value) {
+      cells.push({
+        cls: 'bund',
+        text: row.bund === null ? '' : format(row, row.bund),
+        source: other(row.sourceBund, row.bund)
+      });
+    }
+    shown.value.forEach((index, position) => {
+      const value = row.values[index];
+      const nil = value === 0 && dashes(row);
+      const source = other(row.sources?.[index], value);
+      const star = row.inexact?.[index] || undefined;
+      if (position === 0)
+        return cells.push({ cls: 'home', text: format(row, value), source, star });
+      const differs = Math.round(value * 100) !== Math.round(base * 100);
+      const neutral = plain(index);
+      cells.push({
+        cls: nil
+          ? 'nil'
+          : !differs
+            ? 'eq0'
+            : neutral
+              ? 'aux'
+              : better(row, value, base)
+                ? 'cheap'
+                : 'dear',
+        text: format(row, value),
+        // the difference to the first column, unless it is the amount itself
+        small: differs && !neutral && base !== 0 && !nil ? difference(row, value, base) : undefined,
+        source,
+        star
+      });
     });
-  }
-  shown.value.forEach((index, position) => {
-    const value = row.values[index];
-    const nil = value === 0 && dashes(row);
-    const source = other(row.sources?.[index], value);
-    if (position === 0) return cells.push({ cls: 'home', text: format(row, value), source });
-    const differs = Math.round(value * 100) !== Math.round(base * 100);
-    cells.push({
-      cls: nil ? 'nil' : plain || !differs ? 'eq0' : better(row, value, base) ? 'cheap' : 'dear',
-      text: format(row, value),
-      // the difference to the first column, unless it is the amount itself
-      small: differs && !plain && base !== 0 && !nil ? difference(row, value, base) : undefined,
-      source
-    });
-  });
-  if (bundSecond.value) {
-    cells.push({
-      cls: row.bund === null ? 'nil' : row.bund === base ? 'eq0' : 'bund',
-      text: row.bund === null ? '–' : format(row, row.bund),
-      source: other(row.sourceBund, row.bund)
-    });
+    if (bundSecond.value) {
+      cells.push({
+        cls: row.bund === null ? 'nil' : row.bund === base ? 'eq0' : 'bund',
+        text: row.bund === null ? '–' : format(row, row.bund),
+        source: other(row.sourceBund, row.bund)
+      });
+    }
   }
   // "Nur Unterschiede" compares the columns on screen (small screens: two)
   const onScreen = shown.value.map((index) => row.values[index]);
   if (bundSecond.value) onScreen.push(row.bund ?? NaN);
+  const taxes = row.section === 'taxes';
+  const kindClass: Partial<Record<TaxMapLedgerRow['kind'], string>> = {
+    result: taxes ? 'tin' : 'res',
+    total: 'total',
+    rate: 'rate',
+    group: 'cap',
+    basis: 'aid',
+    factor: 'aid'
+  };
   return {
     id: row.id,
-    cls: { result: 'res', total: 'total', rate: 'rate' }[row.kind as string] ?? '',
+    kind: row.kind,
+    cls: [kindClass[row.kind] ?? '', row.op ? 'opr' : ''].join(' ').trim(),
     label: row.label,
+    head: row.label.slice(0, row.label.lastIndexOf(' ') + 1),
+    tail: row.label.slice(row.label.lastIndexOf(' ') + 1),
+    op: row.op,
     note: row.note,
     source: row.source,
     edit: row.edit,
+    field: rowFields[row.id],
     cells,
     same: onScreen.every((value) => value === base),
-    hideable: row.kind === 'deduction' || row.kind === 'tax' || row.kind === 'credit'
+    hideable:
+      row.kind === 'deduction' ||
+      row.kind === 'tax' ||
+      row.kind === 'credit' ||
+      row.kind === 'basis' ||
+      row.kind === 'factor' ||
+      (row.kind === 'result' && taxes)
   };
 };
 
@@ -509,8 +600,19 @@ const sections = computed(() => {
     ...shown.value.map((_, position) => (position === 0 ? 'home' : '')),
     ...(bundSecond.value ? [''] : [])
   ];
-  const of = (section: TaxMapLedgerRow['section']) =>
-    data.rows.filter((row) => row.section === section).map(toRow);
+  const of = (section: TaxMapLedgerRow['section']) => {
+    const rows = data.rows.filter((row) => row.section === section).map(toRow);
+    // a caption goes with its rows: hidden once all of them are
+    rows.forEach((row, position) => {
+      if (row.kind !== 'group') return;
+      let end = position + 1;
+      while (end < rows.length && rows[end].kind !== 'group' && rows[end].kind !== 'total') end++;
+      const below = rows.slice(position + 1, end);
+      row.hideable = true;
+      row.same = below.every((entry) => entry.same && entry.hideable);
+    });
+    return rows;
+  };
   const list = [{ id: 'income', no: 2, title: 'Abzüge', rows: of('income'), blanks }];
   const wealth = of('wealth');
   if (wealth.length) list.push({ id: 'wealth', no: 3, title: 'Vermögen', rows: wealth, blanks });
@@ -525,6 +627,9 @@ const missing = computed(() => {
   const list: { group: ProfileGroup; label: string }[] = [];
   if (!persons.some((person) => person.pillar3a)) list.push({ group: 's3a', label: 'Säule 3a' });
   if (!persons.some((person) => person.travel)) list.push({ group: 'weg', label: 'Fahrkosten' });
+  // none is assumed until the user says so: it depends on the workplace, not on the salary
+  if (earners.value.length && !persons.some((person) => person.meals !== undefined))
+    list.push({ group: 'essen', label: 'Verpflegung' });
   if (!more.wealth) list.push({ group: 'verm', label: 'Vermögen' });
   if (!persons.some((person) => person.confession)) list.push({ group: 'p1', label: 'Konfession' });
   return list;

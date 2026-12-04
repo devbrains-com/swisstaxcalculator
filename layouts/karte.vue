@@ -1,6 +1,9 @@
 <template>
   <div class="sk">
     <slot />
+    <!-- explanations behind an info button open here (KarteInfo): above the page and its sheets,
+         and never inert while a sheet is modal (data-modal-backdrop, see useModal) -->
+    <div id="sk-pop" data-modal-backdrop />
   </div>
 </template>
 

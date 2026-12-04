@@ -20,8 +20,8 @@
       <h3>Was bei einer Berechnung passiert</h3>
       <p>
         Die Steuern rechnet unser Server, nicht dein Browser. Dafür schickt die Seite deine Angaben
-        an den Server: Wohngemeinde, Bruttoeinkommen, Zivilstand und Anzahl Kinder. Zurück kommen
-        die Steuern aller Gemeinden.
+        an den Server: Wohngemeinde, Bruttoeinkommen, Zivilstand, Anzahl Kinder und was du unter
+        «Mehr Angaben» einträgst. Zurück kommen die Steuern aller Gemeinden.
       </p>
 
       <h3>Was wir speichern</h3>
@@ -105,11 +105,24 @@
         und verkaufen sie nicht.
       </p>
 
-      <h3>Was auf deinem Gerät bleibt</h3>
+      <h3 id="browser">Was auf deinem Gerät bleibt</h3>
       <ul>
         <li>
+          <b>Deine Angaben:</b> Damit nach dem Neuladen alles noch da ist, merkt sich dein Browser
+          deine Angaben im lokalen Speicher (localStorage, Eintrag «{{ STORAGE_KEY }}»): Wohnort,
+          Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
+          Karte. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in diesem
+          Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung, wie
+          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert den Eintrag, oder gleich
+          hier:
+          <button class="btn sm" type="button" @click="clearStored">
+            Gespeicherte Angaben löschen
+          </button>
+          <span class="cleared" role="status">{{ cleared ? 'Gelöscht.' : '' }}</span>
+        </li>
+        <li>
           <b>Hell oder dunkel:</b> Wenn du das Farbschema umstellst, merkt sich dein Browser die
-          Wahl im lokalen Speicher (kein Cookie, wird nicht übertragen).
+          Wahl ebenfalls im lokalen Speicher (Eintrag «sk-theme»).
         </li>
         <li>
           <b>Standort:</b> «Standort verwenden» fragt deinen Browser nach der Position. Welche
@@ -160,10 +173,15 @@
         <li>
           Abzüge von Bund und Kanton: die Pauschale für Berufskosten, geschätzte
           Versicherungsprämien (CHF 4’560 pro erwachsene Person), Kinderabzüge und die weiteren
-          Sozialabzüge. Welcher Wert geschätzt, pauschal oder gesetzlich fest ist, steht Zeile für
-          Zeile in der <NuxtLink to="/#berechnung">Berechnung</NuxtLink> unter der Karte.
+          Sozialabzüge. Welcher Wert eine Annahme, von dir eingegeben oder gesetzlich fest ist,
+          steht Zeile für Zeile in der <NuxtLink to="/#berechnung">Berechnung</NuxtLink> unter der
+          Karte.
         </li>
         <li>Keine Kirchensteuer. Alter 40.</li>
+        <li>
+          Kein Abzug für auswärtige Verpflegung: Ob du ihn hast, hängt vom Arbeitsort ab (Kantine,
+          Weg nach Hause), nicht vom Lohn. Darum nehmen wir ihn nicht an, bis du ihn angibst.
+        </li>
         <li>
           Verheiratet heisst hier: Eine Person verdient den ganzen Lohn, die andere hat kein
           Einkommen.
@@ -319,7 +337,16 @@
 </template>
 
 <script setup lang="ts">
+import { STORAGE_KEY, writeStored } from '~/lib/steuerkarte/storage';
+
 definePageMeta({ layout: 'karte' });
+
+/** Empties what the map keeps in this browser (the next visit starts with the defaults) */
+const cleared = ref(false);
+const clearStored = () => {
+  writeStored(null);
+  cleared.value = true;
+};
 
 const title = 'Datenschutz und Methodik · Steuerkarte Schweiz';
 const description =

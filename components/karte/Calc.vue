@@ -5,38 +5,39 @@
         <span class="micro"
           >Berechnung<template v-if="store.year.value">
             · Steuerjahr {{ store.year.value }}</template
-          ></span
-        >
+          >
+          <KarteInfo label="Erklärung: So rechnen wir" title="So rechnen wir">
+            <p>
+              Vom Bruttolohn gehen zuerst Sozialabgaben und Pensionskasse ab, dann die Abzüge von
+              Bund und Kanton. Auf das steuerbare Einkommen kommen die Tarife{{
+                store.year.value ? ` ${store.year.value}` : ''
+              }}.
+            </p>
+            <p>Was du unter «Mehr Angaben» änderst, gilt sofort für Karte und Tabelle.</p>
+          </KarteInfo>
+        </span>
         <h2 id="sk-calc-title" tabindex="-1">
           So rechnen wir<template v-if="reference">
             <em> für {{ reference }}</em></template
           >
         </h2>
       </div>
-      <p class="lead">
-        Aus deinem Bruttolohn werden zuerst <b>Sozialabgaben und Pensionskasse</b> abgezogen, dann
-        die <b>Abzüge</b>, die Bund und Kanton gewähren. Auf das steuerbare Einkommen kommen die
-        Tarife{{ store.year.value ? ` ${store.year.value}` : '' }}. Jede Zeile sagt, woher ihr Wert
-        stammt.
-      </p>
-      <dl class="calc-key" aria-label="Woher die Werte kommen">
-        <div>
-          <dt><span class="src in">eingegeben</span></dt>
-          <dd>Das hast du uns gesagt.</dd>
-        </div>
-        <div>
-          <dt><span class="src est">geschätzt</span></dt>
-          <dd>Unsere Annahme. Du kannst sie ersetzen.</dd>
-        </div>
-        <div>
-          <dt><span class="src flat">pauschal</span></dt>
-          <dd>Pauschale nach Gesetz statt deiner Kosten.</dd>
-        </div>
-        <div>
-          <dt><span class="src law">Gesetz</span></dt>
-          <dd>Fester Satz oder Abzug, nichts zu ändern.</dd>
-        </div>
-      </dl>
+      <div class="calc-key" role="group" aria-label="Woher die Werte kommen">
+        <span class="src in">eingegeben</span>
+        <span class="src est">Annahme</span>
+        <span class="src law">Gesetz</span>
+        <KarteInfo label="Erklärung: Herkunft der Werte" title="Woher die Werte kommen">
+          <dl>
+            <dt><span class="src in">eingegeben</span></dt>
+            <dd>Von dir.</dd>
+            <dt><span class="src est">Annahme</span></dt>
+            <dd>Von uns, bis du sie ersetzt: Schätzungen, Standardwerte und Pauschalen.</dd>
+            <dt><span class="src law">Gesetz</span></dt>
+            <dd>Fester Satz, Tarif oder Abzug. Nichts zu ändern.</dd>
+          </dl>
+          <p style="margin-top: 8px">Ein Stift heisst: Klick, um den Wert zu ändern.</p>
+        </KarteInfo>
+      </div>
     </div>
     <div class="calc-grid">
       <!-- small screens: the inputs open as a sheet -->
@@ -50,7 +51,7 @@
         <span
           ><b>Mehr Angaben</b
           ><span>{{
-            store.adjusted.value ? adjustedText : 'Alter, Säule 3a, Pensionskasse, Vermögen …'
+            store.adjusted.value ? adjustedText : 'Alter, Säule 3a, Pensionskasse …'
           }}</span></span
         >
         <i>{{ store.adjusted.value ? 'Ändern' : 'Ergänzen' }}</i>

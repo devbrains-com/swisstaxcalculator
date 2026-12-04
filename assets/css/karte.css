@@ -1340,6 +1340,9 @@ body.sk-body {
     font-weight: 600;
   }
   .lg-read .lg-t {
+    display: flex;
+    align-items: center;
+    gap: 7px;
     font-size: 13.5px;
     color: var(--ink);
     font-weight: 600;
@@ -1714,11 +1717,15 @@ body.sk-body {
     align-items: center;
     column-gap: 14px;
     min-height: 54px;
-    padding: 8px 8px 8px 14px;
-    background: var(--ink);
-    color: var(--paper);
+    padding: 7px 7px 7px 13px;
+    /* calm: a slip of paper over the list, not a dark bar */
+    background: var(--sunken);
+    color: var(--ink);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: var(--shadow-pop);
+    box-shadow:
+      0 1px 2px rgba(23, 32, 42, 0.05),
+      0 10px 24px -14px rgba(23, 32, 42, 0.35);
     font-size: 13.5px;
     line-height: 1.2;
     z-index: 3;
@@ -1741,8 +1748,7 @@ body.sk-body {
     white-space: nowrap;
   }
   .pinned .micro {
-    color: inherit;
-    opacity: 0.7;
+    color: var(--ink-3);
   }
   .pinned .micro,
   .pinned b {
@@ -1751,23 +1757,24 @@ body.sk-body {
     text-overflow: ellipsis;
   }
   .pinned b {
-    font-weight: 600;
-    font-size: 14.5px;
+    font-weight: 550;
+    font-size: 14px;
   }
   .pinned .p-val {
-    font-weight: 600;
+    font-weight: 550;
   }
   .pinned .p-rank {
     font-size: 12px;
-    opacity: 0.75;
+    color: var(--ink-3);
   }
   .pinned button {
     height: 34px;
     padding: 0 10px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--paper) 16%, transparent);
-    color: inherit;
-    font-weight: 600;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 550;
     font-size: 12.5px;
     display: flex;
     align-items: center;
@@ -1775,8 +1782,8 @@ body.sk-body {
     white-space: nowrap;
     flex: none;
   }
-  .pinned button:focus-visible {
-    outline-color: var(--paper);
+  .pinned button:hover {
+    border-color: var(--ink);
   }
   .pinned svg.ic {
     width: 14px;
@@ -1788,29 +1795,31 @@ body.sk-body {
 
   /* ───────── Disclaimer ───────── */
   .disclaimer {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-    margin: 16px 0 0;
-    padding: 13px 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--sunken);
-    font-size: 13.5px;
-    line-height: 1.5;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 14px 2px 0;
+    font-size: 13px;
     color: var(--ink-2);
-  }
-  .disclaimer svg.ic {
-    margin-top: 2px;
-    color: var(--ink);
   }
   .disclaimer b {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 550;
   }
-  .disclaimer p {
-    margin: 0;
+  .disclaimer .links {
+    display: inline-flex;
+    gap: 14px;
+    margin-left: auto;
+  }
+  .disclaimer a {
+    color: var(--ink-2);
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+  .disclaimer a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
   }
   .errorbar {
     margin: 0 0 14px;
@@ -1890,6 +1899,14 @@ body.sk-body {
     color: var(--ink);
     margin: 10px 0 14px;
     text-wrap: balance;
+  }
+  .prose .cleared {
+    margin-left: 8px;
+    color: var(--ink-2);
+  }
+  .prose li .btn {
+    vertical-align: middle;
+    margin: 2px 0 2px 4px;
   }
   .prose .lead {
     font-size: 18px;
@@ -2353,11 +2370,6 @@ body.sk-body {
       grid-column: 4;
       grid-row: 1 / 3;
     }
-    .disclaimer {
-      margin: 16px 16px 0;
-      padding: 12px 14px;
-      font-size: 13px;
-    }
     .errorbar {
       margin: 10px 12px;
     }
@@ -2458,6 +2470,41 @@ body.sk-body {
   .d-act .btn.wide {
     flex: 1 1 100%;
     justify-content: center;
+  }
+  /* "Als Wohnort setzen" once a home is set: possible, but not the next step */
+  .d-set {
+    margin-left: auto;
+    height: 36px;
+    padding: 0 2px;
+    font-size: 13px;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+  .d-set:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+  /* published multipliers of the municipality and its canton */
+  .d-fuss {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 5px;
+    margin: 9px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-2);
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .d-fuss span {
+    margin-right: auto;
+    color: var(--ink-3);
+  }
+  .d-fuss b {
+    font-weight: 550;
+    color: var(--ink);
   }
   .btn[aria-pressed='true'] {
     border-color: var(--ink);

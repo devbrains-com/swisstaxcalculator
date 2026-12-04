@@ -275,8 +275,12 @@ describe('tax map: advanced inputs', () => {
       );
       const net = row(single, 'net')!;
       const taxable = row(single, 'taxableIncome')!;
+      const taxableBund = row(single, 'taxableIncomeBund')!;
       expect(net.bund).toBe(single.persons[0].net);
-      expect(taxable.bund).toBe(net.bund! - deductions.reduce((sum, d) => sum + d.bund!, 0));
+      // the confederation has its own deductions: its taxable income is the same everywhere
+      expect(taxableBund.bund).toBe(net.bund! - deductions.reduce((sum, d) => sum + d.bund!, 0));
+      expect(taxableBund.values).toEqual(single.columns.map(() => taxableBund.bund));
+      expect(taxable.bund).toBeNull();
       single.columns.forEach((_, i) => {
         expect(taxable.values[i]).toBe(
           net.values[i] - deductions.reduce((sum, d) => sum + d.values[i], 0)
@@ -287,6 +291,77 @@ describe('tax map: advanced inputs', () => {
       single.columns.forEach((column, i) => {
         expect(taxes.reduce((sum, tax) => sum + tax.values[i], 0)).toBe(column.total);
       });
+    });
+
+    test('taxes by level: taxable income, simple tax times multiplier is the tax', async () => {
+      // Opfikon, Zug, Bern, Lausanne; reformed: the church has a multiplier too
+      const ledger = await calculateTaxMapLedger({
+        year: 2026,
+        bfs: [66, 1711, 351, 5586],
+        income: 100000,
+        more: { persons: [{ confession: 'protestant' }], wealth: 400000 }
+      });
+      const ids = ledger.rows.filter((entry) => entry.section === 'taxes').map((entry) => entry.id);
+      expect(ids.slice(0, ids.indexOf('taxChurch') + 1)).toEqual([
+        'groupBund',
+        'taxableIncomeBund',
+        'taxBund',
+        'groupCanton',
+        'taxableIncome',
+        'simpleTax',
+        'rateCanton',
+        'taxCanton',
+        'rateCity',
+        'taxCity',
+        'rateChurch',
+        'taxChurch'
+      ]);
+      expect(row(ledger, 'rateCanton')).toMatchObject({ kind: 'factor', op: '×', source: 'law' });
+      expect(row(ledger, 'taxCanton')).toMatchObject({ kind: 'tax', op: '=' });
+      // the confederation has its own tariff and no multiplier
+      expect(row(ledger, 'taxBund')!.note).toMatch(/^Eigener Tarif des Bundes, ohne Steuerfuss/);
+      const simple = row(ledger, 'simpleTax')!.values;
+      const pairs = [
+        ['rateCanton', 'taxCanton'],
+        ['rateCity', 'taxCity'],
+        ['rateChurch', 'taxChurch']
+      ] as const;
+      for (const [rateId, taxId] of pairs) {
+        const rate = row(ledger, rateId)!;
+        const tax = row(ledger, taxId)!;
+        ledger.columns.forEach((_, i) => {
+          // no church tax in the Vaud: no multiplier, no tax
+          if (rateId === 'rateChurch' && !rate.values[i]) return expect(tax.values[i]).toBe(0);
+          expect(rate.values[i]).toBeGreaterThan(0);
+          const exact = Math.abs((simple[i] * rate.values[i]) / 100 - tax.values[i]) <= 1;
+          // where the product is not the tax the cell is marked, never passed off as exact
+          expect(rate.inexact?.[i] ?? false).toBe(!exact);
+        });
+      }
+      // Opfikon and Zug: plain multiplication, without a mark
+      expect(row(ledger, 'rateCanton')!.inexact?.slice(0, 2) ?? [false, false]).toEqual([
+        false,
+        false
+      ]);
+      // the published multipliers of the list of municipalities are the ones of the table
+      const locations = await getTaxMapLocations(2026);
+      const opfikon = locations.bfs.indexOf(66);
+      expect(locations.rateCanton[opfikon]).toBe(row(ledger, 'rateCanton')!.values[0]);
+      expect(locations.rateCity[opfikon]).toBe(row(ledger, 'rateCity')!.values[0]);
+      expect(locations.rateCity[locations.bfs.indexOf(2701)]).toBe(0);
+    });
+
+    test('without a confession there is no church multiplier; none entered is an input', async () => {
+      expect(row(single, 'rateChurch')).toBeUndefined();
+      expect(row(single, 'taxChurch')).toMatchObject({ source: 'estimate', op: undefined });
+      const entered = await calculateTaxMapLedger({
+        year: 2026,
+        bfs: [66],
+        income: 100000,
+        more: { persons: [{ confession: 'other' }] }
+      });
+      expect(row(entered, 'taxChurch')).toMatchObject({ source: 'input' });
+      expect(entered.adjusted).toBe(0);
     });
 
     test('gross to net with the estimated pension fund', () => {
@@ -324,7 +399,7 @@ describe('tax map: advanced inputs', () => {
       expect(rent.values[0]).toBe(0);
       expect(rent.values[1]).toBeGreaterThan(0);
       expect(rent.values[2]).toBe(0);
-      expect(rent.note).toContain('geschätzt');
+      expect(rent.note).toContain('Annahme');
     });
 
     test('Zug: an entered rent is marked as entered', async () => {
@@ -353,7 +428,7 @@ describe('tax map: advanced inputs', () => {
       expect(row(single, 'KKSpar_EK')).toMatchObject({ source: 'estimate', edit: 'kk' });
       expect(row(single, 'taxChurch')).toMatchObject({
         source: 'estimate',
-        note: 'Annahme: konfessionslos'
+        note: 'Konfessionslos: keine Kirchensteuer'
       });
       const ledger = await calculateTaxMapLedger({
         year: 2026,
@@ -438,7 +513,7 @@ describe('tax map: advanced inputs', () => {
       expect(row(working, 'SozKind_EK')).toBeUndefined();
       expect(row(student, 'SozKind_EK')!.note).toBe('1 Kind, 24 Jahre');
       expect(row(working, 'taxBund')!.note).toMatch(/volljähriges Kind ohne Ausbildung zählt/);
-      expect(row(student, 'taxBund')!.note).toMatch(/^Nach Abzug von 263 je Kind/);
+      expect(row(student, 'taxBund')!.note).toMatch(/Nach Abzug von 263 je Kind/);
 
       // one of two children: the family is taxed as with one child
       const two = await zurich({ kids: [{ age: 24, education: false }, { age: 9 }] }, 2, 'm');

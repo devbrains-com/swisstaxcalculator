@@ -2,7 +2,7 @@ import { subtract } from '~/lib/utils/money';
 import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '~/lib/utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
-import { TaxConfession, TaxInput } from '../typesClient';
+import { TaxBasis, TaxConfession, TaxInput } from '../typesClient';
 import {
   getAdditionalCantonFortuneTax,
   getCantonFortuneTaxRate,
@@ -100,6 +100,8 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
   let { incomeBase, incomeBaseCity } = base;
+  const rateIncomeCanton = getCantonIncomeTaxRate(cantonId, year, factor.IncomeRateCanton);
+  const rateFortuneCanton = getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton);
   // [AG-StGV-29] simple cantonal income tax rounded down to the franc
   if (isSimpleIncomeTaxRoundedDownToFranc(cantonId)) {
     incomeBase = chf(Math.floor(incomeBase));
@@ -111,10 +113,7 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   }
 
   // Income taxes (not rounded until all reductions are applied)
-  let incomeCanton = percentOf(
-    incomeBase,
-    getCantonIncomeTaxRate(cantonId, year, factor.IncomeRateCanton)
-  );
+  let incomeCanton = percentOf(incomeBase, rateIncomeCanton);
   let incomeCity = percentOf(incomeBaseCity, factor.IncomeRateCity);
 
   const familyRebate = getFamilyTaxRebate(cantonId, year);
@@ -146,10 +145,7 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     getLowIncomeFortuneTaxReduction(cantonId, base.taxableIncome, base.taxableFortune, isFamily);
   let taxesFortuneCanton = roundChf(
     sum(
-      percentOf(
-        base.fortuneBase,
-        getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton) * fortuneFactor
-      ),
+      percentOf(base.fortuneBase, rateFortuneCanton * fortuneFactor),
       chf(getAdditionalCantonFortuneTax(cantonId, year, base.taxableFortune))
     )
   );
@@ -263,12 +259,46 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     );
   }
 
+  // what the taxes were calculated from (display only): the simple tax and the multipliers
+  const members = taxInput.persons.filter((person) => person.confession !== 'other');
+  const churchRate = (type: 'income' | 'fortune') =>
+    members.reduce(
+      (acc, person) =>
+        acc +
+        (type === 'income'
+          ? getChurchIncomeFactor(person.confession, factor)
+          : getChurchFortuneFactor(person.confession, factor)) /
+          taxInput.persons.length,
+      0
+    );
+  const churchBases = new Set(
+    members.map(
+      (person) =>
+        getChurchTaxBase(cantonId, person.confession as Exclude<TaxConfession, 'other'>).type
+    )
+  );
+  const basis: TaxBasis = {
+    simpleIncomeCanton: incomeBase,
+    simpleIncomeCity: incomeBaseCity,
+    simpleFortuneCanton: base.fortuneBase,
+    simpleFortuneCity: base.fortuneBaseCity,
+    rateIncomeCanton,
+    rateIncomeCity: factor.IncomeRateCity,
+    rateFortuneCanton,
+    rateFortuneCity: factor.FortuneRateCity,
+    rateIncomeChurch: churchRate('income'),
+    rateFortuneChurch: churchRate('fortune'),
+    churchBase: churchBases.size === 1 ? [...churchBases][0] : undefined,
+    published: { canton: factor.IncomeRateCanton, city: factor.IncomeRateCity }
+  };
+
   return {
     taxesIncomeCanton,
     taxesIncomeCity,
     taxesIncomeChurch,
     taxesFortuneCanton,
     taxesFortuneCity,
-    taxesFortuneChurch
+    taxesFortuneChurch,
+    basis
   };
 };

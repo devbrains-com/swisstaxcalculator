@@ -14,6 +14,8 @@ import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { decodeMore, encodeMore, fitMore } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
+import { readStored, writeStored } from '~/lib/steuerkarte/storage';
+import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
 import { BASEL_BFS, buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
 import type {
   CantonAggregate,
@@ -42,6 +44,9 @@ const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
 const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
 const plzUrl = (year: number) => `/geo/plz-${year}.json`;
 const INCOME_DEBOUNCE_MS = 250;
+const STORE_DEBOUNCE_MS = 200;
+/** Parameters of the address that carry the calculation: a link with one of them is a whole state */
+const STATE_PARAMS = ['bfs', 'income', 'status', 'kids', 'vs', 'm', 'view'] as const;
 const LEDGER_DEBOUNCE_MS = 120;
 const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
@@ -155,25 +160,79 @@ const createTaxMap = () => {
   const patchMore = (patch: Partial<Omit<TaxMapMoreInput, 'persons' | 'kids'>>) => {
     more.value = { ...more.value, ...patch };
   };
+  /**
+   * Salaries: the household income is the sum of the persons. Person 2 earns what is entered for
+   * it (at most the household income), person 1 the rest.
+   */
+  const secondIncome = computed(() =>
+    relationship.value === 'm'
+      ? Math.min(more.value.persons?.[1]?.income ?? 0, income.value ?? 0)
+      : 0
+  );
+  const personIncome = (index: number) =>
+    index === 0 ? (income.value ?? 0) - secondIncome.value : secondIncome.value;
+  /** A salary entered per person: the other one stays, the household income follows */
+  const setPersonIncome = (index: number, value: number | undefined) => {
+    const amount = value ?? 0;
+    const other = relationship.value === 'm' ? personIncome(index === 0 ? 1 : 0) : 0;
+    if (relationship.value === 'm') patchPerson(1, { income: index === 1 ? amount : other });
+    incomeText.value = chf(Math.min(MAX_INCOME, amount + other));
+  };
+
+  /**
+   * Amounts the user typed, kept while another mode is chosen: back on "Eigener Betrag" the
+   * amount is there again.
+   */
+  const remembered = ref<Remembered>({});
+  const remember = (key: RememberedKey, value: number | undefined) => {
+    if (value !== undefined) remembered.value = { ...remembered.value, [key]: value };
+  };
+  const pensionKey = (index: number): RememberedKey => (index === 0 ? 'pension0' : 'pension1');
+  /** Pension fund of a person: the assumption, an own amount (the one typed before) or none */
+  const setPensionMode = (index: number, mode: 'estimate' | 'own' | 'none', fallback = 0) => {
+    if (mode === 'estimate') patchPerson(index, { pension: undefined });
+    else if (mode === 'none') patchPerson(index, { pension: 'none' });
+    else patchPerson(index, { pension: remembered.value[pensionKey(index)] ?? fallback });
+  };
+  const setPension = (index: number, value: number | undefined) => {
+    patchPerson(index, { pension: value ?? 0 });
+    remember(pensionKey(index), value);
+  };
+  /** An amount of the household that is assumed until entered (premiums, rent) */
+  const setOwn = (
+    key: 'premiums' | 'premiumsKids' | 'rent',
+    own: boolean,
+    fallback: number | undefined = undefined
+  ) => patchMore({ [key]: own ? (remembered.value[key] ?? fallback ?? 0) : undefined });
+  const setOwnAmount = (key: 'premiums' | 'premiumsKids' | 'rent', value: number | undefined) => {
+    patchMore({ [key]: value ?? 0 });
+    remember(key, value);
+  };
+
   /** Open group of the "Mehr Angaben" panel, and the fields added with "Weitere Angabe" */
   const profileGroup = ref<ProfileGroup | null>(null);
   const extraFields = ref<ExtraField[]>([]);
   /** Small screens: the "Mehr Angaben" sheet is open */
   const profileOpen = ref(false);
-  const focusProfileRequest = ref(0);
+  /** Request to focus a field of the open group (id: that field, else the first one) */
+  const focusProfileRequest = shallowRef<{ n: number; id?: string }>({ n: 0 });
   const resetMore = () => {
     more.value = {};
     extraFields.value = [];
+    remembered.value = {};
   };
-  /** Opens the field behind a value of the calculation ("geschätzt" -> enter it yourself) */
-  const editGroup = (group: ProfileGroup) => {
+  /**
+   * Opens the field behind a value of the calculation and moves the focus there: the badge of a
+   * value ("Annahme", "eingegeben") is the shortcut to change it.
+   */
+  const editGroup = (group: ProfileGroup, fieldId?: string) => {
     // a single person has no "Person 2", the first person is "Du"
     const target: ProfileGroup = group === 'p2' && relationship.value !== 'm' ? 'p1' : group;
     if (EXTRA_FIELDS.includes(target) && !extraFields.value.includes(target as ExtraField))
       extraFields.value = [...extraFields.value, target as ExtraField];
     profileGroup.value = target;
     if (isMobileNow()) profileOpen.value = true;
-    focusProfileRequest.value++;
+    focusProfileRequest.value = { n: focusProfileRequest.value.n + 1, id: fieldId };
   };
 
   /* ───── data ───── */
@@ -721,6 +780,16 @@ const createTaxMap = () => {
   };
 
   /* ───── URL ───── */
+  /** Fields behind "Weitere Angabe hinzufügen" that have a value: they are shown */
+  const extrasOf = (entered: TaxMapMoreInput) => {
+    const shown: ExtraField[] = [];
+    if (entered.persons?.some((person) => person.meals)) shown.push('essen');
+    if (entered.persons?.some((person) => person.expenses)) shown.push('beruf');
+    if (entered.rent !== undefined) shown.push('miete');
+    if (entered.premiumsKids !== undefined) shown.push('kkkinder');
+    if (entered.other) shown.push('uebrige');
+    return shown;
+  };
   const readUrl = () => {
     const query = new URLSearchParams(window.location.search);
     const number = (name: string) => {
@@ -742,15 +811,7 @@ const createTaxMap = () => {
     }
     compare.value = parseCompare(query.get('vs'));
     more.value = decodeMore(query.get('m'));
-    // fields behind "Weitere Angabe hinzufügen" that came with the link are shown
-    const linked = more.value;
-    const shown: ExtraField[] = [];
-    if (linked.persons?.some((person) => person.meals)) shown.push('essen');
-    if (linked.persons?.some((person) => person.expenses)) shown.push('beruf');
-    if (linked.rent !== undefined) shown.push('miete');
-    if (linked.premiumsKids !== undefined) shown.push('kkkinder');
-    if (linked.other) shown.push('uebrige');
-    extraFields.value = shown;
+    extraFields.value = extrasOf(more.value);
     const urlView = query.get('view');
     if (urlView === 'g' || urlView === 'k') {
       view.value = urlView;
@@ -758,8 +819,8 @@ const createTaxMap = () => {
     }
   };
 
-  const writeUrl = () => {
-    const query = new URLSearchParams(window.location.search);
+  /** Writes the state into a query (the parameters of the calculation, nothing else is touched) */
+  const stateQuery = (query: URLSearchParams) => {
     const set = (name: string, value: string | undefined) =>
       value === undefined ? query.delete(name) : query.set(name, value);
     set('bfs', home.value === null ? undefined : String(home.value));
@@ -774,6 +835,10 @@ const createTaxMap = () => {
     set('view', viewPinned ? view.value : undefined);
     set('vs', compare.value.length ? compare.value.join(',') : undefined);
     set('m', moreKey.value || undefined);
+    return query;
+  };
+  const writeUrl = () => {
+    const query = stateQuery(new URLSearchParams(window.location.search));
     // readable list in the address: vs=261,1711
     const search = query.toString().replace(/%2C/g, ',');
     const url = window.location.pathname + (search ? `?${search}` : '') + window.location.hash;
@@ -781,6 +846,98 @@ const createTaxMap = () => {
       // keep the state of vue-router, only the address changes
       window.history.replaceState(window.history.state, '', url);
     }
+  };
+
+  /* ───── browser storage: the inputs survive a reload ───── */
+  const storageLimits = {
+    maxIncome: MAX_INCOME,
+    maxChildren: MAX_CHILDREN,
+    extraFields: EXTRA_FIELDS
+  };
+  const snapshot = (): StoredState => ({
+    v: 1,
+    home: home.value,
+    income: income.value ?? null,
+    relationship: relationship.value,
+    children: children.value,
+    more: more.value,
+    remembered: remembered.value,
+    extraFields: extraFields.value,
+    compare: compare.value,
+    view: viewPinned ? view.value : null,
+    search: stateQuery(new URLSearchParams()).toString()
+  });
+  /** The state of a first visit: it is never stored, "Angaben löschen" leaves nothing behind */
+  const pristine = JSON.stringify({ ...snapshot(), search: '' });
+  let persistTimer: ReturnType<typeof setTimeout> | undefined;
+  let persistReady = false;
+  const persist = () => {
+    if (!persistReady) return;
+    const state = snapshot();
+    writeStored(JSON.stringify(state) === pristine ? null : state);
+  };
+  const schedulePersist = () => {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
+  };
+  /**
+   * Restores the inputs. A link wins: an address with parameters of the calculation is a whole
+   * state of its own (what it does not name is the default, not the stored value). The stored
+   * state then only adds what a link cannot carry: the amounts remembered per mode, and, if the
+   * link is the stored state itself (a reload), the inputs that do not apply right now.
+   */
+  const restore = () => {
+    const stored = readStored(storageLimits);
+    const query = new URLSearchParams(window.location.search);
+    if (STATE_PARAMS.some((name) => query.has(name))) {
+      readUrl();
+      if (!stored) return;
+      remembered.value = stored.remembered;
+      if (stored.search === stateQuery(new URLSearchParams()).toString()) {
+        more.value = stored.more;
+        extraFields.value = [...new Set([...stored.extraFields, ...extraFields.value])].filter(
+          (field): field is ExtraField => EXTRA_FIELDS.includes(field)
+        );
+      }
+      return;
+    }
+    if (!stored) return;
+    home.value = stored.home;
+    if (stored.income !== null) incomeText.value = chf(stored.income);
+    relationship.value = stored.relationship;
+    children.value = stored.children;
+    more.value = stored.more;
+    remembered.value = stored.remembered;
+    extraFields.value = [...new Set([...stored.extraFields, ...extrasOf(stored.more)])].filter(
+      (field): field is ExtraField => EXTRA_FIELDS.includes(field)
+    );
+    compare.value = stored.compare;
+    if (stored.view) {
+      view.value = stored.view;
+      viewPinned = true;
+    }
+    // the address shows the restored state right away: it can be shared as it is
+    writeUrl();
+  };
+  /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
+  const clearAll = () => {
+    home.value = null;
+    incomeText.value = chf(DEFAULT_INCOME);
+    relationship.value = 's';
+    children.value = 0;
+    resetMore();
+    compare.value = [];
+    peek.value = null;
+    selected.value = null;
+    profileGroup.value = null;
+    cantonFilter.value = null;
+    focusCard.value = false;
+    viewPinned = false;
+    const first: MapView = isMobileNow() ? 'k' : 'g';
+    if (view.value !== first) setView(first, 'init');
+    clearTimeout(persistTimer);
+    writeStored(null);
+    writeUrl();
   };
 
   /* ───── lifecycle ───── */
@@ -794,10 +951,11 @@ const createTaxMap = () => {
     mobileQuery.addEventListener('change', onMobile);
     motionQuery.addEventListener('change', onMotion);
 
-    readUrl();
+    restore();
     // small screens start with the 26 cantons, zooming in shows the municipalities
     if (!viewPinned && isMobile.value) view.value = 'k';
     mounted.value = true;
+    persistReady = true;
 
     loadFirstLocations().catch((err) => {
       error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
@@ -826,6 +984,12 @@ const createTaxMap = () => {
       debounceTimer = setTimeout(calculate, INCOME_DEBOUNCE_MS);
     });
     watch([home, income, relationship, children, view, compare, moreKey], writeUrl);
+    watch(
+      [home, income, relationship, children, view, compare, more, remembered, extraFields],
+      schedulePersist
+    );
+    // a state that came with a link is kept too
+    schedulePersist();
     // an unknown municipality in the address (other year, typo) is not a home
     watch(locations, (list) => {
       if (!list) return;
@@ -860,7 +1024,16 @@ const createTaxMap = () => {
       profileOpen.value = false;
     });
 
+    // leaving the page must not lose the last input
+    const flush = () => {
+      clearTimeout(persistTimer);
+      persist();
+    };
+    window.addEventListener('pagehide', flush);
+
     return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
       mobileQuery.removeEventListener('change', onMobile);
       motionQuery.removeEventListener('change', onMotion);
       clearTimeout(debounceTimer);
@@ -915,6 +1088,14 @@ const createTaxMap = () => {
     patchKid,
     patchMore,
     resetMore,
+    clearAll,
+    personIncome,
+    setPersonIncome,
+    remembered,
+    setPensionMode,
+    setPension,
+    setOwn,
+    setOwnAmount,
     profileGroup,
     extraFields,
     profileOpen,

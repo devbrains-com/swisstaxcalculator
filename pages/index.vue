@@ -62,8 +62,8 @@
               <button type="button" @click="store.resetMore()">zurücksetzen</button>
             </template>
             <template v-else>
-              Alter, Säule 3a, Pensionskasse, Vermögen:
-              <a href="#berechnung" @click="toMore">Mehr Angaben</a> in der Berechnung
+              <a href="#berechnung" @click="toMore">Mehr Angaben</a>{{ ' · ' }}Alter, Säule 3a,
+              Vermögen …
             </template>
           </p>
           <button class="btn pri donebtn" type="button" @click="closeInputs">Karte anzeigen</button>
@@ -89,20 +89,24 @@
         </div>
       </section>
 
-      <KarteCalc />
-
+      <!-- one line next to the results; what it means is behind the info button -->
       <aside class="disclaimer" aria-label="Hinweis zur Berechnung">
-        <KarteIcon name="info" />
-        <p>
-          <b>Das ist eine Modellrechnung, keine Steuerrechnung.</b>
-          Welche Werte wir angenommen haben, steht Zeile für Zeile in der
-          <a href="#berechnung">Berechnung</a>: zum Beispiel die geschätzte Pensionskasse, die
-          Pauschale für Berufskosten und die geschätzten Versicherungsprämien. Was du dort unter
-          «Mehr Angaben» anpasst, gilt sofort für die ganze Karte. Deine tatsächlichen Steuern
-          können trotzdem abweichen. <NuxtLink to="/datenschutz#methodik">Methodik</NuxtLink> ·
+        <b>Modellrechnung, keine Steuerrechnung</b>
+        <KarteInfo label="Erklärung: Modellrechnung" title="Modellrechnung">
+          <p>
+            Was wir annehmen, steht Zeile für Zeile in der Berechnung: zum Beispiel Pensionskasse,
+            Berufskosten und Versicherungsprämien. Unter «Mehr Angaben» ersetzt du Annahmen durch
+            deine Werte.
+          </p>
+          <p>Deine tatsächlichen Steuern können trotzdem abweichen.</p>
+        </KarteInfo>
+        <span class="links">
+          <NuxtLink to="/datenschutz#methodik">Methodik</NuxtLink>
           <NuxtLink to="/datenschutz">Datenschutz</NuxtLink>
-        </p>
+        </span>
       </aside>
+
+      <KarteCalc />
     </main>
 
     <KarteFooter />

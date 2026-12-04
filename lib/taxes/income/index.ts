@@ -92,7 +92,8 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     taxesIncomeChurch,
     taxesFortuneCanton,
     taxesFortuneCity,
-    taxesFortuneChurch
+    taxesFortuneChurch,
+    basis
   } = calculateTaxesCantonAndCity(taxInput, taxesBase);
 
   const taxesPersonnel = calculateTaxesPersonnel(taxInput);
@@ -183,6 +184,7 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     taxesCredit,
     taxesTotalNet: toAmount(taxesTotal - taxesCredit),
     details: {
+      basis,
       netIncomeCanton: toAmount(grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0)),
       netIncomeBund: toAmount(grossNetDetails.reduce((acc, item) => acc + item.netIncome, 0)),
       grossNetDetails,

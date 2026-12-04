@@ -34,10 +34,13 @@ const compact = <T extends object>(object: T): T => {
 };
 
 /**
- * The advanced inputs that apply to the household, without the values of the simple case: what
- * is sent to the server and written to the address. Inputs of a person 2 of a single person, of
- * children that are no longer there or of a person without a salary are left out (the state keeps
- * them: switching back brings them back).
+ * The advanced inputs that apply to the household: what is sent to the server and written to the
+ * address. Inputs of a person 2 of a single person, of children that are no longer there or of a
+ * person without a salary are left out (the state keeps them: switching back brings them back).
+ *
+ * A value the user set stays, also where it equals the assumption (age 40, no confession, a child
+ * aged 10, no meals away from home): it is "eingegeben" from then on, for the page, the link and
+ * the calculation table. Other amounts of zero are nothing entered.
  */
 export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMapMoreInput => {
   const married = household.relationship === 'm';
@@ -47,12 +50,13 @@ export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMap
     const earns = index === 0 || (person.income ?? 0) > 0;
     return compact<TaxMapPersonInput>({
       income: index === 1 ? positive(person.income) : undefined,
-      age: person.age === taxMapDefaults.age ? undefined : person.age,
-      confession: person.confession === 'other' ? undefined : person.confession,
+      age: person.age,
+      confession: person.confession,
       pension: earns ? person.pension : undefined,
       pillar3a: earns ? positive(person.pillar3a) : undefined,
       travel: earns ? positive(person.travel) : undefined,
-      meals: earns ? positive(person.meals) : undefined,
+      // "no meals away from home" is an answer too: the assumption is confirmed
+      meals: earns ? person.meals : undefined,
       expenses: earns ? positive(person.expenses) : undefined
     });
   });
@@ -62,7 +66,7 @@ export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMap
     const kid = more.kids?.[index] ?? {};
     const age = kid.age ?? taxMapDefaults.childAge;
     return compact<TaxMapChildInput>({
-      age: age === taxMapDefaults.childAge ? undefined : age,
+      age: kid.age,
       // adult children count as in education unless the user says otherwise
       education:
         age >= EDUCATION_FROM_AGE && kid.education !== undefined && kid.education !== age >= 18
@@ -109,6 +113,7 @@ const fitHome = (home: Partial<TaxMapHomeInput> | undefined): TaxMapHomeInput | 
 /* ───── address: m=a45.cr.s7258.2i60000.k0a3.w500000.hm24000.hz9000 ───── */
 
 const confessionCodes: Record<string, TaxMapConfession> = {
+  n: 'other',
   p: 'protestant',
   r: 'roman',
   c: 'christ'
@@ -119,7 +124,8 @@ const confessionCode = (confession: TaxMapConfession) =>
 /**
  * Writes the inputs as tokens joined by dots. A token is a field letter and its value, with the
  * prefix "2" for person 2 and "k<n>" for child n:
- * person: i income (person 2), a age, c confession (p, r, c), p pension fund (amount, n: none),
+ * person: i income (person 2), a age, c confession (n: none, p, r, c), p pension fund (amount, n:
+ * none),
  * s pillar 3a, t commuting, e meals, b professional expenses · child: a age, u in education
  * (1, 0), c childcare · household: w wealth, d negative wealth (with an own home: other debts
  * above the other assets, d50000 = -50'000), v premiums, q premiums of the children, r rent,
@@ -252,4 +258,85 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
   // negative wealth only with an own home
   if (!more.home && (more.wealth ?? 0) < 0) delete more.wealth;
   return more;
+};
+
+/* ───── browser storage: the inputs survive a reload ───── */
+
+/**
+ * Reads advanced inputs that were stored in the browser. Lenient where the address is strict
+ * about the household: the stored state keeps inputs that do not apply right now (person 2 of a
+ * single person, more children than entered). Unknown fields, wrong types and values out of range
+ * are dropped, never repaired.
+ */
+export const sanitizeMore = (value: unknown): TaxMapMoreInput => {
+  const more: TaxMapMoreInput = {};
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return more;
+  const raw = value as Record<string, unknown>;
+  const isObject = (entry: unknown): entry is Record<string, unknown> =>
+    typeof entry === 'object' && entry !== null && !Array.isArray(entry);
+  const amount = (entry: unknown, max: number) =>
+    typeof entry === 'number' && Number.isInteger(entry) && entry >= 0 && entry <= max
+      ? entry
+      : undefined;
+  const within = (entry: unknown, [min, max]: readonly [number, number]) => {
+    const number = amount(entry, max);
+    return number !== undefined && number >= min ? number : undefined;
+  };
+
+  if (Array.isArray(raw.persons)) {
+    more.persons = raw.persons.slice(0, 2).map((entry, index) => {
+      if (!isObject(entry)) return {};
+      const confession = Object.values(confessionCodes).find((name) => name === entry.confession);
+      return compact<TaxMapPersonInput>({
+        income: index === 1 ? amount(entry.income, taxMapLimits.income) : undefined,
+        age: within(entry.age, taxMapLimits.age),
+        confession,
+        pension: entry.pension === 'none' ? 'none' : amount(entry.pension, taxMapLimits.pension),
+        pillar3a: amount(entry.pillar3a, taxMapLimits.pillar3a),
+        travel: amount(entry.travel, taxMapLimits.travel),
+        meals: amount(entry.meals, taxMapLimits.meals),
+        expenses: amount(entry.expenses, taxMapLimits.expenses)
+      });
+    });
+  }
+  if (Array.isArray(raw.kids)) {
+    more.kids = raw.kids.slice(0, MAX_KIDS).map((entry) => {
+      if (!isObject(entry)) return {};
+      return compact<TaxMapChildInput>({
+        age: within(entry.age, taxMapLimits.childAge),
+        education: typeof entry.education === 'boolean' ? entry.education : undefined,
+        care: amount(entry.care, taxMapLimits.care)
+      });
+    });
+  }
+  // an own home needs its imputed rental value (see fitMore); the other fields are optional
+  let home: TaxMapHomeInput | undefined;
+  if (isObject(raw.home)) {
+    const rentalValue = amount(raw.home.rentalValue, taxMapLimits.rentalValue);
+    if (rentalValue !== undefined) {
+      home = compact<TaxMapHomeInput>({
+        rentalValue,
+        rentalValueBund: amount(raw.home.rentalValueBund, taxMapLimits.rentalValue),
+        interest: amount(raw.home.interest, taxMapLimits.interest),
+        maintenance: amount(raw.home.maintenance, taxMapLimits.maintenance),
+        built: within(raw.home.built, taxMapLimits.built),
+        value: amount(raw.home.value, taxMapLimits.homeValue),
+        mortgage: amount(raw.home.mortgage, taxMapLimits.homeValue)
+      });
+    }
+  }
+  // negative wealth (other debts above the other assets) only with an own home
+  const debts =
+    home && typeof raw.wealth === 'number' && raw.wealth < 0
+      ? amount(-raw.wealth, taxMapLimits.wealth)
+      : undefined;
+  return compact<TaxMapMoreInput>({
+    ...more,
+    wealth: debts !== undefined ? -debts : amount(raw.wealth, taxMapLimits.wealth),
+    home,
+    premiums: amount(raw.premiums, taxMapLimits.premiums),
+    premiumsKids: amount(raw.premiumsKids, taxMapLimits.premiums),
+    rent: amount(raw.rent, taxMapLimits.rent),
+    other: amount(raw.other, taxMapLimits.other)
+  });
 };

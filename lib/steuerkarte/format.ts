@@ -16,6 +16,10 @@ export const signed = (value: number) => {
   return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + chfAbs(rounded);
 };
 
+/** A tax multiplier (Steuerfuss) in percent, without trailing zeros: 98, 119, 302,5 */
+export const steuerfuss = (value: number) =>
+  String(Math.round(value * 100) / 100).replace('.', ',');
+
 /** Parses 100'000, 100 000, 100k, 1.2m (undefined if invalid) */
 export const parseIncome = (text: string) => {
   const match = text

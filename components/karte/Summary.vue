@@ -15,9 +15,8 @@
       </div>
       <p class="cta">Wo wohnst du?</p>
       <p class="cta-text">
-        Wähl deinen Wohnort: Dann siehst du deinen Rang und in wie vielen Gemeinden du weniger oder
-        mehr zahlen würdest. Bis dahin vergleicht die Karte mit dem Schweizer Median (CHF
-        {{ chf(store.model.value?.reference ?? 0) }}).
+        Bis dahin: Vergleich mit dem Schweizer Median, CHF
+        {{ chf(store.model.value?.reference ?? 0) }}
       </p>
       <div class="cta-act">
         <button class="btn pri" type="button" @click="store.openInputs(true)">
