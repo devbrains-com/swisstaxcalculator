@@ -9,10 +9,18 @@ import type {
   TaxMapResult
 } from '~/lib/taxes/taxMap';
 import { countAdjusted } from '~/lib/taxes/taxMapInput';
-import type { TaxMapChildInput, TaxMapMoreInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
+import type { TaxMapChildInput, TaxMapHomeInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
 import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
-import { decodeMore, encodeMore, fitMore } from '~/lib/steuerkarte/more';
+import {
+  decodeMore,
+  encodeMore,
+  fitMore,
+  patchHome as patchHomeOf,
+  removeHome as removeHomeOf,
+  switchHome
+} from '~/lib/steuerkarte/more';
+import type { MoreState } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
 import {
@@ -117,10 +125,17 @@ export interface CantonDetail {
 }
 
 /** Field of "Mehr Angaben" behind "Weitere Angabe hinzufügen" */
-export type ExtraField = 'essen' | 'beruf' | 'miete' | 'kkkinder' | 'uebrige';
+export type ExtraField = 'eigentum' | 'essen' | 'beruf' | 'miete' | 'kkkinder' | 'uebrige';
 /** Group of "Mehr Angaben" (a row that opens its fields) */
 export type ProfileGroup = TaxMapEditGroup | 'kkkinder';
-const EXTRA_FIELDS: readonly string[] = ['essen', 'beruf', 'miete', 'kkkinder', 'uebrige'];
+const EXTRA_FIELDS: readonly string[] = [
+  'eigentum',
+  'essen',
+  'beruf',
+  'miete',
+  'kkkinder',
+  'uebrige'
+];
 
 export type Detail = MunicipalityDetail | CantonDetail;
 
@@ -154,7 +169,7 @@ const createTaxMap = () => {
 
   /* ───── "Mehr Angaben" ───── */
   /** Everything the user entered (also what does not apply to the household right now) */
-  const more = ref<TaxMapMoreInput>({});
+  const more = ref<MoreState>({});
   /** What applies to the household: sent to the server and written to the address */
   const moreFitted = computed(() =>
     fitMore(more.value, { relationship: relationship.value, children: children.value })
@@ -174,8 +189,31 @@ const createTaxMap = () => {
     kids[index] = { ...kids[index], ...patch };
     more.value = { ...more.value, kids };
   };
-  const patchMore = (patch: Partial<Omit<TaxMapMoreInput, 'persons' | 'kids'>>) => {
+  const patchMore = (patch: Partial<Omit<MoreState, 'persons' | 'kids' | 'home'>>) => {
     more.value = { ...more.value, ...patch };
+  };
+
+  /**
+   * Own home. The switch «Eigenes Haus» is on once `more.home` is there; the home is part of the
+   * calculation once its imputed rental value is entered (homeActive). Off, its values are kept
+   * (homeKept) like the amounts of `remembered`: back on they are there again.
+   */
+  const homeKept = ref<Partial<TaxMapHomeInput>>();
+  const owner = computed(() => more.value.home !== undefined);
+  const homeActive = computed(() => moreFitted.value.home !== undefined);
+  const setOwner = (on: boolean) => {
+    const next = switchHome({ more: more.value, homeKept: homeKept.value }, on);
+    more.value = next.more;
+    homeKept.value = next.homeKept;
+  };
+  /** An amount of the home; undefined empties its field (an entered 0 stays a value) */
+  const patchHome = (patch: Partial<TaxMapHomeInput>) => {
+    more.value = patchHomeOf(more.value, patch);
+  };
+  /** The home and everything kept of it is gone (also other debts: they need a home) */
+  const removeHome = () => {
+    more.value = removeHomeOf(more.value);
+    homeKept.value = undefined;
   };
   /**
    * Salaries: the household income is the sum of the persons. Person 2 earns what is entered for
@@ -257,6 +295,7 @@ const createTaxMap = () => {
     more.value = {};
     extraFields.value = [];
     remembered.value = {};
+    homeKept.value = undefined;
   };
   /**
    * Opens the field behind a value of the calculation and moves the focus there: the badge of a
@@ -267,9 +306,12 @@ const createTaxMap = () => {
     const target: ProfileGroup = group === 'p2' && relationship.value !== 'm' ? 'p1' : group;
     if (EXTRA_FIELDS.includes(target) && !extraFields.value.includes(target as ExtraField))
       extraFields.value = [...extraFields.value, target as ExtraField];
+    // the own home is asked for: its switch is on, the focus goes to the amount it needs
+    if (target === 'eigentum') setOwner(true);
+    const field = fieldId ?? (target === 'eigentum' ? 'sk-m-emw' : undefined);
     profileGroup.value = target;
     if (isMobileNow()) profileOpen.value = true;
-    focusProfileRequest.value = { n: focusProfileRequest.value.n + 1, id: fieldId };
+    focusProfileRequest.value = { n: focusProfileRequest.value.n + 1, id: field };
   };
 
   /* ───── data ───── */
@@ -818,8 +860,9 @@ const createTaxMap = () => {
 
   /* ───── URL ───── */
   /** Fields behind "Weitere Angabe hinzufügen" that have a value: they are shown */
-  const extrasOf = (entered: TaxMapMoreInput) => {
+  const extrasOf = (entered: MoreState) => {
     const shown: ExtraField[] = [];
+    if (entered.home) shown.push('eigentum');
     if (entered.persons?.some((person) => person.meals)) shown.push('essen');
     if (entered.persons?.some((person) => person.expenses)) shown.push('beruf');
     if (entered.rent !== undefined) shown.push('miete');
@@ -943,6 +986,7 @@ const createTaxMap = () => {
     children: children.value,
     more: more.value,
     remembered: remembered.value,
+    homeKept: homeKept.value,
     extraFields: extraFields.value,
     compare: compare.value,
     view: viewPinned ? view.value : null,
@@ -978,6 +1022,7 @@ const createTaxMap = () => {
     relationship.value = stored.relationship;
     children.value = stored.children;
     more.value = stored.more;
+    homeKept.value = stored.homeKept;
     seedRemembered(stored.remembered);
     extraFields.value = [...new Set([...stored.extraFields, ...extrasOf(stored.more)])].filter(
       (field): field is ExtraField => EXTRA_FIELDS.includes(field)
@@ -1042,6 +1087,7 @@ const createTaxMap = () => {
       }
       if (stored && stored.search === stateQuery(new URLSearchParams()).toString()) {
         more.value = stored.more;
+        homeKept.value = stored.homeKept;
         extraFields.value = [...new Set([...stored.extraFields, ...extraFields.value])].filter(
           (field): field is ExtraField => EXTRA_FIELDS.includes(field)
         );
@@ -1134,7 +1180,18 @@ const createTaxMap = () => {
     });
     watch([home, income, relationship, children, view, compare, moreKey], writeUrl);
     watch(
-      [home, income, relationship, children, view, compare, more, remembered, extraFields],
+      [
+        home,
+        income,
+        relationship,
+        children,
+        view,
+        compare,
+        more,
+        remembered,
+        homeKept,
+        extraFields
+      ],
       schedulePersist
     );
     // a state that came with a link is kept too
@@ -1252,6 +1309,12 @@ const createTaxMap = () => {
     patchPerson,
     patchKid,
     patchMore,
+    owner,
+    homeActive,
+    homeKept,
+    setOwner,
+    patchHome,
+    removeHome,
     resetMore,
     clearAll,
     personIncome,

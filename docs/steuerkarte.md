@@ -210,8 +210,8 @@ kept; see `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 case of the map and calculates, so it starts with the number of the map.
 
 Browser storage (`lib/steuerkarte/storage.ts`, key `sk-angaben-v1`): every input (home, income,
-civil status, children, «Mehr Angaben» with the amounts remembered per mode, added fields, the
-comparison, the view of the map) is written to `localStorage` 200 ms after a change and on
+civil status, children, «Mehr Angaben» with the amounts remembered per mode and the own home that
+is switched off (`homeKept`), added fields, the comparison, the view of the map) is written to `localStorage` 200 ms after a change and on
 `pagehide`, and restored on load. An address with any state parameter is a whole state and wins;
 the stored state only adds to it if the address is the stored state itself (a reload). The format
 is versioned by the key, reading validates every field (`parseStored`, `sanitizeMore`; a

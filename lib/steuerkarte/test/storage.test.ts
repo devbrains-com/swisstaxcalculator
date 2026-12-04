@@ -14,7 +14,7 @@ import type { StoredState } from '../storage';
 const limits = {
   maxIncome: 100_000_000,
   maxChildren: 9,
-  extraFields: ['essen', 'beruf', 'miete', 'kkkinder', 'uebrige']
+  extraFields: ['eigentum', 'essen', 'beruf', 'miete', 'kkkinder', 'uebrige']
 };
 
 describe('stored inputs of the browser', () => {
@@ -186,6 +186,38 @@ describe('stored inputs of the browser', () => {
     expect(summaryTokens(true, false)).toBe(boot('', { ...state, compare: [] }));
     expect(summaryTokens(true, true)).toBe(boot('', state));
     expect(summaryTokens(false, true)).toBe(boot('', { ...state, home: null }));
+  });
+
+  test('own home: the switch, a cleared field and an entered 0 survive a reload', () => {
+    const reloaded = (patch: Partial<StoredState>) =>
+      parseStored(JSON.stringify({ ...state, ...patch }), limits)!;
+    // the switch is on, the imputed rental value not entered yet
+    expect(reloaded({ more: { home: {} }, extraFields: ['eigentum'] })).toMatchObject({
+      more: { home: {} },
+      extraFields: ['eigentum']
+    });
+    // a cleared imputed rental value is no value, an entered 0 is one
+    const cleared = reloaded({ more: { home: { interest: 9000 } } }).more.home!;
+    expect(cleared).toEqual({ interest: 9000 });
+    expect('rentalValue' in cleared).toBe(false);
+    expect(reloaded({ more: { home: { rentalValue: 0, rentalValueBund: 0 } } }).more.home).toEqual({
+      rentalValue: 0,
+      rentalValueBund: 0
+    });
+    // switched off: the amounts are kept, and the other debts with them
+    const home = { rentalValue: 24000, interest: 9000, built: 1995, value: 700000 };
+    const off = reloaded({ more: { wealth: -50000, rent: 20000 }, homeKept: home });
+    expect(off.homeKept).toEqual(home);
+    expect(off.more).toEqual({ wealth: -50000, rent: 20000 });
+    // without a kept home there are no other debts, and nothing invalid is kept
+    expect(reloaded({ more: { wealth: -50000 } }).more).toEqual({});
+    expect('homeKept' in reloaded({ more: {} })).toBe(false);
+    expect(
+      reloaded({ homeKept: { rentalValue: -1, built: 999 } as StoredState['homeKept'] }).homeKept
+    ).toEqual({});
+    expect('homeKept' in reloaded({ homeKept: 'home' as unknown as StoredState['homeKept'] })).toBe(
+      false
+    );
   });
 
   test('a cleared own amount is not an entered 0 after a reload', () => {

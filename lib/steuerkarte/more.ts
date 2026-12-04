@@ -22,6 +22,13 @@ export interface MoreHousehold {
   children: number;
 }
 
+/**
+ * The inputs as the page keeps them: the object of the server, but with an own home that may not
+ * be complete yet. The switch «Eigenes Haus» is on once `home` is there (also empty); the home is
+ * sent once its imputed rental value is entered (fitMore).
+ */
+export type MoreState = Omit<TaxMapMoreInput, 'home'> & { home?: Partial<TaxMapHomeInput> };
+
 const positive = (value: number | undefined) =>
   value !== undefined && value > 0 ? value : undefined;
 
@@ -42,7 +49,7 @@ const compact = <T extends object>(object: T): T => {
  * aged 10, no meals away from home): it is "eingegeben" from then on, for the page, the link and
  * the calculation table. Other amounts of zero are nothing entered.
  */
-export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMapMoreInput => {
+export const fitMore = (more: MoreState, household: MoreHousehold): TaxMapMoreInput => {
   const married = household.relationship === 'm';
   const persons = (married ? [0, 1] : [0]).map((index): TaxMapPersonInput => {
     const person = more.persons?.[index] ?? {};
@@ -108,6 +115,40 @@ const fitHome = (home: Partial<TaxMapHomeInput> | undefined): TaxMapHomeInput | 
     value: positive(home.value),
     mortgage: positive(home.mortgage)
   });
+};
+
+/* ───── own home: the switch «Eigenes Haus», its amounts ───── */
+
+/** The inputs and what is kept of an own home while its switch is off */
+export interface HomeState {
+  more: MoreState;
+  homeKept?: Partial<TaxMapHomeInput>;
+}
+
+/**
+ * The switch «Eigenes Haus / eigene Wohnung». Off, the home leaves the inputs and its amounts are
+ * kept (like the amounts remembered per mode); on, they are back. The rent and a negative other
+ * wealth stay in the state either way: fitMore sends what applies.
+ */
+export const switchHome = ({ more, homeKept }: HomeState, on: boolean): HomeState => {
+  if (on === (more.home !== undefined)) return { more, homeKept };
+  if (on) return { more: { ...more, home: homeKept ?? {} } };
+  const { home, ...rest } = more;
+  return { more: rest, homeKept: home && Object.keys(home).length ? home : undefined };
+};
+
+/** Sets amounts of the home; undefined empties a field (an entered 0 stays a value) */
+export const patchHome = (more: MoreState, patch: Partial<TaxMapHomeInput>): MoreState => ({
+  ...more,
+  home: compact<Partial<TaxMapHomeInput>>({ ...more.home, ...patch })
+});
+
+/** «Angabe entfernen»: the home is gone, and other debts with it (they need a home) */
+export const removeHome = (more: MoreState): MoreState => {
+  const rest = { ...more };
+  delete rest.home;
+  if ((rest.wealth ?? 0) < 0) delete rest.wealth;
+  return rest;
 };
 
 /* ───── address: m=a45.cr.s7258.2i60000.k0a3.w500000.hm24000.hz9000 ───── */
@@ -263,13 +304,40 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
 /* ───── browser storage: the inputs survive a reload ───── */
 
 /**
+ * Reads an own home that was stored in the browser. Lenient like sanitizeMore: a home without its
+ * imputed rental value stays (the switch is on, the amount is not entered yet); undefined if the
+ * value is not an object.
+ */
+export const sanitizeHome = (value: unknown): Partial<TaxMapHomeInput> | undefined => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const amount = (entry: unknown, max: number) =>
+    typeof entry === 'number' && Number.isInteger(entry) && entry >= 0 && entry <= max
+      ? entry
+      : undefined;
+  const built = amount(raw.built, taxMapLimits.built[1]);
+  return compact<Partial<TaxMapHomeInput>>({
+    rentalValue: amount(raw.rentalValue, taxMapLimits.rentalValue),
+    rentalValueBund: amount(raw.rentalValueBund, taxMapLimits.rentalValue),
+    interest: amount(raw.interest, taxMapLimits.interest),
+    maintenance: amount(raw.maintenance, taxMapLimits.maintenance),
+    built: built !== undefined && built >= taxMapLimits.built[0] ? built : undefined,
+    value: amount(raw.value, taxMapLimits.homeValue),
+    mortgage: amount(raw.mortgage, taxMapLimits.homeValue)
+  });
+};
+
+/**
  * Reads advanced inputs that were stored in the browser. Lenient where the address is strict
  * about the household: the stored state keeps inputs that do not apply right now (person 2 of a
- * single person, more children than entered). Unknown fields, wrong types and values out of range
- * are dropped, never repaired.
+ * single person, more children than entered, an own home without its imputed rental value).
+ * Unknown fields, wrong types and values out of range are dropped, never repaired.
+ *
+ * `keepDebts`: a negative wealth stays without a home too (the switch «Eigenes Haus» is off and
+ * its values are kept: back on, the other debts are back as well).
  */
-export const sanitizeMore = (value: unknown): TaxMapMoreInput => {
-  const more: TaxMapMoreInput = {};
+export const sanitizeMore = (value: unknown, keepDebts = false): MoreState => {
+  const more: MoreState = {};
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return more;
   const raw = value as Record<string, unknown>;
   const isObject = (entry: unknown): entry is Record<string, unknown> =>
@@ -309,28 +377,13 @@ export const sanitizeMore = (value: unknown): TaxMapMoreInput => {
       });
     });
   }
-  // an own home needs its imputed rental value (see fitMore); the other fields are optional
-  let home: TaxMapHomeInput | undefined;
-  if (isObject(raw.home)) {
-    const rentalValue = amount(raw.home.rentalValue, taxMapLimits.rentalValue);
-    if (rentalValue !== undefined) {
-      home = compact<TaxMapHomeInput>({
-        rentalValue,
-        rentalValueBund: amount(raw.home.rentalValueBund, taxMapLimits.rentalValue),
-        interest: amount(raw.home.interest, taxMapLimits.interest),
-        maintenance: amount(raw.home.maintenance, taxMapLimits.maintenance),
-        built: within(raw.home.built, taxMapLimits.built),
-        value: amount(raw.home.value, taxMapLimits.homeValue),
-        mortgage: amount(raw.home.mortgage, taxMapLimits.homeValue)
-      });
-    }
-  }
+  const home = sanitizeHome(raw.home);
   // negative wealth (other debts above the other assets) only with an own home
   const debts =
-    home && typeof raw.wealth === 'number' && raw.wealth < 0
+    (home || keepDebts) && typeof raw.wealth === 'number' && raw.wealth < 0
       ? amount(-raw.wealth, taxMapLimits.wealth)
       : undefined;
-  return compact<TaxMapMoreInput>({
+  return compact<MoreState>({
     ...more,
     wealth: debts !== undefined ? -debts : amount(raw.wealth, taxMapLimits.wealth),
     home,

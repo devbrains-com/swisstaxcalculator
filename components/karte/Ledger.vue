@@ -294,7 +294,13 @@
                   :class="sourceNames[cell.source][0]"
                   :title="`Hier: ${sourceNames[cell.source][1]}`"
                   ><span class="sr-only">{{ sourceNames[cell.source][1] }}:</span></span
-                >{{ cell.text }}<small v-if="cell.small">{{ cell.small }}</small>
+                >{{ cell.text
+                }}<small v-if="cell.small || cell.tag"
+                  ><span v-if="cell.tag" class="ct" :class="{ sep: cell.small }">{{
+                    cell.tag
+                  }}</span
+                  >{{ cell.small }}</small
+                >
               </div>
             </template>
           </div>
@@ -434,6 +440,8 @@ interface Cell {
   small?: string;
   /** Origin of this cell, if it is not the one of the row */
   source?: TaxDeductionSource;
+  /** What makes up the value here: the flat rate of the canton (20 %), a limit (max.) */
+  tag?: string;
 }
 interface Row {
   id: string;
@@ -457,8 +465,16 @@ interface Row {
 const rowFields: Record<string, string> = {
   taxChurch: 'sk-m-conf-0',
   KKSpar_EK: 'sk-m-kk',
-  AbzMiete_EK: 'sk-m-miete'
+  AbzMiete_EK: 'sk-m-miete',
+  rentalValue: 'sk-m-emw',
+  Custom_DeptInterest_EK: 'sk-m-hzins',
+  Custom_MaintenanceCostsRealEstate_EK: 'sk-m-hunt',
+  homeValue: 'sk-m-hwert',
+  mortgage: 'sk-m-hypo'
 };
+/** The field behind the badge of a row; an owner's rent deduction (VD) is the rental value's */
+const fieldOf = (row: TaxMapLedgerRow) =>
+  row.id === 'AbzMiete_EK' && row.edit === 'eigentum' ? rowFields.rentalValue : rowFields[row.id];
 
 const format = (row: TaxMapLedgerRow, value: number) => {
   if (row.kind === 'rate') return `${percent(value)} %`;
@@ -529,7 +545,8 @@ const toRow = (row: TaxMapLedgerRow): Row => {
       cells.push({
         cls: 'bund',
         text: row.bund === null ? '' : format(row, row.bund),
-        source: other(row.sourceBund, row.bund)
+        source: other(row.sourceBund, row.bund),
+        tag: row.tagBund
       });
     }
     shown.value.forEach((index, position) => {
@@ -539,7 +556,8 @@ const toRow = (row: TaxMapLedgerRow): Row => {
       const text = value === 0 && levied ? '0' : format(row, value);
       const nil = text === '–';
       const source = other(row.sources?.[index], value);
-      if (position === 0) return cells.push({ cls: 'home', text, source });
+      const tag = row.tags?.[index] ?? undefined;
+      if (position === 0) return cells.push({ cls: 'home', text, source, tag });
       const differs = Math.round(value * 100) !== Math.round(base * 100);
       const neutral = plain(index);
       // every unequal pair that can be compared is coloured and gets its difference, also
@@ -558,14 +576,16 @@ const toRow = (row: TaxMapLedgerRow): Row => {
               : 'dear',
         text,
         small: differs && !neutral ? difference(row, value, base) : undefined,
-        source
+        source,
+        tag
       });
     });
     if (bundSecond.value) {
       cells.push({
         cls: row.bund === null ? 'nil' : row.bund === base ? 'eq0' : 'bund',
         text: row.bund === null ? '–' : format(row, row.bund),
-        source: other(row.sourceBund, row.bund)
+        source: other(row.sourceBund, row.bund),
+        tag: row.tagBund
       });
     }
   }
@@ -593,7 +613,7 @@ const toRow = (row: TaxMapLedgerRow): Row => {
     note: row.note,
     source: row.source,
     edit: row.edit,
-    field: rowFields[row.id],
+    field: fieldOf(row),
     cells,
     same: onScreen.every((value) => value === base),
     hideable:
@@ -646,6 +666,7 @@ const missing = computed(() => {
   if (earners.value.length && !persons.some((person) => person.meals !== undefined))
     list.push({ group: 'essen', label: 'Verpflegung' });
   if (!more.wealth) list.push({ group: 'verm', label: 'Vermögen' });
+  if (!more.home) list.push({ group: 'eigentum', label: 'Wohneigentum' });
   if (!persons.some((person) => person.confession)) list.push({ group: 'p1', label: 'Konfession' });
   return list;
 });

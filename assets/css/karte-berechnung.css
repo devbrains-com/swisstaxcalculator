@@ -948,6 +948,86 @@
   .fl.own {
     margin: -2px 0 8px 25px;
   }
+  /* a group that does not apply right now (the rent of an owner) */
+  .grp.off > button {
+    cursor: default;
+    color: var(--ink-3);
+  }
+  .grp.off > button:hover {
+    background: none;
+  }
+  .grp.off .s {
+    color: var(--ink-3);
+  }
+  /* own home: the switch with its explanation, two short amounts side by side */
+  .swrow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 30px;
+    margin-top: 6px;
+  }
+  .swrow .tog {
+    font-size: 13.5px;
+    font-weight: 550;
+    color: var(--ink);
+    text-align: left;
+  }
+  .swrow .info {
+    margin-left: auto;
+  }
+  .fl2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+    align-items: end;
+  }
+  .fl2 .inp {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .pf-adv {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    min-height: 24px;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--ink-2);
+  }
+  .pf-adv:hover {
+    color: var(--ink);
+  }
+  .pf-adv svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s;
+    transform: rotate(-90deg);
+  }
+  .pf-adv[aria-expanded='true'] svg {
+    transform: none;
+  }
+  /* the sign of an amount that can be negative (other debts) */
+  .inp .sign {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin-left: -5px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    font: 500 15px/1 var(--mono);
+    color: var(--ink-3);
+  }
+  .inp .sign:hover {
+    color: var(--ink);
+    border-color: var(--ink-3);
+  }
+  .inp .sign[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+  }
   .pf-remove {
     margin-top: 10px;
     font-size: 12.5px;
@@ -1290,6 +1370,14 @@
   .tb .n .src.cs.in::before {
     background: var(--ink-2);
   }
+  /* what makes up the value of one cell (the flat rate there: 20 %), before its difference */
+  .tb .n .ct {
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+  .tb .n .ct.sep {
+    margin-right: 7px;
+  }
   .tb .srcc {
     display: flex;
     align-items: flex-start;
@@ -1458,13 +1546,16 @@
     background: var(--surface);
     transition: transform 0.15s;
   }
-  .tog[aria-pressed='true'] {
+  .tog[aria-pressed='true'],
+  .tog[aria-checked='true'] {
     color: var(--ink);
   }
-  .tog[aria-pressed='true'] i {
+  .tog[aria-pressed='true'] i,
+  .tog[aria-checked='true'] i {
     background: var(--ink);
   }
-  .tog[aria-pressed='true'] i::after {
+  .tog[aria-pressed='true'] i::after,
+  .tog[aria-checked='true'] i::after {
     transform: translateX(12px);
   }
   .tb.sub > div {
@@ -2532,6 +2623,16 @@
     .isheet .fl .inp,
     .isheet .fl .rowf .btn {
       height: 44px;
+    }
+    .isheet .inp .sign {
+      width: 30px;
+      height: 30px;
+    }
+    .isheet .swrow {
+      min-height: 40px;
+    }
+    .isheet .pf-adv {
+      min-height: 36px;
     }
     .isheet .fl .inp input[type='text'] {
       font-size: 16px;
