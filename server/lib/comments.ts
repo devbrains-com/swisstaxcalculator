@@ -20,6 +20,8 @@ export const commentBody = z.object({
     .object({
       selector: z.string().min(1).max(4000),
       label: z.string().min(1).max(200),
+      fingerprint: z.string().min(1).max(200).optional(),
+      pagePosition: z.object({ x: fraction, y: fraction }).optional(),
       x: fraction,
       y: fraction,
       viewport: z.object({ width: dimension, height: dimension })

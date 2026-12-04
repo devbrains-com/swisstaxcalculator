@@ -4,6 +4,9 @@ export interface CommentAnchor {
   /** Click fractions within the selected element. */
   x: number;
   y: number;
+  /** Older comments only have the readable label and element-relative fractions. */
+  fingerprint?: string;
+  pagePosition?: { x: number; y: number };
   viewport: { width: number; height: number };
 }
 

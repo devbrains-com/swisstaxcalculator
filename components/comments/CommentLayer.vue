@@ -21,6 +21,7 @@ const selected = ref<number>();
 const stage = ref<Stage | ''>('');
 const page = ref('@current');
 const composer = ref<HTMLTextAreaElement>();
+const detached = ref<number[]>([]);
 const threads = computed(() => buildThreads(comments.value));
 const pages = computed(() =>
   Array.from(new Set(threads.value.map((t) => t.root.page_path))).sort()
@@ -39,9 +40,7 @@ const visible = computed(() =>
     .reverse()
 );
 const roots = computed(() =>
-  threads.value
-    .filter((t) => t.root.page_path === route.path && t.stage !== 'done')
-    .map((t) => t.root)
+  threads.value.filter((t) => t.root.page_path === route.path).map((t) => t.root)
 );
 
 let generation = 0;
@@ -171,6 +170,7 @@ onBeforeUnmount(() => {
         :roots="roots"
         @pick="pick"
         @open="open"
+        @detached="detached = $event"
       />
       <aside v-if="enabled && drawer" class="drawer" aria-label="Seitenkommentare">
         <header class="flex items-center justify-between gap-3">
@@ -244,6 +244,12 @@ onBeforeUnmount(() => {
               >
                 <span class="flex flex-wrap items-baseline gap-2">
                   <b class="text-xs tabular-nums">#{{ root.id }}</b>
+                  <span
+                    v-if="root.page_path === route.path && detached.includes(root.id)"
+                    class="badge"
+                    title="Das ursprüngliche Element wurde verschoben oder geändert"
+                    >Position geschätzt</span
+                  >
                   <span class="badge" :data-stage="state">{{ stages[state] }}</span>
                   <span class="ml-auto text-xs text-stone-500 dark:text-stone-400"
                     >{{ replies.length }} Antw.</span

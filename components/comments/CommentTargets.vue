@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { CommentAnchor, PageComment } from '~/lib/comments/threads';
 
+import { fingerprint, label, resolveAnchor, selector } from '~/lib/comments/anchors';
+
 const props = defineProps<{ picking: boolean; roots: PageComment[] }>();
 const emit = defineEmits<{
+  detached: [ids: number[]];
   pick: [anchor: CommentAnchor];
   open: [id: number];
 }>();
@@ -21,30 +24,6 @@ const bounds = computed(() => {
   void revision.value;
   return props.picking ? target.value?.getBoundingClientRect() : undefined;
 });
-const label = (el: Element) => {
-  const words =
-    el.getAttribute('aria-label') ||
-    el.getAttribute('alt') ||
-    el.getAttribute('title') ||
-    el.textContent ||
-    '';
-  return [el.localName, words.trim().replace(/\s+/g, ' ').slice(0, 64)].filter(Boolean).join(' · ');
-};
-function selector(el: Element) {
-  const parts: string[] = [];
-  let node: Element | null = el;
-  while (node) {
-    if (node.id && document.getElementById(node.id) === node) {
-      parts.unshift('#' + CSS.escape(node.id));
-      break;
-    }
-    const parent: Element | null = node.parentElement;
-    const index = parent ? Array.prototype.indexOf.call(parent.children, node) + 1 : 1;
-    parts.unshift(CSS.escape(node.localName) + ':nth-child(' + index + ')');
-    node = parent;
-  }
-  return parts.join(' > ');
-}
 function atPoint(event: MouseEvent) {
   return document
     .elementsFromPoint(event.clientX, event.clientY)
@@ -58,32 +37,56 @@ function pick(event: MouseEvent) {
   emit('pick', {
     selector: selector(el),
     label: label(el),
+    fingerprint: fingerprint(el),
+    pagePosition: {
+      x: fraction(scrollX + event.clientX, document.documentElement.scrollWidth),
+      y: fraction(scrollY + event.clientY, document.documentElement.scrollHeight)
+    },
     x: fraction(event.clientX - rect.left, rect.width),
     y: fraction(event.clientY - rect.top, rect.height),
     viewport: { width: innerWidth, height: innerHeight }
   });
   target.value = undefined;
 }
-const pins = computed(() => {
+const resolved = computed(() => {
   void revision.value;
-  return props.roots.flatMap((root) => {
-    if (!root.anchor) return [];
-    let el: Element | null;
-    try {
-      el = document.querySelector(root.anchor.selector);
-    } catch {
-      return [];
+  return props.roots.flatMap((root) =>
+    root.anchor ? [{ root, anchor: root.anchor, el: resolveAnchor(root.anchor) }] : []
+  );
+});
+watch(
+  resolved,
+  (rows) =>
+    emit(
+      'detached',
+      rows.filter((row) => !row.el).map((row) => row.root.id)
+    ),
+  { immediate: true }
+);
+const pins = computed(() => {
+  return resolved.value.flatMap(({ root, anchor, el }) => {
+    if (root.status === 'resolved') return [];
+    if (!el) {
+      const position = anchor.pagePosition;
+      // Legacy anchors only have element-relative fractions. Approximate their position in the viewport.
+      const x = position
+        ? position.x * document.documentElement.scrollWidth - scrollX
+        : anchor.x * innerWidth;
+      const y = position
+        ? position.y * document.documentElement.scrollHeight - scrollY
+        : anchor.y * innerHeight;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return [];
+      return [{ root, x, y, detached: true }];
     }
-    if (!el) return [];
     const r = el.getBoundingClientRect();
-    const x = r.left + r.width * root.anchor.x;
-    const y = r.top + r.height * root.anchor.y;
+    const x = r.left + r.width * anchor.x;
+    const y = r.top + r.height * anchor.y;
     if (!r.width || !r.height || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return [];
     const under = document
       .elementsFromPoint(x, y)
       .find((node) => !node.closest('[data-page-comments]'));
     if (!under || !(el.contains(under) || under.contains(el))) return [];
-    return [{ root, x, y }];
+    return [{ root, x, y, detached: false }];
   });
 });
 let resize: ResizeObserver;
@@ -95,11 +98,21 @@ onMounted(() => {
   resize.observe(document.body);
   mutation = new MutationObserver((records) => {
     if (
-      records.some((r) => r.target instanceof Element && !r.target.closest('[data-page-comments]'))
+      records.some(
+        (r) =>
+          !(r.target instanceof Element ? r.target : r.target.parentElement)?.closest(
+            '[data-page-comments]'
+          )
+      )
     )
       update();
   });
-  mutation.observe(document.body, { subtree: true, childList: true, attributes: true });
+  mutation.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true
+  });
   update();
 });
 onBeforeUnmount(() => {
@@ -136,8 +149,11 @@ onBeforeUnmount(() => {
       type="button"
       class="pin"
       :style="{ left: pin.x + 'px', top: pin.y + 'px' }"
-      :title="pin.root.body"
-      :aria-label="'Kommentar ' + pin.root.id + ' öffnen'"
+      :class="{ detached: pin.detached }"
+      :title="(pin.detached ? 'Position geschätzt · ' : '') + pin.root.body"
+      :aria-label="
+        'Kommentar ' + pin.root.id + (pin.detached ? ', Position geschätzt' : '') + ' öffnen'
+      "
       @click="emit('open', pin.root.id)"
     >
       {{ pin.root.id }}
@@ -147,5 +163,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .pin {
   @apply pointer-events-auto fixed flex h-7 min-w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-teal-800 px-1.5 text-xs font-bold text-white shadow-md;
+}
+.pin.detached {
+  @apply border-dashed bg-stone-600;
 }
 </style>
