@@ -669,6 +669,12 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
   correspondant au 52 % de son montant"). Verified with incomes that are not multiples of 200.
 - BL formula tarif: the divided income is rounded to the franc; church fortune tax of reformed and
   christ catholic members on the exact (not rounded) fortune.
+- BS city of Basel: StG § 2 Abs. 3 "In der Stadt Basel werden keine kommunalen Steuern erhoben";
+  the canton levies 100 % of the cantonal tax there, while Riehen and Bettingen levy their own
+  municipal taxes and their residents pay 50 % of the cantonal tax (§ 2 Abs. 1). The ESTV data
+  (factors canton 50 / city 50 for BFS 2701) and calculator show the Basel tax as a canton and a
+  city half, each rounded; the engine keeps that split, the sum is the full cantonal tax
+  (https://www.gesetzessammlung.bs.ch/app/de/texts_of_law/640.100).
 - FR barème 2011–2022: minimum simple income tax of 50 CHF, 2014–2022, "si, par l'effet des
   déductions sociales, le revenu imposable est inférieur au seuil d'imposition de 5'100.-"
   ([barème 2011–2022](https://www.fr.ch/sites/default/files/2022-01/bareme-revenu-20112022.pdf)).
