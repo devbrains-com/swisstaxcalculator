@@ -22,6 +22,21 @@ The calculations are verified against the official ESTV tax calculator (more tha
 
 <br>
 
+## Optional Postgres and admin access
+
+Set server-side environment variables as shown in [.env.example](.env.example).
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. The deployment accepts `postgres://USER:PASSWORD@HOST:5432/DATABASE?sslmode=no-verify`. Supply credentials through the deployment environment. |
+| `ADMIN_TOKEN` | Random shared secret for page review and usage statistics. Rotating it invalidates existing sessions and agent credentials. |
+
+Nitro applies the SQL files in `migrations/` on startup under an advisory lock. Without a database the tax calculator still works, usage logging is skipped, and database-backed admin endpoints return HTTP 503. Successful tax-map requests log the normalized inputs, timestamp, coarse device class, and elapsed milliseconds. The log contains no IP address, full user agent, or cookie.
+
+Visit any page with `?admin=<ADMIN_TOKEN>` to start a browser session. Local loopback development allows admin access when the token is unset. See [reviewing live pages](docs/comments.md) for the agent workflow, logout, and stats endpoints.
+
+To include the Postgres integration test, set `COMMENTS_TEST_DATABASE_URL` to a disposable local database and run `yarn test --run`. The test creates and removes its own schema.
+
 ## 👉 Functionality
 
 - **Nuxt 3** application with server api and static demo page (https://github.com/nuxt/nuxt)
