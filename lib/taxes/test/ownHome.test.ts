@@ -114,16 +114,46 @@ describe('own home', () => {
     expect(none?.amountBund).toBe(24000);
   });
 
-  test('flat rate ceilings of TG, SH and GR (ESTV Dossier ch. 6.2.4.1)', async () => {
-    for (const [canton, ceiling] of [
-      ['TG', 50000],
-      ['SH', 90000],
-      ['GR', 145000]
+  test('TG and SH: the age at the end of the tax period', async () => {
+    // completed in March 2016: more than 10 years old at the end of 2026
+    // TG § 9 Abs. 2 StV: 20 % (federal 10 %); SH § 22 Abs. 1 StV: 25 % (federal 10 %)
+    expect(await flat('TG', 2016)).toMatchObject({ amountCanton: 4000, amountBund: 2000 });
+    expect(await flat('SH', 2016)).toMatchObject({ amountCanton: 5000, amountBund: 2000 });
+    // completed in 2017: up to 10 years (TG 10 %, SH 15 %)
+    expect(await flat('TG', 2017)).toMatchObject({ amountCanton: 2000 });
+    expect(await flat('SH', 2017)).toMatchObject({ amountCanton: 3000 });
+  });
+
+  test('TG: no gross yield ceiling (repealed on 1 July 2022)', async () => {
+    // built 2000, imputed rental value 51'000: 20 %
+    expect(await flat('TG', 2000, 51000)).toMatchObject({ amountCanton: 10200, source: 'flat' });
+    for (const year of [2022, 2023, 2026]) {
+      const result = await calculateTaxes({
+        ...input('TG', { rentalValue: 51000, constructionYear: 2000 }),
+        year
+      });
+      expect(maintenance(result)?.amountCanton).toBe(10200);
+    }
+  });
+
+  test('SH 90 000 and GR (indexed per year): no flat rate above the gross yield', async () => {
+    const atYear = async (canton: 'SH' | 'GR', year: number, rentalValue: number) =>
+      maintenance(
+        await calculateTaxes({ ...input(canton, { rentalValue, constructionYear: 2000 }), year })
+      );
+    for (const [canton, year, ceiling] of [
+      ['SH', 2026, 90000],
+      ['GR', 2022, 145000],
+      ['GR', 2023, 149000],
+      ['GR', 2024, 149000],
+      ['GR', 2025, 153000],
+      // 2026 not published: the latest value
+      ['GR', 2026, 153000]
     ] as const) {
-      expect((await flat(canton, 2000, ceiling))?.amountCanton).toBeGreaterThan(0);
-      expect((await flat(canton, 2000, ceiling + 1000))?.amountCanton ?? 0).toBe(0);
+      expect((await atYear(canton, year, ceiling))?.amountCanton).toBeGreaterThan(0);
+      expect((await atYear(canton, year, ceiling + 1000))?.amountCanton ?? 0).toBe(0);
       // the federal tax has no ceiling
-      expect((await flat(canton, 2000, ceiling + 1000))?.amountBund).toBe(0.2 * (ceiling + 1000));
+      expect((await atYear(canton, year, ceiling + 1000))?.amountBund).toBe(0.2 * (ceiling + 1000));
     }
   });
 
@@ -256,6 +286,21 @@ describe('own home', () => {
       // 2.4 per mille of 1'200'000, reduced proportionally
       expect(fortuneTaxes(result)).toBe(2880);
       expect(result.taxesFortuneCity).toBeGreaterThan(0);
+    });
+
+    test('not applied when other assets may have a yield (other net wealth not 0)', async () => {
+      // securities 500'000 with a yield of 20'000, other debts 600'000 (other net wealth
+      // -100'000), home 1'300'000: 1'200'000 taxable like the home-only case, but the full yield
+      // is unknown (25 % of 24'000 = 6'000 would be above the normal taxes)
+      const homeOnly = await calculateTaxes(
+        input('BE', { rentalValue: 30000, taxValue: 1200000 }, { debtInterest: 40000 })
+      );
+      const hidden = await calculateTaxes(
+        input('BE', { rentalValue: 30000, taxValue: 1300000 }, { debtInterest: 40000 }, -100000)
+      );
+      expect(hidden.details.taxableFortuneCanton).toBe(1200000);
+      expect(fortuneTaxes(homeOnly)).toBe(2880);
+      expect(fortuneTaxes(hidden)).toBeGreaterThan(5000);
     });
 
     test('the limit never raises the taxes, other cantons unchanged', async () => {

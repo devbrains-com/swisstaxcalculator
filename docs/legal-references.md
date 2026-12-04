@@ -57,11 +57,19 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   https://www.estv2.admin.ch/stp/ds/f-besteuerung-eigenmietwerte-de.pdf
 - Conditions of the cantonal flat rate (`flatMaintenanceConditions`): the age of the building at
   the start of the tax period (federal ordinance; AG: 1 January; other cantons not verified),
-  AR at its end ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
-  massgebenden Stichtag für die Vermögenssteuer", Art. 25 StV AR); no flat rate for a property
-  with a gross yield above TG 50'000, SH 90'000, AR 100'000, GR 145'000 (ESTV dossier
-  ch. 6.2.4.1; AR: the imputed rental value counts).
-  https://ar.ch/fileadmin/user_upload/Departement_Finanzen/Steuerverwaltung/Bibliothek/Gesetzesweisungen-Merkblaetter/03_Merkblatt_steuerliche_Behandlung_des_Liegenschaftsunterhaltes__ab_2024_.pdf
+  at its end in AR ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
+  massgebenden Stichtag für die Vermögenssteuer", Art. 25 StV AR), TG ("für Gebäude, die am Ende
+  der Steuerperiode bis zu zehn Jahre alt sind", § 9 Abs. 2 StV TG) and SH ("bei einem Alter des
+  Gebäudes bis zu 10 Jahren am Ende der Steuerperiode", § 22 Abs. 1 StV SH). No flat rate for a
+  property with a gross yield above SH 90'000 (§ 22 Abs. 2 StV SH), AR 100'000 (Merkblatt; the
+  imputed rental value counts), GR indexed (Art. 35 Abs. 3 StG GR; Wegleitung 2022 p. 62
+  145'000, 2023 p. 62 and 2024 p. 63 149'000, 2025 p. 62 153'000; 2026 not published: 153'000).
+  TG § 10 Abs. 1 Ziff. 3 StV (50'000) repealed 28.6.2022, in force 1.7.2022 (ABl. 26/2022).
+  https://ar.ch/fileadmin/user_upload/Departement_Finanzen/Steuerverwaltung/Bibliothek/Gesetzesweisungen-Merkblaetter/03_Merkblatt_steuerliche_Behandlung_des_Liegenschaftsunterhaltes__ab_2024_.pdf,
+  https://www.rechtsbuch.tg.ch/api/de/versions/2927/pdf_file (StV TG, Stand 1.1.2025, § 9, § 10
+  and the change table), https://steuerpraxis.tg.ch/steuerpraxis/2026-09/stp-34-nr-1-liegenschaftsunterhalt,
+  https://rechtsbuch.sh.ch/app/de/texts_of_law/641.111 (Stand 1.1.2026),
+  https://www.gr.ch/DE/institutionen/verwaltung/dfg/stv/steuererklaerung/einkommens_und_vermoegenssteuer/Seiten/wegleitungen_merkblaetter.aspx
 - Details, assumptions and the ESTV comparison: [wohneigentum.md](wohneigentum.md). Code:
   `lib/taxes/ownHome.ts`, `lib/taxes/deduction/common.ts` (`maintenanceCosts`, debt interest)
 
@@ -73,8 +81,8 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   fortune. Official example 2: taxable 250'000, yield 20'000 − 4'000 − 14'500 = 1'500, limit
   375, minimum 600.
 - https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/privatperson/vermoegenssteuerbremse.html
-- Applied where the yield is known: the own home is the only wealth (`TaxInput.fortune` 0 or
-  negative), yield = imputed rental value − deducted maintenance − deducted debt interest of
+- Applied where the full yield is known: the own home is the only wealth (`TaxInput.fortune`
+  exactly 0; a negative other net wealth can hide assets with a yield), yield = imputed rental value − deducted maintenance − deducted debt interest of
   the canton. Otherwise not applied (the yield of other wealth is not an input). The reduction is
   proportional over the components in whole francs (as the LU cap).
 - Code: `getFortuneTaxYieldLimit` (`lib/taxes/cantonRules.ts`), `lib/taxes/factor/index.ts`,

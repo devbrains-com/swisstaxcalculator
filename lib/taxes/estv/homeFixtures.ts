@@ -106,18 +106,18 @@ export const getEstvHomeScenarios = (): EstvHomeScenario[] => [
     taxValue: 300000,
     mortgage: 360000
   },
-  // the home is the only wealth, other debts above the other assets, the net wealth yield negative
-  // (BE art. 66: the fortune taxes at the minimum of 2.4 per mille)
+  // the home is the only wealth (no other assets or debts), the net wealth yield negative (BE
+  // art. 66: the fortune taxes at the minimum of 2.4 per mille)
   {
     relationship: 'm',
     childrenAges: [],
     gross1: 200000,
     gross2: 0,
-    fortune: -50000,
+    fortune: 0,
     rentalValue: 30000,
     interest: 40000,
     maintenance: 0,
-    taxValue: 1550000,
+    taxValue: 1500000,
     mortgage: 300000
   }
 ];

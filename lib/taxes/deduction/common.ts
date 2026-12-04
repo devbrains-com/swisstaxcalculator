@@ -6,7 +6,7 @@
 import { chf } from '~/lib/utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
-import { CANTON } from '../cantonRules';
+import { byYear, CANTON } from '../cantonRules';
 import { constructionYearOf, rentalValueOf } from '../ownHome';
 import { TaxInputPerson } from '../typesClient';
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
@@ -174,28 +174,44 @@ const otherDeductionsPerson: DeductionRule = {
 export const debtInterestAllowance = 50000;
 
 /**
- * Cantonal conditions of the flat maintenance rate besides the rates of the ESTV table (ESTV
- * Dossier "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.1):
- * - ageAtEnd: the age of the building is taken at the end of the tax period, the cutoff date of
- *   the wealth tax. AR: Merkblatt "Steuerliche Behandlung des Liegenschaftsunterhaltes" (ab 2024),
- *   Art. 25 StV ("Das Alter der Liegenschaft bestimmt sich nach dem für die Steuerperiode
- *   massgebenden Stichtag für die Vermögenssteuer"). All others: at the start of the tax period
- *   as the federal Liegenschaftskostenverordnung art. 5 (AG: 1 January, others not verified)
- * - maxRentalValue: no flat rate for a property with a gross yield above the amount, only the
- *   actual costs: TG 50'000, SH 90'000, AR 100'000, GR 145'000 (ESTV Dossier ch. 6.2.4.1; AR
- *   Merkblatt: "höchstens Fr. 100'000", the imputed rental value counts). The own home is the
- *   only property of the input: its imputed rental value is the gross yield
+ * Cantonal conditions of the flat maintenance rate besides the rates of the ESTV table:
+ * - ageAtEnd: the age of the building is taken at the end of the tax period. AR: Merkblatt
+ *   "Steuerliche Behandlung des Liegenschaftsunterhaltes" (ab 2024), Art. 25 StV ("Das Alter der
+ *   Liegenschaft bestimmt sich nach dem für die Steuerperiode massgebenden Stichtag für die
+ *   Vermögenssteuer"). TG: § 9 Abs. 2 StV (RB 640.11, "für Gebäude, die am Ende der
+ *   Steuerperiode bis zu zehn Jahre alt sind"; Steuerpraxis StP 34 Nr. 1). SH: § 22 Abs. 1 StV
+ *   (SHR 641.111, "bei einem Alter des Gebäudes bis zu 10 Jahren am Ende der Steuerperiode").
+ *   All others: at the start of the tax period as the federal Liegenschaftskostenverordnung
+ *   art. 5 (AG: 1 January, others not verified)
+ * - maxRentalValue (per tax year, see byYear): no flat rate for a property with a gross yield
+ *   above the amount, only the actual costs. AR 100'000 (Merkblatt: "höchstens Fr. 100'000", the
+ *   imputed rental value counts). SH 90'000 (§ 22 Abs. 2 StV: "deren Bruttomietertrag
+ *   Fr. 90'000.00 übersteigt", not indexed). GR, indexed (Art. 35 Abs. 3 StG; Wegleitung
+ *   Primärsteuerpflichtige 2022 p. 62: 145'000; 2023 p. 62 and 2024 p. 63: 149'000; 2025 p. 62
+ *   and Praxisfestlegung StG 35 "Liegenschaftenunterhalt" of 5.3.2026: 153'000; 2026 not
+ *   published, the latest value). TG: none, § 10 Abs. 1 Ziff. 3 StV (50'000) repealed on
+ *   28.6.2022, in force 1.7.2022 (ABl. 26/2022): not in force at the end of the tax period 2022.
+ *   The own home is the only property of the input: its imputed rental value is the gross yield
  */
-const flatMaintenanceConditions: Record<number, { ageAtEnd?: boolean; maxRentalValue?: number }> = {
-  [CANTON.AR]: { ageAtEnd: true, maxRentalValue: 100000 },
-  [CANTON.GR]: { maxRentalValue: 145000 },
-  [CANTON.SH]: { maxRentalValue: 90000 },
-  [CANTON.TG]: { maxRentalValue: 50000 }
+const flatMaintenanceConditions: Record<
+  number,
+  { ageAtEnd?: boolean; maxRentalValue?: Record<number, number> }
+> = {
+  [CANTON.AR]: { ageAtEnd: true, maxRentalValue: { 2022: 100000 } },
+  [CANTON.GR]: { maxRentalValue: { 2022: 145000, 2023: 149000, 2025: 153000 } },
+  [CANTON.SH]: { ageAtEnd: true, maxRentalValue: { 2022: 90000 } },
+  [CANTON.TG]: { ageAtEnd: true }
 };
 
 /** Conditions of the flat maintenance rate of the jurisdiction (the federal tax: none) */
-const flatConditionsOf = (ctx: DeductionContext) =>
-  ctx.jurisdiction === 'canton' ? (flatMaintenanceConditions[ctx.input.cantonId] ?? {}) : {};
+const flatConditionsOf = (ctx: DeductionContext) => {
+  const conditions =
+    ctx.jurisdiction === 'canton' ? flatMaintenanceConditions[ctx.input.cantonId] : undefined;
+  return {
+    ageAtEnd: conditions?.ageAtEnd ?? false,
+    maxRentalValue: conditions?.maxRentalValue && byYear(conditions.maxRentalValue, ctx.year)
+  };
+};
 
 /**
  * Item of the flat maintenance rate of the own home by the age of the building: [DBG-32-4]
@@ -207,7 +223,7 @@ const flatConditionsOf = (ctx: DeductionContext) =>
  *
  * With the year of completion only, for the tax year Y: up to N years old at the start of Y if
  * Y - built <= N (completed during Y - N: less than N years on 1 January of Y); at the end of Y
- * (AR) if Y - built < N (completed during Y - N: more than N years on 31 December of Y).
+ * (AR, TG, SH) if Y - built < N (completed during Y - N: more than N years on 31 December of Y).
  */
 const flatMaintenanceItem = (ctx: DeductionContext) => {
   const years = ctx.year - constructionYearOf(ctx.input);

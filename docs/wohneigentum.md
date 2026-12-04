@@ -22,21 +22,39 @@ Conditions of the cantonal flat maintenance rate (ESTV dossier ch. 6.2.4.1, `fla
 in `lib/taxes/deduction/common.ts`):
 
 - age of the building: at the start of the tax period (federal Liegenschaftskostenverordnung
-  art. 5; AG: 1 January; the other cantons are not verified and assumed the same), AR at its end
-  (Merkblatt "Steuerliche Behandlung des Liegenschaftsunterhaltes", ab 2024: the cutoff of the
-  wealth tax). Completed in March 2016: up to 10 years for the federal tax 2026 (10 %), older in
-  AR (20 %). With the year only: up to N years if tax year − year ≤ N (AR: < N).
-- no flat rate (actual costs only) for a property with a gross yield above TG 50'000, SH 90'000,
-  AR 100'000 and GR 145'000; the imputed rental value is the yield of the own home. The federal
-  tax has no such limit.
+  art. 5; AG: 1 January; the other cantons are not verified and assumed the same), at its end in
+  AR (Merkblatt "Steuerliche Behandlung des Liegenschaftsunterhaltes", ab 2024: the cutoff of the
+  wealth tax), TG (§ 9 Abs. 2 StV, RB 640.11; Steuerpraxis StP 34 Nr. 1) and SH (§ 22 Abs. 1 StV,
+  SHR 641.111). Completed in March 2016, imputed rental value 20'000, tax year 2026: up to 10
+  years for the federal tax (10 %, 2'000), older in TG (20 %, 4'000) and SH (25 %, 5'000). With
+  the year only: up to N years if tax year − year ≤ N (AR, TG, SH: < N).
+- no flat rate (actual costs only) for a property with a gross yield above SH 90'000 (§ 22 Abs. 2
+  StV, not indexed), AR 100'000 (Merkblatt) and GR, indexed (Art. 35 Abs. 3 StG; Wegleitung
+  Primärsteuerpflichtige: 2022 145'000, 2023 and 2024 149'000, 2025 153'000; 2026 not published,
+  153'000 assumed, the Praxisfestlegung "Liegenschaftenunterhalt" of 5.3.2026 also says 153'000).
+  The imputed rental value is the yield of the own home. The federal tax has no such limit. TG had
+  50'000 (§ 10 Abs. 1 Ziff. 3 StV), repealed on 28.6.2022 with effect from 1.7.2022 (ABl.
+  26/2022): no TG ceiling from the tax year 2022 (not in force at the end of that period); the
+  ESTV dossier 2026 still lists it.
 - not modelled: exclusions for building-right properties, unbuilt land, business properties.
 
 Wealth tax limit BE art. 66 (Vermögenssteuerbremse): the fortune taxes of canton, municipality and
-church at most 25 % of the net wealth yield, at least 2.4 ‰ of the taxable fortune. Applied when
-the yield is known: the own home is the only wealth (other net wealth 0 or negative); yield =
+church at most 25 % of the net wealth yield, at least 2.4 ‰ of the taxable fortune. Applied only
+when the full yield is known: the own home is the only wealth (other net wealth exactly 0, no
+other assets or debts; a negative other net wealth can hide assets with a yield behind larger
+debts, e.g. securities with 20'000 yield: 25 % of the full yield is above the normal tax); yield =
 imputed rental value − deducted maintenance − deducted debt interest. Example: home 1'200'000, no
 mortgage, imputed rental value 30'000, interest 40'000: fortune taxes 2'880 instead of about
 5'100.
+
+UI requirements (next UI round, `components/` not changed here):
+
+- the wealth field of «Mehr Angaben» must accept a negative value when an own home is entered
+  (other debts above the other assets). Today `Amount.vue` strips the minus sign: a linked
+  `m=d50000.hm24000` loads −50'000, but editing the field turns it into 50'000. Needed: a signed
+  wealth field (or a separate "other debts" field) shown only with a home, writing `d` tokens.
+- an explicit 0 of the imputed rental values (canton or federal) is a value, not an empty field
+  (`hm0`, `hf0`).
 
 The imputed rental value and the deductions enter the Reineinkommen the income dependent social
 deductions of the cantons are calculated from (e.g. BE, VD low income deductions).
@@ -105,7 +123,7 @@ below), the net wealth as Fortune (ESTV has no tax value or mortgage input). Fix
 Zürich, Bern, Luzern, Zug, Lausanne and Genève, five households each (single 120'000 with the
 flat rate; family 140'000 + 50'000 with actual costs above the flat rate; 250'000 with interest
 above the limit and costs below the flat rate; single 45'000 with a mortgage above the assets;
-married 200'000 with the home as the only wealth, other debts of 50'000 and a negative wealth
+married 200'000 with the home as the only wealth, no other assets or debts and a negative wealth
 yield).
 
 Result: 24 of 30 cases equal ESTV in every component (taxable income canton and federal, taxable

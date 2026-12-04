@@ -279,16 +279,17 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
 
 /**
  * [BE-StG-66] Net wealth yield of the canton where it is known: the own home is the only wealth
- * (the other net wealth is 0 or negative, i.e. no other assets with a yield). The imputed rental
- * value less the deducted maintenance costs and debt interest of the canton. Otherwise undefined:
- * the yield of other wealth is not an input.
+ * (other net wealth exactly 0: no other assets and no other debts). The imputed rental value less
+ * the deducted maintenance costs and debt interest of the canton. Otherwise undefined: the yield
+ * of other wealth is not an input, and a negative other net wealth can hide assets with a yield
+ * behind larger debts.
  */
 const getKnownWealthYield = (
   taxInput: TaxInput,
   deductionsIncome: { id: string; amountCanton: number }[],
   rentalValueCanton: number | undefined
 ) => {
-  if (!taxInput.ownHome || taxInput.fortune > 0) return undefined;
+  if (!taxInput.ownHome || taxInput.fortune !== 0) return undefined;
   const deducted = (id: string) =>
     deductionsIncome.find((item) => item.id === id)?.amountCanton ?? 0;
   return (

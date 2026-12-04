@@ -59,7 +59,7 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 
 | Canton | Rule | Missing input |
 | --- | --- | --- |
-| BE | Art. 66 fortune tax limit | wealth yield (ESTV's detailed calculator applies it with the yield of its budget, 0 if none is entered; its simple calculator does not). Applied here where the yield is known: an own home as the only wealth ([BE-StG-66](legal-references.md#be-stg-66-be-fortune-tax-limit-vermögenssteuerbremse)) |
+| BE | Art. 66 fortune tax limit | wealth yield (ESTV's detailed calculator applies it with the yield of its budget, 0 if none is entered; its simple calculator does not). Applied here where the full yield is known: an own home as the only wealth, no other assets or debts ([BE-StG-66](legal-references.md#be-stg-66-be-fortune-tax-limit-vermögenssteuerbremse)) |
 | BS | § 52 fortune tax limit | wealth yield (as BE) |
 | AG | § 56 limit to 70 % of the net income | net income |
 | TI | Art. 49a wealth tax brake (on request) | wealth yield, request |
