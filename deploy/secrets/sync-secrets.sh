@@ -1,27 +1,53 @@
 #!/usr/bin/env bash
-# Sync GitHub Secrets (surfaced as env vars by .github/workflows/sync-secrets.yml) into the K8s Secrets
-# named by deploy/secrets/mapping.yaml, plus the ghcr.io pull secret. Copied from pub-quiz-generator (narrowed from migumento's).
+# Sync GitHub Secrets (surfaced as env vars by .github/workflows/sync-secrets.yml) into the K8s Secrets named by
+# deploy/secrets/mapping.yaml, plus the ghcr.io pull secret. Runs as the namespace-scoped deployer
+# (the env var the mapping's `kubeconfig` names, deploy/k8s/bootstrap.sh): the namespace must exist, this script never creates one.
 #
-# Refuses to delete a live key that has no value in this run (an EMPTY GitHub Secret is the usual cause:
-# re-seed with seed-github-secrets.sh). Retiring a key on purpose: SYNC_ALLOW_DELETE=1.
+# - Never shows kubectl's output for a secret write: a failed apply can echo the object, base64 values
+#   included. A failure prints the secret's name, the verb and the API's reason class only.
+# - Writes each Secret whole (create or replace), with exactly the keys that have a value in this run. When that
+#   key set would drop a key the live Secret holds (a key left out of the mapping, or an empty GitHub Secret),
+#   it refuses unless SYNC_ALLOW_DELETE=1.
+# - Values go to mode-600 files in a private temp dir, never argv or stdout.
 set -euo pipefail
 umask 077
-SECRET_TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$SECRET_TMP_DIR"' EXIT
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
 MAPPING_FILE="${MAPPING_FILE:-deploy/secrets/mapping.yaml}"
-[ -f "$MAPPING_FILE" ] || { echo "Error: $MAPPING_FILE not found"; exit 1; }
+[ -f "$MAPPING_FILE" ] || { echo "Error: $MAPPING_FILE not found" >&2; exit 1; }
 
-load_kubeconfig() {
-  local var
-  var="KUBE_CONFIG_$(echo "$1" | tr '[:lower:]' '[:upper:]')"
-  local value="${!var:-}"
-  if [ -z "$value" ]; then
-    echo "Error: env var $var is empty (required for cluster '$1')" >&2
+# The API's reason class (Forbidden, Invalid, Conflict, …) from a kubectl error, nothing else of it.
+reason() {
+  local r
+  r="$(grep -oE 'Error from server \([A-Za-z]+\)' "$1" | head -1 | sed 's/Error from server //' || true)"
+  echo "${r:-client-side error}"
+}
+
+use_cluster() { # <env var holding the base64 kubeconfig> <cluster, for messages>
+  local var="$1" value
+  value="${!var:-}"
+  [ -n "$value" ] || { echo "Error: env var $var is empty (required for cluster '$2')" >&2; exit 1; }
+  printf '%s' "$value" | base64 -d > "$TMP/kubeconfig"
+  export KUBECONFIG="$TMP/kubeconfig"
+}
+
+# write_secret <namespace> <name> <manifest file>: create it, or replace the live one whole.
+write_secret() {
+  local ns="$1" name="$2" manifest="$3" verb
+  if kubectl get secret "$name" -n "$ns" -o name >/dev/null 2>"$TMP/err"; then
+    verb=replace
+  elif grep -q '(NotFound)' "$TMP/err"; then
+    verb=create
+  else
+    echo "  FAILED to read secret ${name}: $(reason "$TMP/err")" >&2
     exit 1
   fi
-  mkdir -p "$HOME/.kube"
-  echo "$value" | base64 -d > "$HOME/.kube/config"
+  if ! kubectl "$verb" -f "$manifest" >"$TMP/out" 2>&1; then
+    echo "  FAILED to ${verb} secret ${name}: $(reason "$TMP/out") (kubectl output withheld: it may hold secret data)" >&2
+    exit 1
+  fi
+  echo "  ${verb}d ${name}"
 }
 
 ENTRIES=$(yq -r '.namespaces | keys | .[]' "$MAPPING_FILE")
@@ -30,54 +56,72 @@ for ENTRY in $ENTRIES; do
   CLUSTER=$(yq -r ".namespaces.${ENTRY}.cluster" "$MAPPING_FILE")
   NAMESPACE=$(yq -r ".namespaces.${ENTRY}.namespace // \"${ENTRY}\"" "$MAPPING_FILE")
   echo "Namespace: ${NAMESPACE} (cluster: ${CLUSTER})"
-  load_kubeconfig "$CLUSTER"
-  kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+  KUBECONFIG_VAR=$(yq -r ".namespaces.${ENTRY}.kubeconfig // \"KUBE_CONFIG_$(echo "$CLUSTER" | tr '[:lower:]' '[:upper:]')\"" "$MAPPING_FILE")
+  use_cluster "$KUBECONFIG_VAR" "$CLUSTER"
 
   COUNT=$(yq ".namespaces.${ENTRY}.secrets | length" "$MAPPING_FILE")
   for ((i = 0; i < COUNT; i++)); do
     SECRET_NAME=$(yq -r ".namespaces.${ENTRY}.secrets[$i].name" "$MAPPING_FILE")
     FILE_ARGS=()
+    PRESENT=()
     SKIPPED=()
+    rm -rf "$TMP/values" && mkdir "$TMP/values"
     for KEY in $(yq -r ".namespaces.${ENTRY}.secrets[$i].keys[]" "$MAPPING_FILE"); do
       VALUE="${!KEY:-}"
       if [ -z "$VALUE" ]; then
         SKIPPED+=("$KEY")
         continue
       fi
-      printf '%s' "$VALUE" > "$SECRET_TMP_DIR/$KEY"
-      FILE_ARGS+=("--from-file=${KEY}=${SECRET_TMP_DIR}/${KEY}")
+      printf '%s' "$VALUE" > "$TMP/values/$KEY"
+      FILE_ARGS+=("--from-file=${KEY}=${TMP}/values/${KEY}")
+      PRESENT+=("$KEY")
     done
     echo "→ ${SECRET_NAME}"
-    [ ${#SKIPPED[@]} -gt 0 ] && echo "  skipped (empty): ${SKIPPED[*]}"
+    [ ${#SKIPPED[@]} -gt 0 ] && echo "  no value (left out): ${SKIPPED[*]}"
     if [ ${#FILE_ARGS[@]} -eq 0 ]; then
       echo "  no values present, secret left as is"
       continue
     fi
 
-    LIVE_KEYS="$(kubectl get secret "$SECRET_NAME" --namespace "$NAMESPACE" \
-      -o go-template='{{range $k,$v := .data}}{{$k}} {{end}}' 2>/dev/null || true)"
-    WOULD_DELETE=()
-    for LIVE_KEY in $LIVE_KEYS; do
-      case " ${SKIPPED[*]:-} " in *" $LIVE_KEY "*) WOULD_DELETE+=("$LIVE_KEY") ;; esac
-    done
-    if [ ${#WOULD_DELETE[@]} -gt 0 ] && [ "${SYNC_ALLOW_DELETE:-0}" != "1" ]; then
-      echo "REFUSING: ${SECRET_NAME} would lose live key(s): ${WOULD_DELETE[*]}" >&2
-      echo "  Re-seed the empty GitHub Secret(s), or SYNC_ALLOW_DELETE=1 to retire them." >&2
-      exit 1
+    # The live key set against the one this run writes.
+    if ! kubectl get secret "$SECRET_NAME" -n "$NAMESPACE" \
+        -o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}' >"$TMP/live-keys" 2>"$TMP/err"; then
+      grep -q '(NotFound)' "$TMP/err" || { echo "  FAILED to read ${SECRET_NAME}: $(reason "$TMP/err")" >&2; exit 1; }
+      : >"$TMP/live-keys"
+    fi
+    printf '%s\n' "${PRESENT[@]}" | sort >"$TMP/new-keys"
+    sort -o "$TMP/live-keys" "$TMP/live-keys"
+    DROPPED="$(comm -23 "$TMP/live-keys" "$TMP/new-keys" | tr '\n' ' ')"
+    ADDED="$(comm -13 "$TMP/live-keys" "$TMP/new-keys" | tr '\n' ' ')"
+    [ -n "$ADDED" ] && echo "  new keys: ${ADDED}"
+    if [ -n "$DROPPED" ]; then
+      if [ "${SYNC_ALLOW_DELETE:-0}" != "1" ]; then
+        echo "REFUSING: ${SECRET_NAME} would lose live key(s): ${DROPPED}" >&2
+        echo "  Re-seed the empty GitHub Secret(s) or restore the mapping, or SYNC_ALLOW_DELETE=1 to retire them." >&2
+        exit 1
+      fi
+      echo "  dropping (SYNC_ALLOW_DELETE=1): ${DROPPED}"
     fi
 
-    kubectl create secret generic "$SECRET_NAME" "${FILE_ARGS[@]}" \
-      --namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-    echo "  applied ${#FILE_ARGS[@]} keys"
+    if ! kubectl create secret generic "$SECRET_NAME" "${FILE_ARGS[@]}" --namespace "$NAMESPACE" \
+        --dry-run=client -o yaml >"$TMP/manifest.yaml" 2>"$TMP/err"; then
+      echo "  FAILED to render ${SECRET_NAME}" >&2
+      exit 1
+    fi
+    write_secret "$NAMESPACE" "$SECRET_NAME" "$TMP/manifest.yaml"
+    echo "  ${#PRESENT[@]} keys"
     TOTAL=$((TOTAL + 1))
   done
 
   if [ -n "${GHCR_TOKEN:-}" ]; then
-    printf '%s' "$GHCR_TOKEN" > "$SECRET_TMP_DIR/dockerconfigjson"
+    printf '%s' "$GHCR_TOKEN" > "$TMP/dockerconfigjson"
     kubectl create secret generic ghcr-io-dockerconfigjson \
-      --from-file=.dockerconfigjson="$SECRET_TMP_DIR/dockerconfigjson" \
+      --from-file=.dockerconfigjson="$TMP/dockerconfigjson" \
       --type=kubernetes.io/dockerconfigjson \
-      --namespace="$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+      --namespace="$NAMESPACE" --dry-run=client -o yaml >"$TMP/pull.yaml" 2>/dev/null \
+      || { echo "  FAILED to render ghcr-io-dockerconfigjson" >&2; exit 1; }
+    echo "→ ghcr-io-dockerconfigjson"
+    write_secret "$NAMESPACE" ghcr-io-dockerconfigjson "$TMP/pull.yaml"
   fi
 done
-echo "Done. Applied ${TOTAL} secret(s)."
+echo "Done. Wrote ${TOTAL} secret(s)."

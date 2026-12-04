@@ -1,4 +1,5 @@
-# CI on every pull request: unit tests (vitest) and the type check (vue-tsc).
+# CI on every pull request: unit tests (vitest) and the type check (vue-tsc). Its job `test` is meant to be a
+# required status check on master (docs/deploy.md, "CI as a required check").
 name: CI
 
 on:
@@ -26,9 +27,6 @@ jobs:
       - name: Install
         run: yarn install --frozen-lockfile
       - name: Unit tests
-        # --allowOnly mirrors a local `yarn test`: lib/taxes/income/test/taxesIncomeCantons.test.ts has a
-        # `test.only.each` that excludes the file's other cases, and one of them (Basel BS, canton/city split
-        # of the same total) fails. Drop the flag once that test is settled.
-        run: yarn vitest run --allowOnly
+        run: yarn vitest run
       - name: Type check
         run: yarn checktypes

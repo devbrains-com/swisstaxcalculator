@@ -1,0 +1,72 @@
+# The namespace-scoped identity CD and the secret sync use instead of venus's cluster-admin kubeconfig
+# (infrastructure repo, .ai/instructions/k3s-kubeconfig.md, "A namespace-scoped deployer for a product").
+# Applied once with the admin kubeconfig by deploy/k8s/bootstrap.sh, never by CI: the Role grants no RBAC
+# and no namespace verbs, so CI cannot widen its own access or reach another namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: swisstax
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deployer-token
+  namespace: swisstax
+  annotations:
+    kubernetes.io/service-account.name: deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deployer
+  namespace: swisstax
+rules:
+  # CD: apply the Deployment, Service, Middleware and Ingress; watch the rollout.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  # The secret sync: swisstax-env and the ghcr.io pull secret, created or replaced whole.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "update", "patch"]
+  # Read-only: the certificate's state for the smoke test and the domain switch.
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: swisstax
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: swisstax
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deployer

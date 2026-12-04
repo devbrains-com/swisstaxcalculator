@@ -1,5 +1,6 @@
-# CD to venus: build the image, push it to ghcr.io, apply deploy/k8s (namespace `swisstax`), roll the
-# deployment. Secrets reach the pod through sync-secrets.yml. docs/deploy.md.
+# CD to venus: build the image, push it to ghcr.io, deploy that build by digest to namespace `swisstax` and wait
+# for the rollout. Runs in the GitHub environment `production` (master only), as the namespace-scoped deployer
+# (KUBE_CONFIG_SWISSTAX, deploy/k8s/bootstrap.sh). Secrets reach the pod through sync-secrets.yml. docs/deploy.md.
 name: CD
 
 on:
@@ -24,9 +25,13 @@ env:
 
 jobs:
   build-and-deploy:
-    # Off until the GitHub secrets exist (docs/deploy.md, "First deployment").
-    if: vars.DEPLOY_ENABLED == 'true'
+    # Master only, twice over: here, and by the environment's deployment branch policy, which also keeps its
+    # secrets from any other branch's workflow. Off while DEPLOY_ENABLED is not 'true'.
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.host.outputs.url }}
     permissions:
       contents: read
       packages: write
@@ -55,6 +60,7 @@ jobs:
             type=sha,prefix={{branch}}-,priority=2000
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
         with:
           context: .
@@ -68,17 +74,24 @@ jobs:
 
       - name: Set kube config
         env:
-          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_VENUS }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_SWISSTAX }}
         run: |
           mkdir -p "$HOME/.kube"
-          echo "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
 
-      - name: Apply manifests
-        run: bash deploy/k8s/apply.sh
-
-      - name: Roll out
+      - name: Public host
+        id: host
         run: |
-          kubectl -n swisstax rollout restart deployment/swisstax-web
+          set -a; . deploy/k8s/host.env; set +a
+          echo "url=https://$SWISSTAX_HOST" >> "$GITHUB_OUTPUT"
+
+      # The build just pushed, by digest: a later push of :latest or a restart cannot change what runs.
+      - name: Deploy this build
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+        run: |
+          bash deploy/k8s/apply.sh
           kubectl -n swisstax rollout status deployment/swisstax-web --timeout=300s
 
       - name: Smoke test

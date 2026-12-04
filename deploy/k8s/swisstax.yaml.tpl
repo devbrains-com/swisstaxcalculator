@@ -1,7 +1,8 @@
 # swisstax-web: the Nuxt app and its Nitro API (calculator, tax map) in one Node server. The pages are
 # prerendered; the API calculates from the parsed tax data baked into the image (data/parsed). The pod holds
 # no state, so a rollout costs nothing but a few seconds of a second pod.
-# The Ingress is ingress.yaml.tpl, rendered with deploy/k8s/host.env by deploy/k8s/apply.sh.
+# Rendered by deploy/k8s/apply.sh: ${IMAGE} is the image by digest that CD built (never a tag), and
+# ${PREVIOUS_IMAGE} the one it replaced, kept for a rollback (docs/deploy.md). The Ingress is ingress.yaml.tpl.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,8 +10,11 @@ metadata:
   namespace: swisstax
   labels:
     app: swisstax-web
+  annotations:
+    swisstax.devbrains.com/previous-image: "${PREVIOUS_IMAGE}"
 spec:
   replicas: 1
+  revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -29,12 +33,13 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: web
-          image: ghcr.io/devbrains-com/swisstaxcalculator:latest
-          imagePullPolicy: Always
+          # A digest never changes under a restart: the secret sync's rollout restart runs this exact build.
+          image: ${IMAGE}
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
-          # DATABASE_URL and ADMIN_TOKEN (deploy/secrets/mapping.yaml). Optional: the calculator runs
-          # without them, and the pod starts before the first secret sync.
+          # DATABASE_URL (runtime login), MIGRATIONS_DATABASE_URL (owner, boot migrations only) and ADMIN_TOKEN
+          # (deploy/secrets/mapping.yaml). Optional: the calculator runs without them.
           envFrom:
             - secretRef:
                 name: swisstax-env
