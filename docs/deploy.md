@@ -16,7 +16,7 @@ Vercel still builds the same code with its own preset until it is retired (below
 | Image | `ghcr.io/devbrains-com/swisstaxcalculator`, deployed **by digest** ([`deploy/docker/Dockerfile`](../deploy/docker/Dockerfile)) |
 | Manifests | [`deploy/k8s/`](../deploy/k8s/): `*.tpl` rendered by [`apply.sh`](../deploy/k8s/apply.sh); `namespace.yaml` and `rbac.yaml` by [`bootstrap.sh`](../deploy/k8s/bootstrap.sh) only |
 | CI/CD identity | ServiceAccount `deployer`, namespace `swisstax` only; GitHub environment `production`, `master` only |
-| Secrets | [`deploy/secrets/mapping.yaml`](../deploy/secrets/mapping.yaml) → K8s Secret `swisstax-env` |
+| Secrets | [`deploy/secrets/mapping.yaml`](../deploy/secrets/mapping.yaml) → `swisstax-env` (web container) and `swisstax-migrations` (initContainer only) |
 | Database | `10.0.0.2:5432/swisstax`, runtime login `swisstax_app` (DML only), migrations `swisstax_owner`; TLS (`sslmode=no-verify` for node-postgres) |
 
 ## Architecture
@@ -25,12 +25,14 @@ Vercel still builds the same code with its own preset until it is retired (below
 browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, compression middleware)
                      │  Ingress swisstax-web, host $SWISSTAX_HOST
                      ▼
-                   Service swisstax-web :80 ──▶ Deployment swisstax-web (1 pod, :3000, image@sha256:…)
-                                                  node server/index.mjs (Nitro node-server)
+                   Service swisstax-web :80 ──▶ Deployment swisstax-web (1 pod, image@sha256:…, PSS restricted)
+                                                  initContainer migrate: node migrate.cjs
+                                                  │   MIGRATIONS_DATABASE_URL ─▶ jupiter, swisstax_owner (DDL)
+                                                  ▼   (secret swisstax-migrations, this container only)
+                                                  container web :3000: node server/index.mjs (Nitro node-server)
                                                   ├─ public/        prerendered pages (/ and /poc/tax-map)
                                                   ├─ data/parsed/   tax data, read from ./data/parsed
-                                                  ├─ DATABASE_URL            ─▶ jupiter, swisstax_app (runtime)
-                                                  └─ MIGRATIONS_DATABASE_URL ─▶ jupiter, swisstax_owner (boot migrations)
+                                                  └─ DATABASE_URL ─▶ jupiter, swisstax_app (DML only; secret swisstax-env)
 ```
 
 - **One Node process** serves the prerendered pages and the API (`/api/taxes`, `/api/tax-map`,
@@ -43,9 +45,22 @@ browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, comp
 - **`/api/health`** is the probe: no SSR and no database call, 503 when the parsed data is missing. Its
   `db` field only says whether `DATABASE_URL` is set; a database outage must not take the calculator
   out of the Service.
-- **Env vars**, all optional (`envFrom … optional: true`; the app starts without them):
-  `DATABASE_URL` (runtime pool, `swisstax_app`: select/insert/update/delete only),
-  `MIGRATIONS_DATABASE_URL` (`swisstax_owner`, for the migrations at boot only) and `ADMIN_TOKEN`.
+- **The owner login never reaches the web container.** The initContainer `migrate` (same image,
+  `node migrate.cjs`, built from [`scripts/migrate.ts`](../scripts/migrate.ts) with the migration code of
+  `server/lib/migrations.ts` and the SQL of `migrations/`) is the only one that reads
+  `swisstax-migrations` (`MIGRATIONS_DATABASE_URL`, `swisstax_owner`). It exits 0 when everything is
+  applied or the database stays unreachable for about a minute (the calculator must not go down with the
+  database), and 1 when a migration fails, which stops the rollout while the old pod keeps serving.
+- **The web container gets `DATABASE_URL` (`swisstax_app`, select/insert/update/delete only) and
+  `ADMIN_TOKEN`**, both optional. Without `MIGRATIONS_DATABASE_URL` its boot step only reads
+  `schema_migrations`: if anything is pending it logs `Database schema is behind: …`, answers the database
+  features with 503 and checks again on demand, and never attempts DDL (`ensureSchema`,
+  `tests/database/ensureSchema.test.ts`). Local development sets both variables (the owner URL twice is
+  fine) to migrate on start.
+- **Pod Security `restricted` is enforced on the namespace** (`namespace.yaml`): non-root uid 1000 (the
+  image's `USER` is numeric for that), seccomp `RuntimeDefault`, no privilege escalation, all
+  capabilities dropped, read-only root filesystem with an `emptyDir` on `/tmp`, no service-account token
+  in the pod.
 - **Resources:** request 50m CPU / 256 MiB, limit 768 MiB, heap ceiling 512 MB. Measured 2026-12-04:
   ~95 MiB at start, ~230 MiB with three years of data loaded.
 
@@ -61,15 +76,19 @@ browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, comp
   repository-level secrets. (`production` is the same environment Vercel's integration created as
   `Production`; GitHub treats the names case-insensitively.)
 - **The namespace and the RBAC are created once, by hand, with the admin kubeconfig** (Bootstrap below).
+  Namespace RBAC alone would not isolate the product: the namespace's Pod Security `restricted` label is
+  what keeps a pod from escaping onto the node, and the deployer cannot change labels on namespaces.
 
 ## Bootstrap (once; done 2026-12-04)
 
 1. jupiter: database `swisstax`, logins `swisstax_owner` and `swisstax_app` (infrastructure repo,
    `provision/jupiter/`); 1Password `jupiter - Postgres`, section `swisstax`.
 2. 1Password `swisstaxcalculator - App` → `admin-token`.
-3. `bash deploy/k8s/bootstrap.sh` with the admin kubeconfig (`~/.kube/k3s`, context `venus`): namespace,
-   ServiceAccount `deployer`, Role, RoleBinding, token Secret; checks the identity's scope; writes its
-   kubeconfig (base64) to `swisstaxcalculator - App` → `kubeconfig-deployer`. Prints nothing secret.
+3. `bash deploy/k8s/bootstrap.sh` with the admin kubeconfig (`~/.kube/k3s`, context `venus`): namespace
+   (Pod Security `restricted`), ServiceAccount `deployer`, Role, RoleBinding, token Secret; checks the
+   identity's scope; writes its kubeconfig (base64) to `swisstaxcalculator - App` → `kubeconfig-deployer`
+   through a mode-600 `op item edit --template` file. Prints nothing secret and passes nothing secret as an
+   argument.
 4. GitHub: environment `production` with deployment branch policy `master`
    (Settings → Environments), then `bash deploy/secrets/seed-github-secrets.sh` (`--check` first).
 5. Repository variable `DEPLOY_ENABLED=true`, then run `sync-secrets` and CD on `master`.
@@ -95,7 +114,8 @@ kubectl -n swisstax rollout status deployment/swisstax-web
 ```
 
 **Roll back** to the build before the current one: `apply.sh` keeps it in the annotation
-`swisstax.devbrains.com/previous-image`.
+`swisstax.devbrains.com/previous-image`, always as a digest (a live tag is resolved to the digest its
+pod runs; `none` when there is nothing to go back to, then use `rollout undo` below).
 
 ```bash
 prev=$(kubectl -n swisstax get deployment swisstax-web \
@@ -103,6 +123,9 @@ prev=$(kubectl -n swisstax get deployment swisstax-web \
 IMAGE="$prev" bash deploy/k8s/apply.sh
 kubectl -n swisstax rollout status deployment/swisstax-web
 ```
+
+A rollback runs the old build's initContainer too: migrations only ever add, and an older build ignores
+tables it does not know. A migration that is not backward compatible needs its own plan.
 
 Older builds: `kubectl -n swisstax rollout history deployment/swisstax-web` (5 revisions kept) and
 `kubectl -n swisstax rollout undo deployment/swisstax-web --to-revision=<n>`, or any digest from the
@@ -116,6 +139,12 @@ curl -s -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
   https://swisstax.178.104.3.94.sslip.io/api/tax-map | head -c 300
 kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax logs deploy/swisstax-web --tail=50
 ```
+
+**Stage a pull request's build** (before merging, by hand, as the deployer): CI pushes
+`ghcr.io/devbrains-com/swisstaxcalculator:pr-<number>-<sha>` for pull requests from this repository,
+after a smoke test under the restricted settings. Resolve its digest
+(`docker buildx imagetools inspect <image>:pr-…`, or the package page) and run
+`IMAGE=…@sha256:<digest> bash deploy/k8s/apply.sh`. The next merge's CD replaces it.
 
 **Database from the laptop** (WireGuard peer `10.8.0.3`; only the owner login is allowed from there):
 
@@ -136,14 +165,16 @@ to date. Vercel's check can stay optional.
 | --- | --- | --- |
 | `KUBE_CONFIG_SWISSTAX` | `swisstaxcalculator - App` → `kubeconfig-deployer` | CD, sync-secrets |
 | `GHCR_TOKEN` | `GHCR - devbrains-com` → `notesPlain` | sync-secrets → pull secret `ghcr-io-dockerconfigjson` |
-| `DATABASE_URL` | `jupiter - Postgres` → `swisstax` → `app-db-url` | `swisstax-env` |
-| `MIGRATIONS_DATABASE_URL` | `jupiter - Postgres` → `swisstax` → `db-url` | `swisstax-env` |
+| `DATABASE_URL` | `jupiter - Postgres` → `swisstax` → `app-db-url` | `swisstax-env` (web container) |
+| `MIGRATIONS_DATABASE_URL` | `jupiter - Postgres` → `swisstax` → `db-url` | `swisstax-migrations` (initContainer only) |
 | `ADMIN_TOKEN` | `swisstaxcalculator - App` → `admin-token` | `swisstax-env` |
 
 Values never go through stdout: the seed script pipes `op read` into `gh secret set`, and the sync writes
 them to mode-600 files and never shows kubectl's output for a secret write (a failure prints the secret's
 name and the API's reason class only). The sync writes each Secret whole and refuses when that would drop
-a live key, unless `SYNC_ALLOW_DELETE=1`.
+a live key, unless `SYNC_ALLOW_DELETE=1`. The write is bound to the `resourceVersion` the key check read:
+if the Secret changed in between, the API answers Conflict and the check runs again on the new state
+(three attempts), so a concurrent change is never silently overwritten.
 
 **Rotate a credential:**
 
@@ -164,41 +195,46 @@ whole object, values included. That happened on 2026-12-04 and all three credent
 hour. List keys only, for example
 `kubectl -n swisstax get secret swisstax-env -o json | python3 -c "import json,sys; print(sorted(json.load(sys.stdin)['data']))"`.
 
-## Change the domain (staged cutover)
+## Change the domain
 
 The hostname is one variable, `SWISSTAX_HOST` in [`deploy/k8s/host.env`](../deploy/k8s/host.env).
-cert-manager issues certificates by HTTP-01, so a certificate for the new name can only be issued once
-its DNS record points at venus. The switch is staged so that the new name serves with a valid
-certificate before anyone is sent to it, and the old path stays available for a rollback.
+cert-manager issues certificates with **HTTP-01**: Let's Encrypt fetches a token from the name over port 80,
+so **a certificate for a name can only be issued once that name's DNS points at venus**. It cannot be
+prepared in advance on venus. (DNS-01 would allow that, but needs DNS API access; DNS stays hand-edited at
+Namecheap and out of automation, so it is not an option here.) What can be staged is everything around it:
+the Ingress, a test on a throwaway subdomain, and a low TTL, so the switch and a rollback each take minutes.
 
-1. **A week before (if the domain already has records):** lower the TTL of the record you will change
-   to 300 s at Namecheap, so the switch and a rollback take minutes.
-2. **DNS (the owner, by hand at Namecheap; DNS is never in Terraform).** For a new name that serves
-   nothing yet, point it at venus straight away:
+**A name that serves nothing yet** (no visitors to lose): add the record, set `SWISSTAX_HOST`, merge. The
+certificate follows within about a minute.
+
+**A name that currently serves on Vercel**, with the least downtime:
+
+1. **Days before:** lower the TTL of its record at Namecheap to 300 s (wait out the old TTL).
+2. **Rehearse on a throwaway subdomain**, e.g. `next.<domain>`: `A next → 178.104.3.94`, add it as a
+   second host to `ingress.yaml.tpl` (a second `tls.hosts` and `rules` entry, its own `secretName`),
+   apply, and check `kubectl -n swisstax get certificate` → `READY True`, `/api/health`, `/api/tax-map`
+   and the page. This proves the path (DNS, port 80 challenge, certificate, Ingress) end to end.
+3. **Prepare the real host:** add the final name as a further host in `ingress.yaml.tpl` and apply. Its
+   certificate stays pending (the name still points at Vercel); nothing else changes, Vercel keeps serving.
+4. **Switch:** at Namecheap point the record at venus:
 
    | Type | Host | Value | TTL |
    | --- | --- | --- | --- |
-   | `A` | `@` (apex, e.g. `example.ch`) or the subdomain label (e.g. `steuern`) | `178.104.3.94` (venus) | 300 s during the cutover, then Automatic |
+   | `A` | `@` (apex, e.g. `example.ch`) or the subdomain label (e.g. `steuern`) | `178.104.3.94` (venus) | 300 s |
 
-   For `www.` as well: `CNAME www → <apex>.`. No AAAA record: venus is served on IPv4.
-   If the name **currently serves on Vercel**, stage first on a fresh subdomain (e.g. `next.<domain>`),
-   run steps 3–5 on it, and only then move the live record (step 6).
-   Check: `dig +short <name> @1.1.1.1` → `178.104.3.94`.
-3. **Stage the host next to the current one.** Add the new name as a second host to
-   `ingress.yaml.tpl` (a second `tls.hosts` entry and a second `rules` entry, same backend), keep
-   `SWISSTAX_HOST` as it is, merge (CD applies it) or run `apply.sh`. The old URL keeps working.
-4. **Wait for the certificate:** `kubectl -n swisstax get certificate` → `READY True` for the new
-   secret, and `curl -sI https://<name>/` → 200 with a Let's Encrypt certificate. Not ready after
-   10 minutes: `kubectl -n swisstax describe certificate`, then `kubectl -n swisstax get challenges`
-   (usually DNS not yet resolving to venus).
-5. **Smoke-test the new name:** `/api/health`, `/api/tax-map`, the page in a browser.
-6. **Switch traffic.** Only now move the live record (if the name served on Vercel) to `178.104.3.94`,
-   and announce or link the new name. Then set `SWISSTAX_HOST=<name>` in `host.env` and drop the extra
-   host from `ingress.yaml.tpl` in the same change. Update the Uptime Kuma monitor `swisstax`
-   (infrastructure repo, `k8s/monitoring/kuma-setup.py`, `HTTP_CHECKS`) and the note in its `servers.md`.
-7. **Rollback** within the window: point the record back at Vercel (TTL 300 s); the Vercel project and
-   its domain mapping are still in place (below).
-8. After a quiet week, raise the TTL back to Automatic.
+   For `www.` as well: `CNAME www → <apex>.`. No AAAA record: venus is served on IPv4. Remove any record
+   Vercel had for the same host (an old `CNAME cname.vercel-dns.com`, an `A 76.76.21.21`).
+5. **Within about a minute** cert-manager's next attempt succeeds: watch
+   `kubectl -n swisstax get certificate,challenges`. Until then visitors who already resolve to venus get
+   Traefik's default certificate (a browser warning): that minute is the window. A challenge still pending
+   after 10 minutes: `kubectl -n swisstax describe challenge`, and `dig +short <name> @1.1.1.1`.
+6. **Verify** `https://<name>/` (Let's Encrypt certificate, page, `/api/tax-map`), then set
+   `SWISSTAX_HOST=<name>` in `host.env`, remove the extra hosts from `ingress.yaml.tpl`, merge; update the
+   Uptime Kuma monitor `swisstax` (infrastructure repo, `k8s/monitoring/kuma-setup.py`, `HTTP_CHECKS`) and
+   the note in its `servers.md`.
+7. **Rollback** at any point: put the old Vercel record back (TTL 300 s, so a few minutes). Vercel still has
+   the domain mapped and keeps serving it (below).
+8. After a quiet week, raise the TTL back to Automatic and remove the rehearsal subdomain.
 
 **If venus gets a new IPv4** while the sslip.io name is still in use, the name changes with it: set the
 new address in `host.env` (and in the A record of a real domain).

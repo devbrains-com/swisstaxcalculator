@@ -21,7 +21,22 @@ case "$IMAGE" in
   *@sha256:*) ;;
   *) echo "IMAGE must be an image by digest (…@sha256:…), got '${IMAGE:-nothing}'" >&2; exit 1 ;;
 esac
-if [ "$IMAGE" != "$live" ]; then PREVIOUS_IMAGE="${live:-none}"; else PREVIOUS_IMAGE="${kept:-none}"; fi
+# The rollback target must itself be deployable, so a digest. A live tag (the first deployment ran :latest) is
+# resolved to the digest its pod actually runs; anything else that is not a digest is recorded as none.
+digest_of_live() {
+  local id
+  id="$(kubectl -n "$ns" get pods -l app=swisstax-web \
+    -o jsonpath='{.items[0].status.containerStatuses[?(@.name=="web")].imageID}' 2>/dev/null || true)"
+  case "$id" in *@sha256:*) echo "${live%%[:@]*}@${id#*@}" ;; *) echo none ;; esac
+}
+live_digest="$live"
+case "$live" in
+  "") live_digest=none ;;
+  *@sha256:*) ;;
+  *) live_digest="$(digest_of_live)" ;;
+esac
+case "$kept" in *@sha256:*) ;; *) kept=none ;; esac
+if [ "$IMAGE" != "$live" ]; then PREVIOUS_IMAGE="$live_digest"; else PREVIOUS_IMAGE="$kept"; fi
 export IMAGE PREVIOUS_IMAGE
 
 envsubst '${IMAGE} ${PREVIOUS_IMAGE}' < swisstax.yaml.tpl | kubectl apply -f -

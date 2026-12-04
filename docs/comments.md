@@ -2,7 +2,7 @@
 
 Open `/admin` over HTTPS and enter the admin password. The form posts it to the same origin and sets a secure, HTTP-only, SameSite=Strict cookie. Return to `/admin` to sign out. Open **Kommentare**, choose **Element kommentieren**, then click or tap the element. Pins use stable IDs or test/anchor attributes where available and verify the saved element label. A changed or missing target is labelled **Position geschätzt** and shown at the saved page position. Older comments use their available click fractions as an approximation. Filters show a single page or the whole site. The owner can reply, resolve, reopen, or delete a thread. Deleting a thread also deletes its replies.
 
-`DATABASE_URL` connects the application as the runtime role. Set `MIGRATIONS_DATABASE_URL` for the schema owner when the runtime role has only DML privileges. The local dev exception requires a direct loopback socket, a loopback host, and no forwarding headers. Use `ADMIN_TOKEN` with proxied development servers.
+`DATABASE_URL` connects the application as the runtime role. `MIGRATIONS_DATABASE_URL` (the schema owner) is the only credential that migrates; without it the server checks the schema and refuses database features while migrations are pending, never attempting DDL with the runtime role. The local dev exception requires a direct loopback socket, a loopback host, and no forwarding headers. Use `ADMIN_TOKEN` with proxied development servers.
 
 ## Agent workflow
 

@@ -31,6 +31,40 @@ spec:
       imagePullSecrets:
         - name: ghcr-io-dockerconfigjson
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      # Pod Security "restricted" (namespace.yaml enforces it).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      # The migrations, with the owner login, before the web container starts; it alone sees
+      # swisstax-migrations. Same build. Exits 0 when the database stays unreachable (the calculator must not
+      # go down with it), 1 on a failed migration, which stops the rollout (scripts/migrate.ts).
+      initContainers:
+        - name: migrate
+          image: ${IMAGE}
+          imagePullPolicy: IfNotPresent
+          command: ["node", "migrate.cjs"]
+          envFrom:
+            - secretRef:
+                name: swisstax-migrations
+                optional: true
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: web
           # A digest never changes under a restart: the secret sync's rollout restart runs this exact build.
@@ -38,8 +72,12 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
-          # DATABASE_URL (runtime login), MIGRATIONS_DATABASE_URL (owner, boot migrations only) and ADMIN_TOKEN
+          # DATABASE_URL (runtime login swisstax_app) and ADMIN_TOKEN only; never the owner login
           # (deploy/secrets/mapping.yaml). Optional: the calculator runs without them.
+          securityContext: *restricted
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           envFrom:
             - secretRef:
                 name: swisstax-env
@@ -82,6 +120,10 @@ spec:
             preStop:
               exec:
                 command: ["sleep", "5"]
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service

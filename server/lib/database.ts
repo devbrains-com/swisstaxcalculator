@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { createError } from 'h3';
-import { migrate } from './migrations';
+import { ensureSchema, SchemaBehindError } from './migrations';
 
 const timeouts = {
   connectionTimeoutMillis: 3000,
@@ -24,7 +24,9 @@ export function database(): Promise<pg.Pool> {
       pool = new pg.Pool({ connectionString, max: 5, ...timeouts });
       pool.on('error', () => console.warn('Postgres connection lost'));
     }
-    ready = prepare(pool, process.env.MIGRATIONS_DATABASE_URL || connectionString).catch(() => {
+    // Migrations only with the owner login: in production the initContainer has it, the web container never.
+    ready = prepare(pool, process.env.MIGRATIONS_DATABASE_URL).catch((err) => {
+      if (err instanceof SchemaBehindError) console.error(err.message);
       ready = undefined;
       retryAfter = Date.now() + 5000;
       throw createError({ statusCode: 503, statusMessage: 'Database initialization failed' });
@@ -33,19 +35,28 @@ export function database(): Promise<pg.Pool> {
   return ready;
 }
 
-async function prepare(pool: pg.Pool, connectionString: string) {
+async function prepare(pool: pg.Pool, migrationsUrl: string | undefined) {
   const files = useStorage('assets:migrations');
   const names = await files.getKeys();
-  if (!names.some((name) => name.endsWith('.sql'))) throw new Error('Missing migrations');
-  await migrate(
-    { connectionString, ...timeouts, statement_timeout: 60_000, query_timeout: 65_000 },
-    names,
-    async (name) => {
-      const sql = await files.getItem<string>(name);
-      if (typeof sql !== 'string') throw new Error('Missing migration SQL');
-      return sql;
-    }
-  );
+  await ensureSchema({
+    db: pool,
+    files: names,
+    migrations: migrationsUrl
+      ? {
+          config: {
+            connectionString: migrationsUrl,
+            ...timeouts,
+            statement_timeout: 60_000,
+            query_timeout: 65_000
+          },
+          readSQL: async (name) => {
+            const sql = await files.getItem<string>(name);
+            if (typeof sql !== 'string') throw new Error('Missing migration SQL');
+            return sql;
+          }
+        }
+      : undefined
+  });
   return pool;
 }
 

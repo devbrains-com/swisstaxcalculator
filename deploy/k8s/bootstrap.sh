@@ -5,9 +5,9 @@
 #   bash deploy/k8s/bootstrap.sh            # kubeconfig ~/.kube/k3s, context venus
 #   ROTATE=1 bash deploy/k8s/bootstrap.sh   # new token: the old one stops working
 #
-# Applies namespace.yaml and rbac.yaml, builds a kubeconfig for the ServiceAccount `deployer` from its token
+# Applies namespace.yaml (with Pod Security "restricted" enforced) and rbac.yaml, builds a kubeconfig for the ServiceAccount `deployer` from its token
 # and the cluster CA, and writes it base64-encoded into 1Password "swisstaxcalculator - App" →
-# `kubeconfig-deployer`. Nothing secret is printed. Then: bash deploy/secrets/seed-github-secrets.sh
+# `kubeconfig-deployer`. Nothing secret is printed or passed as an argument. Then: bash deploy/secrets/seed-github-secrets.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
@@ -36,12 +36,22 @@ done
 k -n swisstax get secret deployer-token -o jsonpath='{.data.ca\.crt}' | base64 -d > "$tmp/ca.crt"
 
 kc="$tmp/kubeconfig"
-kubectl --kubeconfig "$kc" config set-cluster venus --server="$SERVER" \
-  --certificate-authority="$tmp/ca.crt" --embed-certs=true >/dev/null
-kubectl --kubeconfig "$kc" config set-credentials swisstax-deployer --token="$(cat "$tmp/token")" >/dev/null
-kubectl --kubeconfig "$kc" config set-context venus --cluster=venus --user=swisstax-deployer \
-  --namespace=swisstax >/dev/null
-kubectl --kubeconfig "$kc" config use-context venus >/dev/null
+# Built from the files, never from argv: a kubeconfig in JSON, which kubectl reads as well as YAML.
+python3 - "$tmp/token" "$tmp/ca.crt" "$SERVER" "$kc" <<'PY_KC'
+import base64, json, os, sys
+token_file, ca_file, server, out = sys.argv[1:5]
+token = open(token_file).read().strip()
+ca = base64.b64encode(open(ca_file, "rb").read()).decode()
+config = {
+    "apiVersion": "v1", "kind": "Config", "current-context": "venus",
+    "clusters": [{"name": "venus", "cluster": {"server": server, "certificate-authority-data": ca}}],
+    "users": [{"name": "swisstax-deployer", "user": {"token": token}}],
+    "contexts": [{"name": "venus", "context": {"cluster": "venus", "user": "swisstax-deployer", "namespace": "swisstax"}}],
+}
+fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f:
+    json.dump(config, f)
+PY_KC
 
 # The identity reaches its namespace and nothing else.
 can() { kubectl --kubeconfig "$kc" auth can-i "$@" 2>/dev/null || true; }
@@ -54,9 +64,24 @@ for check in "get secrets -n kube-system" "list secrets -n pubquiz" "create name
 done
 echo "deployer kubeconfig: scoped to namespace swisstax (checked)"
 
-# 1Password takes field values as arguments: a moment in this machine's process list, never on screen.
-op item edit "swisstaxcalculator - App" --vault Development \
-  "kubeconfig-deployer[concealed]=$(base64 < "$kc" | tr -d '\n')" >/dev/null
+# Into 1Password through a mode-600 JSON template (op item edit --template), never argv: the item is read,
+# the field set or added, and written back. The item holds no passkey (a template would drop one).
+op item get "swisstaxcalculator - App" --vault Development --format json >"$tmp/item.json"
+python3 - "$tmp/item.json" "$kc" <<'PY_OP'
+import base64, json, sys
+item_file, kc_file = sys.argv[1:3]
+item = json.load(open(item_file))
+value = base64.b64encode(open(kc_file, "rb").read()).decode()
+fields = item.setdefault("fields", [])
+field = next((f for f in fields if f.get("label") == "kubeconfig-deployer" and not f.get("section")), None)
+if field is None:
+    fields.append({"id": "kubeconfig-deployer", "label": "kubeconfig-deployer", "type": "CONCEALED", "value": value})
+else:
+    field["type"] = "CONCEALED"
+    field["value"] = value
+json.dump(item, open(item_file, "w"))
+PY_OP
+op item edit "swisstaxcalculator - App" --vault Development --template "$tmp/item.json" >/dev/null
 op read "$OP_ITEM/kubeconfig-deployer" | base64 -d | cmp -s - "$kc"
 echo "stored in 1Password: swisstaxcalculator - App → kubeconfig-deployer"
 echo "next: bash deploy/secrets/seed-github-secrets.sh"

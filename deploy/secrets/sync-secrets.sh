@@ -8,6 +8,8 @@
 # - Writes each Secret whole (create or replace), with exactly the keys that have a value in this run. When that
 #   key set would drop a key the live Secret holds (a key left out of the mapping, or an empty GitHub Secret),
 #   it refuses unless SYNC_ALLOW_DELETE=1.
+# - The replace is bound to the resourceVersion the key check read (optimistic concurrency): a concurrent change
+#   makes it fail with Conflict, and the check runs again on the new state (3 attempts).
 # - Values go to mode-600 files in a private temp dir, never argv or stdout.
 set -euo pipefail
 umask 077
@@ -32,22 +34,60 @@ use_cluster() { # <env var holding the base64 kubeconfig> <cluster, for messages
   export KUBECONFIG="$TMP/kubeconfig"
 }
 
-# write_secret <namespace> <name> <manifest file>: create it, or replace the live one whole.
-write_secret() {
-  local ns="$1" name="$2" manifest="$3" verb
-  if kubectl get secret "$name" -n "$ns" -o name >/dev/null 2>"$TMP/err"; then
-    verb=replace
-  elif grep -q '(NotFound)' "$TMP/err"; then
-    verb=create
-  else
-    echo "  FAILED to read secret ${name}: $(reason "$TMP/err")" >&2
-    exit 1
-  fi
-  if ! kubectl "$verb" -f "$manifest" >"$TMP/out" 2>&1; then
-    echo "  FAILED to ${verb} secret ${name}: $(reason "$TMP/out") (kubectl output withheld: it may hold secret data)" >&2
-    exit 1
-  fi
-  echo "  ${verb}d ${name}"
+# sync_secret <namespace> <name> <manifest file without resourceVersion> <keys written, one per line>:
+# read the live Secret, check its key set, then create it or replace it at exactly the version read.
+sync_secret() {
+  local ns="$1" name="$2" manifest="$3" newkeys="$4" attempt rv verb dropped added
+  for attempt in 1 2 3; do
+    if kubectl get secret "$name" -n "$ns" -o json >"$TMP/live.json" 2>"$TMP/err"; then
+      rv="$(yq -r '.metadata.resourceVersion' "$TMP/live.json")"
+      yq -r '.data // {} | keys | .[]' "$TMP/live.json" | sort >"$TMP/live-keys"
+    elif grep -q '(NotFound)' "$TMP/err"; then
+      rv=""
+      : >"$TMP/live-keys"
+    else
+      echo "  FAILED to read secret ${name}: $(reason "$TMP/err")" >&2
+      exit 1
+    fi
+    rm -f "$TMP/live.json"
+
+    dropped="$(comm -23 "$TMP/live-keys" "$newkeys" | tr '\n' ' ')"
+    added="$(comm -13 "$TMP/live-keys" "$newkeys" | tr '\n' ' ')"
+    [ -n "$added" ] && echo "  new keys: ${added}"
+    if [ -n "$dropped" ]; then
+      if [ "${SYNC_ALLOW_DELETE:-0}" != "1" ]; then
+        echo "REFUSING: ${name} would lose live key(s): ${dropped}" >&2
+        echo "  Re-seed the empty GitHub Secret(s) or restore the mapping, or SYNC_ALLOW_DELETE=1 to retire them." >&2
+        exit 1
+      fi
+      echo "  dropping (SYNC_ALLOW_DELETE=1): ${dropped}"
+    fi
+
+    cp "$manifest" "$TMP/write.yaml"
+    if [ -n "$rv" ]; then
+      verb=replace
+      RV="$rv" yq -i '.metadata.resourceVersion = strenv(RV)' "$TMP/write.yaml"
+    else
+      verb=create
+    fi
+    if kubectl "$verb" -f "$TMP/write.yaml" >"$TMP/out" 2>&1; then
+      rm -f "$TMP/write.yaml" "$TMP/out"
+      echo "  ${verb}d ${name}"
+      return 0
+    fi
+    rm -f "$TMP/write.yaml"
+    case "$(reason "$TMP/out")" in
+      "(Conflict)"|"(AlreadyExists)")
+        echo "  ${name} changed while syncing (attempt ${attempt}/3); checking again" >&2
+        ;;
+      *)
+        echo "  FAILED to ${verb} secret ${name}: $(reason "$TMP/out") (kubectl output withheld: it may hold secret data)" >&2
+        exit 1
+        ;;
+    esac
+  done
+  echo "  FAILED: ${name} kept changing; nothing written" >&2
+  exit 1
 }
 
 ENTRIES=$(yq -r '.namespaces | keys | .[]' "$MAPPING_FILE")
@@ -83,32 +123,13 @@ for ENTRY in $ENTRIES; do
       continue
     fi
 
-    # The live key set against the one this run writes.
-    if ! kubectl get secret "$SECRET_NAME" -n "$NAMESPACE" \
-        -o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}' >"$TMP/live-keys" 2>"$TMP/err"; then
-      grep -q '(NotFound)' "$TMP/err" || { echo "  FAILED to read ${SECRET_NAME}: $(reason "$TMP/err")" >&2; exit 1; }
-      : >"$TMP/live-keys"
-    fi
     printf '%s\n' "${PRESENT[@]}" | sort >"$TMP/new-keys"
-    sort -o "$TMP/live-keys" "$TMP/live-keys"
-    DROPPED="$(comm -23 "$TMP/live-keys" "$TMP/new-keys" | tr '\n' ' ')"
-    ADDED="$(comm -13 "$TMP/live-keys" "$TMP/new-keys" | tr '\n' ' ')"
-    [ -n "$ADDED" ] && echo "  new keys: ${ADDED}"
-    if [ -n "$DROPPED" ]; then
-      if [ "${SYNC_ALLOW_DELETE:-0}" != "1" ]; then
-        echo "REFUSING: ${SECRET_NAME} would lose live key(s): ${DROPPED}" >&2
-        echo "  Re-seed the empty GitHub Secret(s) or restore the mapping, or SYNC_ALLOW_DELETE=1 to retire them." >&2
-        exit 1
-      fi
-      echo "  dropping (SYNC_ALLOW_DELETE=1): ${DROPPED}"
-    fi
-
     if ! kubectl create secret generic "$SECRET_NAME" "${FILE_ARGS[@]}" --namespace "$NAMESPACE" \
         --dry-run=client -o yaml >"$TMP/manifest.yaml" 2>"$TMP/err"; then
       echo "  FAILED to render ${SECRET_NAME}" >&2
       exit 1
     fi
-    write_secret "$NAMESPACE" "$SECRET_NAME" "$TMP/manifest.yaml"
+    sync_secret "$NAMESPACE" "$SECRET_NAME" "$TMP/manifest.yaml" "$TMP/new-keys"
     echo "  ${#PRESENT[@]} keys"
     TOTAL=$((TOTAL + 1))
   done
@@ -121,7 +142,8 @@ for ENTRY in $ENTRIES; do
       --namespace="$NAMESPACE" --dry-run=client -o yaml >"$TMP/pull.yaml" 2>/dev/null \
       || { echo "  FAILED to render ghcr-io-dockerconfigjson" >&2; exit 1; }
     echo "→ ghcr-io-dockerconfigjson"
-    write_secret "$NAMESPACE" ghcr-io-dockerconfigjson "$TMP/pull.yaml"
+    echo ".dockerconfigjson" >"$TMP/pull-keys"
+    sync_secret "$NAMESPACE" ghcr-io-dockerconfigjson "$TMP/pull.yaml" "$TMP/pull-keys"
   fi
 done
 echo "Done. Wrote ${TOTAL} secret(s)."

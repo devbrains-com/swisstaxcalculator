@@ -23,39 +23,38 @@ metadata:
   name: deployer
   namespace: swisstax
 rules:
-  # CD: apply the Deployment, Service, Middleware and Ingress; watch the rollout.
+  # Only the verbs CD (kubectl apply, rollout restart/status, the failure step's logs) and
+  # deploy/secrets/sync-secrets.sh (get, create, replace) use. No delete, no list or patch on secrets.
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["get", "list", "watch", "create", "update", "patch"]
+    verbs: ["get", "list", "watch", "create", "patch"]
   - apiGroups: ["apps"]
     resources: ["replicasets"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["pods/log"]
     verbs: ["get"]
   - apiGroups: [""]
     resources: ["services"]
-    verbs: ["get", "list", "watch", "create", "update", "patch"]
+    verbs: ["get", "create", "patch"]
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
-    verbs: ["get", "list", "watch", "create", "update", "patch"]
+    verbs: ["get", "create", "patch"]
   - apiGroups: ["traefik.io"]
     resources: ["middlewares"]
-    verbs: ["get", "list", "watch", "create", "update", "patch"]
-  # The secret sync: swisstax-env and the ghcr.io pull secret, created or replaced whole.
+    verbs: ["get", "create", "patch"]
+  # swisstax-env, swisstax-migrations and the pull secret: read for the key check, created, or replaced whole
+  # (update, bound to the resourceVersion read).
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["get", "list", "create", "update", "patch"]
+    verbs: ["get", "create", "update"]
   # Read-only: the certificate's state for the smoke test and the domain switch.
   - apiGroups: ["cert-manager.io"]
     resources: ["certificates"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: [""]
-    resources: ["events"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
