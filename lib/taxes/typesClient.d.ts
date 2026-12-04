@@ -76,10 +76,39 @@ export interface TaxInput {
    * deductions of VD and ZG apply, with the entered or estimated rent)
    */
   housing?: 'tenant' | 'owner';
+  /**
+   * Owner-occupied home at the place of residence (Wohneigentum): the imputed rental value is
+   * income, the flat or actual maintenance costs (deductions.maintenanceCostsRealEstate) and the
+   * debt interest (deductions.debtInterest) are deducted, the tax value and the mortgage are part
+   * of the wealth. Implies housing 'owner'. The system of the imputed rental value applies until
+   * the tax year 2028 (its abolition, accepted on 28.9.2025, takes effect on 1.1.2029).
+   */
+  ownHome?: TaxOwnHomeInput;
+  /** Net wealth without the own home and its mortgage (see ownHome) */
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
   includeProgression?: boolean;
+}
+
+export interface TaxOwnHomeInput {
+  /** Imputed rental value (Eigenmietwert) of the canton per year, as assessed by the canton */
+  rentalValue: number;
+  /**
+   * Imputed rental value of the federal tax (default: rentalValue). Some cantons assess a higher
+   * federal value (the federal tax requires at least 70 % of the market rent, the cantons 60 %).
+   */
+  rentalValueBund?: number;
+  /**
+   * Age of the building at the start of the tax year in years (flat maintenance rate: up to 10
+   * years or older; VD up to 20 years or older). Default 15: the assumption of the ESTV
+   * calculator (the rate "older than 10 years", VD "up to 20 years").
+   */
+  buildingAge?: number;
+  /** Tax value (Steuerwert) of the home for the wealth tax, as assessed by the canton */
+  taxValue?: number;
+  /** Mortgage and other debts secured by the home at the end of the year */
+  mortgage?: number;
 }
 
 export interface ProgressionBracket {
@@ -138,8 +167,14 @@ export interface TaxDeductionResultItemDisplay {
 
 export interface TaxDeductionResult {
   grossNetDetails?: TaxGrossNetDetail[];
+  /** Sum of the net salaries (without the imputed rental value) */
   netIncomeCanton: number;
   netIncomeBund: number;
+  /** Imputed rental value of the own home (only with ownHome) */
+  rentalValueCanton?: number;
+  rentalValueBund?: number;
+  /** Net wealth before the wealth deductions: fortune + tax value of the home - mortgage, min. 0 */
+  netFortuneCanton?: number;
   deductionsIncome: TaxDeductionResultItemDisplay[];
   deductionsFortune: TaxDeductionResultItemDisplay[];
   taxableFortuneCanton: number;
@@ -195,7 +230,16 @@ export interface TaxDeductionGeneralInput {
   childcareCosts?: number;
   /** Net rent of the own home (VD, ZG rent deductions; default: ESTV assumption) */
   rentExpenses?: number;
+  /**
+   * Private debt interest, e.g. mortgage interest (deductible up to the imputed rental value plus
+   * 50'000 francs: the investment income is not an input)
+   */
   debtInterest?: number;
+  /**
+   * Maintenance costs of real estate. With ownHome: the actual costs of the home (maintenance,
+   * insurance, administration); the flat rate of the canton applies if it is higher. Without
+   * ownHome: deducted as entered.
+   */
   maintenanceCostsRealEstate?: number;
   otherDeductions?: number;
 }

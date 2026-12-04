@@ -5,6 +5,7 @@
  */
 import { cantonIncomeRules } from '../common';
 import { isDependentChild } from '../household';
+import { netFortuneOf } from '../../ownHome';
 import {
   CantonDeductionRules,
   DeductionContext,
@@ -82,7 +83,7 @@ const relief: DeductionRule = {
       ) +
       h.children * tableValue(ctx, 'EntlKindSchwellwert_EK') -
       reineinkommen(ctx) -
-      0.1 * ctx.input.fortune;
+      0.1 * netFortuneOf(ctx.input);
     return { amount: percentFloor(Math.max(0, base), 30) };
   }
 };

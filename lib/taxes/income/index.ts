@@ -13,6 +13,7 @@ import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
 import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
 import { assertTaxLocation } from '../location';
+import { netFortuneOf, rentalValueOf } from '../ownHome';
 import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
 /** Income and fortune taxes, loads the required data first */
@@ -69,7 +70,9 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     deductionsFortune,
     deductionsIncome,
     incomeBeforeSocialDeductions,
-    socialDeductionsCanton
+    socialDeductionsCanton,
+    rentalValueCanton,
+    rentalValueBund
   } = calculateTaxableAmount(taxInput);
 
   const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
@@ -187,6 +190,11 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     },
     progression
   };
+  if (taxInput.ownHome) {
+    result.details.rentalValueCanton = toAmount(rentalValueCanton);
+    result.details.rentalValueBund = toAmount(rentalValueBund);
+    result.details.netFortuneCanton = netFortuneOf(taxInput);
+  }
 
   return result;
 };
@@ -204,6 +212,9 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
   // Sums of the net incomes and deductions (one pass)
   let netIncome = 0;
   for (const item of grossNetDetails) netIncome += chf(item.netIncome);
+  // the imputed rental value of the own home (ownHome requires gross / net incomes)
+  const rentalValueCanton = chf(rentalValueOf(taxInput, 'canton'));
+  const rentalValueBund = chf(rentalValueOf(taxInput, 'bund'));
   let deductionsCanton = 0;
   let deductionsBund = 0;
   let socialCanton = 0;
@@ -213,13 +224,13 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
     if (item.id.startsWith('Soz')) socialCanton += item.amountCanton;
   }
 
-  const taxableIncomeCanton = roundChfMin0(netIncome - deductionsCanton);
-  const taxableIncomeBund = roundChfMin0(netIncome - deductionsBund);
+  const taxableIncomeCanton = roundChfMin0(netIncome + rentalValueCanton - deductionsCanton);
+  const taxableIncomeBund = roundChfMin0(netIncome + rentalValueBund - deductionsBund);
 
   // [FR-LICD-37] minimum tax: income without the social deductions (only known for gross / net
   // incomes): net income less the other deductions, not limited to 0 by the social deductions
   const incomeBeforeSocialDeductions = hasDeductions
-    ? roundChfMin0(netIncome - (deductionsCanton - socialCanton))
+    ? roundChfMin0(netIncome + rentalValueCanton - (deductionsCanton - socialCanton))
     : undefined;
   // social deductions actually used (not more than the income before them, the taxable income is
   // not negative), the same for every income of the progression chart
@@ -231,6 +242,8 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
   return {
     incomeBeforeSocialDeductions,
     socialDeductionsCanton,
+    rentalValueCanton,
+    rentalValueBund,
     grossNetDetails,
     deductionsIncome: deductionsIncome.map(
       (item): TaxDeductionResultItemDisplay => ({

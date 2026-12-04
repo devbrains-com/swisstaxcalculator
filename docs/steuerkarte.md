@@ -53,7 +53,10 @@ CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
 without dependencies that the page uses too): per person age, confession, pension fund (own
 contribution or `'none'`), pillar 3a, commuting, meals, actual professional expenses and, for
 person 2, the salary (a part of the household income); per child age, education and childcare;
-for the household wealth, insurance premiums (adults, children), rent and other deductions.
+for the household wealth, an own home (`home`: imputed rental value, mortgage interest, actual
+maintenance costs, year of construction, tax value, mortgage; see [wohneigentum.md](wohneigentum.md),
+the same values are assumed in every municipality), insurance premiums (adults, children), rent
+(not together with `home`) and other deductions.
 Everything is optional, an empty object is the simple case above. The browser only sends what the
 user entered; `buildHousehold` in `lib/taxes/taxMap.ts` turns it into the input of the engine for
 all municipalities in the one batch.
@@ -65,7 +68,7 @@ all municipalities in the one batch.
   legal maximum, the pension fund contribution and the salary of person 2 at the salary), so
   changing the income never turns a valid link into an error.
 - Not exposed, because the engine does not calculate them correctly for the map yet: pension
-  income, home ownership (imputed rental value), investment income, cohabitation.
+  income, investment income, cohabitation.
 - `countAdjusted` is the number behind «3 Angaben angepasst» and the only thing the usage log
   keeps of these inputs (`calculation_log.adjusted`, migration `005_adjusted_inputs.sql`).
 

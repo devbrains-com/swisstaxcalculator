@@ -1,7 +1,7 @@
 import { taxMapGeometryYears } from './taxMapYears';
 import { dataFileExists } from './data/loader';
 import { calculateDeductionByFormat } from './deduction';
-import { pillar3aDeduction } from './deduction/common';
+import { debtInterestAllowance, pillar3aDeduction } from './deduction/common';
 import { getTaxDecutionTable, loadTaxDeductionTables } from './deduction/provider';
 import { getParsedTaxYears } from './helpers';
 import { getBundTaxReductionPerChild } from './income';
@@ -12,7 +12,13 @@ import {
   isBvgInsured,
   isPillar3aAgeEligible
 } from './socialSecurity';
-import { countAdjusted, taxMapDefaults, TaxMapMoreInput, validateTaxMapMore } from './taxMapInput';
+import {
+  buildingAgeOf,
+  countAdjusted,
+  taxMapDefaults,
+  TaxMapMoreInput,
+  validateTaxMapMore
+} from './taxMapInput';
 import {
   TaxDeductionGeneralInput,
   TaxDeductionPerPersonInput,
@@ -344,6 +350,20 @@ const buildHousehold = ({
   if (more.premiumsKids !== undefined && children > 0)
     general.insurancePremiumsKids = more.premiumsKids;
   if (more.rent !== undefined) general.rentExpenses = more.rent;
+  const home = more.home;
+  if (home) {
+    // the same values in every municipality (the user's own assessment, see TaxMapHomeInput)
+    input.ownHome = {
+      rentalValue: home.rentalValue,
+      taxValue: home.value ?? 0,
+      mortgage: home.mortgage ?? 0
+    };
+    if (home.rentalValueBund !== undefined) input.ownHome.rentalValueBund = home.rentalValueBund;
+    // without a year of construction: the engine's default (the ESTV assumption)
+    if (home.built !== undefined) input.ownHome.buildingAge = buildingAgeOf(home.built, year);
+    if (home.interest) general.debtInterest = home.interest;
+    if (home.maintenance) general.maintenanceCostsRealEstate = home.maintenance;
+  }
   if (more.other) general.otherDeductions = more.other;
   if (Object.keys(general).length) input.deductions = general;
   return { input, persons: facts };
@@ -522,6 +542,7 @@ export type TaxMapEditGroup =
   | 'beruf'
   | 'essen'
   | 'miete'
+  | 'eigentum'
   | 'uebrige';
 
 /** From the gross salary to the net salary of a person (the same in every municipality) */
@@ -616,8 +637,8 @@ const ledgerDeductions: [id: string, label: string, edit?: TaxMapEditGroup][] = 
   ['KKSpar_EK', 'Versicherungsprämien', 'kk'],
   ['Custom_OtherDeductions_Person_EK', 'Übrige Abzüge', 'uebrige'],
   ['Custom_OtherDeductions_General_EK', 'Übrige Abzüge', 'uebrige'],
-  ['Custom_DeptInterest_EK', 'Schuldzinsen'],
-  ['Custom_MaintenanceCostsRealEstate_EK', 'Liegenschaftsunterhalt'],
+  ['Custom_DeptInterest_EK', 'Schuldzinsen', 'eigentum'],
+  ['Custom_MaintenanceCostsRealEstate_EK', 'Liegenschaftsunterhalt', 'eigentum'],
   ['FremdBetr_EK', 'Kinderbetreuung', 'kinder'],
   ['EigenBetr_EK', 'Eigenbetreuung der Kinder', 'kinder'],
   ['ZweitVerdiener_EK', 'Zweitverdienerabzug'],
@@ -794,6 +815,24 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
           : `Prämien ${chfText(total)}`;
         return `${what}; jeder Kanton begrenzt den Abzug anders`;
       }
+      case 'Custom_DeptInterest_EK': {
+        const entered = more.home?.interest ?? 0;
+        const capped = [sum.bund, ...sum.values].some((value) => value + 0.5 < entered);
+        return capped
+          ? `Abziehbar bis zum Eigenmietwert plus ${chfText(debtInterestAllowance)}`
+          : 'Hypothekarzinsen';
+      }
+      case 'Custom_MaintenanceCostsRealEstate_EK': {
+        const cells = [sum.sourceBund, ...sum.sources];
+        if (!cells.includes('flat')) return 'Deine tatsächlichen Kosten';
+        // without a year of construction: the ESTV assumption (defaultBuildingAge: 11 to 20 years)
+        const age =
+          more.home?.built === undefined
+            ? 'Gebäude angenommen 11–20 Jahre alt'
+            : `Gebäude ${buildingAgeOf(more.home.built, year)} Jahre alt`;
+        const flat = `Pauschale in % des Eigenmietwerts, je nach Kanton und Alter (${age})`;
+        return cells.includes('input') ? `${flat}; wo höher: deine tatsächlichen Kosten` : flat;
+      }
       case 'Custom_OtherDeductions_Person_EK':
       case 'Custom_OtherDeductions_General_EK':
         return 'In voller Höhe abgezogen, ohne die Grenzen einzelner Kantone';
@@ -819,6 +858,8 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       case 'SozAlleinerzieher_EK':
         return 'Sozialabzug des Kantons';
       case 'AbzMiete_EK':
+        // Zug: tenants only; Vaud: also owners, with the imputed rental value
+        if (more.home) return 'Nur Waadt: Teil des Eigenmietwerts über 20 % des Reineinkommens';
         return sum.source === 'estimate'
           ? 'Nur Zug und Waadt; Miete geschätzt mit 25 % des Nettolohns'
           : `Nur Zug und Waadt; Miete ${chfText(more.rent ?? 0)}`;
@@ -839,6 +880,22 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
     bund: first.details.netIncomeBund,
     values: each(() => netIncome)
   });
+  if (more.home) {
+    const bundDiffers = more.home.rentalValueBund !== undefined;
+    rows.push({
+      id: 'rentalValue',
+      section: 'income',
+      kind: 'net',
+      label: 'Eigenmietwert',
+      note: bundDiffers
+        ? 'Dein Wert, überall gleich angenommen; Bund mit eigenem Wert'
+        : 'Dein Wert, überall gleich angenommen',
+      source: 'input',
+      edit: 'eigentum',
+      bund: first.details.rentalValueBund ?? 0,
+      values: each((r) => r.details.rentalValueCanton ?? 0)
+    });
+  }
   const order = (id: string) => ledgerDeductionIndex.get(id) ?? ledgerDeductions.length;
   // the two "other deductions" of the engine (per person, household) are one row
   const merged = new Map<string, Sum>();
@@ -868,7 +925,8 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
         label: known?.[1] ?? sum.name,
         note: noteOf(id, sum),
         source,
-        edit: known?.[2],
+        // an owner's rent deduction (VD) is based on the imputed rental value
+        edit: id === 'AbzMiete_EK' && more.home ? 'eigentum' : known?.[2],
         bund: sum.bund,
         values: sum.values
       };
@@ -890,18 +948,50 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
 
   /* wealth */
   const wealth = household.input.fortune;
-  if (wealth > 0) {
+  const ownHome = household.input.ownHome;
+  const homeValue = ownHome?.taxValue ?? 0;
+  // debts exceeding the assets do not make the wealth negative: the deductible part
+  const mortgage = Math.min(ownHome?.mortgage ?? 0, wealth + homeValue);
+  const netWealth = wealth + homeValue - mortgage;
+  if (wealth > 0 || homeValue > 0 || mortgage > 0) {
     rows.push({
       id: 'wealth',
       section: 'wealth',
       kind: 'net',
-      label: 'Reinvermögen',
-      note: 'Vermögen minus Schulden',
+      label: ownHome ? 'Übriges Reinvermögen' : 'Reinvermögen',
+      note: ownHome ? 'Ohne Eigenheim und Hypothek' : 'Vermögen minus Schulden',
       source: 'input',
       edit: 'verm',
       bund: null,
       values: each(() => wealth)
     });
+    if (ownHome) {
+      rows.push({
+        id: 'homeValue',
+        section: 'wealth',
+        kind: 'net',
+        label: 'Steuerwert Eigenheim',
+        note: 'Dein Wert, überall gleich angenommen',
+        source: 'input',
+        edit: 'eigentum',
+        bund: null,
+        values: each(() => homeValue)
+      });
+      rows.push({
+        id: 'mortgage',
+        section: 'wealth',
+        kind: 'deduction',
+        label: 'Hypothek',
+        note:
+          mortgage < (ownHome.mortgage ?? 0)
+            ? 'Schulden zählen höchstens bis zum Vermögen'
+            : 'Schulden werden vom Vermögen abgezogen',
+        source: 'input',
+        edit: 'eigentum',
+        bund: null,
+        values: each(() => mortgage)
+      });
+    }
     rows.push({
       id: 'wealthAllowance',
       section: 'wealth',
@@ -911,7 +1001,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       source: 'law',
       bund: null,
       // not more than the wealth: the taxable wealth is not negative
-      values: each((r) => wealth - r.details.taxableFortuneCanton)
+      values: each((r) => netWealth - r.details.taxableFortuneCanton)
     });
     rows.push({
       id: 'taxableWealth',
@@ -961,7 +1051,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
     section: 'taxes',
     kind: 'tax',
     label: 'Kantonssteuer',
-    note: wealth > 0 ? 'Einkommen und Vermögen' : undefined,
+    note: netWealth > 0 ? 'Einkommen und Vermögen' : undefined,
     source: 'law',
     bund: null,
     values: each(

@@ -42,6 +42,22 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_36
 - Code: `lib/taxes/income/index.ts` (`withDependentChildren`)
 
+### [DBG-21-1b] [DBG-32-4] [DBG-33-1a] [StHG-9-2a] Own home (Wohneigentum)
+
+- Imputed rental value as income: DBG Art. 21 Abs. 1 lit. b, StHG Art. 7 Abs. 1. Debt interest
+  "im Umfang der nach den Artikeln 20, 20a und 21 steuerbaren Vermögenserträge und weiterer
+  50 000 Franken": DBG Art. 33 Abs. 1 lit. a, StHG Art. 9 Abs. 2 lit. a. Maintenance costs, flat
+  rate or actual costs by choice: DBG Art. 32 Abs. 2 and 4, Liegenschaftskostenverordnung
+  (SR 642.116.2) Art. 5 (10 % up to 10 years, 20 % if older), StHG Art. 9 Abs. 3; cantonal rates
+  from the ESTV deduction tables (`ImmoUnterhalt*_EK`). Wealth: StHG Art. 13, 14.
+- In force until the tax year 2028: the abolition of the imputed rental value (vote of
+  28.9.2025) takes effect on 1.1.2029 (Federal Council, 1.4.2026).
+- https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_21,
+  https://www.fedlex.admin.ch/eli/cc/1991/1256_1256_1256/de#art_9,
+  https://www.estv2.admin.ch/stp/ds/f-besteuerung-eigenmietwerte-de.pdf
+- Details, assumptions and the ESTV comparison: [wohneigentum.md](wohneigentum.md). Code:
+  `lib/taxes/ownHome.ts`, `lib/taxes/deduction/common.ts` (`maintenanceCosts`, debt interest)
+
 ## Personal tax (Personal-/Kopfsteuer)
 
 ### [PERS-ESTV] ESTV brochure "Personalsteuer – Kopfsteuer"

@@ -6,6 +6,7 @@
 import { chf } from '~/lib/utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
+import { defaultBuildingAge, rentalValueOf } from '../ownHome';
 import { TaxInputPerson } from '../typesClient';
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
@@ -168,6 +169,50 @@ const otherDeductionsPerson: DeductionRule = {
     }))
 };
 
+/** Debt interest deductible beyond the investment income [DBG-33-1a] [StHG-9-2a] */
+export const debtInterestAllowance = 50000;
+
+/**
+ * Item of the flat maintenance rate of the own home by the age of the building at the start of the
+ * tax year: [DBG-32-4] Liegenschaftskostenverordnung (SR 642.116.2) art. 5: 10 % of the imputed
+ * rental value up to 10 years, 20 % if older; the cantons have their own rates (ESTV items
+ * ImmoUnterhalt*_EK, e.g. BL 20 / 25 %, SH and GE 15 / 25 %, ZH, AI, SG 20 % for all ages, NE with
+ * maxima). VD distinguishes up to and over 20 years (owner-occupied: 20 / 30 %, ESTV Dossier
+ * "Besteuerung der Eigenmietwerte", 2026, ch. 6.2.4.2).
+ */
+const flatMaintenanceItem = (ctx: DeductionContext, buildingAge: number) => {
+  if (tableItem(ctx, 'ImmoUnterhaltSelbsbewBIS20Jahre_EK')) {
+    return buildingAge <= 20
+      ? 'ImmoUnterhaltSelbsbewBIS20Jahre_EK'
+      : 'ImmoUnterhaltSelbsbewUeber20Jahre_EK';
+  }
+  return buildingAge <= 10 ? 'ImmoUnterhaltUnter11Jahre_EK' : 'ImmoUnterhaltUeber10Jahre_EK';
+};
+
+/**
+ * Maintenance costs of real estate. Own home: [DBG-32-4] [StHG-9-3] the taxpayer chooses every
+ * year between the actual costs and the flat rate (all cantons, ESTV Dossier ch. 6.2.4): the higher
+ * of the entered costs and the flat rate of the jurisdiction (percent of its imputed rental
+ * value). Without an own home: the entered costs.
+ */
+const maintenanceCosts: DeductionRule = {
+  id: 'Custom_MaintenanceCostsRealEstate_EK',
+  name: taxDeductionsGeneral.maintenanceCostsRealEstate.label.de,
+  source: 'input',
+  apply: (ctx) => {
+    const entered = chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0);
+    const home = ctx.input.ownHome;
+    if (!home) return { amount: entered };
+    const id = flatMaintenanceItem(ctx, home.buildingAge ?? defaultBuildingAge);
+    const flat = tableItem(ctx, id)
+      ? byFormat(ctx, id, rentalValueOf(ctx.input, ctx.jurisdiction))
+      : 0;
+    return flat > entered
+      ? { amount: flat, source: 'flat' as const }
+      : { amount: entered, source: 'input' as const };
+  }
+};
+
 /** Entered general deductions (other deductions, debt interest, maintenance of real estate) */
 const generalDeductions: DeductionRule[] = [
   {
@@ -180,17 +225,20 @@ const generalDeductions: DeductionRule[] = [
     id: 'Custom_DeptInterest_EK',
     name: taxDeductionsGeneral.debtInterest.label.de,
     source: 'input',
-    // [DBG-33-1a] private debt interest up to the taxable investment income plus 50'000.
-    // [DOCUMENT ONLY] the investment income is not an input: the limit is 50'000 (lower than the
-    // law if there is investment income)
-    apply: (ctx) => ({ amount: chf(Math.min(ctx.input.deductions?.debtInterest ?? 0, 50000)) })
+    // [DBG-33-1a] [StHG-9-2a] private debt interest "im Umfang der nach den Artikeln 20, 20a und 21
+    // steuerbaren Vermögenserträge und weiterer 50 000 Franken": the imputed rental value of the
+    // jurisdiction is such an income (art. 21 al. 1 let. b DBG). [DOCUMENT ONLY] other investment
+    // income is not an input: the limit is lower than the law if there is any
+    apply: (ctx) => ({
+      amount: chf(
+        Math.min(
+          ctx.input.deductions?.debtInterest ?? 0,
+          debtInterestAllowance + rentalValueOf(ctx.input, ctx.jurisdiction)
+        )
+      )
+    })
   },
-  {
-    id: 'Custom_MaintenanceCostsRealEstate_EK',
-    name: taxDeductionsGeneral.maintenanceCostsRealEstate.label.de,
-    source: 'input',
-    apply: (ctx) => ({ amount: chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0) })
-  }
+  maintenanceCosts
 ];
 
 /**

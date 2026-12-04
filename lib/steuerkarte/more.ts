@@ -2,6 +2,7 @@ import { taxMapDefaults, taxMapLimits } from '../taxes/taxMapInput';
 import type {
   TaxMapChildInput,
   TaxMapConfession,
+  TaxMapHomeInput,
   TaxMapMoreInput,
   TaxMapPersonInput
 } from '../taxes/taxMapInput';
@@ -71,18 +72,36 @@ export const fitMore = (more: TaxMapMoreInput, household: MoreHousehold): TaxMap
     });
   });
 
+  // an own home counts once its imputed rental value is entered; it replaces the rent
+  const home = fitHome(more.home);
   return compact<TaxMapMoreInput>({
     persons: persons.length ? persons : undefined,
     kids: kids.some((kid) => Object.keys(kid).length) ? kids : undefined,
     wealth: positive(more.wealth),
+    home,
     premiums: more.premiums,
     premiumsKids: household.children > 0 ? more.premiumsKids : undefined,
-    rent: more.rent,
+    rent: home ? undefined : more.rent,
     other: positive(more.other)
   });
 };
 
-/* ───── address: m=a45.cr.s7258.2i60000.k0a3.w500000 ───── */
+/** The own home without empty amounts, undefined without an imputed rental value */
+const fitHome = (home: Partial<TaxMapHomeInput> | undefined): TaxMapHomeInput | undefined => {
+  const rentalValue = positive(home?.rentalValue);
+  if (!home || rentalValue === undefined) return undefined;
+  return compact<TaxMapHomeInput>({
+    rentalValue,
+    rentalValueBund: positive(home.rentalValueBund),
+    interest: positive(home.interest),
+    maintenance: positive(home.maintenance),
+    built: home.built,
+    value: positive(home.value),
+    mortgage: positive(home.mortgage)
+  });
+};
+
+/* ───── address: m=a45.cr.s7258.2i60000.k0a3.w500000.hm24000.hz9000 ───── */
 
 const confessionCodes: Record<string, TaxMapConfession> = {
   p: 'protestant',
@@ -98,7 +117,8 @@ const confessionCode = (confession: TaxMapConfession) =>
  * person: i income (person 2), a age, c confession (p, r, c), p pension fund (amount, n: none),
  * s pillar 3a, t commuting, e meals, b professional expenses · child: a age, u in education
  * (1, 0), c childcare · household: w wealth, v premiums, q premiums of the children, r rent,
- * o other deductions.
+ * o other deductions · own home (prefix "h"): m imputed rental value, f federal imputed rental
+ * value, z debt interest, u maintenance, j year of construction, s tax value, y mortgage.
  */
 export const encodeMore = (more: TaxMapMoreInput): string => {
   const tokens: string[] = [];
@@ -122,6 +142,16 @@ export const encodeMore = (more: TaxMapMoreInput): string => {
     add(`k${index}`, 'c', kid.care);
   });
   add('', 'w', more.wealth);
+  if (more.home) {
+    const home = more.home;
+    add('h', 'm', home.rentalValue);
+    add('h', 'f', home.rentalValueBund);
+    add('h', 'z', home.interest);
+    add('h', 'u', home.maintenance);
+    add('h', 'j', home.built);
+    add('h', 's', home.value);
+    add('h', 'y', home.mortgage);
+  }
   add('', 'v', more.premiums);
   add('', 'q', more.premiumsKids);
   add('', 'r', more.rent);
@@ -162,9 +192,20 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
   };
 
   for (const token of (raw ?? '').split('.')) {
-    const match = token.match(/^(2|k\d{1,2})?([a-z])([0-9]+|[a-z])$/);
+    const match = token.match(/^(2|k\d{1,2}|h)?([a-z])([0-9]+|[a-z])$/);
     if (!match) continue;
     const [, prefix, key, value] = match;
+    if (prefix === 'h') {
+      const target = () => (more.home ??= {} as TaxMapHomeInput);
+      if (key === 'm') set(target, 'rentalValue', amount(value, taxMapLimits.rentalValue));
+      else if (key === 'f') set(target, 'rentalValueBund', amount(value, taxMapLimits.rentalValue));
+      else if (key === 'z') set(target, 'interest', amount(value, taxMapLimits.interest));
+      else if (key === 'u') set(target, 'maintenance', amount(value, taxMapLimits.maintenance));
+      else if (key === 'j') set(target, 'built', within(value, taxMapLimits.built));
+      else if (key === 's') set(target, 'value', amount(value, taxMapLimits.homeValue));
+      else if (key === 'y') set(target, 'mortgage', amount(value, taxMapLimits.homeValue));
+      continue;
+    }
     if (prefix?.startsWith('k')) {
       const index = Number(prefix.slice(1));
       if (index >= MAX_KIDS) continue;
@@ -196,5 +237,7 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
     else if (key === 'r') set(target, 'rent', amount(value, taxMapLimits.rent));
     else if (key === 'o') set(target, 'other', amount(value, taxMapLimits.other));
   }
+  // a home without its imputed rental value is not a valid input (see fitMore)
+  if (more.home && more.home.rentalValue === undefined) delete more.home;
   return more;
 };

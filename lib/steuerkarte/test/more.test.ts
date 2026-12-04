@@ -105,4 +105,51 @@ describe('Mehr Angaben: state, household and address', () => {
     // the salary of person 1 is not an input
     expect(decodeMore('i50000')).toEqual({});
   });
+
+  describe('own home', () => {
+    const household = { relationship: 's' as const, children: 0 };
+
+    test('fits: only with an imputed rental value, without empty amounts, instead of the rent', () => {
+      expect(fitMore({ home: { rentalValue: 0, interest: 9000 }, rent: 20000 }, household)).toEqual(
+        { rent: 20000 }
+      );
+      expect(
+        fitMore(
+          {
+            home: { rentalValue: 24000, interest: 9000, maintenance: 0, built: 1995, mortgage: 0 },
+            rent: 20000
+          },
+          household
+        )
+      ).toEqual({ home: { rentalValue: 24000, interest: 9000, built: 1995 } });
+    });
+
+    test('address: lossless, the server accepts what the page sends', () => {
+      const more = fitMore(
+        {
+          wealth: 80000,
+          home: {
+            rentalValue: 24000,
+            rentalValueBund: 26000,
+            interest: 9000,
+            maintenance: 7000,
+            built: 1995,
+            value: 700000,
+            mortgage: 500000
+          }
+        },
+        household
+      );
+      const text = encodeMore(more);
+      expect(text).toBe('w80000.hm24000.hf26000.hz9000.hu7000.hj1995.hs700000.hy500000');
+      expect(decodeMore(text)).toEqual(more);
+      expect(validateTaxMapMore(more, { income: 100000, ...household }, fail)).toEqual(more);
+      expect(countAdjusted(more)).toBe(8);
+    });
+
+    test('address: a home without its imputed rental value, values out of range', () => {
+      expect(decodeMore('hz9000.hj1995')).toEqual({});
+      expect(decodeMore('hm24000.hj999.hx5.hs-1')).toEqual({ home: { rentalValue: 24000 } });
+    });
+  });
 });

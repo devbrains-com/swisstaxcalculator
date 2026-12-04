@@ -118,6 +118,29 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {
     fail('Invalid housing');
   }
+  if (taxInput.ownHome !== undefined) {
+    const home = taxInput.ownHome as unknown;
+    if (typeof home !== 'object' || home === null || Array.isArray(home)) fail('Invalid ownHome');
+    const h = home as Record<string, unknown>;
+    const allowed = ['rentalValue', 'rentalValueBund', 'buildingAge', 'taxValue', 'mortgage'];
+    for (const key of Object.keys(h)) {
+      if (!allowed.includes(key)) fail(`Unknown field ownHome.${key}`);
+    }
+    if (!isFiniteNumber(h.rentalValue) || h.rentalValue < 0) fail('Invalid ownHome.rentalValue');
+    for (const key of ['rentalValueBund', 'taxValue', 'mortgage']) {
+      const value = h[key];
+      if (value !== undefined && (!isFiniteNumber(value) || value < 0)) {
+        fail(`Invalid ownHome.${key}`);
+      }
+    }
+    if (h.buildingAge !== undefined && !isNonNegativeInteger(h.buildingAge)) {
+      fail('Invalid ownHome.buildingAge');
+    }
+    if (taxInput.housing === 'tenant') fail('ownHome can not be combined with housing tenant');
+    if (taxInput.calculationType !== 'incomeAndWealth') {
+      fail('ownHome requires the calculation type incomeAndWealth');
+    }
+  }
   if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
   if (personsCount < 1 || personsCount > 2) fail('Invalid number of persons');
@@ -190,6 +213,10 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   const taxable = taxInput.persons.filter((person) => person.incomeType === 'taxable').length;
   if (taxInput.calculationType === 'incomeAndWealth' && taxable > 0 && taxable < personsCount) {
     fail('Taxable incomes can not be combined with gross or net incomes');
+  }
+  // the imputed rental value and the deductions of the home are part of a taxable income
+  if (taxable > 0 && taxInput.ownHome !== undefined) {
+    fail('ownHome requires gross or net incomes');
   }
 };
 

@@ -5,6 +5,7 @@
  */
 import { cantonIncomeRules } from '../common';
 import { isDependentChild } from '../household';
+import { netFortuneOf } from '../../ownHome';
 import {
   CantonDeductionRules,
   DeductionRule,
@@ -131,7 +132,7 @@ const fortune: DeductionRule = {
         : family
           ? 'Abzug für Alleinerzieher'
           : 'Abzug für Alleinstehende',
-      amount: Math.max(0, amount - reduction * startedSteps(ctx.input.fortune, limit, step))
+      amount: Math.max(0, amount - reduction * startedSteps(netFortuneOf(ctx.input), limit, step))
     };
   }
 };

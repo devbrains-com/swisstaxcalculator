@@ -36,17 +36,23 @@ const insurance = insuranceRule(
 export const estvAssumedRentShare = 0.25;
 
 export const rentExpenses = (ctx: Parameters<DeductionRule['apply']>[0]) =>
-  ctx.input.deductions?.rentExpenses ?? estvAssumedRentShare * ctx.household.netIncome;
+  ctx.input.deductions?.rentExpenses ??
+  ctx.input.ownHome?.rentalValue ??
+  estvAssumedRentShare * ctx.household.netIncome;
 
-/** Marker of the rent deductions: the rent was entered or is the estimate */
+/** Marker of the rent deductions: the rent (or the imputed rental value) was entered or estimated */
 export const rentSource = (ctx: Parameters<DeductionRule['apply']>[0]) =>
-  ctx.input.deductions?.rentExpenses === undefined ? ('estimate' as const) : ('input' as const);
+  ctx.input.deductions?.rentExpenses === undefined && ctx.input.ownHome === undefined
+    ? ('estimate' as const)
+    : ('input' as const);
 
 /**
  * [VD-LI-39] Art. 39 LI: "La valeur locative ou le loyer net ... qui excède 20% de son revenu
  * net, peut être déduit jusqu'à concurrence de (6'800) francs au maximum"; the rent can not exceed
  * (11'100) francs for single persons, (13'700) for married persons and single parents (art. 43
- * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK)
+ * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK).
+ * An owner (ownHome) deducts with the imputed rental value (the "valeur locative" of the law;
+ * the ESTV calculator only uses its rent field, enter the rental value there to compare)
  */
 const rent: DeductionRule = {
   id: 'AbzMiete_EK',
