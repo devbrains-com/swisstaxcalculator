@@ -126,7 +126,14 @@
       <div v-if="pinned && homeItem" class="pinned" :class="pinned">
         <span class="micro">{{ store.view.value === 'k' ? 'Dein Kanton' : 'Deine Gemeinde' }}</span>
         <span class="du">Du</span>
-        <b>#{{ homeItem.rank }} {{ homeItem.name }}</b>
+        <span class="who"
+          ><b
+            ><span class="kind">{{ store.view.value === 'k' ? 'Kanton ' : 'Gemeinde ' }}</span
+            >{{ homeItem.name }}</b
+          ><span class="rank"
+            >Rang {{ chf(homeItem.rank) }} von {{ chf(allItems.length) }}</span
+          ></span
+        >
         <span class="num">CHF {{ chf(homeItem.value) }}</span>
         <button type="button" @click="jumpHome">
           Springen
@@ -139,7 +146,7 @@
 
 <script setup lang="ts">
 import { cantons } from '~/lib/steuerkarte/cantons';
-import { chf, signed } from '~/lib/steuerkarte/format';
+import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
 import type { MapItem } from '~/lib/steuerkarte/model';
 import { normalize } from '~/lib/steuerkarte/search';
 
@@ -204,13 +211,15 @@ const rowLabel = (item: MapItem) => {
   const diff =
     item.diff === 0
       ? 'gleich'
-      : `${chf(item.diff)} Franken ${item.diff < 0 ? 'günstiger' : 'teurer'}`;
+      : `${chfAbs(item.diff)} Franken ${item.diff < 0 ? 'günstiger' : 'teurer'}`;
   return `Rang ${item.rank}: ${where}, ${chf(item.value)} Franken pro Jahr, ${diff}${item === homeItem.value ? ', dein Wohnort' : ''}`;
 };
 
 /* ───── scrolling ───── */
+/** The list has no box (small screens: the detail of a place replaces it in the sheet) */
+const isHidden = () => !list.value || list.value.clientHeight === 0;
 const onScroll = () => {
-  if (list.value) scrollTop.value = list.value.scrollTop;
+  if (list.value && !isHidden()) scrollTop.value = list.value.scrollTop;
 };
 const setScroll = (top: number, smooth = false) => {
   const el = list.value;
@@ -252,6 +261,8 @@ const clearFilters = () => {
 };
 
 const reveal = async (id: number, smooth: boolean) => {
+  // hidden behind the detail of a place: the list stays where it was, closing goes back to it
+  if (isHidden()) return;
   if (!indexById.value.has(id)) {
     clearFilters();
     await nextTick();
@@ -305,9 +316,14 @@ const onKeydown = (event: KeyboardEvent) => {
 let observer: ResizeObserver | undefined;
 onMounted(() => {
   if (!list.value) return;
-  viewport.value = list.value.clientHeight;
+  viewport.value = list.value.clientHeight || viewport.value;
   observer = new ResizeObserver(() => {
-    if (list.value) viewport.value = list.value.clientHeight;
+    const el = list.value;
+    // hidden: keep the window of rows and the scroll offset for the way back
+    if (!el || isHidden()) return;
+    viewport.value = el.clientHeight;
+    // a hidden list loses its scroll offset: back to where it was
+    if (Math.abs(el.scrollTop - scrollTop.value) > 1) el.scrollTop = scrollTop.value;
   });
   observer.observe(list.value);
 });

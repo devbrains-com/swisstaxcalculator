@@ -1,6 +1,7 @@
 import type { InjectionKey } from 'vue';
 import type { Topology } from 'topojson-specification';
 import type { TaxMapDetailResult, TaxMapLocations, TaxMapResult } from '~/lib/taxes/taxMap';
+import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
 import { cantonName } from '~/lib/steuerkarte/cantons';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
@@ -23,8 +24,14 @@ import type { PlzIndex } from '~/lib/steuerkarte/search';
 export const DEFAULT_INCOME = 100000;
 export const MAX_INCOME = 100_000_000;
 export const MAX_CHILDREN = 9;
-const GEOMETRY_URL = '/geo/ch-2026.topo.json';
-const PLZ_URL = '/geo/plz-2026.json';
+/**
+ * The tax year comes from the server (year of the result). The geometry of the latest year with
+ * map data is fetched right away, in parallel with the first calculation: it is only shown if it
+ * is the year of the result, otherwise the geometry of that year is loaded.
+ */
+const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
+const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
+const plzUrl = (year: number) => `/geo/plz-${year}.json`;
 const INCOME_DEBOUNCE_MS = 250;
 const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
@@ -87,7 +94,7 @@ const createTaxMap = () => {
   /* ───── data ───── */
   const locations = shallowRef<PreparedLocations>();
   const result = shallowRef<TaxMapResult>();
-  const topology = shallowRef<Topology>();
+  const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
   const error = ref<string>();
   /** A recalculation takes longer than 300 ms: dim the old state */
@@ -108,6 +115,15 @@ const createTaxMap = () => {
   });
   let lastModelMs = 0;
   const viewModel = computed(() => model.value?.[view.value]);
+  /**
+   * Tax year of everything on the page (taxes, municipalities, geometry, postal codes, labels):
+   * the year of the result, decided by the server. Undefined until the first response.
+   */
+  const year = computed(() => result.value?.year ?? locations.value?.year);
+  /** Geometry of the tax year (never the borders of another year under the taxes) */
+  const topology = computed(() =>
+    geometry.value && geometry.value.year === year.value ? geometry.value.topology : undefined
+  );
   /** First result is there: the skeleton can go */
   const ready = computed(() => model.value !== undefined);
   const homeName = computed(() => {
@@ -121,6 +137,8 @@ const createTaxMap = () => {
 
   /* ───── selection ───── */
   const selected = ref<number | null>(null);
+  /** Where the selection was made (the list scrolls the detail into view, see MapView) */
+  const selectedFrom = ref<'map' | 'list' | 'search'>();
   const hovered = ref<number | null>(null);
   /** Request to show something on the map / in the list (n makes every request unique) */
   const flyRequest = shallowRef<{ view: MapView; id: number; n: number }>();
@@ -221,7 +239,7 @@ const createTaxMap = () => {
   });
   const curveKey = computed(() =>
     curveIds.value.length && result.value
-      ? `${curveIds.value.join(',')}|${result.value.income}|${result.value.relationship}|${result.value.children}`
+      ? `${curveIds.value.join(',')}|${result.value.year}|${result.value.income}|${result.value.relationship}|${result.value.children}`
       : ''
   );
   const loadCurve = async () => {
@@ -258,7 +276,12 @@ const createTaxMap = () => {
     const c = curve.value;
     const r = result.value;
     if (!c || !r || bfs === null) return undefined;
-    if (c.income !== r.income || c.relationship !== r.relationship || c.children !== r.children)
+    if (
+      c.year !== r.year ||
+      c.income !== r.income ||
+      c.relationship !== r.relationship ||
+      c.children !== r.children
+    )
       return undefined;
     return c.series.find((series) => series.bfs === bfs);
   };
@@ -271,6 +294,7 @@ const createTaxMap = () => {
 
   /** Selects a municipality or canton; `from` tells who has to follow (map or list) */
   const select = (id: number | null, from?: 'map' | 'list' | 'search') => {
+    selectedFrom.value = id === null ? undefined : from;
     selected.value = id;
     hovered.value = null;
     if (id === null) {
@@ -336,12 +360,21 @@ const createTaxMap = () => {
   let lastRequestStart = 0;
   let pendingRecolor: { start: number; timing: Timing } | undefined;
 
-  const loadLocations = async (year?: number, reload = false) => {
-    const response = await fetch(`/api/tax-map/locations${year ? `?year=${year}` : ''}`, {
+  const fetchLocations = async (ofYear?: number, reload = false) => {
+    const response = await fetch(`/api/tax-map/locations${ofYear ? `?year=${ofYear}` : ''}`, {
       cache: reload ? 'reload' : 'default'
     });
     if (!response.ok) throw new Error(`Gemeinden: ${response.status}`);
-    locations.value = prepareLocations((await response.json()) as TaxMapLocations);
+    return prepareLocations((await response.json()) as TaxMapLocations);
+  };
+  /**
+   * First list of municipalities, fetched in parallel with the first calculation. It never
+   * replaces a list that is already there: a late response must not take the list away from
+   * under a result that was committed with its own list (calculate).
+   */
+  const loadFirstLocations = async () => {
+    const list = await fetchLocations();
+    if (!locations.value) locations.value = list;
   };
 
   const taxKey = () => `${income.value}|${relationship.value}|${children.value}`;
@@ -379,14 +412,18 @@ const createTaxMap = () => {
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       const data = (await response.json()) as TaxMapResult;
       if (current !== sequence) return; // out of order
-      if (!locations.value || locations.value.version !== data.version) {
-        // the list of municipalities changed (new data version): reload it
-        await loadLocations(data.year, true);
+      let list = locations.value;
+      if (!list || list.version !== data.version) {
+        // the list of municipalities is missing or of another data version: fetch the one of
+        // the result
+        list = await fetchLocations(data.year, true);
         if (current !== sequence) return;
-        if (locations.value?.version !== data.version) throw new Error('Gemeindeliste veraltet');
+        if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
       }
       const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
       pendingRecolor = { start, timing: entry };
+      // list and result are committed together: the model never sees one without the other
+      if (list !== locations.value) locations.value = list;
       result.value = data;
       error.value = undefined;
       timing.value = entry;
@@ -414,23 +451,45 @@ const createTaxMap = () => {
     pendingRecolor = undefined;
   };
 
-  const loadGeometry = async () => {
-    const response = await fetch(GEOMETRY_URL);
-    if (!response.ok) throw new Error(`Geometrie: ${response.status}`);
-    topology.value = (await response.json()) as Topology;
+  /** Year of the geometry that is loaded or being loaded */
+  let geometryYear: number | undefined;
+  const loadGeometry = async (ofYear: number) => {
+    if (geometryYear === ofYear) return;
+    geometryYear = ofYear;
+    try {
+      const response = await fetch(geometryUrl(ofYear));
+      if (!response.ok) throw new Error(`Geometrie ${ofYear}: ${response.status}`);
+      const data = (await response.json()) as Topology;
+      if (geometryYear === ofYear) geometry.value = { year: ofYear, topology: data };
+    } catch (err) {
+      if (geometryYear === ofYear) geometryYear = undefined;
+      throw err;
+    }
+  };
+  const geometryFailed = (err: unknown) => {
+    error.value = 'Die Karte konnte nicht geladen werden.';
+    console.error(err);
   };
 
   let plzPromise: Promise<void> | undefined;
-  /** Postal code index, loaded when the search is used for the first time */
-  const loadPlz = () =>
-    (plzPromise ??= fetch(PLZ_URL)
+  let plzYear: number | undefined;
+  /** Postal code index of the tax year, loaded when the search is used for the first time */
+  const loadPlz = () => {
+    const ofYear = year.value ?? EXPECTED_YEAR;
+    if (plzYear !== ofYear) {
+      plzYear = ofYear;
+      plzPromise = undefined;
+      plz.value = undefined;
+    }
+    return (plzPromise ??= fetch(plzUrl(ofYear))
       .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
       .then((data: PlzIndex) => {
-        plz.value = data;
+        if (plzYear === ofYear) plz.value = data;
       })
       .catch(() => {
-        plzPromise = undefined;
+        if (plzYear === ofYear) plzPromise = undefined;
       }));
+  };
 
   /* ───── URL ───── */
   const readUrl = () => {
@@ -500,15 +559,19 @@ const createTaxMap = () => {
     if (!viewPinned && isMobile.value) view.value = 'k';
     mounted.value = true;
 
-    loadLocations().catch((err) => {
+    loadFirstLocations().catch((err) => {
       error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
       console.error(err);
     });
-    loadGeometry().catch((err) => {
-      error.value = 'Die Karte konnte nicht geladen werden.';
-      console.error(err);
-    });
+    loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
     calculate();
+
+    // geometry and postal codes follow the tax year of the server
+    watch(year, (ofYear) => {
+      if (ofYear === undefined) return;
+      loadGeometry(ofYear).catch(geometryFailed);
+      if (plzYear !== undefined && plzYear !== ofYear) loadPlz();
+    });
 
     watch(income, () => {
       clearTimeout(debounceTimer);
@@ -544,11 +607,23 @@ const createTaxMap = () => {
   const retry = () => {
     error.value = undefined;
     if (!locations.value)
-      loadLocations().catch(() => (error.value = 'Die Gemeindeliste konnte nicht geladen werden.'));
-    if (!topology.value)
-      loadGeometry().catch(() => (error.value = 'Die Karte konnte nicht geladen werden.'));
+      loadFirstLocations().catch(
+        () => (error.value = 'Die Gemeindeliste konnte nicht geladen werden.')
+      );
+    if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();
   };
+
+  /** The detailed calculator with the same year, municipality and household */
+  const calculatorLink = computed(() => {
+    const query: Record<string, string> = {};
+    if (year.value !== undefined) query.year = String(year.value);
+    if (home.value !== null) query.bfs = String(home.value);
+    if (income.value !== undefined) query.income = String(income.value);
+    query.status = relationship.value;
+    query.kids = String(children.value);
+    return { path: '/rechner', query };
+  });
 
   const openInputs = (focusSearch = false) => {
     inputsOpen.value = true;
@@ -564,6 +639,8 @@ const createTaxMap = () => {
     children,
     view,
     // data
+    year,
+    calculatorLink,
     locations,
     result,
     topology,
@@ -582,6 +659,7 @@ const createTaxMap = () => {
     timings,
     // selection
     selected,
+    selectedFrom,
     hovered,
     selectedDetail,
     hoveredDetail,
@@ -631,6 +709,9 @@ export const provideTaxMap = () => {
   provide(storeKey, store);
   return store;
 };
+
+/** The state of the page where there is one (masthead and footer are also on the text pages) */
+export const useOptionalTaxMapStore = () => inject(storeKey, undefined);
 
 export const useTaxMapStore = () => {
   const store = inject(storeKey);

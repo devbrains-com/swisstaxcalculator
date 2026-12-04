@@ -8,10 +8,10 @@
       <div v-else class="r">
         <span>{{ part.label }}</span>
         <span class="t" aria-hidden="true">
-          <i :style="{ width: `${(part.value / detail.partsMax) * 100}%` }" />
+          <i :style="{ width: `${Math.max(0, part.value / detail.partsMax) * 100}%` }" />
           <u
             v-if="!detail.isHome && part.home !== undefined"
-            :style="{ left: `calc(${(part.home / detail.partsMax) * 100}% - 1px)` }"
+            :style="{ left: `calc(${Math.max(0, part.home / detail.partsMax) * 100}% - 1px)` }"
           />
         </span>
         <b>{{ chf(part.value) }}</b>

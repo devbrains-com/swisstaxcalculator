@@ -42,7 +42,8 @@
       <div class="d-total">
         <strong class="num"><small>CHF</small>{{ chf(detail.item.value) }}</strong>
         <span v-if="detail.kind === 'g'">
-          pro Jahr<template v-if="detail.effectiveRate !== undefined">
+          pro Jahr<template v-if="detail.item.value < 0"> (Rückerstattung)</template
+          ><template v-if="detail.effectiveRate !== undefined">
             · <b class="num">{{ percent(detail.effectiveRate) }} %</b> vom Bruttolohn</template
           >
         </span>
@@ -56,7 +57,7 @@
       <p v-if="decade" class="d-decade">
         über 10 Jahre:
         <b
-          >CHF {{ chf(detail.item.diff * 10) }}
+          >CHF {{ chfAbs(detail.item.diff * 10) }}
           {{ detail.item.diff < 0 ? 'günstiger' : 'teurer' }}</b
         >
       </p>
@@ -132,13 +133,11 @@
 <script setup lang="ts">
 import type { Detail } from '~/composables/useTaxMap';
 import { cantonName } from '~/lib/steuerkarte/cantons';
-import { MAX_COMPARE } from '~/lib/steuerkarte/detail';
-import { chf, signed } from '~/lib/steuerkarte/format';
+import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
+import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
 
 const props = defineProps<{ detail: Detail; context: 'card' | 'sheet' }>();
 const store = useTaxMapStore();
-
-const percent = (value: number) => value.toFixed(1).replace('.', ',');
 
 const eyebrow = computed(() => {
   const d = props.detail;
@@ -170,13 +169,13 @@ const pill = computed(() => {
     ? {
         kind: 'cheap',
         sign: '−',
-        text: `CHF ${chf(item.diff)} günstiger${than}`,
+        text: `CHF ${chfAbs(item.diff)} günstiger${than}`,
         extra: pct === undefined ? '' : `(−${Math.abs(pct)} %)`
       }
     : {
         kind: 'dear',
         sign: '+',
-        text: `CHF ${chf(item.diff)} teurer${than}`,
+        text: `CHF ${chfAbs(item.diff)} teurer${than}`,
         extra: pct === undefined ? '' : `(+${pct} %)`
       };
 });

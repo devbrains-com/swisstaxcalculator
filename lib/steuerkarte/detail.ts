@@ -50,7 +50,8 @@ export const effectiveRates = (incomes: number[], total: number[]): RatePoint[] 
 
 /**
  * Marginal tax rate between neighbouring incomes of the curve (share of an additional franc that
- * goes to the taxes), in percent, at the middle of every step.
+ * goes to the taxes), in percent, at the middle of every step. Negative where more income lowers
+ * the taxes (never clamped: the chart has to agree with the numbers next to it).
  */
 export const marginalRates = (incomes: number[], total: number[]): RatePoint[] => {
   const points: RatePoint[] = [];
@@ -59,29 +60,58 @@ export const marginalRates = (incomes: number[], total: number[]): RatePoint[] =
     if (step <= 0) continue;
     points.push({
       income: (incomes[i] + incomes[i - 1]) / 2,
-      rate: Math.max(0, ((total[i] - total[i - 1]) / step) * 100)
+      rate: ((total[i] - total[i - 1]) / step) * 100
     });
   }
   return points;
 };
 
-/** Linear interpolation of a curve at an income (clamped to the ends) */
+/**
+ * Adds an exactly calculated sample to a curve (replaces a point at the same income): the value
+ * at the income of the user, so that the chart shows the same number as the text next to it
+ * instead of an interpolation between its neighbours.
+ */
+export const withSample = (points: RatePoint[], income: number, rate: number): RatePoint[] => {
+  const sample = { income, rate };
+  const index = points.findIndex((point) => point.income >= income);
+  if (index < 0) return [...points, sample];
+  return [
+    ...points.slice(0, index),
+    sample,
+    ...points.slice(points[index].income === income ? index + 1 : index)
+  ];
+};
+
+/** Linear interpolation of a curve at an income (clamped to the ends), exact at its points */
 export const rateAt = (points: RatePoint[], income: number) => {
   if (!points.length) return 0;
   if (income <= points[0].income) return points[0].rate;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
-    if (income <= b.income)
+    if (income === b.income) return b.rate;
+    if (income < b.income)
       return a.rate + ((b.rate - a.rate) * (income - a.income)) / (b.income - a.income);
   }
   return points[points.length - 1].rate;
 };
 
-/** Rounds the upper end of an axis up to a multiple of 5 or 10 percent */
-export const niceRateMax = (max: number) => {
-  const step = max > 30 ? 10 : 5;
-  return Math.max(step, Math.ceil((max + 0.5) / step) * step);
+/** Step of the rate axis for its range: 5, 10, 20 or 50 percent */
+const rateStep = (range: number) => (range > 160 ? 50 : range > 60 ? 20 : range > 30 ? 10 : 5);
+
+/**
+ * Range and ticks of the rate axis: from 0 (or below, where taxes are a refund) to above the
+ * highest rate, at most ±limit percent (a refund on a tiny income is thousands of percent).
+ */
+export const rateAxis = (rates: number[], limit = 100) => {
+  const highest = Math.min(limit, Math.max(10, ...rates));
+  const lowest = Math.max(-limit, Math.min(0, ...rates));
+  const step = rateStep(highest - lowest);
+  const max = Math.min(limit, Math.max(step, Math.ceil((highest + 0.5) / step) * step));
+  const min = lowest < 0 ? Math.max(-limit, Math.floor((lowest - 0.5) / step) * step) : 0;
+  const ticks: number[] = [];
+  for (let tick = min; tick <= max; tick += step) ticks.push(tick);
+  return { min, max, step, ticks };
 };
 
 /** Short amounts of an axis: 50k, 250k, 1,2 Mio. */
@@ -90,8 +120,11 @@ export const shortChf = (value: number) =>
     ? `${(value / 1_000_000).toLocaleString('de-CH', { maximumFractionDigits: 1 })} Mio.`
     : `${Math.round(value / 1000)}k`;
 
-/** Percent with one decimal and a decimal comma */
-export const percent = (value: number, digits = 1) => value.toFixed(digits).replace('.', ',');
+/** Percent with one decimal and a decimal comma, −1,9 with a real minus sign */
+export const percent = (value: number, digits = 1) => {
+  const text = Math.abs(value).toFixed(digits).replace('.', ',');
+  return (value < 0 && Number(text.replace(',', '.')) !== 0 ? '−' : '') + text;
+};
 
 export const MAX_COMPARE = 3;
 

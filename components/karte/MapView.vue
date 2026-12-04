@@ -58,6 +58,14 @@
               Kantone
             </button>
           </div>
+          <!-- short key above the fold, the full legend is below the map -->
+          <p v-if="store.ready.value" class="mapkey">
+            <span><i style="background: var(--c2)" />Blau: tiefer</span>
+            <span aria-hidden="true">·</span>
+            <span
+              ><i style="background: var(--c6)" />Orange: höher als <b>{{ keyReference }}</b></span
+            >
+          </p>
           <!-- small screens: the pinned municipalities (larger screens: in the summary card) -->
           <button
             v-if="store.compare.value.length"
@@ -116,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { chf } from '~/lib/steuerkarte/format';
+import { chf, chfAbs } from '~/lib/steuerkarte/format';
 import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
 import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
 
@@ -133,6 +141,9 @@ const duPin = ref<[number, number]>();
 const selPin = ref<{ at: [number, number]; label?: string }>();
 const tip = ref<[number, number]>();
 let size: [number, number] = [0, 0];
+
+/** What the colors compare with: the home municipality, without one the Swiss median */
+const keyReference = computed(() => store.homeName.value ?? 'der Schweizer Median');
 
 const DETAIL_INSET = 316;
 const detailOpen = computed(
@@ -319,8 +330,8 @@ const tipDiff = computed(() => {
   if (!item) return '';
   const band = store.model.value?.breaks.band ?? 0;
   if (Math.abs(item.diff) <= band)
-    return item.diff === 0 ? '±0' : `${item.diff < 0 ? '−' : '+'}CHF ${chf(item.diff)}`;
-  return `${item.diff < 0 ? '−' : '+'}CHF ${chf(item.diff)}`;
+    return item.diff === 0 ? '±0' : `${item.diff < 0 ? '−' : '+'}CHF ${chfAbs(item.diff)}`;
+  return `${item.diff < 0 ? '−' : '+'}CHF ${chfAbs(item.diff)}`;
 });
 const diffClass = (cls: number) => (cls < 4 ? 'cheap' : cls > 4 ? 'dear' : 'same');
 const tipStyle = computed(() => {
@@ -410,7 +421,15 @@ onBeforeUnmount(() => {
   renderer.value?.destroy();
 });
 
-watch(store.topology, create);
+watch(store.topology, () => {
+  // the geometry of another tax year: other borders, a new map
+  if (renderer.value) {
+    renderer.value.destroy();
+    renderer.value = undefined;
+    store.municipalityAt.value = undefined;
+  }
+  create();
+});
 watch([store.model, store.view], () => recolor(true));
 watch(store.isMobile, () => {
   renderer.value?.resetNow();
@@ -432,6 +451,30 @@ watch(store.flyRequest, (request) => {
   if (!request || !map || !map.has(request.view, request.id)) return;
   // wait for the detail card or sheet so the place is centred in the free part of the map
   nextTick(() => map.flyTo(request.view, request.id, focusPoint()));
+});
+// one column (tablet): the list is below the map. A selection in the list brings the detail card
+// on the map into view, closing it goes back to the row.
+let returnScroll: number | undefined;
+watch(store.selected, async (selected) => {
+  if (store.isMobile.value) return;
+  const behavior = store.reducedMotion.value ? 'auto' : 'smooth';
+  if (selected === null) {
+    if (returnScroll !== undefined) window.scrollTo({ top: returnScroll, behavior });
+    returnScroll = undefined;
+    return;
+  }
+  if (store.selectedFrom.value !== 'list') return;
+  await nextTick();
+  const card = stage.value?.parentElement?.querySelector<HTMLElement>('.detailcol .dcard');
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight) return;
+  returnScroll ??= window.scrollY;
+  const top =
+    box.top < 0 || box.height > window.innerHeight - 32
+      ? window.scrollY + box.top - 16
+      : window.scrollY + box.bottom - window.innerHeight + 16;
+  window.scrollTo({ top: Math.max(0, top), behavior });
 });
 // small screens: keep the selected place visible above the sheet
 watch(

@@ -7,12 +7,12 @@
           <KarteMark />
           Steuerkarte Schweiz
         </NuxtLink>
-        <span class="micro meta">Steuerjahr 2026 · alle Gemeinden</span>
+        <span class="micro meta">{{ year ? `Steuerjahr ${year} · ` : '' }}alle Gemeinden</span>
         <nav aria-label="Seiten">
           <NuxtLink v-if="slim" to="/">Karte</NuxtLink>
           <NuxtLink to="/datenschutz#methodik">Methodik</NuxtLink>
           <NuxtLink to="/datenschutz">Datenschutz</NuxtLink>
-          <NuxtLink to="/rechner">Rechner</NuxtLink>
+          <NuxtLink :to="store?.calculatorLink.value ?? '/rechner'">Detaillierter Rechner</NuxtLink>
           <KarteThemeButton />
         </nav>
       </div>
@@ -23,4 +23,8 @@
 
 <script setup lang="ts">
 defineProps<{ slim?: boolean }>();
+
+// the tax year is the year of the result (text pages have no result: no year)
+const store = useOptionalTaxMapStore();
+const year = computed(() => store?.year.value);
 </script>

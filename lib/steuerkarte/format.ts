@@ -1,13 +1,19 @@
-/** Swiss number formatting: 12’345 (always positive, see signed()) */
-export const chf = (value: number) =>
+/** Swiss number formatting of a magnitude: 12’345 (without the sign, for "CHF 300 günstiger") */
+export const chfAbs = (value: number) =>
   Math.abs(Math.round(value))
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, '’');
 
+/**
+ * Swiss number formatting of an amount: 12’345, and −580 (real minus sign) for a negative one:
+ * taxes can be a refund (child credits that exceed the tax).
+ */
+export const chf = (value: number) => (Math.round(value) < 0 ? '−' : '') + chfAbs(value);
+
 /** +1’200, −300 (real minus sign), ±0 */
 export const signed = (value: number) => {
   const rounded = Math.round(value);
-  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + chf(rounded);
+  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + chfAbs(rounded);
 };
 
 /** Parses 100'000, 100 000, 100k, 1.2m (undefined if invalid) */

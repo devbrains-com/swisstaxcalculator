@@ -31,7 +31,7 @@
       <g class="grid">
         <template v-for="tick in yTicks" :key="`y${tick}`">
           <line :x1="L" :x2="W - R" :y1="y(tick)" :y2="y(tick)" :class="{ zero: tick === 0 }" />
-          <text :x="L - 6" :y="y(tick) + 3.5" text-anchor="end">{{ tick }} %</text>
+          <text :x="L - 6" :y="y(tick) + 3.5" text-anchor="end">{{ percent(tick, 0) }} %</text>
         </template>
         <template v-for="tick in xTicks" :key="`x${tick}`">
           <line :x1="x(tick)" :x2="x(tick)" :y1="H - B" :y2="H - B + 4" class="zero" />
@@ -89,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { niceRateMax, percent, rateAt, shortChf } from '~/lib/steuerkarte/detail';
+import { percent, rateAt, rateAxis, shortChf } from '~/lib/steuerkarte/detail';
 import type { RatePoint } from '~/lib/steuerkarte/detail';
 import { chf } from '~/lib/steuerkarte/format';
 
@@ -106,7 +106,9 @@ export interface CurveLine {
 
 /**
  * Tax rates over the gross income as lines. The values at the own income are shown below the
- * chart; moving the pointer (or a finger) over the chart reads any other income.
+ * chart; moving the pointer (or a finger) over the chart reads any other income. The lines carry
+ * the exactly calculated value at the own income as one of their points (withSample), so the
+ * marker and the readout show the same numbers as the texts around the chart.
  */
 const props = defineProps<{ lines: CurveLine[]; income: number; maxIncome: number }>();
 
@@ -120,17 +122,16 @@ const B = 24;
 const svg = ref<SVGSVGElement>();
 const probe = ref<number>();
 
-const maxRate = computed(() =>
-  niceRateMax(
-    Math.max(10, ...props.lines.flatMap((line) => line.points.map((point) => point.rate)))
-  )
+// the axis starts at zero and goes below it where taxes are a refund (negative rates)
+const axis = computed(() =>
+  rateAxis(props.lines.flatMap((line) => line.points.map((point) => point.rate)))
 );
 const x = (income: number) => L + (income / props.maxIncome) * (W - L - R);
-const y = (rate: number) => H - B - (Math.min(rate, maxRate.value) / maxRate.value) * (H - T - B);
-const yTicks = computed(() => {
-  const step = maxRate.value > 30 ? 10 : 5;
-  return Array.from({ length: maxRate.value / step + 1 }, (_, i) => i * step);
-});
+const y = (rate: number) => {
+  const { min, max } = axis.value;
+  return H - B - ((Math.min(max, Math.max(min, rate)) - min) / (max - min)) * (H - T - B);
+};
+const yTicks = computed(() => axis.value.ticks);
 const xTicks = computed(() => [0.25, 0.5, 0.75, 1].map((f) => f * props.maxIncome));
 const path = (points: RatePoint[]) =>
   points

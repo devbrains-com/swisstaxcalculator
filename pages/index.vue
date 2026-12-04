@@ -24,10 +24,18 @@
         <KarteThemeButton />
       </div>
 
+      <!-- inside the masthead, below the sheet: both are in its stacking context -->
+      <div
+        class="scrim"
+        :class="{ open: store.inputsOpen.value }"
+        data-modal-backdrop
+        @click="closeInputs"
+      />
       <section
         id="angaben"
         ref="hero"
         class="hero"
+        tabindex="-1"
         :class="{ open: store.inputsOpen.value }"
         :role="store.isMobile.value ? 'dialog' : undefined"
         :aria-modal="store.isMobile.value ? 'true' : undefined"
@@ -61,7 +69,6 @@
         </div>
       </section>
     </KarteMasthead>
-    <div class="scrim" :class="{ open: store.inputsOpen.value }" @click="closeInputs" />
 
     <main class="wrap">
       <div v-if="store.error.value" class="errorbar" role="alert">
@@ -93,8 +100,9 @@
         <p>
           <b>Das ist eine Modellrechnung, keine Steuerrechnung.</b>
           Wir rechnen einen einfachen Fall: Bruttolohn als einziges Einkommen, kein Vermögen, keine
-          Kirchensteuer, Abzüge nach den üblichen Pauschalen; bei Verheirateten verdient eine Person
-          allein. Deine tatsächlichen Steuern können davon abweichen.
+          Kirchensteuer, Abzüge nach den üblichen Pauschalen, Pensionskasse nach gesetzlichem
+          Minimum; bei Verheirateten verdient eine Person allein. Deine tatsächlichen Steuern können
+          davon abweichen.
           <NuxtLink to="/datenschutz#methodik">So rechnen wir</NuxtLink> ·
           <NuxtLink to="/datenschutz">Datenschutz</NuxtLink>
         </p>
@@ -155,22 +163,14 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stop?.());
 
-// the inputs sheet is modal on small screens: keep the page behind it still
-watch(
-  () => store.inputsOpen.value && store.isMobile.value,
-  (open) => {
-    document.documentElement.style.overflow = open ? 'hidden' : '';
-    if (open)
-      nextTick(() =>
-        hero.value?.querySelector<HTMLElement>('.d-close')?.focus({ preventScroll: true })
-      );
-  }
-);
+// the inputs sheet is modal on small screens: the focus stays in it, the page behind it is inert
+// and does not scroll, closing gives the focus back to the button that opened it
+const sheetOpen = () => store.inputsOpen.value && store.isMobile.value;
+useModal(hero, sheetOpen, sheetOpen, {
+  initialFocus: (el) => el.querySelector<HTMLElement>('.d-close')
+});
 // desktop: "Wohnort wählen" just focuses the search
 watch(store.inputsOpen, (open) => {
   if (open && !store.isMobile.value) store.inputsOpen.value = false;
-});
-onBeforeUnmount(() => {
-  if (import.meta.client) document.documentElement.style.overflow = '';
 });
 </script>

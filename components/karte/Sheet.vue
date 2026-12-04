@@ -24,10 +24,11 @@
         <span class="sk-line" style="width: 80%; margin-top: 10px" />
       </template>
       <template v-else-if="summaryData">
+        <!-- always the municipality, also in the canton view (the canton has its own rank) -->
         <div class="s1">
-          <h2>{{ store.homeName.value }}</h2>
+          <h2><small>Gemeinde</small> {{ store.homeName.value }}</h2>
           <span class="rank"
-            >#{{ chf(summaryData.rank) }} <small>von {{ chf(summaryData.count) }}</small></span
+            >Rang {{ chf(summaryData.rank) }} <small>von {{ chf(summaryData.count) }}</small></span
           >
         </div>
         <p class="s2">
@@ -81,34 +82,45 @@ const detail = ref<HTMLElement>();
 
 const summaryData = computed(() => store.model.value?.summary);
 const showDetail = computed(() => store.isMobile.value && store.selectedDetail.value !== undefined);
-const grabLabel = computed(
-  () =>
-    ({
-      peek: 'Rangliste öffnen',
-      half: 'Rangliste ganz öffnen',
-      full: 'Rangliste verkleinern',
-      detail: 'Details'
-    })[store.sheet.state]
+const grabLabel = computed(() =>
+  store.sheet.state === 'detail' && !showDetail.value
+    ? 'Rangliste öffnen'
+    : {
+        peek: 'Rangliste öffnen',
+        half: 'Rangliste ganz öffnen',
+        full: 'Rangliste verkleinern',
+        detail: 'Details'
+      }[store.sheet.state]
 );
 
 const workHeight = () =>
   sheet.value?.parentElement?.parentElement?.clientHeight ?? window.innerHeight;
 const snapHeight = (state: 'peek' | 'half' | 'full' | 'detail') => {
   const work = workHeight();
-  if (state === 'peek') return 24 + (summary.value?.offsetHeight ?? 74);
+  // the summary has no height while the detail hides it
+  if (state === 'peek') return 24 + (summary.value?.offsetHeight || 74);
   if (state === 'full') return work - 58;
   if (state === 'detail') return Math.min(work - 110, (detail.value?.scrollHeight ?? 320) + 24);
   return Math.round(work * 0.44);
 };
+const order = ['peek', 'half', 'full'] as const;
+/** Position of the ranking before a detail was opened: closing the detail goes back to it */
+let previous: (typeof order)[number] = 'half';
+
 const apply = (state = store.sheet.state) => {
   if (!store.isMobile.value) return;
+  // the detail position only exists while a detail is shown: never a sheet without content
+  if (state === 'detail' && !showDetail.value) state = previous;
   store.sheet.state = state;
   store.sheet.height = snapHeight(state);
 };
 
-const order = ['peek', 'half', 'full'] as const;
+/** The handle always opens the ranking: peek -> half -> full -> peek */
 const cycle = () => {
-  if (store.sheet.state === 'detail') return;
+  if (store.sheet.state === 'detail') {
+    if (!showDetail.value) apply(previous);
+    return;
+  }
   apply(order[(order.indexOf(store.sheet.state) + 1) % order.length]);
 };
 
@@ -135,6 +147,7 @@ const onDragEnd = () => {
   store.sheet.dragging = false;
   const height = store.sheet.height;
   if (store.sheet.state === 'detail') {
+    if (!showDetail.value) return cycle();
     // dragging the detail down closes it
     if (moved && height < snapHeight('detail') - 60) store.select(null);
     else apply('detail');
@@ -148,15 +161,17 @@ const onDragEnd = () => {
 };
 
 /* ───── lifecycle ───── */
-let previous: 'peek' | 'half' | 'full' = 'half';
 watch(showDetail, async (show) => {
   if (!store.isMobile.value) return;
   if (show) {
     if (store.sheet.state !== 'detail') previous = store.sheet.state;
     await nextTick();
-    apply('detail');
+    if (showDetail.value) apply('detail');
   } else if (store.sheet.state === 'detail') {
-    apply(previous);
+    // after the update of the DOM: the summary and the list are back and have their height;
+    // the list restores its scroll offset itself (Ranking)
+    await nextTick();
+    if (!showDetail.value) apply(previous);
   }
 });
 // another place or new numbers: the detail may have another height
@@ -165,7 +180,8 @@ watch(
   async () => {
     if (store.sheet.state !== 'detail') return;
     await nextTick();
-    apply('detail');
+    // the detail may have been closed meanwhile: do not go back to the detail position
+    if (showDetail.value && store.sheet.state === 'detail') apply('detail');
   }
 );
 watch(

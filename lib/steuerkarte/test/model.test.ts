@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import type { TaxMapLocations, TaxMapResult } from '../../taxes/taxMap';
-import { chf, parseIncome, signed } from '../format';
+import { chf, chfAbs, parseIncome, signed } from '../format';
 import {
   effectiveRates,
   marginalRates,
-  niceRateMax,
   parseCompare,
   percent,
   rateAt,
+  rateAxis,
   shortChf,
-  topList
+  topList,
+  withSample
 } from '../detail';
 import { wgs84ToLv95 } from '../lv95';
 import type { MapItem } from '../model';
@@ -60,7 +61,11 @@ const result = (total: number[], extra: Partial<TaxMapResult> = {}): TaxMapResul
 describe('format', () => {
   test('numbers', () => {
     expect(chf(12753)).toBe('12’753');
-    expect(chf(-7063.4)).toBe('7’063');
+    expect(chfAbs(-7063.4)).toBe('7’063');
+    // a refund keeps its sign
+    expect(chf(-580)).toBe('−580');
+    expect(chf(-7063.4)).toBe('−7’063');
+    expect(chf(-0.2)).toBe('0');
     expect(chf(999)).toBe('999');
     expect(signed(1200)).toBe('+1’200');
     expect(signed(-300)).toBe('−300');
@@ -299,10 +304,55 @@ describe('detail helpers', () => {
     expect(rateAt(marginal, 100000)).toBe(20);
     expect(rateAt(marginal, 10)).toBe(15);
     expect(rateAt(marginal, 1e9)).toBe(25);
-    expect(niceRateMax(23.2)).toBe(25);
-    expect(niceRateMax(41)).toBe(50);
     expect(shortChf(250000)).toBe('250k');
     expect(percent(17.75)).toBe('17,8');
+    expect(percent(-11.6)).toBe('−11,6');
+    expect(percent(-0.04)).toBe('0,0');
+  });
+
+  test('more income can lower the taxes: negative marginal rate, not clamped', () => {
+    expect(marginalRates([10000, 20000], [-200, -580])).toEqual([{ income: 15000, rate: -3.8 }]);
+  });
+
+  test('exact sample at the income of the user', () => {
+    const points = effectiveRates([50000, 100000, 150000], [2500, 10000, 22500]);
+    const withOwn = withSample(points, 123456, 12.3);
+    expect(withOwn.map((p) => p.income)).toEqual([50000, 100000, 123456, 150000]);
+    expect(rateAt(withOwn, 123456)).toBe(12.3);
+    // an income of the curve is replaced, incomes outside are added at the ends
+    expect(withSample(points, 100000, 9.9)).toEqual([
+      { income: 50000, rate: 5 },
+      { income: 100000, rate: 9.9 },
+      { income: 150000, rate: 15 }
+    ]);
+    expect(withSample(points, 1000, -58)[0]).toEqual({ income: 1000, rate: -58 });
+    expect(withSample(points, 200000, 20).at(-1)).toEqual({ income: 200000, rate: 20 });
+    expect(points).toHaveLength(3);
+  });
+
+  test('rate axis: starts at zero, goes below for refunds, limited', () => {
+    expect(rateAxis([5, 23.2])).toEqual({
+      min: 0,
+      max: 25,
+      step: 5,
+      ticks: [0, 5, 10, 15, 20, 25]
+    });
+    expect(rateAxis([41]).max).toBe(50);
+    expect(rateAxis([-11.6, 12])).toEqual({
+      min: -15,
+      max: 15,
+      step: 5,
+      ticks: [-15, -10, -5, 0, 5, 10, 15]
+    });
+    expect(rateAxis([-58, 12])).toEqual({
+      min: -60,
+      max: 20,
+      step: 20,
+      ticks: [-60, -40, -20, 0, 20]
+    });
+    const extreme = rateAxis([-5800, 30]);
+    expect([extreme.min, extreme.max]).toEqual([-100, 40]);
+    expect(extreme.ticks).toContain(0);
   });
 
   test('compared municipalities of the address', () => {

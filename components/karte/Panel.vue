@@ -258,9 +258,11 @@ import {
   effectiveRates,
   marginalRates,
   percent,
-  topList
+  topList,
+  withSample
 } from '~/lib/steuerkarte/detail';
-import { chf, childrenText, relationshipText, signed } from '~/lib/steuerkarte/format';
+import type { RatePoint } from '~/lib/steuerkarte/detail';
+import { chf, chfAbs, childrenText, relationshipText, signed } from '~/lib/steuerkarte/format';
 
 /**
  * Expanded panel over the ranking (small screens: full sheet): the details of the selected
@@ -293,16 +295,36 @@ const householdText = computed(() => {
 
 /* ───── details ───── */
 const series = computed(() => store.curveOf(detail.value?.item.id ?? null));
-const marginalText = computed(() =>
-  series.value
-    ? `von CHF 1’000 mehr Lohn gehen CHF ${chf(series.value.marginal * 10)} an die Steuern`
-    : 'Steuer auf dem nächsten Franken Lohn'
-);
+const marginalText = computed(() => {
+  if (!series.value) return 'Steuer auf dem nächsten Franken Lohn';
+  const francs = Math.round(series.value.marginal * 10);
+  return francs < 0
+    ? `mit CHF 1’000 mehr Lohn sinken die Steuern um CHF ${chfAbs(francs)}`
+    : `von CHF 1’000 mehr Lohn gehen CHF ${chf(francs)} an die Steuern`;
+});
+
+/**
+ * Lines of the chart with the exactly calculated values at the income of the user as one of
+ * their points: the marker and the readout agree with the numbers above the chart.
+ */
+type Series = NonNullable<ReturnType<typeof store.curveOf>>;
+const effectiveLine = (s: Series): RatePoint[] => {
+  const c = store.curve.value;
+  if (!c) return [];
+  const points = effectiveRates(c.incomes, s.total);
+  return c.income > 0 ? withSample(points, c.income, (s.at / c.income) * 100) : points;
+};
+const marginalLine = (s: Series): RatePoint[] => {
+  const c = store.curve.value;
+  if (!c) return [];
+  const points = marginalRates(c.incomes, s.total);
+  return c.income > 0 ? withSample(points, c.income, s.marginal) : points;
+};
 const diffText = (d: MunicipalityDetail) => {
   if (d.isHome) return 'dein Wohnort';
   const than = store.homeName.value ?? 'der Schweizer Median';
   if (d.item.cls === 4) return `etwa gleich wie ${than}`;
-  return `CHF ${chf(d.item.diff)} ${d.item.diff < 0 ? 'günstiger' : 'teurer'} als ${than}`;
+  return `CHF ${chfAbs(d.item.diff)} ${d.item.diff < 0 ? 'günstiger' : 'teurer'} als ${than}`;
 };
 
 const detailLines = computed<CurveLine[]>(() => {
@@ -315,14 +337,14 @@ const detailLines = computed<CurveLine[]>(() => {
       key: 'effective',
       label: `Steuerbelastung ${d.item.name}`,
       short: d.item.name,
-      points: effectiveRates(c.incomes, own.total),
+      points: effectiveLine(own),
       color: 'var(--ink)',
       width: 2.25
     },
     {
       key: 'marginal',
       label: 'Grenzsteuersatz',
-      points: marginalRates(c.incomes, own.total),
+      points: marginalLine(own),
       color: 'var(--ink-2)',
       dash: true,
       width: 1.5
@@ -334,7 +356,7 @@ const detailLines = computed<CurveLine[]>(() => {
       key: 'home',
       label: `Steuerbelastung ${store.homeName.value} (dein Wohnort)`,
       short: store.homeName.value,
-      points: effectiveRates(c.incomes, home.total),
+      points: effectiveLine(home),
       color: 'var(--q-home)',
       width: 1.75
     });
@@ -419,7 +441,7 @@ const compareLines = computed<CurveLine[]>(() => {
     lines.push({
       key: String(col.item.id),
       label: col.item.name,
-      points: effectiveRates(c.incomes, s.total),
+      points: effectiveLine(s),
       color: colors.value[i],
       width: col.isHome ? 2.25 : 1.9
     });
@@ -427,19 +449,12 @@ const compareLines = computed<CurveLine[]>(() => {
   return lines.length === columns.value.length ? lines : [];
 });
 
-/* ───── focus and scroll lock ───── */
-let opener: HTMLElement | null = null;
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    opener = document.activeElement as HTMLElement | null;
-    await nextTick();
-    root.value?.focus({ preventScroll: true });
-  } else if (opener?.isConnected) {
-    opener.focus({ preventScroll: true });
-  }
-  if (store.isMobile.value) document.documentElement.style.overflow = isOpen ? 'hidden' : '';
-});
-onBeforeUnmount(() => {
-  if (import.meta.client && store.isMobile.value) document.documentElement.style.overflow = '';
-});
+/* ───── focus ───── */
+// the focus moves into the panel and back to the button that opened it; on small screens the
+// panel covers the page and is modal (focus trap, inert and still page behind it)
+useModal(
+  root,
+  () => open.value,
+  () => open.value && store.isMobile.value
+);
 </script>
