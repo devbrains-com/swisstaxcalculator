@@ -1,0 +1,99 @@
+# CD to venus: build the image, push it to ghcr.io, apply deploy/k8s (namespace `swisstax`), roll the
+# deployment. Secrets reach the pod through sync-secrets.yml. docs/deploy.md.
+name: CD
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".claude/**"
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ format('{0}/swisstaxcalculator', github.repository_owner) }}
+
+jobs:
+  build-and-deploy:
+    # Off until the GitHub secrets exist (docs/deploy.md, "First deployment").
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4
+
+      - name: Log in to ghcr.io
+        env:
+          USERNAME: ${{ github.actor }}
+          PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$PASSWORD" | docker login "$REGISTRY" -u "$USERNAME" --password-stdin
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix={{branch}}-,priority=2000
+
+      - name: Build and push
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          platforms: linux/amd64
+          file: ./deploy/docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-cache:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-cache:buildcache,mode=max
+
+      - name: Set kube config
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_VENUS }}
+        run: |
+          mkdir -p "$HOME/.kube"
+          echo "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+
+      - name: Apply manifests
+        run: bash deploy/k8s/apply.sh
+
+      - name: Roll out
+        run: |
+          kubectl -n swisstax rollout restart deployment/swisstax-web
+          kubectl -n swisstax rollout status deployment/swisstax-web --timeout=300s
+
+      - name: Smoke test
+        run: |
+          set -a; . deploy/k8s/host.env; set +a
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "https://$SWISSTAX_HOST/api/health"
+          echo
+          curl -fsS -o /dev/null -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
+            "https://$SWISSTAX_HOST/api/tax-map"
+
+      - name: Why the rollout did not finish
+        if: failure()
+        run: |
+          kubectl -n swisstax get pods -o wide || true
+          for pod in $(kubectl -n swisstax get pods -o jsonpath='{.items[*].metadata.name}'); do
+            echo "── $pod ──"
+            kubectl -n swisstax logs "$pod" --tail=60 --all-containers || true
+          done

@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.nuxt
+.nitro
+.output
+.cache
+.vercel
+.env
+.npmrc
+*.log*
+benchmark/results
+data/raw
+data/fixtures
+docs
+deploy/k8s
+deploy/secrets
