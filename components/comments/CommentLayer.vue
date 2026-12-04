@@ -350,7 +350,8 @@ onBeforeUnmount(() => {
 .drawer,
 .launcher {
   @apply pointer-events-auto fixed right-3 rounded-2xl shadow-2xl sm:right-6;
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  /* --page-dock: height of a dock at the bottom of the page (Steuerkarte on small screens) */
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--page-dock, 0px));
 }
 .drawer {
   @apply flex flex-col border border-stone-300 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-900;

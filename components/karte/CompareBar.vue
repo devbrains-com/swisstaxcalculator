@@ -1,6 +1,14 @@
 <template>
-  <div v-if="store.compareDetails.value.length" class="cmpbar">
-    <ul aria-label="Zum Vergleich gemerkt">
+  <div v-if="store.compareDetails.value.length" class="cmpbar-side">
+    <div class="r">
+      <span class="micro"
+        >Im Vergleich · {{ store.compareDetails.value.length }} von {{ max }}</span
+      >
+      <button type="button" class="tocalc" @click="store.showCalculation()">
+        Zur Berechnung <KarteIcon name="down" />
+      </button>
+    </div>
+    <ul aria-label="Im Vergleich">
       <li v-for="d in store.compareDetails.value" :key="d.item.id">
         <button
           type="button"
@@ -20,13 +28,16 @@
         </button>
       </li>
     </ul>
-    <button class="btn pri" type="button" @click="store.openPanel('compare')">
-      Vergleichen <KarteIcon name="arrow" />
-    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-/** Pinned municipalities; only shown once something is pinned */
+import { MAX_COMPARE } from '~/lib/steuerkarte/detail';
+
+/**
+ * The compared municipalities: they are the columns of the calculation below the map. Only shown
+ * once something is compared.
+ */
 const store = useTaxMapStore();
+const max = MAX_COMPARE;
 </script>

@@ -48,6 +48,8 @@ const result = (total: number[], extra: Partial<TaxMapResult> = {}): TaxMapResul
   income: 100000,
   relationship: 's',
   children: 0,
+  adjusted: 0,
+  persons: [{ gross: 100000, pension: 3213, pensionSource: 'estimate', pillar3aMax: 7258 }],
   bund: 1000,
   canton: total.map((t) => Math.round((t - 1000) * 0.6)),
   city: total.map((t) => t - 1000 - Math.round((t - 1000) * 0.6)),

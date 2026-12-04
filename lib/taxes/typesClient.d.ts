@@ -117,12 +117,23 @@ export interface TaxGrossNetDetail {
   netIncome: number;
 }
 
+/**
+ * Where the amount of a deduction comes from (display only): 'input' = entered by the user,
+ * 'estimate' = an assumption used because nothing was entered, 'flat' = a statutory flat rate
+ * instead of the actual costs, 'law' = a fixed deduction of the law
+ */
+export type TaxDeductionSource = 'input' | 'estimate' | 'flat' | 'law';
+
 export interface TaxDeductionResultItemDisplay {
   id: string;
   name: string;
   target: string;
   amountCanton: number;
   amountBund: number;
+  /** Origin of the cantonal amount (undefined: no cantonal deduction) */
+  source?: TaxDeductionSource;
+  /** Origin of the federal amount (undefined: no federal deduction) */
+  sourceBund?: TaxDeductionSource;
 }
 
 export interface TaxDeductionResult {

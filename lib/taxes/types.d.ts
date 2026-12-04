@@ -1,4 +1,5 @@
 import { Chf } from '../utils/money';
+import { TaxDeductionSource } from './typesClient';
 
 export type TaxType =
   | 'VERMOEGENSSTEUER'
@@ -13,6 +14,10 @@ export interface TaxDeductionResultItem {
   target: string;
   amountCanton: Chf;
   amountBund: Chf;
+  /** Origin of the cantonal amount (undefined: no cantonal deduction), see DeductionSource */
+  source?: TaxDeductionSource;
+  /** Origin of the federal amount (undefined: no federal deduction) */
+  sourceBund?: TaxDeductionSource;
 }
 
 // TODO Use groups and a list for that

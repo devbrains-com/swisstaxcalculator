@@ -208,7 +208,9 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
         amountCanton: toAmount(item.amountCanton),
         amountBund: toAmount(item.amountBund),
         name: item.name,
-        target: item.target
+        target: item.target,
+        source: item.source,
+        sourceBund: item.sourceBund
       })
     ),
     deductionsFortune: deductionsFortune.map(
@@ -217,7 +219,9 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
         amountCanton: toAmount(item.amountCanton),
         amountBund: toAmount(item.amountBund),
         name: item.name,
-        target: item.target
+        target: item.target,
+        source: item.source,
+        sourceBund: item.sourceBund
       })
     ),
     taxableFortuneCanton,

@@ -6,6 +6,7 @@
 import { chf } from '~/lib/utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
+import { TaxInputPerson } from '../typesClient';
 import { taxDeductionsGeneral, taxDeductionsPerson } from './constants';
 import {
   DeductionRule,
@@ -31,19 +32,22 @@ const professionalExpenses: DeductionRule = {
   name: taxDeductionsPerson.otherProfessionalExpenses.label.de,
   apply: (ctx) => {
     if (!tableItem(ctx, 'HauptErw_EK')) return undefined;
-    return earners(ctx).map(({ detail, target }) => ({
-      target,
-      amount: Math.max(
-        byFormat(ctx, 'HauptErw_EK', detail.netIncome),
-        chf(detail.person.deductions?.otherProfessionalExpenses ?? 0)
-      )
-    }));
+    return earners(ctx).map(({ detail, target }) => {
+      const flat = byFormat(ctx, 'HauptErw_EK', detail.netIncome);
+      const entered = chf(detail.person.deductions?.otherProfessionalExpenses ?? 0);
+      return {
+        target,
+        amount: Math.max(flat, entered),
+        source: entered > flat ? ('input' as const) : ('flat' as const)
+      };
+    });
   }
 };
 
 /** Travel expenses up to the maximum of the table */
 const travelExpenses: DeductionRule = {
   id: 'Fahrkosten_EK',
+  source: 'input',
   apply: (ctx) => {
     if (!tableItem(ctx, 'Fahrkosten_EK')) return undefined;
     return earners(ctx).map(({ detail, target }) => ({
@@ -56,6 +60,7 @@ const travelExpenses: DeductionRule = {
 /** Professional expenses of a side income (the income can not be entered: flat minimum) */
 const sidelineExpenses: DeductionRule = {
   id: 'NebenErw_EK',
+  source: 'input',
   apply: (ctx) => {
     if (!tableItem(ctx, 'NebenErw_EK')) return undefined;
     return ctx.gross
@@ -72,6 +77,32 @@ const sidelineExpenses: DeductionRule = {
 };
 
 /**
+ * Deductible part of a pillar 3a contribution: up to the maximum with a pension fund, without one
+ * up to 20 % of the earned income and the higher maximum (see the rule pillar3a). `limit` applies
+ * a maximum of the deduction table (S3aMax_*_EK) to an amount.
+ */
+export const pillar3aDeduction = (
+  person: TaxInputPerson,
+  year: number,
+  amount: number,
+  netIncome: number,
+  limit: (tableId: string, amount: number) => number
+) => {
+  const withoutPensionFund = person.pensionFund === false;
+  // earned income: gross salary less the AHV/IV/EO and ALV contributions in Rappen (past the
+  // reference age: AHV allowance, no ALV), net incomes: the net income
+  const contributions = getEmployeeContributions(person, year, true);
+  const base =
+    person.incomeType === 'gross'
+      ? chf(person.income) - contributions.ahvIvEo - contributions.alv
+      : netIncome;
+  const tableId = withoutPensionFund ? 'S3aMax_ohneVorsorge_EK' : 'S3aMax_mitVorsorge_EK';
+  let deduction = limit(tableId, amount);
+  if (withoutPensionFund) deduction = Math.min(deduction, chf(base * 0.2));
+  return deduction;
+};
+
+/**
  * [BSV] pillar 3a (calculated for gross / net incomes only):
  * - only with earned income, until 5 years after the AHV reference age (isPillar3aAgeEligible)
  * - with a pension fund (default, `pensionFund`): S3aMax_mitVorsorge_EK
@@ -82,6 +113,7 @@ const sidelineExpenses: DeductionRule = {
 const pillar3a: DeductionRule = {
   id: 'S3a_EK',
   name: taxDeductionsPerson.pillar3a.label.de,
+  source: 'input',
   apply: (ctx) =>
     ctx.input.persons.map((person, index) => {
       const amount = chf(person.deductions?.pillar3a ?? 0);
@@ -95,17 +127,13 @@ const pillar3a: DeductionRule = {
           `Pillar 3a contribution of person ${index + 1} more than 5 years after the AHV reference age`
         );
       }
-      const withoutPensionFund = person.pensionFund === false;
-      // earned income: gross salary less the AHV/IV/EO and ALV contributions in Rappen (past the
-      // reference age: AHV allowance, no ALV), net incomes: the net income
-      const contributions = getEmployeeContributions(person, ctx.year, true);
-      const base =
-        person.incomeType === 'gross'
-          ? chf(person.income) - contributions.ahvIvEo - contributions.alv
-          : (ctx.gross[index]?.netIncome ?? 0);
-      const tableId = withoutPensionFund ? 'S3aMax_ohneVorsorge_EK' : 'S3aMax_mitVorsorge_EK';
-      let deduction = byFormat(ctx, tableId, amount);
-      if (withoutPensionFund) deduction = Math.min(deduction, chf(base * 0.2));
+      const deduction = pillar3aDeduction(
+        person,
+        ctx.year,
+        amount,
+        ctx.gross[index]?.netIncome ?? 0,
+        (tableId, value) => byFormat(ctx, tableId, value)
+      );
       if (amount > deduction + 1e-9) {
         throw new TaxInputError(
           `${taxDeductionsPerson.pillar3a.label.de} of person ${index + 1} ` +
@@ -120,6 +148,7 @@ const pillar3a: DeductionRule = {
 const mealCosts: DeductionRule = {
   id: 'Custom_Meal_EK',
   name: taxDeductionsPerson.mealCosts.label.de,
+  source: 'input',
   apply: (ctx) =>
     earners(ctx).map(({ detail, target }) => ({
       target,
@@ -131,6 +160,7 @@ const mealCosts: DeductionRule = {
 const otherDeductionsPerson: DeductionRule = {
   id: 'Custom_OtherDeductions_Person_EK',
   name: taxDeductionsPerson.otherDeductions.label.de,
+  source: 'input',
   apply: (ctx) =>
     ctx.input.persons.map((person, index) => ({
       target: `P${index + 1}`,
@@ -143,11 +173,13 @@ const generalDeductions: DeductionRule[] = [
   {
     id: 'Custom_OtherDeductions_General_EK',
     name: taxDeductionsGeneral.otherDeductions.label.de,
+    source: 'input',
     apply: (ctx) => ({ amount: chf(ctx.input.deductions?.otherDeductions ?? 0) })
   },
   {
     id: 'Custom_DeptInterest_EK',
     name: taxDeductionsGeneral.debtInterest.label.de,
+    source: 'input',
     // [DBG-33-1a] private debt interest up to the taxable investment income plus 50'000.
     // [DOCUMENT ONLY] the investment income is not an input: the limit is 50'000 (lower than the
     // law if there is investment income)
@@ -156,6 +188,7 @@ const generalDeductions: DeductionRule[] = [
   {
     id: 'Custom_MaintenanceCostsRealEstate_EK',
     name: taxDeductionsGeneral.maintenanceCostsRealEstate.label.de,
+    source: 'input',
     apply: (ctx) => ({ amount: chf(ctx.input.deductions?.maintenanceCostsRealEstate ?? 0) })
   }
 ];
@@ -169,6 +202,7 @@ export const childcareCostsRuleWith = (
   maximum?: (ctx: DeductionContext) => number | undefined
 ): DeductionRule => ({
   id: 'FremdBetr_EK',
+  source: 'input',
   apply: (ctx) => {
     if (!tableItem(ctx, 'FremdBetr_EK')) return undefined;
     const costs = childcareCostsPerChild(ctx);

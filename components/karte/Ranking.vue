@@ -27,7 +27,7 @@
         class="chip all"
         type="button"
         :aria-pressed="!store.cantonFilter.value"
-        @click="store.cantonFilter.value = null"
+        @click="store.focusCanton(null)"
       >
         Alle Kantone
       </button>
@@ -39,7 +39,7 @@
         :title="name"
         :aria-label="name"
         :aria-pressed="store.cantonFilter.value === code"
-        @click="store.cantonFilter.value = store.cantonFilter.value === code ? null : code"
+        @click="store.focusCanton(store.cantonFilter.value === code ? null : code)"
       >
         {{ code }}
       </button>
@@ -124,7 +124,11 @@
         </ul>
       </div>
       <!-- three fixed columns: who (label over name), numbers (amount over rank), the button -->
-      <div v-if="pinned && homeItem" class="pinned" :class="pinned">
+      <div
+        v-if="homeItem && (pinned || store.isMobile.value)"
+        class="pinned"
+        :class="pinned ? `at-${pinned}` : 'inview'"
+      >
         <span class="p-who">
           <span class="micro">{{
             store.view.value === 'k' ? 'Dein Kanton' : 'Deine Gemeinde'
@@ -140,6 +144,7 @@
           :aria-label="
             store.view.value === 'k' ? 'Zu deinem Kanton springen' : 'Zu deiner Gemeinde springen'
           "
+          :disabled="!pinned"
           @click="jumpHome"
         >
           <span>Springen</span>
@@ -151,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-import { cantons } from '~/lib/steuerkarte/cantons';
+import { cantonName, cantons } from '~/lib/steuerkarte/cantons';
 import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
 import type { MapItem } from '~/lib/steuerkarte/model';
 import { normalize } from '~/lib/steuerkarte/search';
@@ -202,6 +207,10 @@ const countText = computed(() => {
   if (!store.ready.value) return 'wird berechnet …';
   const all = allItems.value.length;
   const shown = items.value.length;
+  if (store.view.value === 'k' && shown === all) return `${all} Kantone · Median ihrer Gemeinden`;
+  const canton = store.view.value === 'g' ? store.cantonFilter.value : null;
+  if (canton && !query.value.trim())
+    return `${chf(shown)} Gemeinden · Kanton ${cantonName(canton)}`;
   return `${shown === all ? `${chf(all)} ${unit}` : `${chf(shown)} von ${chf(all)}`} · günstigste zuerst`;
 });
 
@@ -222,7 +231,7 @@ const rowLabel = (item: MapItem) => {
 };
 
 /* ───── scrolling ───── */
-/** The list has no box (small screens: the detail of a place replaces it in the sheet) */
+/** The list has no box (it is not laid out) */
 const isHidden = () => !list.value || list.value.clientHeight === 0;
 const onScroll = () => {
   if (list.value && !isHidden()) scrollTop.value = list.value.scrollTop;
@@ -263,7 +272,7 @@ const pinned = computed<'top' | 'bottom' | null>(() => {
 
 const clearFilters = () => {
   query.value = '';
-  store.cantonFilter.value = null;
+  store.focusCanton(null, false);
 };
 
 const reveal = async (id: number, smooth: boolean) => {

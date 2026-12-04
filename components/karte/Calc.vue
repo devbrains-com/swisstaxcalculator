@@ -1,0 +1,113 @@
+<template>
+  <section id="berechnung" class="calc" aria-labelledby="sk-calc-title">
+    <div class="calc-head">
+      <div>
+        <span class="micro"
+          >Berechnung<template v-if="store.year.value">
+            · Steuerjahr {{ store.year.value }}</template
+          ></span
+        >
+        <h2 id="sk-calc-title">
+          So rechnen wir<template v-if="reference">
+            <em> für {{ reference }}</em></template
+          >
+        </h2>
+      </div>
+      <p class="lead">
+        Aus deinem Bruttolohn werden zuerst <b>Sozialabgaben und Pensionskasse</b> abgezogen, dann
+        die <b>Abzüge</b>, die Bund und Kanton gewähren. Auf das steuerbare Einkommen kommen die
+        Tarife{{ store.year.value ? ` ${store.year.value}` : '' }}. Jede Zeile sagt, woher ihr Wert
+        stammt.
+      </p>
+      <dl class="key" aria-label="Woher die Werte kommen">
+        <div>
+          <dt><span class="src in">eingegeben</span></dt>
+          <dd>Das hast du uns gesagt.</dd>
+        </div>
+        <div>
+          <dt><span class="src est">geschätzt</span></dt>
+          <dd>Unsere Annahme. Du kannst sie ersetzen.</dd>
+        </div>
+        <div>
+          <dt><span class="src flat">pauschal</span></dt>
+          <dd>Pauschale nach Gesetz statt deiner Kosten.</dd>
+        </div>
+        <div>
+          <dt><span class="src law">Gesetz</span></dt>
+          <dd>Fester Satz oder Abzug, nichts zu ändern.</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="calc-grid">
+      <!-- small screens: the inputs open as a sheet -->
+      <button
+        class="pf-open"
+        type="button"
+        aria-haspopup="dialog"
+        :aria-expanded="store.profileOpen.value"
+        @click="store.profileOpen.value = true"
+      >
+        <span
+          ><b>Mehr Angaben</b
+          ><span>{{
+            store.adjusted.value ? adjustedText : 'Alter, Säule 3a, Pensionskasse, Vermögen …'
+          }}</span></span
+        >
+        <i>{{ store.adjusted.value ? 'Ändern' : 'Ergänzen' }}</i>
+      </button>
+      <Teleport to="#sk-overlays" :disabled="!store.isMobile.value">
+        <aside
+          id="angaben-mehr"
+          ref="sheet"
+          class="pf-wrap"
+          :class="{ isheet: store.isMobile.value, open: store.profileOpen.value }"
+          :role="store.isMobile.value ? 'dialog' : undefined"
+          :aria-modal="store.isMobile.value ? 'true' : undefined"
+          aria-labelledby="sk-more-title"
+          tabindex="-1"
+          @keydown.esc="store.profileOpen.value = false"
+        >
+          <KarteProfile :sheet="store.isMobile.value" />
+          <div v-if="store.isMobile.value" class="done">
+            <div class="live" aria-live="polite">
+              {{ store.homeName.value ? `Steuern in ${store.homeName.value}` : 'Schweizer Median' }}
+              <b>CHF {{ chf(store.model.value?.reference ?? 0) }}</b>
+            </div>
+            <button class="btn pri" type="button" @click="store.profileOpen.value = false">
+              Fertig
+            </button>
+          </div>
+        </aside>
+      </Teleport>
+      <KarteLedger />
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { chf } from '~/lib/steuerkarte/format';
+
+/**
+ * «Berechnung»: how the taxes of the home municipality and the compared municipalities come
+ * about, next to the inputs that refine them ("Mehr Angaben").
+ */
+const store = useTaxMapStore();
+const sheet = ref<HTMLElement>();
+
+/** The municipality of the first column */
+const reference = computed(() => {
+  const bfs = store.ledgerIds.value[0];
+  const locations = store.locations.value;
+  const index = bfs === undefined ? undefined : locations?.indexByBfs.get(bfs);
+  return index === undefined ? undefined : locations?.display[index];
+});
+const adjustedText = computed(() =>
+  store.adjusted.value === 1 ? '1 Angabe angepasst' : `${store.adjusted.value} Angaben angepasst`
+);
+
+// small screens: the sheet is modal (focus stays inside, the page behind it does not scroll)
+const open = () => store.profileOpen.value && store.isMobile.value;
+useModal(sheet, open, open, {
+  initialFocus: (el) => el.querySelector<HTMLElement>('.grp.open .body input, .pf-head .iconbtn')
+});
+</script>

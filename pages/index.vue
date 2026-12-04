@@ -57,10 +57,13 @@
           <KarteInputs />
           <p class="heronote">
             <template v-if="message">{{ message }}</template>
+            <template v-else-if="store.adjusted.value">
+              <b>{{ adjustedText }}</b> · <a href="#berechnung" @click="toMore">Mehr Angaben</a> ·
+              <button type="button" @click="store.resetMore()">zurücksetzen</button>
+            </template>
             <template v-else>
-              Quellensteuer (z. B. Ausweis B)? Dann zählt die Gemeinde erst mit einer ordentlichen
-              Veranlagung.
-              <NuxtLink to="/datenschutz#quellensteuer">Mehr dazu</NuxtLink>
+              Alter, Säule 3a, Pensionskasse, Vermögen:
+              <a href="#berechnung" @click="toMore">Mehr Angaben</a> in der Berechnung
             </template>
           </p>
           <button class="btn pri donebtn" type="button" @click="closeInputs">Karte anzeigen</button>
@@ -76,38 +79,43 @@
       <section
         id="karte"
         class="work"
-        :class="{
-          stale: store.stale.value,
-          dragging: store.sheet.dragging,
-          'sheet-full': store.sheet.state === 'full',
-          'sheet-detail': store.sheet.state === 'detail'
-        }"
-        :style="sheetStyle"
+        :class="{ stale: store.stale.value }"
         :aria-busy="!store.ready.value || store.stale.value"
       >
         <KarteMapView />
         <div class="side">
           <KarteSummary />
           <KarteSheet />
-          <KartePanel />
         </div>
       </section>
+
+      <KarteCalc />
 
       <aside class="disclaimer" aria-label="Hinweis zur Berechnung">
         <KarteIcon name="info" />
         <p>
           <b>Das ist eine Modellrechnung, keine Steuerrechnung.</b>
-          Wir rechnen einen einfachen Fall: Bruttolohn als einziges Einkommen, kein Vermögen, keine
-          Kirchensteuer, Abzüge nach den üblichen Pauschalen, Pensionskasse nach gesetzlichem
-          Minimum; bei Verheirateten verdient eine Person allein. Deine tatsächlichen Steuern können
-          davon abweichen.
-          <NuxtLink to="/datenschutz#methodik">So rechnen wir</NuxtLink> ·
+          Welche Werte wir angenommen haben, steht Zeile für Zeile in der
+          <a href="#berechnung">Berechnung</a>: zum Beispiel die geschätzte Pensionskasse, die
+          Pauschale für Berufskosten und die geschätzten Versicherungsprämien. Was du dort unter
+          «Mehr Angaben» anpasst, gilt sofort für die ganze Karte. Deine tatsächlichen Steuern
+          können trotzdem abweichen. <NuxtLink to="/datenschutz#methodik">Methodik</NuxtLink> ·
           <NuxtLink to="/datenschutz">Datenschutz</NuxtLink>
         </p>
       </aside>
     </main>
 
     <KarteFooter />
+
+    <!-- small screens: the sheets (ranking drawer, detail, "Mehr Angaben") and their backdrop -->
+    <div id="sk-overlays" class="overlays">
+      <div
+        class="scrim"
+        :class="{ open: store.drawer.value || store.profileOpen.value }"
+        data-modal-backdrop
+        @click="closeSheets"
+      />
+    </div>
   </div>
 </template>
 
@@ -136,14 +144,22 @@ const hero = ref<HTMLElement>();
 const message = ref('');
 
 const municipalityCount = computed(() => chf(store.locations.value?.bfs.length ?? 2110));
-const sheetStyle = computed(() =>
-  store.isMobile.value && store.sheet.height
-    ? { '--sheet-h': `${store.sheet.height}px` }
-    : undefined
+const adjustedText = computed(() =>
+  store.adjusted.value === 1 ? '1 Angabe angepasst' : `${store.adjusted.value} Angaben angepasst`
 );
 
 const closeInputs = () => {
   store.inputsOpen.value = false;
+};
+const closeSheets = () => {
+  store.drawer.value = false;
+  store.profileOpen.value = false;
+};
+/** "Mehr Angaben" are part of the calculation below the map (small screens: a sheet) */
+const toMore = () => {
+  if (!store.isMobile.value) return;
+  closeInputs();
+  nextTick(() => (store.profileOpen.value = true));
 };
 const onPicked = () => {
   message.value = '';

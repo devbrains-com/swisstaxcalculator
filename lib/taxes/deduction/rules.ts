@@ -10,12 +10,20 @@
  */
 import { chf, multiplyPercent } from '~/lib/utils/money';
 import { byYear } from '../cantonRules';
-import { TaxGrossNetDetail, TaxInput } from '../typesClient';
+import { TaxDeductionSource, TaxGrossNetDetail, TaxInput } from '../typesClient';
 import { taxDeductionsPerson } from './constants';
 import { Household, isDependentChild } from './household';
 import { TaxDeductionTableExtended, TaxDeductionTableItem } from './types';
 
 export type Jurisdiction = 'canton' | 'bund';
+
+/**
+ * Where the amount of a deduction comes from (a marker for the display, never used by the
+ * calculation): 'input' = an amount the user entered, 'estimate' = an assumption used because
+ * nothing was entered (ESTV premiums, estimated rent), 'flat' = a statutory flat rate instead of
+ * the actual costs, 'law' = a fixed deduction of the law (default)
+ */
+export type DeductionSource = TaxDeductionSource;
 
 /** A calculated deduction of one jurisdiction */
 export interface DeductionAmount {
@@ -23,6 +31,7 @@ export interface DeductionAmount {
   name: string;
   target: string;
   amount: number;
+  source: DeductionSource;
 }
 
 export interface DeductionContext {
@@ -46,6 +55,8 @@ export interface RuleResult {
   name?: string;
   /** Table item for the display name */
   tableId?: string;
+  /** Origin of the amount (default: source of the rule) */
+  source?: DeductionSource;
 }
 
 export interface DeductionRule {
@@ -54,6 +65,8 @@ export interface DeductionRule {
   /** Display name (default: name of the table item) */
   name?: string;
   tableId?: string;
+  /** Origin of the amounts of this rule (default: 'law') */
+  source?: DeductionSource;
   apply: (ctx: DeductionContext) => RuleResult[] | RuleResult | undefined;
 }
 
@@ -176,7 +189,13 @@ export const insurancePremiums = (ctx: DeductionContext) => {
   let total = 0;
   for (const p of adults) total += p;
   for (const p of children) total += p;
-  return { adults, children, total };
+  // marker: a premium was not entered and the ESTV assumption is used instead
+  const estimated =
+    input.persons
+      .slice(0, household.adults)
+      .some((p) => p.deductions?.insurancePremiums === undefined) ||
+    (household.children > 0 && kidsTotal === undefined);
+  return { adults, children, total, estimated };
 };
 
 /**
@@ -190,7 +209,13 @@ export const insuranceRule = (
 ): DeductionRule => ({
   id: 'KKSpar_EK',
   name: taxDeductionsPerson.insurancePremiums.label.de,
-  apply: (ctx) => ({ amount: Math.min(insurancePremiums(ctx).total, maximum(ctx)) })
+  apply: (ctx) => {
+    const premiums = insurancePremiums(ctx);
+    return {
+      amount: Math.min(premiums.total, maximum(ctx)),
+      source: premiums.estimated ? 'estimate' : 'input'
+    };
+  }
 });
 
 /**
@@ -203,6 +228,7 @@ export const flatInsuranceRule = (
 ): DeductionRule => ({
   id: 'KKSpar_EK',
   name: taxDeductionsPerson.insurancePremiums.label.de,
+  source: 'flat',
   apply: (ctx) => ({ amount: Math.max(0, amount(ctx)) })
 });
 

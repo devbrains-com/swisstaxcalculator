@@ -13,7 +13,7 @@ import {
   fortuneRules,
   ownChildcareRule
 } from '../rules';
-import { rentExpenses } from './vd';
+import { rentExpenses, rentSource } from './vd';
 
 /**
  * [ZG-StG-33-5] § 33 Abs. 1 Ziff. 5 a: "30 Prozent der Wohnungsmiete (exkl. Nebenkosten),
@@ -29,7 +29,10 @@ const rent: DeductionRule = {
   apply: (ctx) =>
     ctx.input.housing === 'owner'
       ? undefined
-      : { amount: byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.3 * rentExpenses(ctx) + 1e-9)) }
+      : {
+          amount: byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.3 * rentExpenses(ctx) + 1e-9)),
+          source: rentSource(ctx)
+        }
 };
 
 export const zg: CantonDeductionRules = {

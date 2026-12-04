@@ -72,6 +72,8 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
         );
         // the optional home municipality of the tax map (calculation_log.bfs may be NULL)
         expect(applied).toContain('004_optional_home.sql');
+        // "Mehr Angaben": the number of adjusted fields (calculation_log.adjusted)
+        expect(applied).toContain('005_adjusted_inputs.sql');
       },
       { timeout: 12000 }
     );
@@ -184,6 +186,42 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
         await control.query('SELECT income, bfs FROM calculation_log WHERE bfs IS NULL')
       ).rows;
       expect(rows).toEqual([{ income: 80000, bfs: null }]);
+    });
+  });
+
+  it('stores only the number of adjusted advanced inputs, never their values', async () => {
+    const more = {
+      persons: [{ age: 51, confession: 'roman', pillar3a: 7000 }, { income: 40000 }],
+      wealth: 765432
+    };
+    const res = await post('/api/tax-map', {
+      year: 2026,
+      bfs: 351,
+      income: 123000,
+      relationship: 'm',
+      more
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).adjusted).toBe(5);
+    await vi.waitFor(async () => {
+      const rows = (
+        await control.query(
+          "SELECT to_jsonb(calculation_log) - 'id' - 'created_at' - 'response_ms' AS row FROM calculation_log WHERE bfs = 351"
+        )
+      ).rows;
+      expect(rows).toEqual([
+        {
+          row: {
+            year: 2026,
+            bfs: 351,
+            income: 123000,
+            relationship: 'm',
+            children: 0,
+            client_kind: 'desktop',
+            adjusted: 5
+          }
+        }
+      ]);
     });
   });
 

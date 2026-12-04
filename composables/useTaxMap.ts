@@ -1,11 +1,20 @@
 import type { InjectionKey } from 'vue';
 import type { Topology } from 'topojson-specification';
-import type { TaxMapDetailResult, TaxMapLocations, TaxMapResult } from '~/lib/taxes/taxMap';
+import type {
+  TaxMapDetailResult,
+  TaxMapEditGroup,
+  TaxMapLedgerResult,
+  TaxMapLocations,
+  TaxMapResult
+} from '~/lib/taxes/taxMap';
+import { countAdjusted } from '~/lib/taxes/taxMapInput';
+import type { TaxMapChildInput, TaxMapMoreInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
 import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
-import { cantonName } from '~/lib/steuerkarte/cantons';
+import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
+import { decodeMore, encodeMore, fitMore } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
-import { buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
+import { BASEL_BFS, buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
 import type {
   CantonAggregate,
   MapItem,
@@ -33,6 +42,7 @@ const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
 const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
 const plzUrl = (year: number) => `/geo/plz-${year}.json`;
 const INCOME_DEBOUNCE_MS = 250;
+const LEDGER_DEBOUNCE_MS = 120;
 const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
 const ZOOM_TO_MUNICIPALITIES = 1.7;
@@ -53,6 +63,15 @@ export interface MunicipalityDetail {
   count: number;
 }
 
+/** A municipality of a canton with its municipal part (municipal and church tax) */
+export interface CantonPlace {
+  id: number;
+  name: string;
+  /** Municipal and church tax */
+  part: number;
+  total: number;
+}
+
 export interface CantonDetail {
   kind: 'k';
   item: MapItem;
@@ -61,7 +80,27 @@ export interface CantonDetail {
   cheapest: MapItem;
   dearest: MapItem;
   count: number;
+  /** What the taxes consist of: the federal tax is the same everywhere */
+  bund: number;
+  /** Cantonal tax: the same in the whole canton (a range where it is not, e.g. Basel-Stadt) */
+  cantonTax: [number, number];
+  /** Personal tax of the median municipality */
+  personal: number;
+  /** Municipal part of every municipality, ascending: the range strip */
+  parts: number[];
+  /** The municipalities with the lowest, the median and the highest taxes of the canton */
+  low: CantonPlace;
+  mid: CantonPlace;
+  high: CantonPlace;
+  /** The home municipality, if it is in this canton: its municipal part and rank in the canton */
+  home?: { part: number; rank: number };
 }
+
+/** Field of "Mehr Angaben" behind "Weitere Angabe hinzufügen" */
+export type ExtraField = 'essen' | 'beruf' | 'miete' | 'kkkinder' | 'uebrige';
+/** Group of "Mehr Angaben" (a row that opens its fields) */
+export type ProfileGroup = TaxMapEditGroup | 'kkkinder';
+const EXTRA_FIELDS: readonly string[] = ['essen', 'beruf', 'miete', 'kkkinder', 'uebrige'];
 
 export type Detail = MunicipalityDetail | CantonDetail;
 
@@ -91,6 +130,52 @@ const createTaxMap = () => {
     return value !== undefined && value <= MAX_INCOME ? value : undefined;
   });
 
+  /* ───── "Mehr Angaben" ───── */
+  /** Everything the user entered (also what does not apply to the household right now) */
+  const more = ref<TaxMapMoreInput>({});
+  /** What applies to the household: sent to the server and written to the address */
+  const moreFitted = computed(() =>
+    fitMore(more.value, { relationship: relationship.value, children: children.value })
+  );
+  const moreKey = computed(() => encodeMore(moreFitted.value));
+  /** Number of advanced inputs that differ from the simple case */
+  const adjusted = computed(() => countAdjusted(moreFitted.value));
+  const patchPerson = (index: number, patch: Partial<TaxMapPersonInput>) => {
+    const persons = [...(more.value.persons ?? [])];
+    while (persons.length <= index) persons.push({});
+    persons[index] = { ...persons[index], ...patch };
+    more.value = { ...more.value, persons };
+  };
+  const patchKid = (index: number, patch: Partial<TaxMapChildInput>) => {
+    const kids = [...(more.value.kids ?? [])];
+    while (kids.length <= index) kids.push({});
+    kids[index] = { ...kids[index], ...patch };
+    more.value = { ...more.value, kids };
+  };
+  const patchMore = (patch: Partial<Omit<TaxMapMoreInput, 'persons' | 'kids'>>) => {
+    more.value = { ...more.value, ...patch };
+  };
+  /** Open group of the "Mehr Angaben" panel, and the fields added with "Weitere Angabe" */
+  const profileGroup = ref<ProfileGroup | null>(null);
+  const extraFields = ref<ExtraField[]>([]);
+  /** Small screens: the "Mehr Angaben" sheet is open */
+  const profileOpen = ref(false);
+  const focusProfileRequest = ref(0);
+  const resetMore = () => {
+    more.value = {};
+    extraFields.value = [];
+  };
+  /** Opens the field behind a value of the calculation ("geschätzt" -> enter it yourself) */
+  const editGroup = (group: ProfileGroup) => {
+    // a single person has no "Person 2", the first person is "Du"
+    const target: ProfileGroup = group === 'p2' && relationship.value !== 'm' ? 'p1' : group;
+    if (EXTRA_FIELDS.includes(target) && !extraFields.value.includes(target as ExtraField))
+      extraFields.value = [...extraFields.value, target as ExtraField];
+    profileGroup.value = target;
+    if (isMobileNow()) profileOpen.value = true;
+    focusProfileRequest.value++;
+  };
+
   /* ───── data ───── */
   const locations = shallowRef<PreparedLocations>();
   const result = shallowRef<TaxMapResult>();
@@ -100,6 +185,7 @@ const createTaxMap = () => {
   /** A recalculation takes longer than 300 ms: dim the old state */
   const stale = ref(false);
   const isMobile = ref(false);
+  const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
   const mounted = ref(false);
   const timing = shallowRef<Timing>();
@@ -141,18 +227,19 @@ const createTaxMap = () => {
   const selectedFrom = ref<'map' | 'list' | 'search'>();
   const hovered = ref<number | null>(null);
   /** Request to show something on the map / in the list (n makes every request unique) */
-  const flyRequest = shallowRef<{ view: MapView; id: number; n: number }>();
+  const flyRequest = shallowRef<{ view: MapView; id: number; n: number; fill?: boolean }>();
   const revealRequest = shallowRef<{ id: number; smooth: boolean; n: number }>();
   const cantonFilter = ref<string | null>(null);
   const highlightClass = ref(0);
   const inputsOpen = ref(false);
   const focusSearchRequest = ref(0);
-  /** Mobile bottom sheet: peek, half, full or the detail of the selection */
-  const sheet = reactive({
-    state: 'half' as 'peek' | 'half' | 'full' | 'detail',
-    height: 0,
-    dragging: false
-  });
+  /** Small screens: the ranking drawer is open (closed: a dock at the bottom of the page) */
+  const drawer = ref(false);
+  /** The detail was opened from the drawer: "Rangliste" goes back to the list */
+  const detailFromDrawer = ref(false);
+  /** The card of the framed canton is shown ("Gemeinden anzeigen" keeps the canton card) */
+  const focusCard = ref(false);
+  const resetMapRequest = ref(0);
   /** Municipality at LV95 coordinates, provided by the map once the geometry is loaded */
   const municipalityAt = shallowRef<(east: number, north: number) => number | null>();
   let requestCounter = 0;
@@ -170,6 +257,23 @@ const createTaxMap = () => {
       const cheapest = m.g.byId.get(l.bfs[aggregate.minIndex]);
       const dearest = m.g.byId.get(l.bfs[aggregate.maxIndex]);
       if (!cheapest || !dearest) return undefined;
+      // the city of Basel has no municipal tax: its "city" half belongs to the canton
+      const cantonOf = (index: number) =>
+        r.canton[index] + (l.bfs[index] === BASEL_BFS ? r.city[index] : 0);
+      const partOf = (index: number) =>
+        (l.bfs[index] === BASEL_BFS ? 0 : r.city[index]) + r.church[index];
+      const place = (index: number): CantonPlace => ({
+        id: l.bfs[index],
+        name: l.display[index],
+        part: partOf(index),
+        total: r.total[index]
+      });
+      const sorted = [...l.byCanton[id]].sort(
+        (a, b) => r.total[a] - r.total[b] || l.nameRank[a] - l.nameRank[b]
+      );
+      const midIndex = sorted[Math.ceil(sorted.length / 2) - 1];
+      const cantonTaxes = sorted.map(cantonOf);
+      const inCanton = m.homeIndex >= 0 && l.cantonNo[m.homeIndex] === id;
       return {
         kind: 'k',
         item,
@@ -177,7 +281,20 @@ const createTaxMap = () => {
         aggregate,
         cheapest,
         dearest,
-        count: m.k.items.length
+        count: m.k.items.length,
+        bund: r.bund,
+        cantonTax: [Math.min(...cantonTaxes), Math.max(...cantonTaxes)],
+        personal: r.personal[midIndex],
+        parts: sorted.map(partOf).sort((a, b) => a - b),
+        low: place(sorted[0]),
+        mid: place(midIndex),
+        high: place(sorted[sorted.length - 1]),
+        home: inCanton
+          ? {
+              part: partOf(m.homeIndex),
+              rank: 1 + sorted.filter((index) => r.total[index] < r.total[m.homeIndex]).length
+            }
+          : undefined
       };
     }
     const parts = taxParts(r, l, item.index, m.homeIndex);
@@ -197,20 +314,17 @@ const createTaxMap = () => {
       count: m.g.items.length
     };
   };
-  const selectedDetail = computed(() => detailOf(selected.value));
+  const selectedDetail = computed(() => {
+    const detail = detailOf(selected.value);
+    if (detail || view.value !== 'g' || !focusCard.value || !cantonFilter.value) return detail;
+    // the municipalities of a framed canton: its card stays until a municipality is selected
+    return detailOf(cantonNumber(cantonFilter.value), 'k');
+  });
   const hoveredDetail = computed(() => detailOf(hovered.value));
 
-  /* ───── details panel and comparison ───── */
-  /** Municipalities pinned for the comparison with the home municipality (max. 3) */
+  /* ───── comparison and calculation table ───── */
+  /** Municipalities compared with the home municipality (max. 3): the columns of the table */
   const compare = ref<number[]>([]);
-  /** Expanded panel over the ranking: details of the selection or the comparison */
-  const panel = ref<'none' | 'details' | 'compare'>('none');
-  /** Tax rate curves, fetched on demand for the municipalities of the open panel */
-  const curve = shallowRef<TaxMapDetailResult>();
-  const curveError = ref(false);
-  let curveController: AbortController | undefined;
-  let curveSequence = 0;
-
   const isCompared = (bfs: number) => compare.value.includes(bfs);
   const toggleCompare = (bfs: number) => {
     if (isCompared(bfs)) compare.value = compare.value.filter((id) => id !== bfs);
@@ -226,27 +340,79 @@ const createTaxMap = () => {
     return d?.kind === 'g' ? d : undefined;
   });
 
-  /** Municipalities whose curve the open panel shows (the home municipality as the reference) */
-  const curveIds = computed(() => {
-    const ids: number[] = [];
-    if (panel.value === 'details' && view.value === 'g' && selected.value !== null)
-      ids.push(selected.value);
-    if (panel.value !== 'none' && home.value !== null && !ids.includes(home.value))
-      ids.push(home.value);
-    if (panel.value === 'compare')
-      for (const id of compare.value) if (!ids.includes(id)) ids.push(id);
-    return ids.slice(0, 4);
+  /** Columns of the calculation: the home municipality (the reference) and the compared ones */
+  const ledgerIds = computed(() => {
+    const ids: number[] = home.value === null ? [] : [home.value];
+    for (const id of compare.value) if (!ids.includes(id)) ids.push(id);
+    return ids.slice(0, 1 + MAX_COMPARE);
   });
-  const curveKey = computed(() =>
-    curveIds.value.length && result.value
-      ? `${curveIds.value.join(',')}|${result.value.year}|${result.value.income}|${result.value.relationship}|${result.value.children}`
+  const taxKey = () => `${income.value}|${relationship.value}|${children.value}|${moreKey.value}`;
+  const ledgerKey = computed(() =>
+    ledgerIds.value.length && income.value !== undefined
+      ? `${ledgerIds.value.join(',')}|${taxKey()}`
       : ''
   );
+  const ledger = shallowRef<TaxMapLedgerResult>();
+  /** Key (municipalities and input) of the loaded table */
+  const ledgerLoaded = ref('');
+  const ledgerError = ref(false);
+  /** The table on screen belongs to an older input (the new one is on its way) */
+  const ledgerStale = computed(() => ledgerLoaded.value !== ledgerKey.value);
+  /** Small screens show two columns: the home municipality and this one (or the confederation) */
+  const ledgerColumn = ref<number | 'bund' | null>(null);
+  let ledgerController: AbortController | undefined;
+  let ledgerSequence = 0;
+  let ledgerTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const requestBody = (bfs: number[]) => ({
+    year: year.value,
+    bfs,
+    income: income.value,
+    relationship: relationship.value,
+    children: children.value,
+    more: moreKey.value ? moreFitted.value : undefined
+  });
+  const loadLedger = async () => {
+    const key = ledgerKey.value;
+    ledgerController?.abort();
+    if (!key) {
+      ledger.value = undefined;
+      ledgerLoaded.value = '';
+      return;
+    }
+    ledgerController = new AbortController();
+    const current = ++ledgerSequence;
+    try {
+      const response = await fetch('/api/tax-map/ledger', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(requestBody(ledgerIds.value)),
+        signal: ledgerController.signal
+      });
+      if (!response.ok) throw new Error(`${response.status}`);
+      const data = (await response.json()) as TaxMapLedgerResult;
+      if (current !== ledgerSequence) return;
+      ledger.value = data;
+      ledgerLoaded.value = key;
+      ledgerError.value = false;
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
+      if (current === ledgerSequence) ledgerError.value = true;
+    }
+  };
+
+  /** Tax rate curves of the columns of the table, fetched when the chart is opened */
+  const curveOpen = ref(false);
+  const curve = shallowRef<TaxMapDetailResult>();
+  const curveLoaded = ref('');
+  const curveError = ref(false);
+  let curveController: AbortController | undefined;
+  let curveSequence = 0;
+  const curveKey = computed(() => (curveOpen.value ? ledgerKey.value : ''));
   const loadCurve = async () => {
-    const ids = curveIds.value;
-    const r = result.value;
+    const key = curveKey.value;
     curveController?.abort();
-    if (!ids.length || !r) return;
+    if (!key) return;
     curveController = new AbortController();
     const current = ++curveSequence;
     curveError.value = false;
@@ -254,42 +420,43 @@ const createTaxMap = () => {
       const response = await fetch('/api/tax-map/detail', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          year: r.year,
-          bfs: ids,
-          income: r.income,
-          relationship: r.relationship,
-          children: r.children
-        }),
+        body: JSON.stringify(requestBody(ledgerIds.value)),
         signal: curveController.signal
       });
       if (!response.ok) throw new Error(`${response.status}`);
       const data = (await response.json()) as TaxMapDetailResult;
-      if (current === curveSequence) curve.value = data;
+      if (current !== curveSequence) return;
+      curve.value = data;
+      curveLoaded.value = key;
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
       if (current === curveSequence) curveError.value = true;
     }
   };
   /** Series of a municipality, if the loaded curves belong to the current input */
-  const curveOf = (bfs: number | null) => {
-    const c = curve.value;
-    const r = result.value;
-    if (!c || !r || bfs === null) return undefined;
-    if (
-      c.year !== r.year ||
-      c.income !== r.income ||
-      c.relationship !== r.relationship ||
-      c.children !== r.children
-    )
-      return undefined;
-    return c.series.find((series) => series.bfs === bfs);
-  };
-  const openPanel = (next: 'details' | 'compare') => {
-    panel.value = next;
-  };
-  const closePanel = () => {
-    panel.value = 'none';
+  const curveOf = (bfs: number | null) =>
+    curve.value && curveLoaded.value === curveKey.value && bfs !== null
+      ? curve.value.series.find((series) => series.bfs === bfs)
+      : undefined;
+
+  /**
+   * "Details": the calculation of a municipality, row by row. A municipality that is not the
+   * home becomes a column of the comparison (it replaces the last one if all three are taken).
+   */
+  const showCalculation = (bfs?: number | null) => {
+    if (typeof bfs === 'number' && bfs !== home.value) {
+      if (!isCompared(bfs)) compare.value = [...compare.value.slice(0, MAX_COMPARE - 1), bfs];
+      ledgerColumn.value = bfs;
+    }
+    if (isMobileNow()) {
+      drawer.value = false;
+      select(null);
+    }
+    nextTick(() => {
+      document
+        .getElementById('berechnung')
+        ?.scrollIntoView({ behavior: reducedMotion.value ? 'auto' : 'smooth', block: 'start' });
+    });
   };
 
   /** Selects a municipality or canton; `from` tells who has to follow (map or list) */
@@ -297,10 +464,10 @@ const createTaxMap = () => {
     selectedFrom.value = id === null ? undefined : from;
     selected.value = id;
     hovered.value = null;
-    if (id === null) {
-      if (panel.value === 'details') panel.value = 'none';
-      return;
-    }
+    if (id === null) return;
+    // small screens: the detail replaces the drawer, "Rangliste" goes back to the list
+    detailFromDrawer.value = drawer.value;
+    drawer.value = false;
     if (from !== 'list') revealRequest.value = { id, smooth: true, n: ++requestCounter };
     if (from !== 'map') flyRequest.value = { view: view.value, id, n: ++requestCounter };
   };
@@ -321,7 +488,7 @@ const createTaxMap = () => {
     }
     hovered.value = null;
     highlightClass.value = 0;
-    if (panel.value === 'details') panel.value = 'none';
+    focusCard.value = false;
     view.value = next;
     if (by === 'zoom') viewByZoom = next === 'g';
   };
@@ -337,10 +504,29 @@ const createTaxMap = () => {
     lastZoom = zoom;
   };
 
-  /** Shows the municipalities of a canton (from the canton detail) */
-  const showMunicipalitiesOf = (code: string) => {
+  /**
+   * Frames a canton in the municipality view: the map fades the rest of the country, the ranking
+   * lists its municipalities. null removes the frame.
+   */
+  const focusCanton = (code: string | null, fly = true) => {
     cantonFilter.value = code;
+    if (code === null) {
+      focusCard.value = false;
+      if (fly) resetMapRequest.value++;
+    } else if (fly) {
+      flyRequest.value = { view: 'k', id: cantonNumber(code), n: ++requestCounter, fill: true };
+    }
+  };
+  /** Shows the municipalities of a canton (from the canton detail): the canton stays framed */
+  const showMunicipalitiesOf = (code: string) => {
     setView('g');
+    focusCard.value = true;
+    focusCanton(code);
+  };
+  /** Closes the detail: the selection, or the card of the framed canton (the frame stays) */
+  const closeDetail = () => {
+    if (selected.value !== null) select(null);
+    else focusCard.value = false;
   };
 
   const setHome = (bfs: number | null) => {
@@ -377,11 +563,8 @@ const createTaxMap = () => {
     if (!locations.value) locations.value = list;
   };
 
-  const taxKey = () => `${income.value}|${relationship.value}|${children.value}`;
-  const resultKey = () => {
-    const r = result.value;
-    return r ? `${r.income}|${r.relationship}|${r.children}` : '';
-  };
+  /** Input (taxKey) of the result on screen */
+  let resultKey = '';
 
   const calculate = async () => {
     if (income.value === undefined) return;
@@ -390,9 +573,10 @@ const createTaxMap = () => {
     const current = ++sequence;
     const start = performance.now();
     lastRequestStart = start;
+    const key = taxKey();
     clearTimeout(staleTimer);
     // the home municipality does not change the taxes: nothing to dim for it
-    if (result.value && taxKey() !== resultKey()) {
+    if (result.value && key !== resultKey) {
       staleTimer = setTimeout(() => {
         if (current === sequence) stale.value = true;
       }, STALE_AFTER_MS);
@@ -405,7 +589,8 @@ const createTaxMap = () => {
           bfs: home.value ?? undefined,
           income: income.value,
           relationship: relationship.value,
-          children: children.value
+          children: children.value,
+          more: moreKey.value ? moreFitted.value : undefined
         }),
         signal: controller.signal
       });
@@ -425,6 +610,7 @@ const createTaxMap = () => {
       // list and result are committed together: the model never sees one without the other
       if (list !== locations.value) locations.value = list;
       result.value = data;
+      resultKey = key;
       error.value = undefined;
       timing.value = entry;
       timings.push(entry);
@@ -512,6 +698,16 @@ const createTaxMap = () => {
       children.value = kids;
     }
     compare.value = parseCompare(query.get('vs'));
+    more.value = decodeMore(query.get('m'));
+    // fields behind "Weitere Angabe hinzufügen" that came with the link are shown
+    const linked = more.value;
+    const shown: ExtraField[] = [];
+    if (linked.persons?.some((person) => person.meals)) shown.push('essen');
+    if (linked.persons?.some((person) => person.expenses)) shown.push('beruf');
+    if (linked.rent !== undefined) shown.push('miete');
+    if (linked.premiumsKids !== undefined) shown.push('kkkinder');
+    if (linked.other) shown.push('uebrige');
+    extraFields.value = shown;
     const urlView = query.get('view');
     if (urlView === 'g' || urlView === 'k') {
       view.value = urlView;
@@ -534,6 +730,7 @@ const createTaxMap = () => {
     set('kids', children.value ? String(children.value) : undefined);
     set('view', viewPinned ? view.value : undefined);
     set('vs', compare.value.length ? compare.value.join(',') : undefined);
+    set('m', moreKey.value || undefined);
     // readable list in the address: vs=261,1711
     const search = query.toString().replace(/%2C/g, ',');
     const url = window.location.pathname + (search ? `?${search}` : '') + window.location.hash;
@@ -581,7 +778,11 @@ const createTaxMap = () => {
       clearTimeout(debounceTimer);
       calculate();
     });
-    watch([home, income, relationship, children, view, compare], writeUrl);
+    watch(moreKey, () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(calculate, INCOME_DEBOUNCE_MS);
+    });
+    watch([home, income, relationship, children, view, compare, moreKey], writeUrl);
     // an unknown municipality in the address (other year, typo) is not a home
     watch(locations, (list) => {
       if (!list) return;
@@ -589,9 +790,30 @@ const createTaxMap = () => {
       const known = compare.value.filter((bfs) => list.indexByBfs.has(bfs));
       if (known.length !== compare.value.length) compare.value = known;
     });
+    watch(
+      ledgerKey,
+      () => {
+        clearTimeout(ledgerTimer);
+        ledgerTimer = setTimeout(loadLedger, ledger.value ? LEDGER_DEBOUNCE_MS : 0);
+      },
+      { immediate: true }
+    );
     watch(curveKey, (key) => key && loadCurve(), { immediate: true });
-    watch(compare, (list) => {
-      if (!list.length && panel.value === 'compare') panel.value = 'none';
+    // the second column of small screens is always one of the compared municipalities
+    watch(
+      compare,
+      (list) => {
+        const column = ledgerColumn.value;
+        if (column === 'bund' || (column !== null && list.includes(column))) return;
+        ledgerColumn.value = list[0] ?? null;
+      },
+      { immediate: true }
+    );
+    // leaving the small layout closes its sheets
+    watch(isMobile, (mobile) => {
+      if (mobile) return;
+      drawer.value = false;
+      profileOpen.value = false;
     });
 
     return () => {
@@ -599,8 +821,10 @@ const createTaxMap = () => {
       motionQuery.removeEventListener('change', onMotion);
       clearTimeout(debounceTimer);
       clearTimeout(staleTimer);
+      clearTimeout(ledgerTimer);
       controller?.abort();
       curveController?.abort();
+      ledgerController?.abort();
     };
   };
 
@@ -612,6 +836,7 @@ const createTaxMap = () => {
       );
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();
+    if (ledgerError.value) loadLedger();
   };
 
   /** The detailed calculator with the same year, municipality and household */
@@ -638,6 +863,19 @@ const createTaxMap = () => {
     relationship,
     children,
     view,
+    // more inputs
+    more,
+    moreFitted,
+    adjusted,
+    patchPerson,
+    patchKid,
+    patchMore,
+    resetMore,
+    profileGroup,
+    extraFields,
+    profileOpen,
+    focusProfileRequest,
+    editGroup,
     // data
     year,
     calculatorLink,
@@ -669,20 +907,28 @@ const createTaxMap = () => {
     highlightClass,
     inputsOpen,
     focusSearchRequest,
-    sheet,
+    drawer,
+    detailFromDrawer,
+    focusCard,
+    resetMapRequest,
     municipalityAt,
-    // details and comparison
+    // comparison and calculation
     compare,
     compareDetails,
     homeDetail,
-    panel,
+    isCompared,
+    toggleCompare,
+    ledger,
+    ledgerIds,
+    ledgerStale,
+    ledgerError,
+    ledgerColumn,
+    retryLedger: loadLedger,
+    showCalculation,
+    curveOpen,
     curve,
     curveError,
     curveOf,
-    isCompared,
-    toggleCompare,
-    openPanel,
-    closePanel,
     retryCurve: loadCurve,
     // actions
     init,
@@ -692,6 +938,8 @@ const createTaxMap = () => {
     setHome,
     onUserZoom,
     showMunicipalitiesOf,
+    focusCanton,
+    closeDetail,
     loadPlz,
     noteRecolored,
     openInputs,

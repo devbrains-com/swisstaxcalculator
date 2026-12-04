@@ -54,6 +54,14 @@
             <td>Anzahl</td>
           </tr>
           <tr>
+            <td>Mehr Angaben</td>
+            <td>
+              nur wie viele Angaben du angepasst hast (eine Zahl, zum Beispiel 3). Die Angaben
+              selbst, also Alter, Konfession, Vermögen, Pensionskasse, Säule 3a und alle anderen
+              Beträge, speichern wir nicht
+            </td>
+          </tr>
+          <tr>
             <td>Geräteklasse</td>
             <td>
               Mobil oder Desktop, abgeleitet aus der Browserkennung (User-Agent); die Kennung selbst
@@ -133,7 +141,7 @@
         Postleitzahlen sind immer die dieses Jahres.
       </p>
 
-      <h3>Der einfache Fall, den wir rechnen</h3>
+      <h3>Der einfache Fall, mit dem wir beginnen</h3>
       <ul>
         <li>
           Dein Bruttolohn ist das einzige Einkommen. Kein Vermögen, also keine Vermögenssteuer.
@@ -147,11 +155,13 @@
           zahlst du. Bei CHF 100’000 Lohn sind das CHF 3’213 im Jahr. Viele Pensionskassen
           versichern mehr als das Minimum: Dann sind deine Beiträge höher und deine Steuern etwas
           tiefer als hier. Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse.
-          Einzahlungen in die Säule 3a berücksichtigen wir nicht.
+          Einzahlungen in die Säule 3a rechnen wir erst ein, wenn du sie angibst.
         </li>
         <li>
-          Abzüge nach den üblichen Pauschalen von Bund und Kanton: Berufskosten,
-          Versicherungsprämien, Kinderabzüge und die weiteren Sozialabzüge.
+          Abzüge von Bund und Kanton: die Pauschale für Berufskosten, geschätzte
+          Versicherungsprämien (CHF 4’560 pro erwachsene Person), Kinderabzüge und die weiteren
+          Sozialabzüge. Welcher Wert geschätzt, pauschal oder gesetzlich fest ist, steht Zeile für
+          Zeile in der <NuxtLink to="/#berechnung">Berechnung</NuxtLink> unter der Karte.
         </li>
         <li>Keine Kirchensteuer. Alter 40.</li>
         <li>
@@ -163,6 +173,23 @@
         Im Betrag enthalten sind die Einkommenssteuern von Bund, Kanton und Gemeinde sowie die
         Personalsteuer, wo es sie gibt. Die Bundessteuer ist überall gleich hoch; die Unterschiede
         kommen von Kanton und Gemeinde.
+      </p>
+
+      <h3>Mehr Angaben</h3>
+      <p>
+        Jede dieser Annahmen kannst du in der Berechnung unter «Mehr Angaben» ersetzen: Alter und
+        Konfession (mit Kirchensteuer), den Lohn der zweiten Person, Alter, Ausbildung und
+        Betreuungskosten der Kinder, deinen Pensionskassenbeitrag, Einzahlungen in die Säule 3a,
+        Fahrkosten, Versicherungsprämien und dein Vermögen (mit Vermögenssteuer). Dazu kommen
+        auswärtige Verpflegung, tatsächliche Berufskosten, die Miete (Mietzinsabzug in Zug und
+        Waadt) und übrige Abzüge. Jede Änderung rechnet alle Gemeinden neu; Karte, Rangliste und
+        Berechnung zeigen immer dieselben Zahlen.
+      </p>
+      <p>
+        Noch nicht möglich sind Renten statt Lohn, Wohneigentum (Eigenmietwert), Erträge aus
+        Wertschriften und Konkubinat. Wer an der Quelle besteuert wird (zum Beispiel mit Ausweis B),
+        zahlt nach einem kantonalen Tarif: Die Gemeinde zählt dann erst mit einer ordentlichen
+        Veranlagung.
       </p>
 
       <h3>Wie die Karte zu lesen ist</h3>
