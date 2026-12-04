@@ -1,0 +1,193 @@
+import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const url = process.env.COMMENTS_TEST_DATABASE_URL;
+
+describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
+  const schema = 'http_' + randomUUID().replaceAll('-', '');
+  const role = schema + '_app';
+  const token = randomUUID();
+  let control: pg.Pool;
+  let app: ChildProcess;
+  let exit: Promise<unknown>;
+  let origin: string;
+  let errors = '';
+
+  beforeAll(async () => {
+    if (!url || !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname))
+      throw new Error('COMMENTS_TEST_DATABASE_URL must be local');
+    const ownerUrl = new URL(url);
+    ownerUrl.searchParams.set('options', '-c search_path=' + schema);
+    control = new pg.Pool({ connectionString: ownerUrl.href });
+    const runtime = new URL(ownerUrl);
+    runtime.username = role;
+    runtime.password = randomUUID();
+    await control.query('CREATE SCHEMA ' + schema);
+    await control.query(`CREATE ROLE ${role} LOGIN PASSWORD '${runtime.password}'`);
+    await control.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+
+    // Always build this checkout, including its prerendered pages and bundled SQL assets.
+    await promisify(execFile)('yarn', ['build'], {
+      env: { ...process.env, DATABASE_URL: '', MIGRATIONS_DATABASE_URL: '', ADMIN_TOKEN: '' },
+      maxBuffer: 8 * 1024 * 1024
+    });
+    const listener = createServer().listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw new Error('Missing test port');
+    const port = String(address.port);
+    origin = 'http://127.0.0.1:' + port;
+    await new Promise<void>((done) => listener.close(() => done()));
+    app = spawn(process.execPath, ['server/index.mjs'], {
+      cwd: resolve('.output'),
+      env: {
+        NODE_ENV: 'production',
+        NITRO_HOST: '127.0.0.1',
+        NITRO_PORT: port,
+        ADMIN_TOKEN: token,
+        DATABASE_URL: runtime.href,
+        MIGRATIONS_DATABASE_URL: ownerUrl.href
+      },
+      stdio: ['ignore', 'ignore', 'pipe']
+    });
+    exit = once(app, 'exit');
+    app.stderr?.on('data', (chunk) => {
+      errors += chunk;
+    });
+    await vi.waitFor(
+      async () => {
+        expect((await fetch(origin + '/api/admin/session')).ok).toBe(true);
+        expect(
+          (await control.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n
+        ).toBeGreaterThanOrEqual(3);
+      },
+      { timeout: 12000 }
+    );
+    await control.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON design_comment TO ${role}`);
+    await control.query(`GRANT SELECT, INSERT ON calculation_log TO ${role}`);
+  }, 120_000);
+
+  afterAll(async () => {
+    if (app) {
+      app.kill();
+      await exit;
+    }
+    if (control) {
+      try {
+        await control.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+        await control.query('DROP ROLE IF EXISTS ' + role);
+      } finally {
+        await control.end();
+      }
+    }
+  });
+
+  function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+    return fetch(origin + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body)
+    });
+  }
+
+  it('signs in through the API, serves prerendered HTML, and gates cookie and bearer writes', async () => {
+    const admin = await fetch(origin + '/admin');
+    expect(admin.status).toBe(200);
+    expect(admin.headers.get('x-robots-tag')).toContain('noindex');
+    expect(await admin.text()).not.toContain('type="password"');
+    const anonymous = await fetch(origin + '/');
+    expect(anonymous.status).toBe(200);
+    expect(anonymous.headers.get('set-cookie')).toBeNull();
+    expect(
+      (await post('/api/admin/login', { token }, { origin: 'https://outside.example' })).status
+    ).toBe(403);
+    expect((await post('/api/admin/login', { token: 'invalid' }, { origin })).status).toBe(403);
+    const login = await post('/api/admin/login', { token }, { origin });
+    expect(login.status).toBe(200);
+    const raw = login.headers.get('set-cookie')!;
+    for (const attr of ['HttpOnly', 'Secure', 'SameSite=Strict']) expect(raw).toContain(attr);
+    expect(raw).not.toContain(token);
+    const cookie = raw.split(';')[0];
+    const signed = await fetch(origin + '/', { headers: { cookie } });
+    expect(signed.status).toBe(200);
+    expect(await signed.text()).toContain('<!DOCTYPE html>');
+    expect(
+      await (await fetch(origin + '/api/admin/session', { headers: { cookie } })).json()
+    ).toEqual({ admin: true });
+
+    const endpoint = '/api/admin/comments';
+    const body = { page: '/', body: 'Review the title' };
+    for (const headers of [
+      { cookie },
+      { cookie, origin: 'https://outside.example' },
+      { cookie, origin, 'sec-fetch-site': 'cross-site' }
+    ]) {
+      expect((await post(endpoint, body, headers as Record<string, string>)).status).toBe(403);
+    }
+    const root = await post(endpoint, body, { cookie, origin, 'sec-fetch-site': 'same-origin' });
+    expect(root.status).toBe(200);
+    const reply = { ...body, parentId: (await root.json()).id, author: 'agent' };
+    const authorization = 'Bearer ' + token;
+    expect((await post(endpoint, reply, { authorization })).status).toBe(200);
+    expect(
+      (await (await fetch(origin + endpoint, { headers: { authorization } })).json()).comments
+    ).toHaveLength(2);
+    const logout = await post('/api/admin/logout', {}, { cookie, origin });
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(errors).not.toContain('ERR_HTTP_HEADERS_SENT');
+  });
+
+  it('stores an hourly timestamp and rounded income and keeps the original calculation response', async () => {
+    const res = await post('/api/tax-map', { year: 2026, bfs: 261, income: 105501, children: 1 });
+    expect(res.status).toBe(200);
+    expect((await res.json()).income).toBe(105501);
+    await vi.waitFor(async () => {
+      const rows = (
+        await control.query(
+          "SELECT income, bfs, children, created_at = date_trunc('hour', created_at, 'UTC') AS hourly FROM calculation_log"
+        )
+      ).rows;
+      expect(rows).toEqual([{ income: 106000, bfs: 261, children: 1, hourly: true }]);
+    });
+  });
+
+  it('drops excess analytics while inserts are blocked', async () => {
+    const blocker = await control.connect();
+    const initial = (await blocker.query('SELECT count(*)::int AS n FROM calculation_log')).rows[0]
+      .n;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('LOCK TABLE calculation_log IN ACCESS EXCLUSIVE MODE');
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () => post('/api/tax-map', { year: 2026, bfs: 261 }))
+      );
+      expect(responses.map((r) => r.status)).toEqual(Array(8).fill(200));
+      const waiting = await blocker.query(
+        "SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = $1 AND wait_event_type = 'Lock'",
+        [role]
+      );
+      expect(waiting.rows[0].n).toBeLessThanOrEqual(2);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    await vi.waitFor(async () => {
+      const result = await control.query('SELECT count(*)::int AS n FROM calculation_log');
+      expect(result.rows[0].n).toBe(initial + 2);
+    });
+  });
+
+  it('limits repeated login attempts', async () => {
+    let response: Response | undefined;
+    for (let i = 0; i < 11; i++)
+      response = await post('/api/admin/login', { token: 'invalid' }, { origin });
+    expect(response?.status).toBe(429);
+    expect(Number(response?.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+});
