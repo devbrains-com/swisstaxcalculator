@@ -220,6 +220,9 @@ describe('taxes', () => {
       taxesFortuneCity: 551,
       taxesFortuneChurch: 66
     },
+    // City of Basel: no municipal tax is levied (StG BS § 2 Abs. 3), the canton levies 100 % of the
+    // cantonal tax. Like the ESTV data (factors 50 / 50) and calculator, the engine shows it as a
+    // canton and a city half (docs/estv-differences.md); the sums 21'750 / 2'800 are the full tax.
     {
       cityId: 2701,
       cityName: 'Basel (BS)',
@@ -227,11 +230,11 @@ describe('taxes', () => {
       confession: 'protestant',
       fortune: 500000,
       income: 100000,
-      taxesIncomeCanton: 21750,
-      taxesIncomeCity: 0,
+      taxesIncomeCanton: 10875,
+      taxesIncomeCity: 10875,
       taxesIncomeChurch: 1740,
-      taxesFortuneCanton: 2800,
-      taxesFortuneCity: 0,
+      taxesFortuneCanton: 1400,
+      taxesFortuneCity: 1400,
       taxesFortuneChurch: 0
     },
     {
@@ -308,7 +311,7 @@ describe('taxes', () => {
     }
   );
 
-  test.only.each<{
+  test.each<{
     cityId: number;
     cityName: string;
     relationship: TaxRelationship;
