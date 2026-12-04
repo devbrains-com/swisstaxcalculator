@@ -1,0 +1,26 @@
+<template>
+  <div class="sk">
+    <slot />
+  </div>
+</template>
+
+<script setup lang="ts">
+// Map pages (/ and /datenschutz): own design tokens, self-hosted fonts, light and dark theme
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
+import '~/assets/css/karte.css';
+import { themeBootScript } from '~/composables/useKarteTheme';
+
+useHead({
+  bodyAttrs: { class: 'sk-body' },
+  meta: [
+    { name: 'theme-color', content: '#17202a' },
+    { name: 'color-scheme', content: 'light dark' }
+  ],
+  link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+  // sets data-theme before the first paint (no flash of the wrong theme)
+  script: [{ innerHTML: themeBootScript, tagPosition: 'head' }]
+});
+</script>

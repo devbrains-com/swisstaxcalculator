@@ -1,0 +1,333 @@
+<template>
+  <div class="ranking sheet-list">
+    <div class="lhead">
+      <div>
+        <h2 id="sk-ranking-title">Rangliste</h2>
+        <p>{{ countText }}</p>
+      </div>
+      <label class="lsearch">
+        <KarteIcon name="search" />
+        <span class="sr-only">{{ searchLabel }}</span>
+        <input
+          v-model="query"
+          type="search"
+          :placeholder="searchLabel"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+    </div>
+    <div
+      v-show="store.view.value === 'g'"
+      class="chips"
+      role="group"
+      aria-label="Nach Kanton filtern"
+    >
+      <button
+        class="chip all"
+        type="button"
+        :aria-pressed="!store.cantonFilter.value"
+        @click="store.cantonFilter.value = null"
+      >
+        Alle Kantone
+      </button>
+      <button
+        v-for="[code, name] in cantons"
+        :key="code"
+        class="chip"
+        type="button"
+        :title="name"
+        :aria-label="name"
+        :aria-pressed="store.cantonFilter.value === code"
+        @click="store.cantonFilter.value = store.cantonFilter.value === code ? null : code"
+      >
+        {{ code }}
+      </button>
+    </div>
+    <div class="rowgrid colhead micro" aria-hidden="true">
+      <span>Rang</span>
+      <span>{{ store.view.value === 'k' ? 'Kanton' : 'Gemeinde' }}</span>
+      <span>CHF/Jahr</span>
+      <span>Differenz</span>
+      <span>− &nbsp;·&nbsp; +</span>
+    </div>
+    <div class="listwrap">
+      <div
+        ref="list"
+        class="list"
+        role="listbox"
+        tabindex="0"
+        aria-labelledby="sk-ranking-title"
+        :aria-activedescendant="activeId"
+        @scroll.passive="onScroll"
+        @keydown="onKeydown"
+        @pointerleave="store.hovered.value = null"
+      >
+        <ul v-if="!store.ready.value" class="rows" aria-hidden="true">
+          <li v-for="n in 14" :key="n" class="row rowgrid skel">
+            <span class="sk-line" style="width: 16px" />
+            <span class="sk-line" :style="{ width: `${44 + ((n * 37) % 40)}%` }" />
+            <span class="sk-line" />
+            <span class="sk-line" />
+            <span class="sk-line" />
+          </li>
+        </ul>
+        <p v-else-if="!items.length" class="empty">
+          {{
+            store.view.value === 'k'
+              ? 'Kein Kanton gefunden.'
+              : 'Keine Gemeinde gefunden. Prüf die Schreibweise oder wähl «Alle Kantone».'
+          }}
+        </p>
+        <ul
+          v-else
+          class="rows"
+          role="presentation"
+          :style="{ height: `${items.length * rowHeight}px` }"
+        >
+          <li
+            v-for="(item, offset) in windowItems"
+            :id="`sk-rank-${item.id}`"
+            :key="item.id"
+            class="row rowgrid"
+            :class="{
+              home: item === homeItem,
+              sel: item.id === store.selected.value,
+              active: start + offset === activeIndex
+            }"
+            role="option"
+            :aria-selected="item.id === store.selected.value"
+            :aria-posinset="start + offset + 1"
+            :aria-setsize="items.length"
+            :aria-label="rowLabel(item)"
+            :style="{ transform: `translateY(${(start + offset) * rowHeight}px)` }"
+            @click="onRowClick(item, start + offset)"
+            @pointerenter="onRowEnter($event, item)"
+          >
+            <span class="rk">{{ item.rank }}</span>
+            <span class="nm"
+              >{{ item.name
+              }}<span v-if="store.view.value === 'g'" class="kt">{{ item.canton }}</span
+              ><span v-if="item === homeItem" class="du">Du</span></span
+            >
+            <span class="val">{{ chf(item.value) }}</span>
+            <span class="df">{{ signed(item.diff) }}</span>
+            <span class="bar"
+              ><i
+                v-if="item.diff !== 0"
+                :class="[item.diff < 0 ? 'neg' : 'pos', `c${item.cls}`]"
+                :style="{
+                  width: `${Math.max(2, (Math.abs(item.diff) / maxAbs) * 50).toFixed(1)}%`
+                }"
+            /></span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="pinned && homeItem" class="pinned" :class="pinned">
+        <span class="micro">{{ store.view.value === 'k' ? 'Dein Kanton' : 'Deine Gemeinde' }}</span>
+        <span class="du">Du</span>
+        <b>#{{ homeItem.rank }} {{ homeItem.name }}</b>
+        <span class="num">CHF {{ chf(homeItem.value) }}</span>
+        <button type="button" @click="jumpHome">
+          Springen
+          <KarteIcon name="down" />
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { cantons } from '~/lib/steuerkarte/cantons';
+import { chf, signed } from '~/lib/steuerkarte/format';
+import type { MapItem } from '~/lib/steuerkarte/model';
+import { normalize } from '~/lib/steuerkarte/search';
+
+/**
+ * Ranking of all municipalities (or cantons). Only the rows in view are in the DOM (fixed row
+ * height, windowed), so 2110 rows cost the same as 30. The list is a listbox: arrow keys move
+ * through the rows, Enter selects.
+ */
+const store = useTaxMapStore();
+const list = ref<HTMLElement>();
+const query = ref('');
+const scrollTop = ref(0);
+const viewport = ref(480);
+const activeIndex = ref(-1);
+const OVERSCAN = 8;
+
+const rowHeight = computed(() => (store.isMobile.value ? 54 : 40));
+const searchLabel = computed(() =>
+  store.view.value === 'k' ? 'Kanton suchen' : 'Gemeinde suchen'
+);
+
+const allItems = computed(() => store.viewModel.value?.items ?? []);
+const homeItem = computed(() => store.viewModel.value?.home);
+const maxAbs = computed(() => store.viewModel.value?.maxAbs ?? 1);
+
+const items = computed(() => {
+  const q = normalize(query.value.trim());
+  const canton = store.view.value === 'g' ? store.cantonFilter.value : null;
+  if (!q && !canton) return allItems.value;
+  return allItems.value.filter(
+    (item) => (!canton || item.canton === canton) && (!q || normalize(item.name).includes(q))
+  );
+});
+const indexById = computed(() => new Map(items.value.map((item, index) => [item.id, index])));
+
+const start = computed(() => Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - OVERSCAN));
+const end = computed(() =>
+  Math.min(
+    items.value.length,
+    Math.ceil((scrollTop.value + viewport.value) / rowHeight.value) + OVERSCAN
+  )
+);
+const windowItems = computed(() => items.value.slice(start.value, end.value));
+
+const countText = computed(() => {
+  const unit = store.view.value === 'k' ? 'Kantone' : 'Gemeinden';
+  if (!store.ready.value) return 'wird berechnet …';
+  const all = allItems.value.length;
+  const shown = items.value.length;
+  return `${shown === all ? `${chf(all)} ${unit}` : `${chf(shown)} von ${chf(all)}`} · günstigste zuerst`;
+});
+
+const activeId = computed(() => {
+  const item = items.value[activeIndex.value];
+  return item && activeIndex.value >= start.value && activeIndex.value < end.value
+    ? `sk-rank-${item.id}`
+    : undefined;
+});
+
+const rowLabel = (item: MapItem) => {
+  const where = store.view.value === 'g' ? `${item.name}, ${item.canton}` : item.name;
+  const diff =
+    item.diff === 0
+      ? 'gleich'
+      : `${chf(item.diff)} Franken ${item.diff < 0 ? 'günstiger' : 'teurer'}`;
+  return `Rang ${item.rank}: ${where}, ${chf(item.value)} Franken pro Jahr, ${diff}${item === homeItem.value ? ', dein Wohnort' : ''}`;
+};
+
+/* ───── scrolling ───── */
+const onScroll = () => {
+  if (list.value) scrollTop.value = list.value.scrollTop;
+};
+const setScroll = (top: number, smooth = false) => {
+  const el = list.value;
+  if (!el) return;
+  const max = Math.max(0, items.value.length * rowHeight.value - el.clientHeight);
+  const target = Math.max(0, Math.min(max, top));
+  if (smooth && !store.reducedMotion.value) {
+    el.scrollTo({ top: target, behavior: 'smooth' });
+  } else {
+    el.scrollTop = target;
+    scrollTop.value = target;
+  }
+};
+const scrollToIndex = (index: number, smooth = false, center = true) => {
+  const el = list.value;
+  if (!el || index < 0) return;
+  const top = index * rowHeight.value;
+  if (center) return setScroll(top - el.clientHeight / 2 + rowHeight.value / 2, smooth);
+  if (top < el.scrollTop) setScroll(top);
+  else if (top + rowHeight.value > el.scrollTop + el.clientHeight)
+    setScroll(top + rowHeight.value - el.clientHeight);
+};
+
+/** Where the own row is when it is scrolled out of view */
+const pinned = computed<'top' | 'bottom' | null>(() => {
+  const home = homeItem.value;
+  if (!home || !store.ready.value) return null;
+  const index = indexById.value.get(home.id);
+  if (index === undefined) return 'bottom';
+  const top = index * rowHeight.value;
+  if (top + rowHeight.value - 6 < scrollTop.value) return 'top';
+  if (top + 6 > scrollTop.value + viewport.value) return 'bottom';
+  return null;
+});
+
+const clearFilters = () => {
+  query.value = '';
+  store.cantonFilter.value = null;
+};
+
+const reveal = async (id: number, smooth: boolean) => {
+  if (!indexById.value.has(id)) {
+    clearFilters();
+    await nextTick();
+  }
+  const index = indexById.value.get(id);
+  if (index === undefined) return;
+  activeIndex.value = index;
+  scrollToIndex(index, smooth);
+};
+
+const jumpHome = () => {
+  if (homeItem.value) reveal(homeItem.value.id, true);
+};
+
+/* ───── selection ───── */
+const onRowClick = (item: MapItem, index: number) => {
+  activeIndex.value = index;
+  store.select(item.id, 'list');
+};
+const onRowEnter = (event: PointerEvent, item: MapItem) => {
+  if (event.pointerType === 'mouse') store.hovered.value = item.id;
+};
+const onKeydown = (event: KeyboardEvent) => {
+  const count = items.value.length;
+  if (!count) return;
+  const page = Math.max(1, Math.floor(viewport.value / rowHeight.value) - 1);
+  const current =
+    activeIndex.value < 0 ? Math.floor(scrollTop.value / rowHeight.value) - 1 : activeIndex.value;
+  let next: number | undefined;
+  if (event.key === 'ArrowDown') next = current + 1;
+  else if (event.key === 'ArrowUp') next = current - 1;
+  else if (event.key === 'PageDown') next = current + page;
+  else if (event.key === 'PageUp') next = current - page;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = count - 1;
+  else if (event.key === 'Enter' || event.key === ' ') {
+    const item = items.value[activeIndex.value];
+    if (item) store.select(item.id, 'list');
+    event.preventDefault();
+    return;
+  } else if (event.key === 'Escape') {
+    store.select(null);
+    return;
+  } else return;
+  event.preventDefault();
+  activeIndex.value = Math.max(0, Math.min(count - 1, next));
+  scrollToIndex(activeIndex.value, false, false);
+};
+
+/* ───── lifecycle ───── */
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  if (!list.value) return;
+  viewport.value = list.value.clientHeight;
+  observer = new ResizeObserver(() => {
+    if (list.value) viewport.value = list.value.clientHeight;
+  });
+  observer.observe(list.value);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+// a new filter or view starts at the top
+watch([query, store.cantonFilter, store.view], () => {
+  activeIndex.value = -1;
+  setScroll(0);
+});
+// the order changed (new result): keep the selection in view, otherwise stay where we are
+watch(allItems, async () => {
+  activeIndex.value = -1;
+  await nextTick();
+  const selected = store.selected.value;
+  if (selected !== null && indexById.value.has(selected))
+    scrollToIndex(indexById.value.get(selected) ?? 0);
+  else setScroll(scrollTop.value);
+});
+watch(store.revealRequest, (request) => {
+  if (request) nextTick(() => reveal(request.id, request.smooth));
+});
+</script>

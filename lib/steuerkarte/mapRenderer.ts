@@ -1,0 +1,841 @@
+import { geoIdentity, geoPath } from 'd3-geo';
+import type { GeoContext, GeoPermissibleObjects } from 'd3-geo';
+import { select } from 'd3-selection';
+import 'd3-transition';
+import { zoom as d3Zoom, zoomIdentity } from 'd3-zoom';
+import type { ZoomBehavior, ZoomTransform } from 'd3-zoom';
+import { feature, mesh } from 'topojson-client';
+import type { GeometryCollection, Topology } from 'topojson-specification';
+import { cantonCodeOfNumber } from './cantons';
+import type { MapView } from './model';
+
+/**
+ * Canvas renderer of the tax map.
+ *
+ * The geometry (LV95, pre-projected) is projected once into a fixed reference frame and every
+ * feature becomes one Path2D. Zooming, panning and resizing only change the canvas transform,
+ * recoloring regroups the municipality paths by color and fills each group in one pass.
+ */
+
+/** Class colors: index 0 = no data, 1..7 = classes, 8 = skeleton */
+export const NO_DATA = 0;
+export const SKELETON = 8;
+
+export interface MapPalette {
+  /** Fill colors by class index (0 no data, 1..7, 8 skeleton) */
+  classes: string[];
+  lake: string;
+  lakeLine: string;
+  /** Municipality borders */
+  mapLine: string;
+  /** Canton borders */
+  cantonLine: string;
+  ink: string;
+  inkMuted: string;
+  surface: string;
+  sans: string;
+  mono: string;
+}
+
+interface Shape {
+  id: number;
+  path: Path2D;
+  /** x0, y0, x1, y1 in the reference frame */
+  bounds: [number, number, number, number];
+  centroid: [number, number];
+  /** Canton number of a municipality */
+  canton: number;
+}
+
+export interface MapGeometry {
+  municipalities: Shape[];
+  cantons: Shape[];
+  municipalityById: Map<number, Shape>;
+  cantonById: Map<number, Shape>;
+  lakes: Path2D;
+  municipalityMesh: Path2D;
+  cantonMesh: Path2D;
+  border: Path2D;
+  /** Size of the reference frame */
+  width: number;
+  height: number;
+  /** LV95 coordinates -> reference frame */
+  project: (point: [number, number]) => [number, number];
+}
+
+const REF_WIDTH = 1000;
+
+/** Parses the TopoJSON and builds all paths (about 20 ms) */
+export const buildGeometry = (topology: Topology): MapGeometry => {
+  const objects = topology.objects as Record<string, GeometryCollection>;
+  const country = feature(topology, objects.country);
+  // height of the reference frame from the aspect ratio of the (already projected) country
+  const [[x0, y0], [x1, y1]] = geoPath(geoIdentity()).bounds(country);
+  const height = Math.ceil((REF_WIDTH * (y1 - y0)) / (x1 - x0));
+  const projection = geoIdentity().reflectY(true).fitSize([REF_WIDTH, height], country);
+  const measure = geoPath(projection);
+
+  const toPath = (object: GeoPermissibleObjects) => {
+    const path = new Path2D();
+    geoPath(projection, path as unknown as GeoContext)(object);
+    return path;
+  };
+  const toShapes = (collection: GeometryCollection): Shape[] =>
+    feature(topology, collection).features.map((f) => {
+      const [[bx0, by0], [bx1, by1]] = measure.bounds(f);
+      return {
+        id: Number(f.id),
+        path: toPath(f),
+        bounds: [bx0, by0, bx1, by1],
+        centroid: measure.centroid(f),
+        canton: 0
+      };
+    });
+
+  const municipalities = toShapes(objects.municipalities);
+  const cantons = toShapes(objects.cantons);
+  const lakes = new Path2D();
+  for (const lake of feature(topology, objects.lakes).features) lakes.addPath(toPath(lake));
+
+  return {
+    municipalities,
+    cantons,
+    municipalityById: new Map(municipalities.map((shape) => [shape.id, shape])),
+    cantonById: new Map(cantons.map((shape) => [shape.id, shape])),
+    lakes,
+    municipalityMesh: toPath(mesh(topology, objects.municipalities, (a, b) => a !== b)),
+    cantonMesh: toPath(mesh(topology, objects.cantons, (a, b) => a !== b)),
+    border: toPath(mesh(topology, objects.cantons, (a, b) => a === b)),
+    width: REF_WIDTH,
+    height,
+    project: (point) => projection(point) as [number, number]
+  };
+};
+
+/** Larger cities as orientation, by BFS number; tier 2 only appears when there is room */
+const cityLabels: [bfs: number, name: string, tier: number][] = [
+  [261, 'Zürich', 1],
+  [6621, 'Genève', 1],
+  [2701, 'Basel', 1],
+  [351, 'Bern', 1],
+  [5586, 'Lausanne', 1],
+  [5192, 'Lugano', 1],
+  [3901, 'Chur', 1],
+  [1061, 'Luzern', 2],
+  [3203, 'St. Gallen', 2],
+  [6266, 'Sion', 2],
+  [230, 'Winterthur', 2],
+  [371, 'Biel/Bienne', 2],
+  [6458, 'Neuchâtel', 2],
+  [2196, 'Fribourg', 2],
+  [2939, 'Schaffhausen', 2],
+  [5002, 'Bellinzona', 2],
+  [942, 'Thun', 2],
+  [4001, 'Aarau', 2],
+  [3851, 'Davos', 2],
+  [6248, 'Sierre', 3],
+  [1701, 'Baar', 3],
+  [1711, 'Zug', 3],
+  [1301, 'Einsiedeln', 3],
+  [1372, 'Schwyz', 3],
+  [1632, 'Glarus', 3],
+  [4401, 'Arbon', 3],
+  [4566, 'Frauenfeld', 3],
+  [2581, 'Olten', 3],
+  [2601, 'Solothurn', 3],
+  [6711, 'Delémont', 3],
+  [5938, 'Yverdon-les-Bains', 3],
+  [5890, 'Vevey', 3],
+  [6136, 'Martigny', 3],
+  [6002, 'Brig-Glis', 3],
+  [5113, 'Locarno', 3],
+  [3787, 'St. Moritz', 3],
+  [3271, 'Buchs', 3],
+  [3340, 'Rapperswil-Jona', 3],
+  [1024, 'Emmen', 3],
+  [581, 'Interlaken', 3]
+];
+
+/** Neighbouring countries as orientation (LV95 coordinates of the label centre) */
+const countryLabels: [name: string, east: number, north: number][] = [
+  ['DEUTSCHLAND', 2_640_000, 1_289_000],
+  ['FRANKREICH', 2_521_000, 1_236_000],
+  ['ITALIEN', 2_668_000, 1_088_000],
+  ['ÖSTERREICH', 2_816_000, 1_246_000]
+];
+
+/** Offsets (px at zoom 1) of the canton abbreviations that do not fit on their centroid */
+const cantonLabelOffsets: Record<string, [number, number]> = {
+  BS: [-10, -10],
+  BL: [6, 8],
+  AI: [4, 6],
+  AR: [-7, -8],
+  NW: [5, 2],
+  OW: [-5, 6],
+  ZG: [1, 0],
+  SH: [0, -2],
+  GE: [-4, -12],
+  SO: [-6, -2],
+  FR: [-10, -10],
+  NE: [0, 2],
+  TI: [-4, -8],
+  LU: [-4, -4],
+  SZ: [4, 0],
+  VD: [-18, 6],
+  SG: [-14, 14]
+};
+
+export interface MapColoring {
+  view: MapView;
+  /** Class (1..7) of a municipality by BFS number, undefined = no data */
+  municipalityClass: (bfs: number) => number | undefined;
+  /** Class (1..7) of a canton by canton number */
+  cantonClass: (canton: number) => number | undefined;
+  /** Canton number of a municipality by BFS number */
+  cantonOf: (bfs: number) => number | undefined;
+}
+
+export interface MapRendererOptions {
+  /** Called after every zoom, pan or layout change (reposition overlays) */
+  onTransform?: (transform: ZoomTransform, byUser: boolean) => void;
+  reducedMotion?: () => boolean;
+}
+
+type Rgb = [number, number, number];
+
+const parseColor = (color: string): Rgb => {
+  const hex = color.trim().replace('#', '');
+  if (/^[0-9a-f]{6}$/i.test(hex)) {
+    return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+  }
+  if (/^[0-9a-f]{3}$/i.test(hex)) {
+    return [0, 1, 2].map((i) => parseInt(hex[i] + hex[i], 16)) as Rgb;
+  }
+  const match = color.match(/(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)[,\s]+(\d+(?:\.\d+)?)/);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [128, 128, 128];
+};
+
+const mix = (a: Rgb, b: Rgb, t: number) =>
+  `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(
+    a[2] + (b[2] - a[2]) * t
+  )})`;
+
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+export const COLOR_TRANSITION_MS = 260;
+
+export class TaxMapRenderer {
+  readonly geometry: MapGeometry;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly hitCtx: CanvasRenderingContext2D;
+  private readonly options: MapRendererOptions;
+  private readonly zoomBehavior: ZoomBehavior<HTMLCanvasElement, unknown>;
+
+  private palette: MapPalette;
+  private rgb: Rgb[] = [];
+  private width = 0;
+  private height = 0;
+  private dpr = 1;
+  /** Fit of the reference frame into the canvas at zoom 1: screen = ref * scale + offset */
+  private scale = 1;
+  private offset: [number, number] = [0, 0];
+  private transform: ZoomTransform = zoomIdentity;
+  private fitted = false;
+  private fitFrom: [number, number, number] = [1, 0, 0];
+  private fitTo: [number, number, number] = [1, 0, 0];
+  private fitStart = 0;
+  private fitMs = 0;
+
+  private view: MapView = 'g';
+  private hasData = false;
+  /** Displayed class per municipality shape: start and end of the running transition */
+  private fromClass: Uint8Array;
+  private toClass: Uint8Array;
+  private cantonClass = new Uint8Array(27);
+  private groups = new Map<number, Path2D>();
+  private cantonGroups = new Map<number, Path2D>();
+  /** Opacity of the municipality borders (1 in the municipality view) */
+  private lineFrom = 0;
+  private lineTo = 0;
+  private transitionStart = 0;
+  private transitionMs = 0;
+
+  private highlightClass = 0;
+  private home?: Shape;
+  private selected?: Shape;
+  private hovered?: Shape;
+  /** Rectangles (screen px) labels must not cover, e.g. the home pin */
+  private reserved: [number, number, number, number][] = [];
+
+  private frame = 0;
+  private lastScrollThrough = 0;
+  private destroyed = false;
+  /** Duration of the last draw in ms (diagnostics) */
+  lastDrawMs = 0;
+  /** Called once after the next draw */
+  private afterDraw: (() => void)[] = [];
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    geometry: MapGeometry,
+    palette: MapPalette,
+    options: MapRendererOptions = {}
+  ) {
+    this.canvas = canvas;
+    this.geometry = geometry;
+    this.options = options;
+    this.palette = palette;
+    this.ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    this.hitCtx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    this.fromClass = new Uint8Array(geometry.municipalities.length).fill(SKELETON);
+    this.toClass = new Uint8Array(geometry.municipalities.length).fill(SKELETON);
+    this.setPalette(palette);
+    this.rebuildGroups();
+
+    this.zoomBehavior = d3Zoom<HTMLCanvasElement, unknown>()
+      .scaleExtent([1, 24])
+      .filter((event: Event) => this.acceptZoomEvent(event))
+      .on('zoom', (event) => {
+        this.transform = event.transform;
+        this.invalidate();
+        this.options.onTransform?.(this.transform, Boolean(event.sourceEvent));
+      });
+    select(canvas).call(this.zoomBehavior).on('dblclick.zoom', null);
+    // double click and double tap zoom in (animated)
+    select(canvas).on('dblclick', (event: MouseEvent) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      this.zoomBy(2, [event.clientX - rect.left, event.clientY - rect.top], true);
+    });
+  }
+
+  /**
+   * The mouse wheel zooms the map, but must not trap the page: a scroll gesture that started
+   * outside the map continues to scroll the page, and zooming out at the full view scrolls on.
+   */
+  private acceptZoomEvent(event: Event) {
+    if (event.type === 'wheel') {
+      const wheel = event as WheelEvent;
+      if (wheel.ctrlKey || wheel.metaKey) return true;
+      const now = performance.now();
+      const scrolling = now - this.lastScrollThrough < 350;
+      if (scrolling || (wheel.deltaY > 0 && this.transform.k <= 1.001)) {
+        this.lastScrollThrough = now;
+        return false;
+      }
+      return true;
+    }
+    if (event.type === 'mousedown') return (event as MouseEvent).button === 0;
+    return true;
+  }
+
+  /** Tell the renderer that the page is being scrolled (wheel over the page, not the map) */
+  notePageScroll() {
+    this.lastScrollThrough = performance.now();
+  }
+
+  destroy() {
+    this.destroyed = true;
+    cancelAnimationFrame(this.frame);
+    select(this.canvas).on('.zoom', null).on('dblclick', null);
+  }
+
+  /* ───── configuration ───── */
+
+  setPalette(palette: MapPalette) {
+    this.palette = palette;
+    this.rgb = palette.classes.map(parseColor);
+    this.invalidate();
+  }
+
+  /**
+   * Size of the canvas (CSS px) and the box the country has to fit in at zoom 1.
+   * `pan` is the area (CSS px) the map may be moved in. With `animate` the map glides into
+   * the new box (a panel opens beside it) instead of jumping.
+   */
+  layout(
+    width: number,
+    height: number,
+    extent: [[number, number], [number, number]],
+    pan: [[number, number], [number, number]] = [
+      [0, 0],
+      [width, height]
+    ],
+    animate = false
+  ) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const resized = width !== this.width || height !== this.height || dpr !== this.dpr;
+    if (resized) {
+      this.width = width;
+      this.height = height;
+      this.dpr = dpr;
+      this.canvas.width = Math.round(width * dpr);
+      this.canvas.height = Math.round(height * dpr);
+    }
+    const [[x0, y0], [x1, y1]] = extent;
+    const { width: gw, height: gh } = this.geometry;
+    const scale = Math.max(0.01, Math.min((x1 - x0) / gw, (y1 - y0) / gh));
+    const target: [number, number, number] = [
+      scale,
+      x0 + (x1 - x0 - gw * scale) / 2,
+      y0 + (y1 - y0 - gh * scale) / 2
+    ];
+    const tween = animate && this.fitted && !resized && !this.options.reducedMotion?.();
+    this.fitFrom = tween ? [this.scale, this.offset[0], this.offset[1]] : target;
+    this.fitTo = target;
+    this.fitStart = performance.now();
+    this.fitMs = tween ? 380 : 0;
+    this.fitted = true;
+    this.applyFit(this.fitStart);
+    this.zoomBehavior
+      .extent([
+        [0, 0],
+        [width, height]
+      ])
+      .translateExtent(pan);
+    this.invalidate();
+    this.options.onTransform?.(this.transform, false);
+  }
+
+  /** Current fit of the running glide; returns true while it is running */
+  private applyFit(now: number) {
+    const t = this.fitMs ? Math.max(0, Math.min(1, (now - this.fitStart) / this.fitMs)) : 1;
+    const e = easeInOut(t);
+    const [fromScale, fromX, fromY] = this.fitFrom;
+    const [toScale, toX, toY] = this.fitTo;
+    this.scale = fromScale + (toScale - fromScale) * e;
+    this.offset = [fromX + (toX - fromX) * e, fromY + (toY - fromY) * e];
+    return t < 1;
+  }
+
+  /** New colors; animates from the displayed colors unless `animate` is false */
+  setColoring(coloring: MapColoring, animate = true) {
+    const { municipalities } = this.geometry;
+    const now = performance.now();
+    const progress = this.progress(now);
+    // continue from the colors that are on screen: mid-transition keeps the nearer end
+    const current = progress < 0.5 ? this.fromClass : this.toClass;
+    const next = new Uint8Array(municipalities.length);
+    this.cantonClass.fill(NO_DATA);
+    for (const canton of this.geometry.cantons) {
+      this.cantonClass[canton.id] = coloring.cantonClass(canton.id) ?? NO_DATA;
+    }
+    municipalities.forEach((shape, i) => {
+      if (!shape.canton)
+        shape.canton = coloring.cantonOf(shape.id) ?? this.cantonAt(shape.centroid);
+      next[i] =
+        coloring.view === 'k'
+          ? this.cantonClass[shape.canton]
+          : (coloring.municipalityClass(shape.id) ?? NO_DATA);
+    });
+    const lineNow = this.lineFrom + (this.lineTo - this.lineFrom) * easeInOut(progress);
+    this.fromClass = Uint8Array.from(current);
+    this.toClass = next;
+    this.lineFrom = lineNow;
+    this.lineTo = coloring.view === 'g' ? 1 : 0;
+    this.view = coloring.view;
+    this.hasData = true;
+    const instant = !animate || this.options.reducedMotion?.();
+    this.transitionStart = now;
+    this.transitionMs = instant ? 0 : COLOR_TRANSITION_MS;
+    if (instant) {
+      this.fromClass = Uint8Array.from(next);
+      this.lineFrom = this.lineTo;
+    }
+    this.rebuildGroups();
+    this.invalidate();
+  }
+
+  setHighlightClass(cls: number) {
+    if (cls === this.highlightClass) return;
+    this.highlightClass = cls;
+    this.invalidate();
+  }
+
+  setHome(bfs: number | null) {
+    this.home = bfs === null ? undefined : this.geometry.municipalityById.get(bfs);
+    this.invalidate();
+  }
+
+  setSelected(view: MapView, id: number | null) {
+    this.selected = id === null ? undefined : this.shape(view, id);
+    this.invalidate();
+  }
+
+  setHovered(view: MapView, id: number | null) {
+    const shape = id === null ? undefined : this.shape(view, id);
+    if (shape === this.hovered) return;
+    this.hovered = shape;
+    this.invalidate();
+  }
+
+  setReserved(rects: [number, number, number, number][]) {
+    this.reserved = rects;
+  }
+
+  /** Resolves after the next frame was drawn (measurement) */
+  whenDrawn() {
+    return new Promise<void>((resolve) => {
+      this.afterDraw.push(resolve);
+      this.invalidate();
+    });
+  }
+
+  /* ───── geometry queries ───── */
+
+  private shape(view: MapView, id: number) {
+    return view === 'k' ? this.geometry.cantonById.get(id) : this.geometry.municipalityById.get(id);
+  }
+
+  has(view: MapView, id: number) {
+    return this.shape(view, id) !== undefined;
+  }
+
+  /** Reference frame -> screen (CSS px) */
+  toScreen([x, y]: [number, number]): [number, number] {
+    const t = this.transform;
+    return [
+      (x * this.scale + this.offset[0]) * t.k + t.x,
+      (y * this.scale + this.offset[1]) * t.k + t.y
+    ];
+  }
+
+  private toReference(x: number, y: number): [number, number] {
+    const t = this.transform;
+    return [
+      ((x - t.x) / t.k - this.offset[0]) / this.scale,
+      ((y - t.y) / t.k - this.offset[1]) / this.scale
+    ];
+  }
+
+  /** Screen position of the centre of a municipality or canton */
+  centroid(view: MapView, id: number): [number, number] | undefined {
+    const shape = this.shape(view, id);
+    return shape && this.toScreen(shape.centroid);
+  }
+
+  private hit(shapes: Shape[], x: number, y: number) {
+    for (const shape of shapes) {
+      const [x0, y0, x1, y1] = shape.bounds;
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      if (this.hitCtx.isPointInPath(shape.path, x, y)) return shape;
+    }
+    return undefined;
+  }
+
+  private cantonAt([x, y]: [number, number]) {
+    return this.hit(this.geometry.cantons, x, y)?.id ?? 0;
+  }
+
+  /** Municipality (BFS number) or canton (number) at a screen position */
+  pick(view: MapView, x: number, y: number): number | null {
+    const [rx, ry] = this.toReference(x, y);
+    const shape = this.hit(
+      view === 'k' ? this.geometry.cantons : this.geometry.municipalities,
+      rx,
+      ry
+    );
+    return shape ? shape.id : null;
+  }
+
+  /** Municipality at LV95 coordinates (geolocation) */
+  municipalityAt(east: number, north: number): number | null {
+    const [x, y] = this.geometry.project([east, north]);
+    return this.hit(this.geometry.municipalities, x, y)?.id ?? null;
+  }
+
+  /* ───── zoom ───── */
+
+  get zoom() {
+    return this.transform.k;
+  }
+
+  get isHome() {
+    const t = this.transform;
+    return t.k <= 1.001 && Math.abs(t.x) < 1 && Math.abs(t.y) < 1;
+  }
+
+  private animated(ms: number) {
+    const selection = select(this.canvas);
+    return this.options.reducedMotion?.() || ms === 0
+      ? selection
+      : (selection.transition().duration(ms) as unknown as typeof selection);
+  }
+
+  zoomBy(factor: number, point?: [number, number], byUser = false) {
+    const before = this.transform.k;
+    this.animated(250).call(this.zoomBehavior.scaleBy, factor, point);
+    if (byUser) {
+      // programmatic zoom has no source event: report the target scale as a user zoom
+      const target = Math.max(1, Math.min(24, before * factor));
+      this.options.onTransform?.(zoomIdentity.scale(target), true);
+    }
+  }
+
+  panBy(dx: number, dy: number) {
+    this.animated(0).call(
+      this.zoomBehavior.translateBy,
+      dx / this.transform.k,
+      dy / this.transform.k
+    );
+  }
+
+  reset() {
+    this.animated(450).call(this.zoomBehavior.transform, zoomIdentity);
+  }
+
+  /** Jump back to the full view without animation (after a resize) */
+  resetNow() {
+    select(this.canvas).call(this.zoomBehavior.transform, zoomIdentity);
+  }
+
+  /** Zooms to a municipality or canton; `focus` is the screen point it should be centred on */
+  flyTo(view: MapView, id: number, focus: [number, number], maxZoom = view === 'k' ? 2.4 : 6) {
+    const shape = this.shape(view, id);
+    if (!shape) return;
+    const [x0, y0, x1, y1] = shape.bounds;
+    const w = (x1 - x0) * this.scale;
+    const h = (y1 - y0) * this.scale;
+    const k = Math.max(1.6, Math.min(maxZoom, 0.24 / Math.max(w / this.width, h / this.height)));
+    const cx = ((x0 + x1) / 2) * this.scale + this.offset[0];
+    const cy = ((y0 + y1) / 2) * this.scale + this.offset[1];
+    this.animated(650).call(
+      this.zoomBehavior.transform,
+      zoomIdentity.translate(focus[0], focus[1]).scale(k).translate(-cx, -cy)
+    );
+  }
+
+  /** Moves the map vertically so the shape lies between top and bottom (screen px) */
+  ensureVisible(view: MapView, id: number, top: number, bottom: number) {
+    const point = this.centroid(view, id);
+    if (!point) return;
+    const dy = point[1] > bottom ? bottom - point[1] : point[1] < top ? top - point[1] : 0;
+    if (dy) this.animated(350).call(this.zoomBehavior.translateBy, 0, dy / this.transform.k);
+  }
+
+  /* ───── drawing ───── */
+
+  private progress(now: number) {
+    if (!this.transitionMs) return 1;
+    return Math.max(0, Math.min(1, (now - this.transitionStart) / this.transitionMs));
+  }
+
+  /** Groups the municipality paths by (from, to) class: one fill per group */
+  private rebuildGroups() {
+    this.groups = new Map();
+    this.geometry.municipalities.forEach((shape, i) => {
+      const key = this.fromClass[i] * 16 + this.toClass[i];
+      let group = this.groups.get(key);
+      if (!group) this.groups.set(key, (group = new Path2D()));
+      group.addPath(shape.path);
+    });
+    this.cantonGroups = new Map();
+    for (const shape of this.geometry.cantons) {
+      const cls = this.cantonClass[shape.id];
+      let group = this.cantonGroups.get(cls);
+      if (!group) this.cantonGroups.set(cls, (group = new Path2D()));
+      group.addPath(shape.path);
+    }
+  }
+
+  invalidate() {
+    if (this.frame || this.destroyed) return;
+    this.frame = requestAnimationFrame((now) => {
+      this.frame = 0;
+      this.draw(now);
+    });
+  }
+
+  private draw(now: number) {
+    const start = performance.now();
+    const { ctx, dpr, palette, geometry } = this;
+    if (!this.width || !this.height) return;
+    const gliding = this.applyFit(now);
+    if (gliding || this.fitMs) {
+      if (!gliding) this.fitMs = 0;
+      this.options.onTransform?.(this.transform, false);
+    }
+    const t = this.transform;
+    const k = this.scale * t.k;
+    const tx = this.offset[0] * t.k + t.x;
+    const ty = this.offset[1] * t.k + t.y;
+    /** One CSS pixel in reference units */
+    const px = 1 / k;
+    const progress = this.progress(now);
+    const eased = easeInOut(progress);
+    const running = progress < 1;
+    const dim = 0.13;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // areas
+    if (this.view === 'k' && !running && this.hasData) {
+      for (const [cls, path] of this.cantonGroups) {
+        ctx.globalAlpha = this.highlightClass && cls !== this.highlightClass ? dim : 1;
+        ctx.fillStyle = palette.classes[cls];
+        ctx.fill(path);
+      }
+    } else {
+      for (const [key, path] of this.groups) {
+        const from = key >> 4;
+        const to = key & 15;
+        ctx.globalAlpha = this.highlightClass && to !== this.highlightClass ? dim : 1;
+        ctx.fillStyle =
+          from === to || !running ? palette.classes[to] : mix(this.rgb[from], this.rgb[to], eased);
+        ctx.fill(path);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // municipality borders: thinner when the map is small, so the colors stay readable
+    const lineAlpha = this.lineFrom + (this.lineTo - this.lineFrom) * eased;
+    if (lineAlpha > 0.01) {
+      ctx.globalAlpha = lineAlpha;
+      ctx.strokeStyle = palette.mapLine;
+      ctx.lineWidth = Math.max(0.2, Math.min(0.6, 0.42 * Math.sqrt(k / 0.75))) * px;
+      ctx.stroke(geometry.municipalityMesh);
+      ctx.globalAlpha = 1;
+    }
+    if (this.hasData) {
+      ctx.strokeStyle = palette.cantonLine;
+      ctx.lineWidth = (this.view === 'k' ? 1 : 0.9) * px;
+      ctx.stroke(geometry.cantonMesh);
+    }
+
+    // lakes on top (municipality polygons include the lake surface)
+    ctx.fillStyle = palette.lake;
+    ctx.fill(geometry.lakes);
+    ctx.strokeStyle = palette.lakeLine;
+    ctx.lineWidth = 0.6 * px;
+    ctx.stroke(geometry.lakes);
+
+    if (this.hasData) {
+      ctx.strokeStyle = palette.ink;
+      ctx.lineWidth = 1.2 * px;
+      ctx.stroke(geometry.border);
+    }
+
+    // outlines: selected, home, hovered
+    const outline = (shape: Shape | undefined, halo: number, line: number) => {
+      if (!shape) return;
+      if (halo) {
+        ctx.strokeStyle = palette.surface;
+        ctx.lineWidth = halo * px;
+        ctx.stroke(shape.path);
+      }
+      ctx.strokeStyle = palette.ink;
+      ctx.lineWidth = line * px;
+      ctx.stroke(shape.path);
+    };
+    if (this.selected !== this.home) outline(this.selected, 4.6, 2.2);
+    outline(this.home, 5.5, 2.6);
+    if (this.hovered !== this.selected && this.hovered !== this.home) outline(this.hovered, 0, 1.6);
+
+    if (this.hasData) this.drawLabels();
+
+    this.lastDrawMs = performance.now() - start;
+    if (this.afterDraw.length) {
+      const callbacks = this.afterDraw;
+      this.afterDraw = [];
+      callbacks.forEach((callback) => callback());
+    }
+    if (running || gliding) this.invalidate();
+  }
+
+  private drawLabels() {
+    const { ctx, dpr, palette, geometry } = this;
+    const zoom = this.transform.k;
+    const k = this.scale * zoom;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const placed: [number, number, number, number][] = [...this.reserved];
+    const collides = (box: [number, number, number, number]) =>
+      placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1]);
+    const inside = (box: [number, number, number, number]) =>
+      box[0] >= 2 && box[1] >= 2 && box[2] <= this.width - 2 && box[3] <= this.height - 2;
+    const haloText = (text: string, x: number, y: number) => {
+      ctx.strokeStyle = palette.surface;
+      ctx.lineWidth = 3;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = palette.ink;
+      ctx.fillText(text, x, y);
+    };
+
+    // neighbouring countries (only at the full view, they are orientation not content)
+    if (zoom < 1.6) {
+      const size = k > 0.7 ? 10 : 9;
+      const spacing = k > 0.7 ? 3 : 2;
+      ctx.font = `500 ${size}px ${palette.mono}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = palette.inkMuted;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (1.6 - zoom) / 0.4)) * 0.9;
+      const spaced = 'letterSpacing' in ctx;
+      if (spaced) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
+      for (const [name, east, north] of countryLabels) {
+        const [x, y] = this.toScreen(geometry.project([east, north]));
+        const text = spaced ? name : name.split('').join(' ');
+        const w = ctx.measureText(text).width;
+        const box: [number, number, number, number] = [x - w / 2, y - 6, x + w / 2, y + 6];
+        if (inside(box) && !collides(box)) ctx.fillText(text, x, y);
+      }
+      if (spaced) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
+      ctx.globalAlpha = 1;
+    }
+
+    if (this.view === 'k') {
+      // canton abbreviations
+      ctx.font = `600 ${k > 0.55 ? 11 : 10}px ${palette.mono}`;
+      ctx.textAlign = 'center';
+      for (const canton of geometry.cantons) {
+        const code = cantonCodeOfNumber(canton.id);
+        if (!code) continue;
+        const [cx, cy] = this.toScreen(canton.centroid);
+        const off = cantonLabelOffsets[code] ?? [0, 0];
+        const f = Math.min(zoom, 3) * Math.min(1, this.scale / 0.6);
+        const x = cx + off[0] * f;
+        const y = cy + off[1] * f;
+        const w = ctx.measureText(code).width;
+        const box: [number, number, number, number] = [x - w / 2 - 2, y - 7, x + w / 2 + 2, y + 7];
+        if (collides(box)) continue;
+        placed.push(box);
+        haloText(code, x, y);
+      }
+      return;
+    }
+
+    // cities: more of them the larger the map is drawn
+    const maxTier = k < 0.5 ? 1 : k < 1.5 ? 2 : 3;
+    ctx.font = `600 11px ${palette.sans}`;
+    ctx.textAlign = 'left';
+    for (const [bfs, name, tier] of cityLabels) {
+      if (tier > maxTier) continue;
+      const shape = geometry.municipalityById.get(bfs);
+      if (!shape || shape === this.home || shape === this.selected) continue;
+      const [x, y] = this.toScreen(shape.centroid);
+      const w = ctx.measureText(name).width;
+      // label to the right of the dot, or to the left when there is no room
+      const right: [number, number, number, number] = [x - 4, y - 8, x + 8 + w, y + 8];
+      const left: [number, number, number, number] = [x - 8 - w, y - 8, x + 4, y + 8];
+      const box =
+        inside(right) && !collides(right) ? right : inside(left) && !collides(left) ? left : null;
+      if (!box) continue;
+      placed.push(box);
+      ctx.beginPath();
+      ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = palette.ink;
+      ctx.fill();
+      ctx.strokeStyle = palette.surface;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      haloText(name, box === right ? x + 7 : x - 7 - w, y + 0.5);
+    }
+  }
+}
+
+export type { ZoomTransform };

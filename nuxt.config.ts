@@ -4,14 +4,27 @@ export default defineNuxtConfig({
     noVueServer: false // Is set to true in the copyDataModule
   },
   routeRules: {
-    '/api/**': { security: { corsHandler: { origin: '*' } } }
+    '/api/**': { security: { corsHandler: { origin: '*' } } },
+    // static map data: the file name carries the year, so it can be cached for long
+    '/geo/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' } },
+    '/wappen/**': { headers: { 'cache-control': 'public, max-age=2592000' } }
   },
   devServer: {
     port: 3001
   },
   nitro: {
+    // .gz and .br next to the static files (map geometry: 358 KB -> 88 KB)
+    compressPublicAssets: true,
     prerender: {
-      routes: ['/', '/poc/tax-map'] // the POC page only calls the API on the client
+      // every page is prerendered (the server has no Vue renderer, see copyDataModule);
+      // the pages only call the API on the client
+      routes: ['/', '/rechner', '/datenschutz', '/poc/tax-map']
+    }
+  },
+  security: {
+    headers: {
+      // "Standort verwenden" on the Steuerkarte (the position never leaves the browser)
+      permissionsPolicy: { geolocation: ['self'] }
     }
   },
   typescript: {
@@ -23,6 +36,7 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   postcss: {
     plugins: {
+      'tailwindcss/nesting': {},
       tailwindcss: {},
       autoprefixer: {}
     }
@@ -33,17 +47,8 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      // Font for tailwind ui
-      link: [
-        { rel: 'stylesheet', href: 'https://rsms.me/inter/inter.css', crossorigin: 'anonymous' }
-      ],
-      htmlAttrs: {
-        class: 'bg-normal-50 font-light text-normal-900',
-        style: 'margin-left: calc(100vw - 100%);'
-      },
-      bodyAttrs: {
-        class: ''
-      }
+      // page specific head: layouts/default.vue (calculator) and layouts/karte.vue (map pages)
+      htmlAttrs: { lang: 'de-CH' }
     }
   }
 });
