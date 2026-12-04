@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
       'Server-Timing',
       `calc;dur=${result.calcMs};desc="batch",total;dur=${totalMs.toFixed(1)}`
     );
+    logCalculation(event, result, totalMs);
     return result;
   } catch (err) {
     if (err instanceof TaxInputError) {
