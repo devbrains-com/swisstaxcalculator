@@ -4,6 +4,8 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 <br>
 
+The public page `/` is the **Steuerkarte Schweiz** (tax map of all municipalities, see [docs/steuerkarte.md](docs/steuerkarte.md)); the calculator is at `/rechner`.
+
 ## ⚖️ Legal basis and differences to the ESTV calculator
 
 The calculations are verified against the official ESTV tax calculator (more than 5'000 reference cases) and every rule is based on the cantonal tax law:
