@@ -6,23 +6,12 @@ export default defineNuxtConfig({
     noVueServer: false // Is set to true in the copyDataModule
   },
   routeRules: {
+    '/admin': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+    // Login accepts an opaque credential, including punctuation. Only its digest is compared.
+    '/api/admin/login': { security: { xssValidator: false } },
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
     '/api/**': { security: { corsHandler: { origin: '*' } } }
-  },
-  hooks: {
-    async listen(_server, listener) {
-      // Nitro receives dev traffic over IPC. Check the outer Nuxt listener before allowing
-      // loopback development without a credential, including when the CLI starts a proxy.
-      const urls: { url: string; type: string }[] = await listener.getURLs();
-      const local = (url: string) =>
-        ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
-      process.env.SWISSTAX_LOOPBACK_LISTENER = String(
-        local(listener.url) &&
-          urls.length > 0 &&
-          urls.every((entry) => entry.type === 'local' && local(entry.url))
-      );
-    }
   },
   devServer: {
     port: 3001
@@ -32,7 +21,7 @@ export default defineNuxtConfig({
       { baseName: 'migrations', dir: fileURLToPath(new URL('./migrations/', import.meta.url)) }
     ],
     prerender: {
-      routes: ['/', '/poc/tax-map'] // the POC page only calls the API on the client
+      routes: ['/', '/poc/tax-map', '/admin'] // the POC page only calls the API on the client
     }
   },
   typescript: {

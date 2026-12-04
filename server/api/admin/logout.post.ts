@@ -1,12 +1,7 @@
-import { adminCookie, requireAdmin } from '../../lib/admin';
+import { adminCookie, cookieOptions, requireAdmin } from '../../lib/admin';
 
 export default defineEventHandler((event) => {
   requireAdmin(event);
-  deleteCookie(event, adminCookie, {
-    path: '/',
-    secure: !import.meta.dev,
-    sameSite: 'lax',
-    httpOnly: true
-  });
+  deleteCookie(event, adminCookie, cookieOptions);
   return { ok: true };
 });
