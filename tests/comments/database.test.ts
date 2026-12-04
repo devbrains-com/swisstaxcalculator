@@ -32,7 +32,12 @@ describe.skipIf(!url)('Postgres comments', () => {
   it('serializes concurrent boot, reopens on replies and cascades deletion', async () => {
     const dir = resolve('migrations');
     const files = await readdir(dir);
-    const run = () => migrate(db, files, (name) => readFile(resolve(dir, name), 'utf8'));
+    const run = () =>
+      migrate(
+        { connectionString: url, options: '-c search_path=' + schema, lock_timeout: 3000 },
+        files,
+        (name) => readFile(resolve(dir, name), 'utf8')
+      );
     await Promise.all([run(), run()]);
     expect(
       (await db.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map((r) => r.name)
