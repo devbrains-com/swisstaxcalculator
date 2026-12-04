@@ -1,0 +1,21 @@
+/*
+ * Inter (rsms.me/inter, SIL Open Font License) for the calculator pages, served from this site:
+ * the pages make no request to a third party. Latin subset of the variable font (npm inter-ui),
+ * with the OpenType features the pages use (ss01, tnum, frac, calt). The family name is the one
+ * of tailwind.config.js.
+ */
+@font-face {
+  font-family: 'Inter var';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../node_modules/inter-ui/variable-latin/InterVariable-subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter var';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../node_modules/inter-ui/variable-latin/InterVariable-Italic-subset.woff2')
+    format('woff2');
+}

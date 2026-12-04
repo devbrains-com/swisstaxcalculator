@@ -4,7 +4,19 @@
       <h1 class="text-2xl mt-9 mb-4">Steuerrechner</h1>
       <div class="flex flex-wrap justify-between gap-9">
         <div class="max-w-sm">
-          <FormKit :value="defaultInput" type="form" :actions="false" @submit="submit">
+          <p v-if="fromMap" class="mb-4 p-3 text-sm bg-normal-100 rounded-md">
+            Übernommen von der <NuxtLink class="underline" to="/">Steuerkarte</NuxtLink>: Jahr,
+            Gemeinde, Lohn, Zivilstand und Kinder. Gerechnet ist der einfache Fall der Karte: ohne
+            Kirchensteuer, ohne Vermögen, ohne Verpflegungs- und Fahrkosten, Pensionskasse nach
+            gesetzlichem Minimum. Pass die Angaben an deine Situation an.
+          </p>
+          <FormKit
+            :value="defaultInput"
+            type="form"
+            :actions="false"
+            @node="formNode = $event"
+            @submit="submit"
+          >
             <div class="grid grid-cols-2 gap-4">
               <FormKit
                 v-model="calculationType"
@@ -481,6 +493,7 @@ import {
   ValueLabelItem
 } from '~/lib/taxes/typesClient';
 import { childrenOptions } from '~~/lib/components/listOptions';
+import { estimateBvgEmployeeContribution } from '~/lib/taxes/socialSecurity';
 
 const defaultInput: Partial<TaxInput> = {
   calculationType: 'incomeAndWealth',
@@ -623,6 +636,80 @@ const detailsDeductionsFortune = computed(() => {
   });
 
   return details;
+});
+
+/**
+ * Coming from the tax map (/rechner?year=&bfs=&income=&status=&kids=): the same year,
+ * municipality and household, with the simple case the map calculates (age 40, no church tax, no
+ * wealth, no meal and travel costs, minimal pension fund contribution), so the result is the
+ * number of the map. Applied
+ * after mounting: the page is prerendered with the defaults.
+ */
+const formNode = shallowRef<FormKitNode>();
+const fromMap = ref(false);
+const mapAge = 40;
+onMounted(async () => {
+  const query = new URLSearchParams(window.location.search);
+  const integer = (name: string, min: number, max: number) => {
+    const raw = query.get(name);
+    const value = raw === null || raw.trim() === '' ? NaN : Number(raw);
+    return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+  };
+  const queryYear = integer('year', 1900, 2999);
+  const mapYear =
+    queryYear !== undefined && taxInputData.years.includes(queryYear) ? queryYear : undefined;
+  const bfs = integer('bfs', 1, 99999);
+  const income = integer('income', 0, 100_000_000);
+  const status = query.get('status');
+  const kids = integer('kids', 0, childrenOptions.length - 1);
+  if ([mapYear, bfs, income, kids].every((v) => v === undefined) && !status) return;
+
+  fromMap.value = true;
+  if (mapYear !== undefined) year.value = mapYear;
+  if (bfs !== undefined) locationId.value = bfs;
+  if (status === 's' || status === 'm') {
+    civilStatus.value = status;
+    // the button input does not follow its model from outside: set the value of the form too
+    formNode.value?.at('relationship')?.input(status, false);
+  }
+  if (kids !== undefined) children.value = kids;
+  // the group of the second person is rendered with the civil status
+  await nextTick();
+  await nextTick();
+  if (income !== undefined) {
+    // the map calculates without meal and travel costs (the form assumes 1'600 and 1'000)
+    const person = {
+      age: mapAge,
+      confession: 'other',
+      incomeType: 'gross',
+      pensionFund: true,
+      deductions: { mealCosts: 0, travelExpenses: 0 }
+    };
+    formNode.value?.at('persons')?.input([
+      {
+        ...person,
+        income,
+        pkDeduction: estimateBvgEmployeeContribution(income, mapAge, year.value)
+      },
+      ...(civilStatus.value === 'm' ? [{ ...person, income: 0, pkDeduction: 0 }] : [])
+    ]);
+    formNode.value?.at('fortune')?.input(0);
+  }
+  if (bfs === undefined) return;
+  // calculate as soon as the municipalities of the year are there
+  let done = false;
+  watch(
+    () => [taxLocationsResult.status.value, taxLocationsResult.data.value] as const,
+    async ([status, list]) => {
+      if (done || status !== 'success' || !list?.some((x) => x.BfsID === bfs)) return;
+      done = true;
+      // the list of another year may have cleared the municipality meanwhile
+      locationId.value = bfs;
+      await nextTick();
+      formNode.value?.submit();
+    },
+    { immediate: true }
+  );
 });
 
 const submit = async (value: any, node?: FormKitNode) => {
