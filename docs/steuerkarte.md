@@ -99,12 +99,17 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
   `layout` keeps the place in the middle of the map where it is and adjusts the zoom instead; the
   zoom limit is relative to the largest fit. A click only selects, it never moves the map. At the
   full view the country glides into the free part of the map.
+- The one movement a click may cause: when the detail card would lie on the selected place, the
+  map moves left just enough to show it and its label (`uncover`, animated, within the pan
+  limits). Elsewhere, also at the other edges, nothing moves.
 - Wheel and trackpad: at the full view a plain scroll scrolls the page and a short hint says how
   to zoom (Ctrl or Cmd + scroll; a pinch on a trackpad sends Ctrl + wheel and zooms directly).
   Once zoomed in the wheel zooms, and zooming out at the full view scrolls on.
 - Touch: at the full view one finger scrolls the page (`touch-action: pan-y`, single touches are
   not taken by d3-zoom), two fingers zoom. Once zoomed in (`.stage.zoomed`, `touch-action: none`)
-  one finger moves the map. A double tap zooms in like a double click.
+  one finger moves the map. A double tap zooms in like a double click; the mouse events a tap
+  also sends are ignored (they would stop that zoom), and a pan that keeps a place in view waits
+  until the zoom has ended.
 
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
 `vs=261,1711` (compared municipalities). The link "Detaillierter Rechner" opens

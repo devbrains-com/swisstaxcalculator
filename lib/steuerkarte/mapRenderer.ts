@@ -65,6 +65,8 @@ export interface MapGeometry {
 
 const REF_WIDTH = 1000;
 const MIN_ZOOM = 1;
+/** Duration of a zoom step (buttons, double click, double tap) */
+const ZOOM_STEP_MS = 250;
 const MAX_ZOOM = 24;
 
 /** Parses the TopoJSON and builds all paths (about 20 ms) */
@@ -195,6 +197,8 @@ export interface MapRendererOptions {
   reducedMotion?: () => boolean;
   /** A plain scroll over the full view went to the page instead of zooming the map */
   onScrollPast?: () => void;
+  /** The zoom of a double click or double tap has ended */
+  onDoubleZoomEnd?: () => void;
 }
 
 type Rgb = [number, number, number];
@@ -268,8 +272,9 @@ export class TaxMapRenderer {
 
   private frame = 0;
   private lastScrollThrough = 0;
-  private lastDoubleZoom = 0;
+  private lastDoubleZoom = -Infinity;
   private lastWheelZoom = 0;
+  private lastTouch = -Infinity;
   private destroyed = false;
   /** Duration of the last draw in ms (diagnostics) */
   lastDrawMs = 0;
@@ -304,6 +309,8 @@ export class TaxMapRenderer {
         this.options.onTransform?.(this.transform, Boolean(event.sourceEvent));
       });
     select(canvas).call(this.zoomBehavior).on('dblclick.zoom', null);
+    canvas.addEventListener('touchstart', this.noteTouch, { passive: true });
+    canvas.addEventListener('touchend', this.noteTouch, { passive: true });
     // double click zooms in (animated); a double tap does the same, see zoomInAt
     select(canvas).on('dblclick', (event: MouseEvent) => {
       event.preventDefault();
@@ -318,6 +325,15 @@ export class TaxMapRenderer {
     if (now - this.lastDoubleZoom < 450) return;
     this.lastDoubleZoom = now;
     this.zoomBy(2, point, true);
+    // a pan would stop this zoom: whoever keeps a place in view does it again afterwards
+    setTimeout(() => {
+      if (!this.destroyed) this.options.onDoubleZoomEnd?.();
+    }, ZOOM_STEP_MS + 30);
+  }
+
+  /** The zoom of a double click or tap is running: no other movement meanwhile */
+  private get isDoubleZooming() {
+    return performance.now() - this.lastDoubleZoom < ZOOM_STEP_MS + 20;
   }
 
   /**
@@ -340,7 +356,10 @@ export class TaxMapRenderer {
       this.lastWheelZoom = now;
       return true;
     }
-    if (event.type === 'mousedown') return (event as MouseEvent).button === 0;
+    // a tap also sends mouse events: they are not a second gesture (they would stop the zoom of
+    // a double tap)
+    if (event.type === 'mousedown')
+      return (event as MouseEvent).button === 0 && performance.now() - this.lastTouch > 800;
     // Touch: at the full view there is nothing to move, one finger scrolls the page (the canvas
     // has `touch-action: pan-y` then, see `zoomed` in MapView). Two fingers always zoom, and
     // once zoomed in one finger moves the map.
@@ -348,6 +367,10 @@ export class TaxMapRenderer {
       return (event as TouchEvent).touches.length > 1 || this.isZoomed;
     return true;
   }
+
+  private noteTouch = () => {
+    this.lastTouch = performance.now();
+  };
 
   /** Tell the renderer that the page is being scrolled (wheel over the page, not the map) */
   notePageScroll() {
@@ -358,6 +381,8 @@ export class TaxMapRenderer {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     select(this.canvas).on('.zoom', null).on('dblclick', null);
+    this.canvas.removeEventListener('touchstart', this.noteTouch);
+    this.canvas.removeEventListener('touchend', this.noteTouch);
   }
 
   /* ───── configuration ───── */
@@ -629,7 +654,7 @@ export class TaxMapRenderer {
 
   zoomBy(factor: number, point?: [number, number], byUser = false) {
     const before = this.transform.k;
-    this.animated(250).call(this.zoomBehavior.scaleBy, factor, point);
+    this.animated(ZOOM_STEP_MS).call(this.zoomBehavior.scaleBy, factor, point);
     if (byUser) {
       // programmatic zoom has no source event: report the target scale as a user zoom
       const [, maxZoom] = this.zoomBehavior.scaleExtent();
@@ -676,9 +701,40 @@ export class TaxMapRenderer {
   /** Moves the map vertically so the shape lies between top and bottom (screen px) */
   ensureVisible(view: MapView, id: number, top: number, bottom: number) {
     const point = this.centroid(view, id);
-    if (!point) return;
+    if (!point || this.isDoubleZooming) return;
     const dy = point[1] > bottom ? bottom - point[1] : point[1] < top ? top - point[1] : 0;
     if (dy) this.animated(350).call(this.zoomBehavior.translateBy, 0, dy / this.transform.k);
+  }
+
+  /**
+   * Moves the map to the left, as little as needed, so a selected shape is not below `cover`
+   * (screen px, e.g. the detail card on the right). Of a shape larger than the free part only
+   * the area around its centre (the pin and its label) has to be free. The pan limits apply.
+   */
+  uncover(view: MapView, id: number, cover: [number, number, number, number]) {
+    const shape = this.shape(view, id);
+    if (!shape || this.isDoubleZooming) return;
+    // positions in the fit the map glides to (at the full view the country moves aside itself)
+    const [scale, offsetX, offsetY] = this.fitTo;
+    const t = this.transform;
+    const screen = (x: number, y: number): [number, number] => [
+      (x * scale + offsetX) * t.k + t.x,
+      (y * scale + offsetY) * t.k + t.y
+    ];
+    const [cx, cy] = screen(...shape.centroid);
+    const [x0, y0] = screen(shape.bounds[0], shape.bounds[1]);
+    const [x1, y1] = screen(shape.bounds[2], shape.bounds[3]);
+    // the shape, of a large one the part around its centre, and always the pin with its label
+    const box = [
+      Math.min(Math.max(x0, cx - 90), cx - 70),
+      Math.min(Math.max(y0, cy - 60), cy - 12),
+      Math.max(Math.min(x1, cx + 90), cx + 70),
+      Math.max(Math.min(y1, cy + 60), cy + 36)
+    ];
+    const covered =
+      box[0] < cover[2] && box[2] > cover[0] && box[1] < cover[3] && box[3] > cover[1];
+    if (!covered) return;
+    this.animated(320).call(this.zoomBehavior.translateBy, (cover[0] - box[2]) / t.k, 0);
   }
 
   /* ───── drawing ───── */

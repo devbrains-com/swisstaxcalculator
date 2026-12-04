@@ -2295,9 +2295,13 @@ body.sk-body {
       background-size: 36px 36px;
     }
     .detailcol,
-    .maptip,
-    .maphint {
+    .maptip {
       display: none;
+    }
+    /* below the view switch: the legend and the sheet cover the lower part of the map */
+    .maphint {
+      top: 64px;
+      bottom: auto;
     }
     .mapbar {
       left: 12px;

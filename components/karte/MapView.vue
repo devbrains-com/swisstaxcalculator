@@ -348,6 +348,7 @@ const onClick = (event: MouseEvent) => {
   if (!renderer.value || !store.ready.value) return;
   const [x, y] = pointerPosition(event);
   const id = renderer.value.pick(store.view.value, x, y);
+  lastMapSelect = performance.now();
   store.select(id !== null && store.viewModel.value?.byId.has(id) ? id : null, 'map');
 };
 
@@ -430,7 +431,8 @@ const create = () => {
       if (byUser) store.onUserZoom(transform.k);
     },
     reducedMotion: () => store.reducedMotion.value,
-    onScrollPast: showWheelHint
+    onScrollPast: showWheelHint,
+    onDoubleZoomEnd: afterDoubleZoom
   });
   renderer.value = map;
   store.municipalityAt.value = (east, north) => map.municipalityAt(east, north);
@@ -487,6 +489,47 @@ watch([store.selected, store.view], () => {
   updateOverlays();
 });
 watch(store.hovered, (id) => renderer.value?.setHovered(store.view.value, id));
+// A click on a zoomed map selects without moving it, unless the detail card would then lie on
+// the selected place: the map moves left just enough to show it (after the card has its size).
+const uncoverSelection = () => {
+  const map = renderer.value;
+  const el = stage.value;
+  const selected = store.selected.value;
+  if (!map || !el || selected === null || !detailOpen.value) return;
+  const card = el.parentElement?.querySelector<HTMLElement>('.detailcol .dcard');
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  const origin = el.getBoundingClientRect();
+  const margin = 16;
+  map.uncover(store.view.value, selected, [
+    box.left - origin.left - margin,
+    box.top - origin.top - margin,
+    box.right - origin.left + margin,
+    box.bottom - origin.top + margin
+  ]);
+};
+watch(
+  store.selected,
+  () => {
+    if (store.selectedFrom.value === 'map') uncoverSelection();
+  },
+  { flush: 'post' }
+);
+// small screens: keep the selected place visible above the sheet
+const liftSelection = () => {
+  const map = renderer.value;
+  const selected = store.selected.value;
+  if (!map || !store.isMobile.value || selected === null || store.sheet.dragging) return;
+  map.ensureVisible(store.view.value, selected, 84, size[1] - store.sheet.height - 110);
+};
+watch(() => [store.selected.value, store.sheet.height] as const, liftSelection);
+// the first tap of a double tap selects, the second zooms: show the place once the zoom has ended
+let lastMapSelect = -Infinity;
+const afterDoubleZoom = () => {
+  if (performance.now() - lastMapSelect > 1500) return;
+  if (store.isMobile.value) liftSelection();
+  else uncoverSelection();
+};
 watch(store.flyRequest, (request) => {
   const map = renderer.value;
   if (!request || !map || !map.has(request.view, request.id)) return;
@@ -517,13 +560,4 @@ watch(store.selected, async (selected) => {
       : window.scrollY + box.bottom - window.innerHeight + 16;
   window.scrollTo({ top: Math.max(0, top), behavior });
 });
-// small screens: keep the selected place visible above the sheet
-watch(
-  () => [store.selected.value, store.sheet.height] as const,
-  ([selected]) => {
-    const map = renderer.value;
-    if (!map || !store.isMobile.value || selected === null || store.sheet.dragging) return;
-    map.ensureVisible(store.view.value, selected, 84, size[1] - store.sheet.height - 110);
-  }
-);
 </script>
