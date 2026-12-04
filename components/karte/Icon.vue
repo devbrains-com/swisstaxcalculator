@@ -1,0 +1,27 @@
+<template>
+  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path :d="paths[name]" />
+  </svg>
+</template>
+
+<script setup lang="ts">
+const paths = {
+  search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM20 20l-3.5-3.5',
+  locate: 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 2v4M12 18v4M2 12h4M18 12h4',
+  close: 'M6 6l12 12M18 6 6 18',
+  plus: 'M6 12h12M12 6v12',
+  minus: 'M6 12h12',
+  reset: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6v.2',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  chevron: 'm6 9 6 6 6-6',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  chart: 'M4 19h16M5 15l4.5-5 3.5 3L19 6'
+} as const;
+
+defineProps<{ name: keyof typeof paths }>();
+</script>

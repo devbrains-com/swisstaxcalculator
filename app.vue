@@ -9,7 +9,10 @@ onMounted(async () => {
 
 <template>
   <div>
-    <NuxtPage />
+    <!-- layouts: karte (Steuerkarte, Datenschutz) and default (calculator, POC, admin) -->
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
     <LazyCommentsCommentLayer v-if="isAdmin" />
   </div>
 </template>

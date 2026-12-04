@@ -1,0 +1,488 @@
+<template>
+  <div class="mapcard">
+    <div class="maparea">
+      <div class="mapbg" aria-hidden="true" />
+      <div
+        ref="stage"
+        class="stage"
+        tabindex="0"
+        role="group"
+        aria-label="Karte. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt die ganze Schweiz."
+        @keydown="onKeydown"
+      >
+        <canvas
+          ref="canvas"
+          role="img"
+          :class="{ pointing }"
+          :aria-label="canvasLabel"
+          @pointermove="onPointerMove"
+          @pointerleave="onPointerLeave"
+          @pointerdown="tip = undefined"
+          @click="onClick"
+        />
+        <div v-if="!renderer" class="mapskel" aria-hidden="true">
+          <svg viewBox="0 0 100 64" fill="currentColor">
+            <path
+              d="M38 6l7-3 4 3 7-2 3 3 6-1 2 5 8-1 4 5 7 2-1 6 6 3-2 6-6-1-2 6-7 1-3 7-6-3-5 6-6-2-2-7-7 4-6-2-4 5-7 1-3-5-6 2-1-6-7 3-2-5 7-8 4-9 8-6 6-8 8-2z"
+            />
+          </svg>
+        </div>
+        <div class="pins" aria-hidden="true">
+          <div v-if="duPin" class="pin pin-du" :style="pinStyle(duPin)">
+            <span class="lbl">Du</span><span class="dot" />
+          </div>
+          <div v-if="selPin" class="pin pin-sel" :style="pinStyle(selPin.at)">
+            <span class="dot" /><span v-if="selPin.label" class="lbl">{{ selPin.label }}</span>
+          </div>
+        </div>
+        <div v-if="tip && tipDetail" class="maptip" :style="tipStyle" aria-hidden="true">
+          <b>{{ tipDetail.item.name }}</b>
+          <span v-if="tipDetail.kind === 'g'" class="kt">{{ tipDetail.item.canton }}</span>
+          <span class="tdiff" :class="diffClass(tipDetail.item.cls)">{{ tipDiff }}</span>
+          <span class="tval num">CHF {{ chf(tipDetail.item.value) }}</span>
+        </div>
+        <div class="mapbar">
+          <div class="seg" role="group" aria-label="Ansicht der Karte">
+            <button
+              type="button"
+              :aria-pressed="store.view.value === 'g'"
+              @click="store.setView('g')"
+            >
+              Gemeinden
+            </button>
+            <button
+              type="button"
+              :aria-pressed="store.view.value === 'k'"
+              @click="store.setView('k')"
+            >
+              Kantone
+            </button>
+          </div>
+          <!-- short key above the fold, the full legend is below the map -->
+          <p v-if="store.ready.value" class="mapkey">
+            <span><i style="background: var(--c2)" />Blau: tiefer</span>
+            <span aria-hidden="true">·</span>
+            <span
+              ><i style="background: var(--c6)" />Orange: höher als <b>{{ keyReference }}</b></span
+            >
+          </p>
+          <!-- small screens: the pinned municipalities (larger screens: in the summary card) -->
+          <button
+            v-if="store.compare.value.length"
+            class="cmp-pill"
+            type="button"
+            @click="store.openPanel('compare')"
+          >
+            Vergleich · {{ store.compare.value.length }} <KarteIcon name="arrow" />
+          </button>
+        </div>
+        <div class="zoomctl" :class="{ 'at-home': atHome }">
+          <button
+            type="button"
+            aria-label="Hineinzoomen"
+            :disabled="zoom >= 23.9"
+            @click="zoomBy(1.8)"
+          >
+            <KarteIcon name="plus" />
+          </button>
+          <button
+            type="button"
+            aria-label="Herauszoomen"
+            :disabled="zoom <= 1.001"
+            @click="zoomBy(1 / 1.8)"
+          >
+            <KarteIcon name="minus" />
+          </button>
+          <button
+            type="button"
+            class="zreset"
+            aria-label="Ganze Schweiz zeigen"
+            title="Ganze Schweiz"
+            :disabled="atHome"
+            @click="resetZoom"
+          >
+            <KarteIcon name="reset" />
+          </button>
+        </div>
+        <span v-show="!detailOpen" class="mapcredit micro">Grenzen: BFS, GEOSTAT</span>
+        <div class="progress" />
+      </div>
+      <aside
+        v-if="!store.isMobile.value && store.selectedDetail.value"
+        class="detailcol"
+        aria-label="Ausgewählter Ort"
+      >
+        <div class="dcard is-pinned">
+          <KarteDetail :detail="store.selectedDetail.value" context="card" />
+        </div>
+      </aside>
+    </div>
+    <div class="legendbar">
+      <KarteLegend />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { chf, chfAbs } from '~/lib/steuerkarte/format';
+import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
+import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
+
+const store = useTaxMapStore();
+const { theme } = useKarteTheme();
+
+const stage = ref<HTMLElement>();
+const canvas = ref<HTMLCanvasElement>();
+const renderer = shallowRef<TaxMapRenderer>();
+const zoom = ref(1);
+const atHome = ref(true);
+const pointing = ref(false);
+const duPin = ref<[number, number]>();
+const selPin = ref<{ at: [number, number]; label?: string }>();
+const tip = ref<[number, number]>();
+let size: [number, number] = [0, 0];
+
+/** What the colors compare with: the home municipality, without one the Swiss median */
+const keyReference = computed(() => store.homeName.value ?? 'der Schweizer Median');
+
+const DETAIL_INSET = 316;
+const detailOpen = computed(
+  () => !store.isMobile.value && store.selectedDetail.value !== undefined
+);
+
+/* ───── palette from the design tokens ───── */
+const readPalette = (): MapPalette => {
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    classes: [
+      token('--nodata'),
+      ...[1, 2, 3, 4, 5, 6, 7].map((cls) => token(`--c${cls}`)),
+      token('--skel')
+    ],
+    lake: token('--lake'),
+    lakeLine: token('--lake-line'),
+    mapLine: token('--map-line'),
+    cantonLine: token('--kt-line'),
+    ink: token('--ink'),
+    inkMuted: token('--ink-3'),
+    surface: token('--surface'),
+    sans: token('--sans'),
+    mono: token('--mono')
+  };
+};
+
+/* ───── layout ───── */
+const sheetHalf = () => Math.round((stage.value?.clientHeight ?? 0) * 0.44);
+
+const layout = (animate = false) => {
+  const el = stage.value;
+  const map = renderer.value;
+  if (!el || !map) return;
+  const width = el.clientWidth;
+  const height = el.clientHeight;
+  if (!width || !height) return;
+  size = [width, height];
+  if (store.isMobile.value) {
+    // the country sits between the view switch and the legend above the half open sheet
+    map.layout(
+      width,
+      height,
+      [
+        [14, 62],
+        [width - 14, Math.max(220, height - sheetHalf() - 96)]
+      ],
+      [
+        [-width * 0.3, -height * 0.6],
+        [width * 1.3, height * 1.6]
+      ]
+    );
+  } else {
+    const inset = detailOpen.value ? DETAIL_INSET : 0;
+    map.layout(
+      width,
+      height,
+      [
+        [28, 60],
+        [width - 28 - inset, height - 36]
+      ],
+      [
+        [0, 0],
+        [width, height]
+      ],
+      animate
+    );
+  }
+};
+
+/** Screen point a selected place is centred on: the part of the map that is not covered */
+const focusPoint = (): [number, number] => {
+  const [width, height] = size;
+  if (store.isMobile.value) {
+    const sheet = Math.min(store.sheet.height || sheetHalf(), height * 0.6);
+    return [width / 2, (height - sheet - 40) / 2 + 30];
+  }
+  return [(width - (detailOpen.value ? DETAIL_INSET : 0)) / 2, height / 2];
+};
+
+/* ───── overlays ───── */
+const updateOverlays = () => {
+  const map = renderer.value;
+  if (!map) return;
+  zoom.value = map.zoom;
+  atHome.value = map.isHome;
+  const home = store.home.value;
+  duPin.value = home === null || !store.ready.value ? undefined : map.centroid('g', home);
+  const selected = store.selected.value;
+  const detail = store.selectedDetail.value;
+  const isHomeSelected = store.view.value === 'g' && selected === home;
+  selPin.value =
+    selected === null || !detail || isHomeSelected
+      ? undefined
+      : {
+          at: map.centroid(store.view.value, selected) ?? [-99, -99],
+          label: store.view.value === 'g' ? detail.item.name : undefined
+        };
+  // keep the city labels away from the pins
+  const reserved: [number, number, number, number][] = [];
+  if (duPin.value)
+    reserved.push([
+      duPin.value[0] - 18,
+      duPin.value[1] - 34,
+      duPin.value[0] + 18,
+      duPin.value[1] + 7
+    ]);
+  if (selPin.value) {
+    const [x, y] = selPin.value.at;
+    reserved.push([x - 40, y - 8, x + 40, y + 30]);
+  }
+  map.setReserved(reserved);
+};
+const pinStyle = ([x, y]: [number, number]) => ({
+  transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+});
+
+/* ───── colors ───── */
+const recolor = (animate = true) => {
+  const map = renderer.value;
+  const model = store.model.value;
+  const locations = store.locations.value;
+  if (!map || !model || !locations) return;
+  map.setColoring(
+    {
+      view: store.view.value,
+      municipalityClass: (bfs) => model.g.byId.get(bfs)?.cls,
+      cantonClass: (canton) => model.k.byId.get(canton)?.cls,
+      cantonOf: (bfs) => {
+        const index = locations.indexByBfs.get(bfs);
+        return index === undefined ? undefined : locations.cantonNo[index];
+      }
+    },
+    animate
+  );
+  map.setHome(
+    store.home.value !== null && locations.indexByBfs.has(store.home.value)
+      ? store.home.value
+      : null
+  );
+  map.whenDrawn().then(store.noteRecolored);
+  updateOverlays();
+};
+
+/* ───── interaction ───── */
+const pointerPosition = (event: MouseEvent): [number, number] => {
+  const rect = (canvas.value as HTMLCanvasElement).getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+};
+
+let hoverFrame = 0;
+const onPointerMove = (event: PointerEvent) => {
+  if (event.pointerType !== 'mouse' || event.buttons || !renderer.value || !store.ready.value)
+    return;
+  const position = pointerPosition(event);
+  if (hoverFrame) return;
+  hoverFrame = requestAnimationFrame(() => {
+    hoverFrame = 0;
+    const id = renderer.value?.pick(store.view.value, position[0], position[1]) ?? null;
+    const known = id !== null && store.viewModel.value?.byId.has(id) ? id : null;
+    store.hovered.value = known;
+    pointing.value = known !== null;
+    tip.value = known === null ? undefined : position;
+  });
+};
+const onPointerLeave = () => {
+  cancelAnimationFrame(hoverFrame);
+  hoverFrame = 0;
+  store.hovered.value = null;
+  pointing.value = false;
+  tip.value = undefined;
+};
+const onClick = (event: MouseEvent) => {
+  if (!renderer.value || !store.ready.value) return;
+  const [x, y] = pointerPosition(event);
+  const id = renderer.value.pick(store.view.value, x, y);
+  store.select(id !== null && store.viewModel.value?.byId.has(id) ? id : null, 'map');
+};
+
+const tipDetail = computed(() => store.hoveredDetail.value);
+const tipDiff = computed(() => {
+  const item = tipDetail.value?.item;
+  if (!item) return '';
+  const band = store.model.value?.breaks.band ?? 0;
+  if (Math.abs(item.diff) <= band)
+    return item.diff === 0 ? '±0' : `${item.diff < 0 ? '−' : '+'}CHF ${chfAbs(item.diff)}`;
+  return `${item.diff < 0 ? '−' : '+'}CHF ${chfAbs(item.diff)}`;
+});
+const diffClass = (cls: number) => (cls < 4 ? 'cheap' : cls > 4 ? 'dear' : 'same');
+const tipStyle = computed(() => {
+  if (!tip.value) return {};
+  const [x, y] = tip.value;
+  const [width] = size;
+  // to the right of the pointer, flipped near the right edge (and the open detail card)
+  const limit = width - (detailOpen.value ? DETAIL_INSET : 0) - 260;
+  const left = x > limit ? x - 14 : x + 14;
+  return {
+    transform: `translate(${left.toFixed(0)}px,${(y + 16).toFixed(0)}px)${x > limit ? ' translateX(-100%)' : ''}`
+  };
+});
+
+const zoomBy = (factor: number) => renderer.value?.zoomBy(factor, undefined, true);
+const resetZoom = () => {
+  renderer.value?.reset();
+  store.onUserZoom(1);
+};
+const onKeydown = (event: KeyboardEvent) => {
+  const map = renderer.value;
+  if (!map || event.target !== stage.value) return;
+  const step = 70;
+  const pan: Record<string, [number, number]> = {
+    ArrowLeft: [step, 0],
+    ArrowRight: [-step, 0],
+    ArrowUp: [0, step],
+    ArrowDown: [0, -step]
+  };
+  if (pan[event.key]) map.panBy(...pan[event.key]);
+  else if (event.key === '+' || event.key === '=') zoomBy(1.8);
+  else if (event.key === '-' || event.key === '_') zoomBy(1 / 1.8);
+  else if (event.key === '0') resetZoom();
+  else if (event.key === 'Escape') store.select(null);
+  else return;
+  event.preventDefault();
+};
+
+const canvasLabel = computed(() => {
+  const unit = store.view.value === 'k' ? 'Kanton' : 'Gemeinde';
+  const reference = store.homeName.value ?? 'dem Schweizer Median';
+  return `Karte der Schweiz: Steuern je ${unit} im Vergleich zu ${reference}. Blau ist günstiger, Orange teurer. Die Rangliste enthält dieselben Angaben als Liste.`;
+});
+
+/* ───── lifecycle ───── */
+let observer: ResizeObserver | undefined;
+const onWheel = (event: WheelEvent) => {
+  // a scroll gesture that starts outside the map keeps scrolling the page over the map
+  if (event.target !== canvas.value) renderer.value?.notePageScroll();
+};
+
+const create = () => {
+  const topology = store.topology.value;
+  if (!topology || !canvas.value || renderer.value) return;
+  const map = new TaxMapRenderer(canvas.value, buildGeometry(topology), readPalette(), {
+    onTransform: (transform, byUser) => {
+      updateOverlays();
+      if (byUser) store.onUserZoom(transform.k);
+    },
+    reducedMotion: () => store.reducedMotion.value
+  });
+  renderer.value = map;
+  store.municipalityAt.value = (east, north) => map.municipalityAt(east, north);
+  layout();
+  recolor(true);
+  document.fonts?.ready.then(() => map.invalidate());
+};
+
+onMounted(() => {
+  observer = new ResizeObserver(() => {
+    const el = stage.value;
+    if (
+      el &&
+      (Math.abs(el.clientWidth - size[0]) > 0.5 || Math.abs(el.clientHeight - size[1]) > 0.5)
+    )
+      layout();
+  });
+  if (stage.value) observer.observe(stage.value);
+  window.addEventListener('wheel', onWheel, { passive: true });
+  create();
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener('wheel', onWheel);
+  cancelAnimationFrame(hoverFrame);
+  store.municipalityAt.value = undefined;
+  renderer.value?.destroy();
+});
+
+watch(store.topology, () => {
+  // the geometry of another tax year: other borders, a new map
+  if (renderer.value) {
+    renderer.value.destroy();
+    renderer.value = undefined;
+    store.municipalityAt.value = undefined;
+  }
+  create();
+});
+watch([store.model, store.view], () => recolor(true));
+watch(store.isMobile, () => {
+  renderer.value?.resetNow();
+  layout();
+});
+watch(detailOpen, () => layout(true));
+watch(theme, async () => {
+  await nextTick();
+  renderer.value?.setPalette(readPalette());
+});
+watch(store.highlightClass, (cls) => renderer.value?.setHighlightClass(cls));
+watch([store.selected, store.view], () => {
+  renderer.value?.setSelected(store.view.value, store.selected.value);
+  updateOverlays();
+});
+watch(store.hovered, (id) => renderer.value?.setHovered(store.view.value, id));
+watch(store.flyRequest, (request) => {
+  const map = renderer.value;
+  if (!request || !map || !map.has(request.view, request.id)) return;
+  // wait for the detail card or sheet so the place is centred in the free part of the map
+  nextTick(() => map.flyTo(request.view, request.id, focusPoint()));
+});
+// one column (tablet): the list is below the map. A selection in the list brings the detail card
+// on the map into view, closing it goes back to the row.
+let returnScroll: number | undefined;
+watch(store.selected, async (selected) => {
+  if (store.isMobile.value) return;
+  const behavior = store.reducedMotion.value ? 'auto' : 'smooth';
+  if (selected === null) {
+    if (returnScroll !== undefined) window.scrollTo({ top: returnScroll, behavior });
+    returnScroll = undefined;
+    return;
+  }
+  if (store.selectedFrom.value !== 'list') return;
+  await nextTick();
+  const card = stage.value?.parentElement?.querySelector<HTMLElement>('.detailcol .dcard');
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  if (box.top >= 0 && box.bottom <= window.innerHeight) return;
+  returnScroll ??= window.scrollY;
+  const top =
+    box.top < 0 || box.height > window.innerHeight - 32
+      ? window.scrollY + box.top - 16
+      : window.scrollY + box.bottom - window.innerHeight + 16;
+  window.scrollTo({ top: Math.max(0, top), behavior });
+});
+// small screens: keep the selected place visible above the sheet
+watch(
+  () => [store.selected.value, store.sheet.height] as const,
+  ([selected]) => {
+    const map = renderer.value;
+    if (!map || !store.isMobile.value || selected === null || store.sheet.dragging) return;
+    map.ensureVisible(store.view.value, selected, 84, size[1] - store.sheet.height - 110);
+  }
+);
+</script>

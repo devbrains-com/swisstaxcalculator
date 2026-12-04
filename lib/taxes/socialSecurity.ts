@@ -62,3 +62,52 @@ export const getEmployeeContributions = (person: TaxInputPerson, year: number, e
     nbu: round(multiplyPercent(insured, 0.4, 1))
   };
 };
+
+/**
+ * [BVG] Limits of the mandatory occupational pension (BVV 2 Art. 3a, Art. 5), adjusted together
+ * with the AHV pensions: entry threshold, coordination deduction, upper limit of the insured
+ * salary and minimal coordinated salary. Years after the last entry use the latest values.
+ */
+const bvgLimits: [
+  fromYear: number,
+  entry: number,
+  coordination: number,
+  upper: number,
+  min: number
+][] = [
+  [2025, 22680, 26460, 90720, 3780],
+  [2023, 22050, 25725, 88200, 3675],
+  [2021, 21510, 25095, 86040, 3585],
+  [2019, 21330, 24885, 85320, 3555]
+];
+
+const bvgLimitsOf = (year: number) =>
+  bvgLimits.find(([fromYear]) => year >= fromYear) ?? bvgLimits[bvgLimits.length - 1];
+
+/**
+ * [BVG Art. 2, 7] Employees are insured in a pension fund with a yearly salary above the entry
+ * threshold, from the year after their 17th birthday until the reference age. Below it there is
+ * no pension fund (input `pensionFund: false`): no contributions, and the rules for people
+ * without a pension fund apply (pillar 3a limit, insurance deduction of some cantons).
+ */
+export const isBvgInsured = (grossSalary: number, age: number, year: number) =>
+  age >= 18 && age <= 65 && grossSalary > bvgLimitsOf(year)[1];
+
+/** [BVG Art. 16] retirement credits in percent of the coordinated salary by age (year - birth year) */
+const bvgCreditRate = (age: number) =>
+  age < 25 ? 0 : age < 35 ? 7 : age < 45 ? 10 : age < 55 ? 15 : age <= 65 ? 18 : 0;
+
+/**
+ * Estimate of the employee contribution to the pension fund from the gross salary: the legal
+ * minimum (BVG). Coordinated salary = salary up to the upper limit minus the coordination
+ * deduction (at least the minimal coordinated salary) for salaries above the entry threshold;
+ * retirement credit by age, of which the employee pays half (BVG Art. 66: the employer pays at
+ * least as much as the employees). Risk and administration premiums and benefits above the
+ * mandatory minimum are not included: real contributions are usually higher.
+ */
+export const estimateBvgEmployeeContribution = (grossSalary: number, age: number, year: number) => {
+  const [, entry, coordination, upper, min] = bvgLimitsOf(year);
+  if (!(grossSalary > entry)) return 0;
+  const coordinated = Math.max(min, Math.min(grossSalary, upper) - coordination);
+  return Math.round((coordinated * bvgCreditRate(age)) / 100 / 2);
+};

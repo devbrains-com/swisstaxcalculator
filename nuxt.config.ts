@@ -11,17 +11,46 @@ export default defineNuxtConfig({
     '/api/admin/login': { security: { xssValidator: false } },
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
-    '/api/**': { security: { corsHandler: { origin: '*' } } }
+    '/api/**': { security: { corsHandler: { origin: '*' } } },
+    // tax map: one batch per input change (2 per second sustained); the tax rate curves are only
+    // fetched when a panel opens (at most 200 calculations per request)
+    '/api/tax-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
+    '/api/tax-map/detail': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 120, interval: 300000 }
+      }
+    },
+    // static map data: the file name carries the year, so it can be cached for long
+    '/geo/**': {
+      headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
+    },
+    '/wappen/**': { headers: { 'cache-control': 'public, max-age=2592000' } }
   },
   devServer: {
     port: 3001
   },
   nitro: {
+    // .gz and .br next to the static files (map geometry: 358 KB -> 85 KB)
+    compressPublicAssets: true,
     serverAssets: [
       { baseName: 'migrations', dir: fileURLToPath(new URL('./migrations/', import.meta.url)) }
     ],
     prerender: {
-      routes: ['/', '/poc/tax-map', '/admin'] // the POC page only calls the API on the client
+      // every page is prerendered (the server has no Vue renderer, see copyDataModule);
+      // the pages only call the API on the client
+      routes: ['/', '/rechner', '/datenschutz', '/poc/tax-map', '/admin']
+    }
+  },
+  security: {
+    headers: {
+      // "Standort verwenden" on the Steuerkarte (the position never leaves the browser)
+      permissionsPolicy: { geolocation: ['self'] }
     }
   },
   typescript: {
@@ -33,6 +62,7 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   postcss: {
     plugins: {
+      'tailwindcss/nesting': {},
       tailwindcss: {},
       autoprefixer: {}
     }
@@ -43,17 +73,8 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      // Font for tailwind ui
-      link: [
-        { rel: 'stylesheet', href: 'https://rsms.me/inter/inter.css', crossorigin: 'anonymous' }
-      ],
-      htmlAttrs: {
-        class: 'bg-normal-50 font-light text-normal-900',
-        style: 'margin-left: calc(100vw - 100%);'
-      },
-      bodyAttrs: {
-        class: ''
-      }
+      // page specific head: layouts/default.vue (calculator) and layouts/karte.vue (map pages)
+      htmlAttrs: { lang: 'de-CH' }
     }
   }
 });

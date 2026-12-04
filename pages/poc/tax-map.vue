@@ -46,8 +46,15 @@
 </template>
 
 <script setup lang="ts">
-import type { TaxMapResult } from '~/lib/taxes/taxMap';
-import type { TaxLocation } from '~/lib/taxes/typesClient';
+import type { TaxMapLocations, TaxMapResult } from '~/lib/taxes/taxMap';
+
+/** Municipality with the index of its column in the tax map result */
+interface TaxLocation {
+  index: number;
+  BfsID: number;
+  BfsName: string;
+  Canton: string;
+}
 
 interface Timing {
   roundTripMs: number;
@@ -60,6 +67,8 @@ interface Timing {
 }
 
 const locations = ref<TaxLocation[]>([]);
+/** Version of the municipality list the result columns must be aligned to */
+const locationsVersion = ref<string>();
 const search = ref('');
 const bfs = ref(261);
 const incomeText = ref("100'000");
@@ -184,9 +193,17 @@ watch([bfs, relationship, children], () => {
 
 onMounted(async () => {
   try {
-    const response = await fetch('/api/locations');
-    const list = (await response.json()) as TaxLocation[];
-    locations.value = list.sort((a, b) => a.BfsName.localeCompare(b.BfsName, 'de-CH'));
+    const response = await fetch('/api/tax-map/locations');
+    const list = (await response.json()) as TaxMapLocations;
+    locationsVersion.value = list.version;
+    locations.value = list.bfs
+      .map((BfsID, index) => ({
+        index,
+        BfsID,
+        BfsName: list.name[index],
+        Canton: list.canton[index]
+      }))
+      .sort((a, b) => a.BfsName.localeCompare(b.BfsName, 'de-CH'));
   } catch (err) {
     error.value = `Gemeinden: ${err}`;
   }
@@ -223,12 +240,18 @@ const statsText = computed(() => {
   )} | median ${ms(median)} | max ${ms(sorted[sorted.length - 1])} ms`;
 });
 
-const homeIndex = computed(() => result.value?.bfs.indexOf(result.value.home) ?? -1);
+/** Municipalities in the order of the result columns (empty if the list is stale) */
+const columns = computed(() => {
+  const r = result.value;
+  if (!r || r.version !== locationsVersion.value) return [];
+  return [...locations.value].sort((a, b) => a.index - b.index);
+});
+const homeIndex = computed(() => homeLocation.value?.index ?? -1);
 
 const summaryText = computed(() => {
   const r = result.value;
   if (!r) return '';
-  const home = locationByBfs.value.get(r.home);
+  const home = homeLocation.value;
   const i = homeIndex.value;
   return [
     `Jahr ${r.year}, Einkommen CHF ${chf(r.income)}, ${
@@ -246,19 +269,17 @@ const tableText = computed(() => {
   const r = result.value;
   if (!r) return '';
   const homeTotal = r.total[homeIndex.value] ?? 0;
-  const order = r.bfs.map((_, i) => i).sort((a, b) => r.total[a] - r.total[b]);
+  const order = columns.value.map((_, i) => i).sort((a, b) => r.total[a] - r.total[b]);
   const header = `${'Rang'.padStart(5)}  ${'Gemeinde'.padEnd(32)} KT ${'Total'.padStart(
     10
   )} ${'Diff'.padStart(10)}`;
   const lines = order.map((i, rank) => {
-    const l = locationByBfs.value.get(r.bfs[i]);
+    const l = columns.value[i];
     const diff = r.total[i] - homeTotal;
-    const mark = r.bfs[i] === r.home ? '  <== Wohngemeinde' : '';
-    return `${String(rank + 1).padStart(5)}  ${(l?.BfsName ?? String(r.bfs[i]))
-      .slice(0, 32)
-      .padEnd(32)} ${(l?.Canton ?? '').padEnd(2)} ${chf(r.total[i]).padStart(10)} ${(
-      (diff > 0 ? '+' : '') + chf(diff)
-    ).padStart(10)}${mark}`;
+    const mark = l.BfsID === r.home ? '  <== Wohngemeinde' : '';
+    return `${String(rank + 1).padStart(5)}  ${l.BfsName.slice(0, 32).padEnd(32)} ${l.Canton.padEnd(
+      2
+    )} ${chf(r.total[i]).padStart(10)} ${((diff > 0 ? '+' : '') + chf(diff)).padStart(10)}${mark}`;
   });
   return [header, ...lines].join('\n');
 });
