@@ -11,7 +11,7 @@ export default defineNuxtConfig({
   },
   nitro: {
     prerender: {
-      routes: ['/']
+      routes: ['/', '/poc/tax-map'] // the POC page only calls the API on the client
     }
   },
   typescript: {
