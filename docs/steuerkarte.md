@@ -102,14 +102,21 @@ adjust + wealth tax = tax, to the franc (the city of Basel: two halves, each rou
 its own gets its own row: «Einfache Steuer Gemeinde» where the municipalities have their own
 tariff (Valais), «Grundlage Kirchensteuer» where the church taxes something else than the simple
 tax (Uri and Baselland: the taxable income, Jura: the cantonal tax, Valais: the municipal tax).
-Where no single product exists (a couple whose churches use different bases) no multiplier is
-shown. The multiplier of the canton is the applied one (Geneva, Vaud: the published one after
-the legal surcharges and reductions; the note names both). The wealth tax has its own multipliers
-in some cantons: its calculation per municipality is in the note of its row, as a product only
-where the product is the amount (not with Geneva's supplement, Lucerne's maximum burden, the
-reduction of Basel-Stadt or the brake of Berne). The engine returns all of it as `details.basis`
-(`TaxBasis`, `lib/taxes/factor/index.ts`: base, rate and the rules that applied, per level, for
-income and wealth); nothing is derived on the page, and a test checks every formula of the table
+A couple of two confessions pays the church tax of each person on its half, so the table carries
+both calculations (`baseChurch1`, `rateChurch1`, `baseChurch2` with `op: '+'`, `rateChurch2`):
+the half of what the church of the person taxes (Liestal: the taxable income for the reformed,
+the simple tax for the Roman Catholic person) times the multiplier of that church, added up. The
+multiplier of the canton is the applied one (Geneva, Vaud: the published one after the legal
+surcharges and reductions; the note names both). The wealth tax has its own multipliers in some
+cantons: its calculation per municipality is in the note of its row, as a product only where the
+product is the amount (not with Geneva's supplement, Lucerne's maximum burden, the reduction of
+Basel-Stadt or the brake of Berne). The note also says what is multiplied, from the basis the
+engine used: for canton and municipality the simple tax on the taxable wealth, for the church
+per canton (Uri: 0.3 per mille of the taxable wealth, Jura: the cantonal wealth tax, Baselland
+by confession), per person for a couple of two confessions. The engine returns all of it as
+`details.basis` (`TaxBasis`, `lib/taxes/factor/index.ts`: base, rate and the rules that applied,
+per level, for income and wealth, and `church.persons` with the base, the multiplier and the
+share of every person that pays church tax); nothing is derived on the page, and a test checks every formula of the table
 in all 26 cantons (`taxMapMore.test.ts`). The confederation has its own tariff and no multiplier.
 Differences in the compared columns are always `value there − value at home`, also against zero
 (a tax of 0, a deduction only one canton knows); the colour says what it does to the taxes. The
@@ -220,11 +227,21 @@ were deleted elsewhere (another tab, the privacy page), so the page starts over 
 nothing back; if other inputs are there, it takes those. The page also notes the id in the
 session history (`history.state.skAngaben`) for every address it writes itself. Going back to
 such an address after the inputs were deleted restores nothing (`isDeletedOwnAddress`); an
-address without the note is a link someone opened, and wins as before.
+address without the note is a link someone opened, and wins as before. The address and the note
+are written with `router.replace` (`writeUrl`, with `force`, because the note also changes where
+the address does not), never with `history.replaceState`: the router keeps the address of the
+current entry itself and writes it again with the next navigation, so an address it does not
+know of would be undone there (the deleted inputs back in the address, without the note).
+«Angaben löschen» therefore also empties the query of the current entry. The address is left
+alone while a navigation to another page is under way.
 
 Remembered amounts (pension fund, premiums, rent: kept while «Annahme» or «keine» is chosen)
 follow the field: the active amount of a restored or linked state is the remembered one, a
-cleared field forgets it.
+cleared field forgets it. A cleared field holds 0 with nothing remembered, an entered 0 is
+remembered as 0; the stored state keeps that difference (`restoredRemembered`: a field of the
+stored state that holds 0 is left as stored, a link carries no memory, so its amounts count as
+entered), and after a reload «Eigener Betrag» of a cleared field starts from the assumption
+again.
 
 Explanations: `components/karte/Info.vue` is the one pattern for text that is not needed to read
 a number: an info button that opens a popover (wide screens) or a small sheet (up to 760 px),
@@ -232,12 +249,19 @@ teleported into `#sk-pop` of the layout. Enter, Space, click or tap open it and 
 into it once it is rendered and placed. Escape, the close button and a tap on the backdrop of the
 sheet close it and the focus returns to the button; after a click elsewhere the focus follows the
 click, or returns to the button if it would be lost. The small sheet keeps Tab inside itself
-(`data-focus-scope`): a modal sheet it was opened from leaves the keys to it (`useModal`).
+(`data-focus-scope`): a modal sheet it was opened from leaves the keys to it (`useModal`). The
+popover is rendered at the end of the document, so Tab is handled at its edge: from its last
+element it closes and the tab order of the page goes on after the button (the focus is put on
+the button and the browser moves on from there), Shift+Tab from its first element ends on the
+button.
 
 No layout shift while loading: the summary card shows its skeleton lines over an invisible copy
 of what follows (quick start, home, compared municipalities). Which one is known before the first
 paint: a script in `<head>` (`summaryBootScript`, next to the theme script) reads the address and
-the stored inputs by the rules of the restore and sets `data-sk-sum` on `<html>`. On small
+the stored inputs by the rules of the restore and sets `data-sk-sum` on `<html>`. That script
+only runs for the page the server rendered; every mount of the map sets the attribute again from
+the inputs it restored (`summaryTokens`, in `init`), so the skeleton also fits after coming back
+from another page. On small
 screens the server-rendered ranking card takes no room (it is a drawer there) and the compared
 municipalities are one row that scrolls sideways.
 

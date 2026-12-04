@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
+  activeAmounts,
   isDeletedOwnAddress,
   parseStored,
   rememberedAmount,
+  restoredRemembered,
   storageVerdict,
-  summaryBootScript
+  summaryBootScript,
+  summaryTokens
 } from '../storage';
 import type { StoredState } from '../storage';
 
@@ -178,5 +181,47 @@ describe('stored inputs of the browser', () => {
     expect(boot('?bfs=66&vs=261', undefined, state.id, true)).toBe('home cmp');
     // another format in the storage is ignored
     expect(boot('', { ...state, v: 2 })).toBe('');
+    // a map that is mounted later sets the same tokens from its restored inputs
+    expect(summaryTokens(false, false)).toBe(boot('', undefined));
+    expect(summaryTokens(true, false)).toBe(boot('', { ...state, compare: [] }));
+    expect(summaryTokens(true, true)).toBe(boot('', state));
+    expect(summaryTokens(false, true)).toBe(boot('', { ...state, home: null }));
+  });
+
+  test('a cleared own amount is not an entered 0 after a reload', () => {
+    /** The remembered amounts after the state went through the storage and came back */
+    const reloaded = (more: StoredState['more'], remembered: StoredState['remembered']) => {
+      const stored = parseStored(JSON.stringify({ ...state, more, remembered }), limits)!;
+      return restoredRemembered(activeAmounts(stored.more), stored.remembered);
+    };
+    // "Eigener Betrag", then the field cleared: it holds 0 and nothing is remembered. After the
+    // reload nothing is remembered either: "Eigener Betrag" starts from the assumption again
+    const cleared = reloaded({ premiums: 0, persons: [{ pension: 0 }] }, {});
+    expect(cleared).toEqual({});
+    expect('premiums' in cleared).toBe(false);
+    expect('pension0' in cleared).toBe(false);
+    // a 0 that was typed is remembered as 0, before and after the reload
+    expect(reloaded({ premiums: 0, rent: 0 }, { premiums: 0, rent: 0 })).toEqual({
+      premiums: 0,
+      rent: 0
+    });
+    // one field cleared, the other one set to 0: each keeps its meaning
+    expect(reloaded({ premiums: 0, rent: 0 }, { rent: 0 })).toEqual({ rent: 0 });
+    // an amount in a field is the remembered one, also over an older number of the memory
+    expect(reloaded({ premiums: 4000 }, { premiums: 3000, rent: 18000 })).toEqual({
+      premiums: 4000,
+      rent: 18000
+    });
+    // a mode that is not an amount ("keine") keeps what was typed before
+    expect(
+      reloaded({ persons: [{ pension: 'none' }, { pension: 2500 }] }, { pension0: 7200 })
+    ).toEqual({ pension0: 7200, pension1: 2500 });
+    // a link carries no memory: every amount in it was entered, also a 0
+    expect(restoredRemembered(activeAmounts({ premiums: 0, rent: 21000 }))).toEqual({
+      premiums: 0,
+      rent: 21000
+    });
+    // an amount above the limit of its field is never remembered
+    expect(restoredRemembered(activeAmounts({ premiums: 500000 }), {})).toEqual({});
   });
 });

@@ -2,7 +2,13 @@ import { subtract } from '~/lib/utils/money';
 import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '~/lib/utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
-import { TaxBasis, TaxBasisRule, TaxConfession, TaxInput } from '../typesClient';
+import {
+  TaxBasis,
+  TaxBasisChurchPerson,
+  TaxBasisRule,
+  TaxConfession,
+  TaxInput
+} from '../typesClient';
 import {
   ChurchTaxBase,
   getAdditionalCantonFortuneTax,
@@ -294,25 +300,34 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   }
 
   // what the taxes were calculated from (display only): the base and the multiplier per level
+  const churchPersons: TaxBasisChurchPerson[] = taxInput.persons.flatMap((person, index) => {
+    if (person.confession === 'other') return [];
+    const rule = getChurchTaxBase(cantonId, person.confession);
+    const incomeRate = churchRateOf('income', person.confession);
+    const fortuneRate = churchRateOf('fortune', person.confession);
+    if (incomeRate === 0 && fortuneRate === 0) return [];
+    return [
+      {
+        person: index,
+        confession: person.confession,
+        of: rule.type,
+        share: 1 / taxInput.persons.length,
+        income: { base: churchBaseAmount('income', rule), rate: incomeRate },
+        fortune: { base: churchBaseAmount('fortune', rule), rate: fortuneRate }
+      }
+    ];
+  });
   const churchPart = (type: 'income' | 'fortune') => {
-    const members = taxInput.persons.filter(
-      (person) => person.confession !== 'other' && churchRateOf(type, person.confession) > 0
-    );
-    const bases = members.map((person) =>
-      getChurchTaxBase(cantonId, person.confession as Exclude<TaxConfession, 'other'>)
-    );
+    const members = churchPersons.filter((entry) => entry[type].rate > 0);
     const list = type === 'income' ? rules.incomeChurch : rules.fortuneChurch;
     // one formula only if every member is taxed on the same base
-    if (!bases.length || new Set(bases.map((entry) => entry.type)).size > 1)
+    if (!members.length || new Set(members.map((entry) => entry.of)).size > 1)
       return { of: undefined, part: { base: 0, rate: 0, rules: list } };
     return {
-      of: bases[0].type,
+      of: members[0].of,
       part: {
-        base: churchBaseAmount(type, bases[0]),
-        rate: members.reduce(
-          (acc, person) => acc + churchRateOf(type, person.confession) / taxInput.persons.length,
-          0
-        ),
+        base: members[0][type].base,
+        rate: members.reduce((acc, entry) => acc + entry[type].rate * entry.share, 0),
         rules: list
       }
     };
@@ -335,7 +350,8 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     church: {
       income: churchIncome.part,
       fortune: churchFortune.part,
-      of: churchIncome.of ?? churchFortune.of
+      of: churchIncome.of ?? churchFortune.of,
+      persons: churchPersons
     },
     published: { canton: factor.IncomeRateCanton, city: factor.IncomeRateCity }
   };

@@ -477,7 +477,7 @@ const dashes = (row: TaxMapLedgerRow) =>
   row.kind === 'credit' ||
   row.kind === 'factor' ||
   row.kind === 'adjust' ||
-  row.id === 'baseChurch' ||
+  row.id.startsWith('baseChurch') ||
   (row.kind === 'tax' && row.id !== 'taxBund' && row.id !== 'taxCanton');
 /** More of a deduction lowers the taxes, more of anything else raises them */
 const better = (row: TaxMapLedgerRow, value: number, base: number) =>
@@ -494,8 +494,14 @@ const difference = (row: TaxMapLedgerRow, value: number, base: number) => {
   return signed(diff);
 };
 
-/** The multiplier row of a tax row: where it is above zero, the level levies a tax there */
-const levyRate: Record<string, string> = { taxCity: 'rateCity', taxChurch: 'rateChurch' };
+/**
+ * The multiplier rows of a tax row: where one is above zero, the level levies a tax there (the
+ * church of a couple of two confessions has a multiplier per person)
+ */
+const levyRate: Record<string, string[]> = {
+  taxCity: ['rateCity'],
+  taxChurch: ['rateChurch', 'rateChurch1', 'rateChurch2']
+};
 const rateOf = (id: string, index: number) =>
   ledger.value?.rows.find((entry) => entry.id === id)?.values[index] ?? 0;
 
@@ -529,7 +535,7 @@ const toRow = (row: TaxMapLedgerRow): Row => {
     shown.value.forEach((index, position) => {
       const value = row.values[index];
       // a level that taxes there and comes to nothing is a 0, not a "does not exist"
-      const levied = (levyRate[row.id] && rateOf(levyRate[row.id], index) > 0) || false;
+      const levied = levyRate[row.id]?.some((id) => rateOf(id, index) > 0) ?? false;
       const text = value === 0 && levied ? '0' : format(row, value);
       const nil = text === '–';
       const source = other(row.sources?.[index], value);

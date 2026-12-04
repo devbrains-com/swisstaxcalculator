@@ -24,7 +24,6 @@ import { countAdjusted, taxMapDefaults, TaxMapMoreInput, validateTaxMapMore } fr
 import {
   TaxBasisPart,
   TaxBasisRule,
-  TaxConfession,
   TaxDeductionGeneralInput,
   TaxDeductionPerPersonInput,
   TaxDeductionSource,
@@ -1126,7 +1125,8 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
         city: basel ? none : city.fortune,
         church: church.fortune
       },
-      churchOf: church.of,
+      churchOf: basis?.church.of,
+      churchPersons: basis?.church.persons ?? [],
       published: basis?.published ?? { canton: 0, city: 0 }
     };
   });
@@ -1161,8 +1161,11 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
     return ruleNames[rule];
   };
   /** The row between multiplier and tax where a rule of a canton changes the product */
-  const adjustRow = (id: LevelId, rowId: string): TaxMapLedgerRow | undefined => {
-    const values = levelValues(id, (level) => level.adjust);
+  const adjustRow = (
+    id: LevelId,
+    rowId: string,
+    values = levelValues(id, (level) => level.adjust)
+  ): TaxMapLedgerRow | undefined => {
     if (!values.some((value) => value !== 0)) return undefined;
     const used = new Set(levels.flatMap((entry, i) => (values[i] ? entry[id].rules : [])));
     const family = [...used].every((rule) => rule === 'familyRebate' || rule === 'childReduction');
@@ -1192,15 +1195,32 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       values
     };
   };
-  /** The wealth tax of a level: an amount, its calculation per municipality in the note */
+  /**
+   * The wealth tax of a level: an amount. Its note says what the level multiplies (from the basis
+   * the engine calculated with) and holds the calculation of every municipality, as a product
+   * only where the product is the amount.
+   */
   const wealthRow = (id: LevelId, rowId: string, name: string): TaxMapLedgerRow | undefined => {
     const values = levelValues(id, (level) => level.fortuneTax);
     if (!hasWealthTax || (id === 'church' && !values.some((value) => value !== 0)))
       return undefined;
+    const product = (base: number, rate: number) => `${centsText(base)} × ${rateText(rate)} %`;
     const how = levels
       .map((entry, i) => {
         const part = entry.fortune[id];
         const tax = values[i];
+        const place = locations[i].BfsName;
+        const why = part.rules.map((rule) => ruleNames[rule]).join(', ');
+        const other = `${place}: ${chfText(tax)}, ${why ? `mit Regel des Kantons (${why})` : 'eigene Berechnung'}`;
+        if (id === 'church' && perPerson) {
+          // every person on its half, with the multiplier of its church
+          const terms = churchTerms(i, 'fortune').filter((term) => term.rate > 0);
+          if (!tax && !terms.length) return '';
+          const sum = terms.reduce((acc, term) => acc + (term.base * term.rate) / 100, 0);
+          return terms.length && !part.rules.length && Math.abs(sum - tax) <= 0.55
+            ? `${place}: ${terms.map((term) => product(term.base, term.rate)).join(' + ')} = ${chfText(tax)}`
+            : other;
+        }
         if (!tax && !part.base) return '';
         const base = cents(part.base);
         const rate = rate4(part.rate);
@@ -1209,10 +1229,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
           rate > 0 &&
           !part.rules.length &&
           Math.abs((base * rate) / 100 - tax) <= 0.5 * parts + 0.05;
-        const place = locations[i].BfsName;
-        if (exact) return `${place}: ${centsText(base)} × ${rateText(rate)} % = ${chfText(tax)}`;
-        const why = part.rules.map((rule) => ruleNames[rule]).join(', ');
-        return `${place}: ${chfText(tax)}, ${why ? `mit Regel des Kantons (${why})` : 'eigene Berechnung'}`;
+        return exact ? `${place}: ${product(base, rate)} = ${chfText(tax)}` : other;
       })
       .filter(Boolean);
     return {
@@ -1221,7 +1238,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       kind: 'tax',
       op: '+',
       label: `Vermögenssteuer ${name}`,
-      note: `Einfache Steuer auf dem steuerbaren Vermögen mal Steuerfuss. ${how.join(' · ')}`,
+      note: `${id === 'church' ? churchWealthBasis() : 'Einfache Steuer auf dem steuerbaren Vermögen mal Steuerfuss.'} ${how.join(' · ')}`,
       source: 'law',
       bund: null,
       values
@@ -1267,34 +1284,108 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       entry.church.rate > 0 &&
       (entry.churchOf !== 'simple' || entry.church.base !== entry.canton.base)
   );
-  const churchBaseText = (index: number) => {
-    const entry = levels[index];
-    const confession = confessions[0] as Exclude<TaxConfession, 'other'> | undefined;
-    const rule = confession ? getChurchTaxBase(locations[index].CantonID, confession) : undefined;
-    switch (entry.churchOf) {
+  /**
+   * A couple of two confessions: every person pays the church tax of its confession on its half,
+   * so the table carries the base and the multiplier of each person (also where both churches
+   * tax the same base: the multipliers differ).
+   */
+  const perPerson = household.input.persons.length > 1 && new Set(confessions).size > 1;
+  const personsShown = perPerson ? household.input.persons.map((_, index) => index) : [];
+  type ChurchPerson = (typeof levels)[number]['churchPersons'][number];
+  /** The calculation of a person in a municipality: its share of the base, the whole multiplier */
+  const churchTerm = (index: number, person: number, type: 'income' | 'fortune') => {
+    const entry = levels[index].churchPersons.find((member) => member.person === person);
+    const rate = rate4(entry?.[type].rate ?? 0);
+    return { base: entry && rate > 0 ? cents(entry[type].base * entry.share) : 0, rate };
+  };
+  const churchTerms = (index: number, type: 'income' | 'fortune') =>
+    personsShown.map((person) => churchTerm(index, person, type));
+  const churchPerPerson = levels.map((entry, i) => {
+    const terms = churchTerms(i, 'income');
+    const levied = terms.some((term) => term.rate > 0);
+    const product = terms.reduce((acc, term) => acc + (term.base * term.rate) / 100, 0);
+    const exact = Math.abs(entry.church.incomeTax - product) <= 0.55;
+    return {
+      terms,
+      levied,
+      // only where the engine names a rule (or the sum of the products would not be the amount)
+      adjust:
+        levied && (entry.church.rules.length || !exact)
+          ? entry.church.incomeTax - Math.round(product)
+          : 0
+    };
+  });
+  const share = (factor: number) =>
+    factor * 100 >= 1 ? `${rateText(factor * 100)} %` : `${rateText(factor * 1000)} ‰`;
+  /** What a church taxes there, in words (in the accusative, or as "the half of …") */
+  const churchBaseWords = (index: number, member: ChurchPerson, half: boolean) => {
+    const rule = getChurchTaxBase(locations[index].CantonID, member.confession);
+    const onIncome = hasWealthTax ? ' auf dem Einkommen' : '';
+    switch (member.of) {
       case 'cantonTax':
-        return 'die Kantonssteuer';
+        return `${half ? 'die Hälfte der' : 'die'} Kantonssteuer${onIncome}`;
       case 'cityTax':
-        return 'die Gemeindesteuer';
+        return `${half ? 'die Hälfte der' : 'die'} Gemeindesteuer${onIncome}`;
       case 'taxable':
-        return rule?.type === 'taxable' && rule.incomeFactor !== 1
-          ? `${rateText(rule.incomeFactor * 100)} % des steuerbaren Einkommens`
-          : 'das steuerbare Einkommen';
+        return rule.type === 'taxable' && rule.incomeFactor !== 1
+          ? `${half ? 'die Hälfte von ' : ''}${share(rule.incomeFactor)} des steuerbaren Einkommens`
+          : half
+            ? 'die Hälfte des steuerbaren Einkommens'
+            : 'das steuerbare Einkommen';
       default:
-        return ownCityBase[index] ? 'die einfache Steuer der Gemeinde' : 'die einfache Steuer';
+        return `${half ? 'die Hälfte der' : 'die'} einfache${half ? 'n' : ''} Steuer${ownCityBase[index] ? ' der Gemeinde' : ''}`;
     }
   };
-  const churchBaseNote = [
-    ...new Set(
-      levels
-        .map((entry, i) =>
-          entry.church.rate > 0 ? `${locations[i].Canton}: ${churchBaseText(i)}.` : ''
-        )
-        .filter(Boolean)
-    )
-  ].join(' ');
-  // church tax without one formula: the persons are taxed on different bases
-  const churchMixed = levels.map((entry) => entry.church.rate === 0 && entry.church.incomeTax > 0);
+  /** The same for the wealth: what the multiplier of the church applies to */
+  const churchWealthWords = (index: number, member: ChurchPerson) => {
+    const rule = getChurchTaxBase(locations[index].CantonID, member.confession);
+    switch (member.of) {
+      case 'cantonTax':
+        return 'Vermögenssteuer des Kantons';
+      case 'cityTax':
+        return 'Vermögenssteuer der Gemeinde';
+      case 'taxable':
+        return rule.type === 'taxable'
+          ? `${share(rule.fortuneFactor)} des steuerbaren Vermögens${
+              rule.fortuneReductionPerChild && kids.length > 0
+                ? ` nach Abzug von ${chfText(rule.fortuneReductionPerChild)} Franken je Kind`
+                : ''
+            }`
+          : 'steuerbares Vermögen';
+      default:
+        return 'einfache Steuer auf dem Vermögen';
+    }
+  };
+  const uniqueTexts = (texts: string[]) => [...new Set(texts.filter(Boolean))].join(' ');
+  /** One sentence per canton: what the church (of each person) multiplies there */
+  const churchBasisNote = (
+    type: 'income' | 'fortune',
+    words: (index: number, member: ChurchPerson) => string,
+    only?: number
+  ) =>
+    uniqueTexts(
+      levels.map((entry, i) => {
+        const members = entry.churchPersons.filter(
+          (member) => member[type].rate > 0 && (only === undefined || member.person === only)
+        );
+        if (!members.length) return '';
+        const texts = members.map((member) => words(i, member));
+        const canton = locations[i].Canton;
+        return new Set(texts).size === 1 || only !== undefined
+          ? `${canton}: ${texts[0]}.`
+          : `${canton}: ${members.map((member, at) => `Person ${member.person + 1} ${texts[at]}`).join(', ')}.`;
+      })
+    );
+  const churchBaseNote = churchBasisNote('income', (index, member) =>
+    churchBaseWords(index, member, false)
+  );
+  /** Head of the note of the wealth tax of the church: what is multiplied, per canton */
+  const churchWealthBasis = () =>
+    `${
+      perPerson
+        ? 'Jede Person auf der Hälfte ihrer Grundlage, mal Steuerfuss ihrer Kirche.'
+        : 'Grundlage mal Steuerfuss der Kirche.'
+    } Grundlage in ${churchBasisNote('fortune', churchWealthWords)}`;
 
   rows.push({
     id: 'groupBund',
@@ -1435,43 +1526,79 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
   });
   // the confession counts as entered once it is part of the request (also "none")
   const confessionEntered = (more.persons ?? []).some((person) => person.confession !== undefined);
-  const churchFormula = churchRate.some((rate) => rate > 0);
-  if (ownChurchBase.some(Boolean)) {
-    rows.push({
-      id: 'baseChurch',
-      section: 'taxes',
-      kind: 'basis',
-      label: 'Grundlage Kirchensteuer',
-      note: `Worauf die Kirche ihren Steuerfuss erhebt. ${churchBaseNote}`,
-      source: 'law',
-      bund: null,
-      values: levelValues('church', (level) => (level.rate > 0 ? level.base : 0))
+  const churchFormula = perPerson
+    ? churchPerPerson.some((entry) => entry.levied)
+    : churchRate.some((rate) => rate > 0);
+  if (perPerson && churchFormula) {
+    // two confessions: the half of each person times the multiplier of its church, added up
+    personsShown.forEach((person, position) => {
+      const name = `Person ${person + 1}`;
+      const confession = confessionNames[household.input.persons[person].confession] ?? '';
+      rows.push({
+        id: `baseChurch${person + 1}`,
+        section: 'taxes',
+        kind: 'basis',
+        op: position > 0 ? '+' : undefined,
+        label: `Grundlage Kirche ${name}`,
+        note: `${name} (${confession}) zahlt die Kirchensteuer ihrer Konfession auf ihrer Hälfte. ${churchBasisNote('income', (index, member) => churchBaseWords(index, member, true), person)}`,
+        source: 'law',
+        bund: null,
+        values: churchPerPerson.map((entry) => entry.terms[position].base)
+      });
+      rows.push({
+        id: `rateChurch${person + 1}`,
+        section: 'taxes',
+        kind: 'factor',
+        op: '×',
+        label: `Steuerfuss Kirche ${name}`,
+        note: `Steuerfuss der Kirchgemeinde von ${name} (${confession}).`,
+        source: 'law',
+        bund: null,
+        values: churchPerPerson.map((entry) => entry.terms[position].rate)
+      });
     });
-  }
-  if (churchFormula) {
-    rows.push({
-      id: 'rateChurch',
-      section: 'taxes',
-      kind: 'factor',
-      op: '×',
-      label: 'Steuerfuss Kirche',
-      note: [
-        'Steuerfuss der Kirchgemeinde deiner Konfession.',
-        household.input.persons.length > 1
-          ? 'Bei einem Ehepaar gilt der Steuerfuss jeder Person für ihre Hälfte.'
-          : '',
-        ownChurchBase.some(Boolean) ? '' : 'Er gilt für die einfache Steuer.',
-        churchMixed.some(Boolean)
-          ? `${cantonsWhere(churchMixed)}: je Person eine andere Grundlage, darum ohne Formel.`
-          : ''
-      ]
-        .filter(Boolean)
-        .join(' '),
-      source: 'law',
-      bund: null,
-      values: churchRate
-    });
-    pushRow(adjustRow('church', 'adjustChurch'));
+    pushRow(
+      adjustRow(
+        'church',
+        'adjustChurch',
+        churchPerPerson.map((entry) => entry.adjust)
+      )
+    );
+  } else if (!perPerson) {
+    if (ownChurchBase.some(Boolean)) {
+      rows.push({
+        id: 'baseChurch',
+        section: 'taxes',
+        kind: 'basis',
+        label: 'Grundlage Kirchensteuer',
+        note: `Worauf die Kirche ihren Steuerfuss erhebt. ${churchBaseNote}`,
+        source: 'law',
+        bund: null,
+        values: levelValues('church', (level) => (level.rate > 0 ? level.base : 0))
+      });
+    }
+    if (churchFormula) {
+      rows.push({
+        id: 'rateChurch',
+        section: 'taxes',
+        kind: 'factor',
+        op: '×',
+        label: 'Steuerfuss Kirche',
+        note: [
+          'Steuerfuss der Kirchgemeinde deiner Konfession.',
+          household.input.persons.length > 1
+            ? 'Bei einem Ehepaar gilt der Steuerfuss jeder Person für ihre Hälfte.'
+            : '',
+          ownChurchBase.some(Boolean) ? '' : 'Er gilt für die einfache Steuer.'
+        ]
+          .filter(Boolean)
+          .join(' '),
+        source: 'law',
+        bund: null,
+        values: churchRate
+      });
+      pushRow(adjustRow('church', 'adjustChurch'));
+    }
   }
   pushRow(wealthRow('church', 'wealthChurch', 'Kirche'));
   rows.push({

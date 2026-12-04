@@ -60,7 +60,8 @@ const current = ref<string | null>(null);
  * back to the button if it would be lost.
  *
  * The small sheet keeps Tab inside itself (`data-focus-scope`: a sheet it was opened from leaves
- * the keys to it, see useModal); from the popover Tab moves on and closes it.
+ * the keys to it, see useModal); Tab past the last element of the popover closes it and goes on
+ * in the page after the button (onTab).
  */
 withDefaults(defineProps<{ label?: string; title?: string }>(), {
   label: 'Erklärung',
@@ -170,16 +171,31 @@ const onFocusOut = (event: FocusEvent) => {
   const next = event.relatedTarget as Node | null;
   if (next && !pop.value?.contains(next) && !button.value?.contains(next)) close(false);
 };
-/** The small sheet covers the page: Tab stays inside it */
+/**
+ * Tab at the edge of the explanation.
+ * - The small sheet covers the page: Tab stays inside it.
+ * - The popover is rendered at the end of the document, not where it was opened: from its last
+ *   element Tab would leave the page (to the browser) and the popover would stay open. It closes
+ *   instead and the tab order of the page goes on from the button: the focus is put there and
+ *   the browser moves on from it (Shift+Tab from the first element: back to the button).
+ */
 const onTab = (event: KeyboardEvent) => {
   const el = pop.value;
-  if (!sheet.value || !el) return;
+  if (!el) return;
   const items = [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')].filter(
     (item) => item.getClientRects().length > 0
   );
   const first = items[0];
   const last = items[items.length - 1];
   const active = document.activeElement;
+  if (!sheet.value) {
+    const edge = event.shiftKey ? !first || active === first || active === el : active === last;
+    if (!edge && first) return;
+    // Shift+Tab ends on the button; Tab is left to the browser, which goes on from the button
+    if (event.shiftKey) event.preventDefault();
+    close(true);
+    return;
+  }
   event.stopPropagation();
   if (!first) return event.preventDefault();
   if (event.shiftKey && (active === first || active === el)) {

@@ -194,6 +194,29 @@ export interface TaxBasisPart {
   rules: TaxBasisRule[];
 }
 
+/**
+ * What a church taxes: the simple tax, the cantonal tax (JU), the municipal tax (VS) or a share
+ * of the taxable income and wealth itself (UR, BL by confession)
+ */
+export type TaxBasisChurchOf = 'simple' | 'cantonTax' | 'cityTax' | 'taxable';
+
+/**
+ * The church tax of one person that pays one: its share of the base x the multiplier of its
+ * church. The church tax of the household is the sum over the persons, rounded to the franc
+ * (before a rule of the canton applies).
+ */
+export interface TaxBasisChurchPerson {
+  /** Index of the person in the input */
+  person: number;
+  confession: 'christ' | 'roman' | 'protestant';
+  of: TaxBasisChurchOf;
+  /** Part of the base that is taxed for this person (1 / number of persons) */
+  share: number;
+  /** The whole base (not yet the share) and the multiplier of the church in percent */
+  income: { base: number; rate: number };
+  fortune: { base: number; rate: number };
+}
+
 export interface TaxBasisLevel {
   income: TaxBasisPart;
   fortune: TaxBasisPart;
@@ -207,12 +230,15 @@ export interface TaxBasisLevel {
  *   one, e.g. VS) x the municipal multiplier
  * - church: the base named by `of` x the church multiplier of the household (the rate of each
  *   person on its share). `of` undefined: no church tax, or the persons have different bases
- *   (then base and rate are 0)
+ *   (then base and rate are 0). `persons` always holds the calculation of every person
  */
 export interface TaxBasis {
   canton: TaxBasisLevel;
   city: TaxBasisLevel;
-  church: TaxBasisLevel & { of?: 'simple' | 'cantonTax' | 'cityTax' | 'taxable' };
+  church: TaxBasisLevel & {
+    of?: TaxBasisChurchOf;
+    persons: TaxBasisChurchPerson[];
+  };
   /** Published income multipliers (Steuerfuss) of the canton and the municipality in percent */
   published: { canton: number; city: number };
 }

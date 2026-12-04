@@ -38,6 +38,37 @@ export const rememberedAmount = (key: RememberedKey, value: unknown) =>
     ? value
     : undefined;
 
+/** The amounts that are in the fields right now (unknown: a mode like "none", or no own amount) */
+export const activeAmounts = (more: TaxMapMoreInput): Record<RememberedKey, unknown> => ({
+  pension0: more.persons?.[0]?.pension,
+  pension1: more.persons?.[1]?.pension,
+  premiums: more.premiums,
+  premiumsKids: more.premiumsKids,
+  rent: more.rent
+});
+
+/**
+ * The remembered amounts of a state that is restored: what is in a field wins over a number typed
+ * some time before.
+ * - `stored`: the memory this state was stored with. It was kept in step with the fields, so it
+ *   tells a cleared field (holds 0, nothing remembered: "Eigener Betrag" starts from the
+ *   assumption again) from an entered 0 (remembered as 0). A field that holds 0 is therefore left
+ *   as stored; any other amount in a field is the remembered one.
+ * - without it (a state from a link, which carries no memory): every amount in a field, also 0.
+ */
+export const restoredRemembered = (
+  active: Record<RememberedKey, unknown>,
+  stored?: Remembered
+): Remembered => {
+  const next: Remembered = { ...stored };
+  for (const key of rememberedKeys) {
+    const amount = rememberedAmount(key, active[key]);
+    if (amount === undefined || (amount === 0 && stored)) continue;
+    next[key] = amount;
+  }
+  return next;
+};
+
 /** Entry of the session history (history.state) that names the inputs an address was written for */
 export const HISTORY_TAG = 'skAngaben';
 
@@ -184,13 +215,28 @@ export const isDeletedOwnAddress = (tag: unknown, stored: string | undefined, av
   available && typeof tag === 'string' && tag !== stored;
 
 /** Parameters of the address that carry inputs (the state of the calculation) */
-export const STATE_PARAMS = ['bfs', 'income', 'status', 'kids', 'vs', 'm', 'view'] as const;
+export const STATE_PARAMS: readonly string[] = [
+  'bfs',
+  'income',
+  'status',
+  'kids',
+  'vs',
+  'm',
+  'view'
+];
+
+/** Attribute of <html> that names what the summary shows (the skeleton reserves that height) */
+export const SUMMARY_ATTR = 'data-sk-sum';
+/** Its tokens: `home` (a home municipality), `cmp` (compared municipalities) */
+export const summaryTokens = (home: boolean, compared: boolean) =>
+  (home ? 'home' : '') + (compared ? ' cmp' : '');
 
 /**
  * Runs in <head>, before the first paint (must not depend on anything else): tells the page what
- * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>:
- * `home` (a home municipality), `cmp` (compared municipalities). The skeleton of small screens
- * reserves that height, so nothing below it moves while the page loads. Follows the rules of the
- * restore: a link wins over the stored inputs, an own address of deleted inputs restores nothing.
+ * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>
+ * (summaryTokens). The skeleton of small screens reserves that height, so nothing below it moves
+ * while the page loads. Follows the rules of the restore: a link wins over the stored inputs, an
+ * own address of deleted inputs restores nothing. Only for a page the server rendered: a map that
+ * is mounted later (back from another page) sets the attribute itself, from the restored inputs.
  */
-export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('data-sk-sum',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;
+export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('${SUMMARY_ATTR}',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;

@@ -1,4 +1,5 @@
 import type { InjectionKey } from 'vue';
+import type { LocationQueryRaw } from 'vue-router';
 import type { Topology } from 'topojson-specification';
 import type {
   TaxMapDetailResult,
@@ -15,15 +16,19 @@ import { decodeMore, encodeMore, fitMore } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
 import {
+  activeAmounts,
   HISTORY_TAG,
   isDeletedOwnAddress,
   newStorageId,
   readStored,
   rememberedAmount,
+  restoredRemembered,
   STATE_PARAMS,
   STORAGE_KEY,
   storageAvailable,
   storageVerdict,
+  SUMMARY_ATTR,
+  summaryTokens,
   writeStored
 } from '~/lib/steuerkarte/storage';
 import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
@@ -130,6 +135,8 @@ export interface Timing {
 }
 
 const createTaxMap = () => {
+  const router = useRouter();
+
   /* ───── input ───── */
   const home = ref<number | null>(null);
   const incomeText = ref(chf(DEFAULT_INCOME));
@@ -210,23 +217,12 @@ const createTaxMap = () => {
     remembered.value = next;
   };
   /**
-   * The amounts that are active right now are the remembered ones (a state from a link, from the
-   * storage): what is in a field wins over what was typed some time before.
+   * The remembered amounts of a restored state (a link, the storage): what is in a field wins over
+   * what was typed some time before. `stored`: the memory the state was stored with; it tells a
+   * cleared field from an entered 0 (restoredRemembered).
    */
-  const seedRemembered = (from: Remembered = {}) => {
-    const next: Remembered = { ...from };
-    const active: [RememberedKey, unknown][] = [
-      ['pension0', more.value.persons?.[0]?.pension],
-      ['pension1', more.value.persons?.[1]?.pension],
-      ['premiums', more.value.premiums],
-      ['premiumsKids', more.value.premiumsKids],
-      ['rent', more.value.rent]
-    ];
-    for (const [key, value] of active) {
-      const amount = rememberedAmount(key, value);
-      if (amount !== undefined) next[key] = amount;
-    }
-    remembered.value = next;
+  const seedRemembered = (stored?: Remembered) => {
+    remembered.value = restoredRemembered(activeAmounts(more.value), stored);
   };
   const pensionKey = (index: number): RememberedKey => (index === 0 ? 'pension0' : 'pension1');
   /** Pension fund of a person: the assumption, an own amount (the one typed before) or none */
@@ -887,24 +883,50 @@ const createTaxMap = () => {
   const ensureStorageId = () => (storageId ??= newStorageId());
   const historyTag = () =>
     (window.history.state as Record<string, unknown> | null)?.[HISTORY_TAG] as unknown;
+  /**
+   * Writes the state into the address of the current history entry, and notes there (history
+   * state) that this page wrote it, and for which inputs: after they are deleted, going back to
+   * the entry restores nothing (a link someone opens has no such note).
+   *
+   * Through the router, never with history.replaceState: the router keeps the address and the
+   * state of the current entry itself and writes them again with the next navigation. An address
+   * it does not know of would be undone there (deleted inputs back in the address, without the
+   * note). `force`: the note also changes where the address stays the same.
+   */
+  let urlPending: string | undefined;
+  let urlRun = 0;
+  /** A navigation to another page is under way: the address of this one is left alone */
+  let leaving = false;
+  let disposed = false;
   const writeUrl = () => {
-    const query = stateQuery(new URLSearchParams(window.location.search));
-    // readable list in the address: vs=261,1711
-    const search = query.toString().replace(/%2C/g, ',');
-    const url = window.location.pathname + (search ? `?${search}` : '') + window.location.hash;
-    // an address with inputs is noted as written by this page, for these inputs: after they are
-    // deleted, going back to it restores nothing (a link someone opens has no such note)
-    const tag = STATE_PARAMS.some((name) => query.has(name)) ? ensureStorageId() : undefined;
-    if (
-      url !== window.location.pathname + window.location.search + window.location.hash ||
-      historyTag() !== tag
-    ) {
-      // keep the state of vue-router, only the address and the note change
-      const state: Record<string, unknown> = { ...(window.history.state ?? {}) };
-      if (tag === undefined) delete state[HISTORY_TAG];
-      else state[HISTORY_TAG] = tag;
-      window.history.replaceState(state, '', url);
+    if (disposed || leaving) return;
+    const route = router.currentRoute.value;
+    const state = stateQuery(new URLSearchParams());
+    // everything that is not part of the state stays (a campaign parameter)
+    const query: LocationQueryRaw = {};
+    for (const [name, value] of Object.entries(route.query)) {
+      if (!STATE_PARAMS.includes(name)) query[name] = value;
     }
+    let inputs = false;
+    state.forEach((value, name) => {
+      query[name] = value;
+      inputs = true;
+    });
+    const tag = inputs ? ensureStorageId() : undefined;
+    const to = { path: route.path, query, hash: route.hash };
+    const target = `${router.resolve(to).fullPath}\n${tag ?? ''}`;
+    const noted = historyTag();
+    const current = `${route.fullPath}\n${typeof noted === 'string' ? noted : ''}`;
+    // already there, or on its way
+    if (target === (urlPending ?? current)) return;
+    const run = ++urlRun;
+    urlPending = target;
+    router
+      .replace({ ...to, force: true, state: { [HISTORY_TAG]: tag } })
+      .catch(() => undefined)
+      .finally(() => {
+        if (run === urlRun) urlPending = undefined;
+      });
   };
 
   /* ───── browser storage: the inputs survive a reload ───── */
@@ -1025,7 +1047,8 @@ const createTaxMap = () => {
         );
         seedRemembered(stored.remembered);
       } else {
-        // another state than the stored one: its own amounts are the ones to remember
+        // another state than the stored one: its own amounts are the ones to remember (a link
+        // carries no memory: an amount of 0 in it is an entered 0)
         seedRemembered();
       }
       // notes the address as the one of these inputs
@@ -1060,6 +1083,28 @@ const createTaxMap = () => {
     if (!viewPinned && isMobile.value) view.value = 'k';
     mounted.value = true;
     persistReady = true;
+    // What the summary will show, for its skeleton (it reserves that height): from the restored
+    // inputs, on every mount. The script in <head> only knows the page the server rendered; a map
+    // mounted later (back from another page) would keep the variant of that first load.
+    watch(
+      [home, compare],
+      () =>
+        document.documentElement.setAttribute(
+          SUMMARY_ATTR,
+          summaryTokens(home.value !== null, compare.value.length > 0)
+        ),
+      { immediate: true }
+    );
+    // the address of this page is left alone while a navigation to another one is under way
+    // (writing it would cancel that navigation); if it fails, the address is brought up to date
+    const stopBefore = router.beforeEach((to, from) => {
+      leaving = to.path !== from.path;
+    });
+    const stopAfter = router.afterEach((_to, _from, failure) => {
+      if (!leaving || !failure) return;
+      leaving = false;
+      writeUrl();
+    });
 
     loadFirstLocations().catch((err) => {
       error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
@@ -1146,6 +1191,10 @@ const createTaxMap = () => {
     window.addEventListener('pageshow', onPageShow);
 
     return () => {
+      // the page is left: its address belongs to the next one
+      disposed = true;
+      stopBefore();
+      stopAfter();
       window.removeEventListener('pagehide', flush);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('pageshow', onPageShow);
