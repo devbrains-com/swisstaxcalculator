@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { parseStored } from '../storage';
+import {
+  isDeletedOwnAddress,
+  parseStored,
+  rememberedAmount,
+  storageVerdict,
+  summaryBootScript
+} from '../storage';
 import type { StoredState } from '../storage';
 
 const limits = {
@@ -11,6 +17,7 @@ const limits = {
 describe('stored inputs of the browser', () => {
   const state: StoredState = {
     v: 1,
+    id: 'mf3k2a-9xq1',
     home: 66,
     income: 160000,
     relationship: 'm',
@@ -53,6 +60,7 @@ describe('stored inputs of the browser', () => {
         relationship: 'x',
         children: 40,
         more: { persons: [{ age: 200, pillar3a: 7000 }], wealth: 'viel' },
+        id: '<b>',
         remembered: { pension0: 5000, pension1: -1, other: 3, premiums: 2e9 },
         extraFields: ['essen', 'essen', '<script>', 7],
         compare: [261, 261, 'x', -4, 1711, 2, 3],
@@ -63,6 +71,7 @@ describe('stored inputs of the browser', () => {
     );
     expect(parsed).toEqual({
       v: 1,
+      id: '0',
       home: null,
       income: null,
       relationship: 's',
@@ -74,5 +83,100 @@ describe('stored inputs of the browser', () => {
       view: null,
       search: ''
     });
+  });
+
+  test('a remembered amount must fit the field it goes back into (the limit of the API)', () => {
+    // a premium of 500’000 is above the 100’000 the API takes, a rent of 500’000 is not
+    const parsed = parseStored(
+      JSON.stringify({
+        ...state,
+        remembered: {
+          pension0: 500_000,
+          pension1: 500_001,
+          premiums: 500_000,
+          premiumsKids: 100_000,
+          rent: 500_000
+        }
+      }),
+      limits
+    );
+    expect(parsed!.remembered).toEqual({ pension0: 500_000, premiumsKids: 100_000, rent: 500_000 });
+    expect(rememberedAmount('premiums', 100_001)).toBeUndefined();
+    expect(rememberedAmount('premiums', 4500.5)).toBeUndefined();
+    expect(rememberedAmount('rent', undefined)).toBeUndefined();
+    expect(rememberedAmount('rent', 0)).toBe(0);
+  });
+
+  test('inputs deleted elsewhere are not written back', () => {
+    // nothing known, nothing stored: a first input is written
+    expect(storageVerdict(undefined, undefined)).toBe('write');
+    // the stored inputs are the ones of this page
+    expect(storageVerdict('a', 'a')).toBe('write');
+    // a page without inputs of its own takes over what another tab stored
+    expect(storageVerdict(undefined, 'a')).toBe('write');
+    // the inputs of this page were stored and are gone: deleted in another tab
+    expect(storageVerdict('a', undefined)).toBe('reset');
+    // deleted and entered anew elsewhere: the page takes the new ones
+    expect(storageVerdict('a', 'b')).toBe('adopt');
+  });
+
+  test('an address the page wrote for deleted inputs is not a link', () => {
+    // no note in the history: a link someone opened, it wins
+    expect(isDeletedOwnAddress(undefined, undefined, true)).toBe(false);
+    expect(isDeletedOwnAddress(undefined, 'a', true)).toBe(false);
+    // written by the page for the inputs that are still stored: a reload
+    expect(isDeletedOwnAddress('a', 'a', true)).toBe(false);
+    // written by the page, the inputs are gone or replaced: restores nothing
+    expect(isDeletedOwnAddress('a', undefined, true)).toBe(true);
+    expect(isDeletedOwnAddress('a', 'b', true)).toBe(true);
+    // a browser that stores nothing: the address is all there is
+    expect(isDeletedOwnAddress('a', undefined, false)).toBe(false);
+  });
+
+  test('before the first paint: what the summary of the restored inputs will show', () => {
+    const boot = (search: string, stored: unknown, tag?: string, broken = false) => {
+      let attribute: string | undefined;
+      const run = new Function(
+        'location',
+        'localStorage',
+        'history',
+        'document',
+        summaryBootScript
+      );
+      run(
+        { search },
+        {
+          getItem: () => {
+            if (broken) throw new Error('storage disabled');
+            return stored === undefined ? null : JSON.stringify(stored);
+          }
+        },
+        { state: tag === undefined ? null : { skAngaben: tag } },
+        {
+          documentElement: {
+            setAttribute: (_: string, value: string) => (attribute = value)
+          }
+        }
+      );
+      return attribute;
+    };
+    // first visit: the quick start
+    expect(boot('', undefined)).toBe('');
+    // stored inputs: a home, and compared municipalities
+    expect(boot('', { ...state, compare: [] })).toBe('home');
+    expect(boot('', state)).toBe('home cmp');
+    expect(boot('', { ...state, home: null })).toBe(' cmp');
+    // a link wins over the stored inputs
+    expect(boot('?income=90000', state)).toBe('');
+    expect(boot('?bfs=261&vs=66,1711', undefined)).toBe('home cmp');
+    expect(boot('?bfs=abc', undefined)).toBe('');
+    // an own address of the stored inputs: a reload
+    expect(boot('?bfs=66&vs=261', state, state.id)).toBe('home cmp');
+    // an own address of deleted inputs restores nothing
+    expect(boot('?bfs=66&vs=261', undefined, state.id)).toBe('');
+    // ... unless the browser stores nothing at all: the address is all there is
+    expect(boot('?bfs=66&vs=261', undefined, state.id, true)).toBe('home cmp');
+    // another format in the storage is ignored
+    expect(boot('', { ...state, v: 2 })).toBe('');
   });
 });

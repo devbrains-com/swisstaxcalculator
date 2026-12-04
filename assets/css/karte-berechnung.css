@@ -45,6 +45,33 @@
     color: var(--ink-2);
   }
 
+  /* ───────── Summary card while loading ─────────
+     The skeleton lines lie over an invisible copy of the summary that follows: the quick start,
+     or the home municipality, with or without compared municipalities. Which one is known before
+     the first paint (data-sk-sum on <html>, from the stored inputs and the address), so the card
+     has its final height from the start and nothing below it moves. */
+  .result-wait {
+    position: relative;
+  }
+  .result-wait .lines {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .result-wait .ghost {
+    visibility: hidden;
+  }
+  .result-wait .g-home,
+  .result-wait .g-cmp {
+    display: none;
+  }
+  :root[data-sk-sum~='home'] & .result-wait .g-home,
+  :root[data-sk-sum~='cmp'] & .result-wait .g-cmp {
+    display: block;
+  }
+  :root[data-sk-sum~='home'] & .result-wait .g-cta {
+    display: none;
+  }
+
   /* ───────── Summary card: the compared municipalities ───────── */
   .cmpbar-side {
     margin: 0 -18px;
@@ -1244,14 +1271,6 @@
   .tb .n.aux {
     color: var(--ink-2);
   }
-  /* a rule of the canton applies: hangs right of the amount so the digits stay aligned */
-  .tb .n .star {
-    display: inline-block;
-    width: 0.5em;
-    margin-right: -0.5em;
-    font-style: normal;
-    color: var(--ink-3);
-  }
   /* the difference to the first column, below the amount */
   .tb .n small {
     display: block;
@@ -1777,9 +1796,25 @@
       padding-left: 14px;
       padding-right: 14px;
     }
+    /* the ranking is a drawer here: the copy the server renders into the column takes no room */
+    .side > .listcard:not(.drawer) {
+      display: none;
+    }
     .cmpbar-side {
       margin: 0 -14px;
       padding: 9px 12px 11px 14px;
+    }
+    /* one row of chips that scrolls sideways: its height does not depend on the names */
+    .cmpbar-side ul {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cmpbar-side ul::-webkit-scrollbar {
+      display: none;
+    }
+    .cmpbar-side li {
+      flex: none;
     }
     .cmpx {
       width: 30px;

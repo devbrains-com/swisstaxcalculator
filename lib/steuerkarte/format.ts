@@ -10,15 +10,26 @@ export const chfAbs = (value: number) =>
  */
 export const chf = (value: number) => (Math.round(value) < 0 ? '−' : '') + chfAbs(value);
 
+/** An amount with cents: 5’045.25 (the simple tax, so that it times the multiplier is the tax) */
+export const chfCents = (value: number) => {
+  const [francs, cents] = Math.abs(Math.round(value * 100) / 100)
+    .toFixed(2)
+    .split('.');
+  return `${value < 0 ? '−' : ''}${chfAbs(Number(francs))}.${cents}`;
+};
+
 /** +1’200, −300 (real minus sign), ±0 */
 export const signed = (value: number) => {
   const rounded = Math.round(value);
   return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + chfAbs(rounded);
 };
 
-/** A tax multiplier (Steuerfuss) in percent, without trailing zeros: 98, 119, 302,5 */
+/**
+ * A tax multiplier (Steuerfuss) in percent, without trailing zeros: 98, 119, 302,5, and 6,325
+ * (half of a church rate with two decimals)
+ */
 export const steuerfuss = (value: number) =>
-  String(Math.round(value * 100) / 100).replace('.', ',');
+  String(Math.round(value * 1000) / 1000).replace('.', ',');
 
 /** Parses 100'000, 100 000, 100k, 1.2m (undefined if invalid) */
 export const parseIncome = (text: string) => {

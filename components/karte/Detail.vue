@@ -146,7 +146,7 @@
           <b>Kanton</b
           ><span>{{
             cantonFuss
-              ? `Steuerfuss ${cantonFuss.canton} %`
+              ? `Steuerfuss ${cantonFuss.canton}`
               : detail.cantonTax[0] === detail.cantonTax[1]
                 ? 'im ganzen Kanton gleich'
                 : 'je nach Gemeinde'
@@ -160,7 +160,7 @@
         <div>
           <b>Gemeinde</b
           ><span
-            >{{ cantonFuss?.city ? `Steuerfuss ${cantonFuss.city} %` : 'je nach Gemeinde'
+            >{{ cantonFuss?.city ? `Steuerfuss ${cantonFuss.city}` : 'je nach Gemeinde'
             }}{{ churchNote }}</span
           ><b class="num">{{ range(detail.parts[0], detail.parts[detail.parts.length - 1]) }}</b>
         </div>
@@ -211,6 +211,7 @@
 import type { Detail } from '~/composables/useTaxMap';
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
+import { cantonMultipliers } from '~/lib/steuerkarte/model';
 import { chf, chfAbs, signed, steuerfuss } from '~/lib/steuerkarte/format';
 
 const props = defineProps<{ detail: Detail; context: 'card' | 'sheet' }>();
@@ -311,25 +312,11 @@ const fuss = computed(() => {
   if (!canton) return undefined;
   return { canton: steuerfuss(canton), city: city ? steuerfuss(city) : '' };
 });
-/** The multiplier of the canton and the range of the ones of its municipalities */
+/** The multiplier(s) of the canton and the range of the ones of its municipalities */
 const cantonFuss = computed(() => {
   const locations = store.locations.value;
-  if (props.detail.kind !== 'k' || !locations?.rateCanton || !locations.rateCity) return undefined;
-  const indices = locations.byCanton[props.detail.item.index] ?? [];
-  const canton = new Set(indices.map((index) => locations.rateCanton[index]));
-  // one multiplier for the whole canton, else it is not a number to show
-  if (canton.size !== 1 || !indices.length) return undefined;
-  const cities = indices.map((index) => locations.rateCity[index]).filter((rate) => rate > 0);
-  const low = Math.min(...cities);
-  const high = Math.max(...cities);
-  return {
-    canton: steuerfuss([...canton][0]),
-    city: !cities.length
-      ? ''
-      : low === high
-        ? steuerfuss(low)
-        : `${steuerfuss(low)}–${steuerfuss(high)}`
-  };
+  if (props.detail.kind !== 'k' || !locations) return undefined;
+  return cantonMultipliers(locations, locations.byCanton[props.detail.item.index] ?? []);
 });
 const toCantons = () => {
   const canton = props.detail.item.canton;

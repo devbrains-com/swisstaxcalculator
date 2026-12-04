@@ -16,6 +16,7 @@ import '@fontsource-variable/geist-mono/wght.css';
 import '~/assets/css/karte.css';
 import '~/assets/css/karte-berechnung.css';
 import { themeBootScript } from '~/composables/useKarteTheme';
+import { summaryBootScript } from '~/lib/steuerkarte/storage';
 
 useHead({
   bodyAttrs: { class: 'sk-body' },
@@ -26,7 +27,11 @@ useHead({
     { name: 'color-scheme', content: 'light dark' }
   ],
   link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
-  // sets data-theme before the first paint (no flash of the wrong theme)
-  script: [{ innerHTML: themeBootScript, tagPosition: 'head' }]
+  // before the first paint: data-theme (no flash of the wrong theme) and what the summary of
+  // the restored inputs will show (data-sk-sum: its skeleton reserves that height)
+  script: [
+    { innerHTML: themeBootScript, tagPosition: 'head' },
+    { innerHTML: summaryBootScript, tagPosition: 'head' }
+  ]
 });
 </script>

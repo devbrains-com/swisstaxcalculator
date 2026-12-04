@@ -66,7 +66,7 @@
               <KarteAmount
                 :id="`sk-m-income-${index}`"
                 :model-value="store.personIncome(index) || undefined"
-                :max="limits.income"
+                :max="store.personIncomeMax(index)"
                 placeholder="0"
                 @update:model-value="store.setPersonIncome(index, $event)"
               />

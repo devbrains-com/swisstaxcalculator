@@ -113,8 +113,8 @@
           Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
           Karte. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in diesem
           Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung, wie
-          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert den Eintrag, oder gleich
-          hier:
+          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert den Eintrag, auch für
+          andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
           <button class="btn sm" type="button" @click="clearStored">
             Gespeicherte Angaben löschen
           </button>

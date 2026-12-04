@@ -358,4 +358,47 @@ export const taxParts = (
   return parts;
 };
 
+/**
+ * The published multipliers of a canton for its card: the one of the canton, and the range of the
+ * ones of its municipalities. A canton with more than one cantonal multiplier names each with
+ * where it applies (Basel-Stadt: the city of Basel pays canton and city in one, Riehen and
+ * Bettingen the canton and their municipality). Undefined: no multipliers in the list.
+ */
+export const cantonMultipliers = (
+  locations: Pick<PreparedLocations, 'bfs' | 'display' | 'rateCanton' | 'rateCity'>,
+  indices: number[]
+) => {
+  if (!indices.length || !locations.rateCanton || !locations.rateCity) return undefined;
+  const fuss = (value: number) => String(Math.round(value * 1000) / 1000).replace('.', ',');
+  const places = new Map<number, number[]>();
+  for (const index of indices) {
+    const rate = locations.rateCanton[index];
+    places.set(rate, [...(places.get(rate) ?? []), index]);
+  }
+  const and = (names: string[]) =>
+    names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`;
+  // the multiplier of most municipalities first
+  const groups = [...places.entries()].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
+  const canton =
+    groups.length === 1
+      ? `${fuss(groups[0][0])} %`
+      : groups
+          .map(([rate, list]) => {
+            const combined = list.length === 1 && locations.bfs[list[0]] === BASEL_BFS;
+            const where =
+              list.length <= 3
+                ? and(list.map((index) => locations.display[index]))
+                : `${list.length} Gemeinden`;
+            return `${fuss(rate)} % in ${where}${combined ? ' (Kanton und Stadt)' : ''}`;
+          })
+          .join(', ');
+  const cities = indices.map((index) => locations.rateCity[index]).filter((rate) => rate > 0);
+  const low = Math.min(...cities);
+  const high = Math.max(...cities);
+  return {
+    canton,
+    city: !cities.length ? '' : low === high ? `${fuss(low)} %` : `${fuss(low)}–${fuss(high)} %`
+  };
+};
+
 export { cantonName };

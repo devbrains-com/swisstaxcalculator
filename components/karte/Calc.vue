@@ -56,7 +56,7 @@
         >
         <i>{{ store.adjusted.value ? 'Ändern' : 'Ergänzen' }}</i>
       </button>
-      <Teleport to="#sk-overlays" :disabled="!store.isMobile.value">
+      <KarteMove to="#sk-overlays" :active="store.isMobile.value">
         <aside
           id="angaben-mehr"
           ref="sheet"
@@ -79,7 +79,7 @@
             </button>
           </div>
         </aside>
-      </Teleport>
+      </KarteMove>
       <KarteLedger />
     </div>
   </section>

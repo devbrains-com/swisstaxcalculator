@@ -1,3 +1,4 @@
+import { taxMapLimits } from '../taxes/taxMapInput';
 import type { TaxMapMoreInput } from '../taxes/taxMapInput';
 import { parseCompare } from './detail';
 import type { MapView } from './model';
@@ -20,9 +21,34 @@ export const rememberedKeys: readonly RememberedKey[] = [
   'rent'
 ];
 export type Remembered = Partial<Record<RememberedKey, number>>;
+/** Highest amount per remembered field: the limit of the field it goes back into (the API's) */
+export const rememberedLimits: Record<RememberedKey, number> = {
+  pension0: taxMapLimits.pension,
+  pension1: taxMapLimits.pension,
+  premiums: taxMapLimits.premiums,
+  premiumsKids: taxMapLimits.premiums,
+  rent: taxMapLimits.rent
+};
+/** A remembered amount as it may go back into its field (undefined: not a valid amount of it) */
+export const rememberedAmount = (key: RememberedKey, value: unknown) =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value <= rememberedLimits[key]
+    ? value
+    : undefined;
+
+/** Entry of the session history (history.state) that names the inputs an address was written for */
+export const HISTORY_TAG = 'skAngaben';
 
 export interface StoredState {
   v: 1;
+  /**
+   * Names this set of inputs from its first write until it is deleted. A page that knows another
+   * id than the stored one (or finds nothing where its inputs were) learns that they were deleted
+   * elsewhere, and does not write them back (storageVerdict).
+   */
+  id: string;
   home: number | null;
   /** Gross income of the household (null: the field did not hold a valid amount) */
   income: number | null;
@@ -71,12 +97,13 @@ export const parseStored = (raw: string | null, limits: StorageLimits): StoredSt
   const remembered: Remembered = {};
   if (isObject(data.remembered)) {
     for (const key of rememberedKeys) {
-      const value = integer(data.remembered[key], 0, 1_000_000);
+      const value = rememberedAmount(key, data.remembered[key]);
       if (value !== undefined) remembered[key] = value;
     }
   }
   return {
     v: 1,
+    id: typeof data.id === 'string' && /^[\w-]{1,40}$/.test(data.id) ? data.id : '0',
     home: integer(data.home, 1, 99999) ?? null,
     income: integer(data.income, 0, limits.maxIncome) ?? null,
     relationship: data.relationship === 'm' ? 'm' : 's',
@@ -102,12 +129,68 @@ export const readStored = (limits: StorageLimits): StoredState | undefined => {
   }
 };
 
-/** Writes the state; null removes it. Never throws (a full or disabled storage is ignored) */
+/** Writes the state; null removes it. Never throws: false if the storage did not take it */
 export const writeStored = (state: StoredState | null) => {
   try {
     if (state === null) window.localStorage.removeItem(STORAGE_KEY);
     else window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // the inputs then last until the page is closed
+    // full or disabled: the inputs then last until the page is closed
+    return false;
   }
 };
+
+/** Whether this browser keeps anything at all (private mode, storage disabled: false) */
+export const storageAvailable = () => {
+  try {
+    const probe = `${STORAGE_KEY}-probe`;
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** A new id for a set of inputs (random, says nothing about them) */
+export const newStorageId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * What a page does with its inputs when it looks at the storage, before it writes and whenever
+ * the storage changes. `own`: the id of the inputs this page read or wrote (undefined: none
+ * yet), `stored`: the id in the storage (undefined: nothing stored).
+ * - write: the storage holds this page's inputs, or nothing a page ever knew of
+ * - reset: this page's inputs were stored and are gone: deleted in another tab or on the privacy
+ *   page. They are not written back, the page starts over
+ * - adopt: other inputs replaced them (deleted, then entered anew elsewhere): the page takes those
+ */
+export const storageVerdict = (
+  own: string | undefined,
+  stored: string | undefined
+): 'write' | 'reset' | 'adopt' => {
+  if (own === undefined || own === stored) return 'write';
+  return stored === undefined ? 'reset' : 'adopt';
+};
+
+/**
+ * Whether an address with inputs is a link someone opened, or one this page wrote itself for
+ * inputs that were deleted since. `tag`: the id the page noted in the session history when it
+ * wrote the address (undefined: the page did not write it: a shared link, a bookmark).
+ * A deleted own address restores nothing: going back in the history does not bring inputs back.
+ */
+export const isDeletedOwnAddress = (tag: unknown, stored: string | undefined, available: boolean) =>
+  available && typeof tag === 'string' && tag !== stored;
+
+/** Parameters of the address that carry inputs (the state of the calculation) */
+export const STATE_PARAMS = ['bfs', 'income', 'status', 'kids', 'vs', 'm', 'view'] as const;
+
+/**
+ * Runs in <head>, before the first paint (must not depend on anything else): tells the page what
+ * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>:
+ * `home` (a home municipality), `cmp` (compared municipalities). The skeleton of small screens
+ * reserves that height, so nothing below it moves while the page loads. Follows the rules of the
+ * restore: a link wins over the stored inputs, an own address of deleted inputs restores nothing.
+ */
+export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('data-sk-sum',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;

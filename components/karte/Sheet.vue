@@ -1,6 +1,6 @@
 <template>
   <!-- the ranking: a card of the side column, on small screens a drawer the user opens -->
-  <Teleport to="#sk-overlays" :disabled="!mobile">
+  <KarteMove to="#sk-overlays" :active="mobile">
     <aside
       ref="drawer"
       class="listcard"
@@ -32,7 +32,7 @@
       </div>
       <KarteRanking />
     </aside>
-  </Teleport>
+  </KarteMove>
 
   <Teleport v-if="mobile" to="#sk-overlays">
     <!-- closed drawer: a dock at the bottom of the page -->

@@ -170,30 +170,49 @@ export interface TaxDeductionResultItemDisplay {
 }
 
 /**
- * What the cantonal, municipal and church taxes were calculated from (display only): the simple
- * tax (einfache Steuer) of the tariff and the multipliers (Steuerfuss) in percent of it, as
- * applied. Tax = simple tax x multiplier, unless a rule of the canton changes the amount
- * afterwards (rebates, minimum and maximum burdens): compare with the taxes of the result.
+ * A rule of the canton that changes a tax after base x multiplier:
+ * - familyRebate (VS), childReduction (NE, VS: an amount per child off the cantonal tax),
+ *   minimum (VS: minimum cantonal tax), maximumBurden (LU, VD: income; LU: wealth)
+ * - lowIncomeReduction (BS), supplement (GE: additional wealth tax), yieldLimit (BE): wealth
+ */
+export type TaxBasisRule =
+  | 'familyRebate'
+  | 'childReduction'
+  | 'minimum'
+  | 'maximumBurden'
+  | 'lowIncomeReduction'
+  | 'supplement'
+  | 'yieldLimit';
+
+/** How one level taxes the income or the wealth: tax = base x rate, unless a rule applies */
+export interface TaxBasisPart {
+  /** What the multiplier applies to, not rounded (0 with rate 0: no tax, or no single formula) */
+  base: number;
+  /** Multiplier in percent of the base, as applied */
+  rate: number;
+  /** Rules that changed the amount afterwards (empty: the tax is base x rate, rounded) */
+  rules: TaxBasisRule[];
+}
+
+export interface TaxBasisLevel {
+  income: TaxBasisPart;
+  fortune: TaxBasisPart;
+}
+
+/**
+ * What the cantonal, municipal and church taxes were calculated from (display only), per level:
+ * - canton: the simple tax (einfache Steuer) of the cantonal tariff x the cantonal multiplier
+ *   (incl. cantonal surcharges and reductions, e.g. GE, VD)
+ * - city: the simple tax of the municipal tariff (the cantonal one unless the canton has an own
+ *   one, e.g. VS) x the municipal multiplier
+ * - church: the base named by `of` x the church multiplier of the household (the rate of each
+ *   person on its share). `of` undefined: no church tax, or the persons have different bases
+ *   (then base and rate are 0)
  */
 export interface TaxBasis {
-  simpleIncomeCanton: number;
-  /** Simple tax of the municipal tariff (the cantonal one unless the canton has an own one) */
-  simpleIncomeCity: number;
-  simpleFortuneCanton: number;
-  simpleFortuneCity: number;
-  /** Cantonal multiplier as applied (incl. cantonal surcharges and reductions, e.g. GE, VD) */
-  rateIncomeCanton: number;
-  rateIncomeCity: number;
-  rateFortuneCanton: number;
-  rateFortuneCity: number;
-  /** Church multiplier of the household (the rate of each person on its share; 0: none) */
-  rateIncomeChurch: number;
-  rateFortuneChurch: number;
-  /**
-   * What the church multiplier applies to: the simple tax, the cantonal or the municipal tax or
-   * the taxable amounts (undefined: no church tax, or the persons differ)
-   */
-  churchBase?: 'simple' | 'cantonTax' | 'cityTax' | 'taxable';
+  canton: TaxBasisLevel;
+  city: TaxBasisLevel;
+  church: TaxBasisLevel & { of?: 'simple' | 'cantonTax' | 'cityTax' | 'taxable' };
   /** Published income multipliers (Steuerfuss) of the canton and the municipality in percent */
   published: { canton: number; city: number };
 }

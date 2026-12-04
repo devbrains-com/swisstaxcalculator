@@ -20,6 +20,8 @@ const focusable = (root: HTMLElement) =>
  * - `modal` (small screens, where the dialog covers the page): additionally Tab stays inside, the
  *   rest of the page is inert (not focusable, not clickable, hidden from screen readers) and does
  *   not scroll. Elements with `data-modal-backdrop` stay active: a tap on the backdrop closes.
+ *   While the focus is in a layer above the dialog that traps Tab itself (`data-focus-scope`),
+ *   the dialog leaves Tab to it.
  */
 export const useModal = (
   root: Ref<HTMLElement | undefined>,
@@ -62,6 +64,10 @@ export const useModal = (
 
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key !== 'Tab' || !trapped) return;
+    // a layer opened from inside the dialog keeps Tab to itself (the small info sheet): pulling
+    // the focus back into the dialog would close it under the user's hands
+    const layer = document.activeElement?.closest('[data-focus-scope]');
+    if (layer && !trapped.contains(layer)) return;
     const items = focusable(trapped);
     if (!items.length) {
       event.preventDefault();

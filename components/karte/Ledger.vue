@@ -294,9 +294,7 @@
                   :class="sourceNames[cell.source][0]"
                   :title="`Hier: ${sourceNames[cell.source][1]}`"
                   ><span class="sr-only">{{ sourceNames[cell.source][1] }}:</span></span
-                >{{ cell.text
-                }}<i v-if="cell.star" class="star" title="Zusätzliche Regeln des Kantons">*</i
-                ><small v-if="cell.small">{{ cell.small }}</small>
+                >{{ cell.text }}<small v-if="cell.small">{{ cell.small }}</small>
               </div>
             </template>
           </div>
@@ -328,10 +326,6 @@
             <b>Zeichen vor einem Betrag</b>: Dort gilt eine andere Herkunft als in der Spalte
             «Herkunft», zum Beispiel eine Pauschale des Kantons.
           </p>
-          <p>
-            <b>Stern (*)</b>: Der Kanton kennt zusätzliche Regeln. Einfache Steuer mal Steuerfuss
-            ergibt dort nicht genau den Betrag.
-          </p>
         </KarteInfo>
       </div>
       <KarteRateCurve />
@@ -344,7 +338,7 @@ import type { ProfileGroup } from '~/composables/useTaxMap';
 import type { TaxMapLedgerPerson, TaxMapLedgerRow } from '~/lib/taxes/taxMap';
 import type { TaxDeductionSource } from '~/lib/taxes/typesClient';
 import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
-import { chf, signed, steuerfuss } from '~/lib/steuerkarte/format';
+import { chf, chfCents, signed, steuerfuss } from '~/lib/steuerkarte/format';
 import { sameSource, sourceNames } from '~/lib/steuerkarte/source';
 
 /**
@@ -440,8 +434,6 @@ interface Cell {
   small?: string;
   /** Origin of this cell, if it is not the one of the row */
   source?: TaxDeductionSource;
-  /** Simple tax times this multiplier is not the tax below: a rule of the canton applies */
-  star?: boolean;
 }
 interface Row {
   id: string;
@@ -472,6 +464,10 @@ const format = (row: TaxMapLedgerRow, value: number) => {
   if (row.kind === 'rate') return `${percent(value)} %`;
   if (value === 0 && dashes(row)) return '–';
   if (row.kind === 'factor') return `${steuerfuss(value)} %`;
+  // with cents: this amount times the multiplier below it is the tax
+  if (row.kind === 'basis') return chfCents(value);
+  // the sign is in front of the label where every canton takes something off
+  if (row.kind === 'adjust') return row.op === '−' ? chf(-value) : signed(value);
   const minus = row.kind === 'deduction' || row.kind === 'credit';
   return minus && value > 0 ? `−${chf(value)}` : chf(value);
 };
@@ -480,6 +476,8 @@ const dashes = (row: TaxMapLedgerRow) =>
   row.kind === 'deduction' ||
   row.kind === 'credit' ||
   row.kind === 'factor' ||
+  row.kind === 'adjust' ||
+  row.id === 'baseChurch' ||
   (row.kind === 'tax' && row.id !== 'taxBund' && row.id !== 'taxCanton');
 /** More of a deduction lowers the taxes, more of anything else raises them */
 const better = (row: TaxMapLedgerRow, value: number, base: number) =>
@@ -496,6 +494,11 @@ const difference = (row: TaxMapLedgerRow, value: number, base: number) => {
   return signed(diff);
 };
 
+/** The multiplier row of a tax row: where it is above zero, the level levies a tax there */
+const levyRate: Record<string, string> = { taxCity: 'rateCity', taxChurch: 'rateChurch' };
+const rateOf = (id: string, index: number) =>
+  ledger.value?.rows.find((entry) => entry.id === id)?.values[index] ?? 0;
+
 const toRow = (row: TaxMapLedgerRow): Row => {
   const base = row.values[0];
   const data = ledger.value;
@@ -507,6 +510,7 @@ const toRow = (row: TaxMapLedgerRow): Row => {
   const plain = (index: number) =>
     row.kind === 'net' ||
     row.kind === 'basis' ||
+    row.kind === 'adjust' ||
     row.id === 'taxBund' ||
     row.id === 'taxableIncomeBund' ||
     (row.kind === 'factor' && cantonOf(index) !== cantonOf(0));
@@ -524,28 +528,31 @@ const toRow = (row: TaxMapLedgerRow): Row => {
     }
     shown.value.forEach((index, position) => {
       const value = row.values[index];
-      const nil = value === 0 && dashes(row);
+      // a level that taxes there and comes to nothing is a 0, not a "does not exist"
+      const levied = (levyRate[row.id] && rateOf(levyRate[row.id], index) > 0) || false;
+      const text = value === 0 && levied ? '0' : format(row, value);
+      const nil = text === '–';
       const source = other(row.sources?.[index], value);
-      const star = row.inexact?.[index] || undefined;
-      if (position === 0)
-        return cells.push({ cls: 'home', text: format(row, value), source, star });
+      if (position === 0) return cells.push({ cls: 'home', text, source });
       const differs = Math.round(value * 100) !== Math.round(base * 100);
       const neutral = plain(index);
+      // every unequal pair that can be compared is coloured and gets its difference, also
+      // against zero: a tax of 0, a deduction only one of the two cantons knows
       cells.push({
-        cls: nil
-          ? 'nil'
-          : !differs
-            ? 'eq0'
-            : neutral
-              ? 'aux'
-              : better(row, value, base)
-                ? 'cheap'
-                : 'dear',
-        text: format(row, value),
-        // the difference to the first column, unless it is the amount itself
-        small: differs && !neutral && base !== 0 && !nil ? difference(row, value, base) : undefined,
-        source,
-        star
+        cls: !differs
+          ? nil
+            ? 'nil'
+            : 'eq0'
+          : neutral
+            ? nil
+              ? 'nil'
+              : 'aux'
+            : better(row, value, base)
+              ? 'cheap'
+              : 'dear',
+        text,
+        small: differs && !neutral ? difference(row, value, base) : undefined,
+        source
       });
     });
     if (bundSecond.value) {
@@ -566,7 +573,8 @@ const toRow = (row: TaxMapLedgerRow): Row => {
     rate: 'rate',
     group: 'cap',
     basis: 'aid',
-    factor: 'aid'
+    factor: 'aid',
+    adjust: 'aid'
   };
   return {
     id: row.id,
@@ -588,6 +596,7 @@ const toRow = (row: TaxMapLedgerRow): Row => {
       row.kind === 'credit' ||
       row.kind === 'basis' ||
       row.kind === 'factor' ||
+      row.kind === 'adjust' ||
       (row.kind === 'result' && taxes)
   };
 };

@@ -93,14 +93,27 @@ engine (and the ESTV fixtures) has none.
 
 Section «Steuern» of the table, per level: a caption (`kind: 'group'`), the taxable income the
 level starts from (the federal one in every column: it is the same everywhere), and for canton,
-municipality and church the simple tax (`basis`), the multiplier (`factor`, `op: '×'`) and the tax
-(`op: '='`). The engine returns what it calculated from as `details.basis` (`TaxBasis`,
-`lib/taxes/factor/index.ts`); nothing is derived on the page. Where simple tax × multiplier is
-not the tax within a franc (family rebate and own municipal tariff in the Valais, child reduction
-in Neuchâtel, supplementary wealth tax, a maximum burden, a church tax on another base) the cell
-is marked (`inexact` → `*`) and the note says why; nothing is passed off as an exact product. The
-confederation has its own tariff and no multiplier. Differences in the compared columns are
-always `value there − value at home`, the colour says what it does to the taxes.
+municipality and church the calculation as it was made: what the multiplier applies to (`basis`,
+with cents), the multiplier (`factor`, `op: '×'`), where a rule of the canton changes the product
+its amount (`adjust`, signed: family rebate and deduction per child in the Valais and Neuchâtel,
+minimum tax, maximum burden in Lucerne and the Vaud), with wealth the wealth tax of the level
+(`op: '+'`), and the tax (`op: '='`). The rows of a column always add up: basis × factor +
+adjust + wealth tax = tax, to the franc (the city of Basel: two halves, each rounded). A base of
+its own gets its own row: «Einfache Steuer Gemeinde» where the municipalities have their own
+tariff (Valais), «Grundlage Kirchensteuer» where the church taxes something else than the simple
+tax (Uri and Baselland: the taxable income, Jura: the cantonal tax, Valais: the municipal tax).
+Where no single product exists (a couple whose churches use different bases) no multiplier is
+shown. The multiplier of the canton is the applied one (Geneva, Vaud: the published one after
+the legal surcharges and reductions; the note names both). The wealth tax has its own multipliers
+in some cantons: its calculation per municipality is in the note of its row, as a product only
+where the product is the amount (not with Geneva's supplement, Lucerne's maximum burden, the
+reduction of Basel-Stadt or the brake of Berne). The engine returns all of it as `details.basis`
+(`TaxBasis`, `lib/taxes/factor/index.ts`: base, rate and the rules that applied, per level, for
+income and wealth); nothing is derived on the page, and a test checks every formula of the table
+in all 26 cantons (`taxMapMore.test.ts`). The confederation has its own tariff and no multiplier.
+Differences in the compared columns are always `value there − value at home`, also against zero
+(a tax of 0, a deduction only one canton knows); the colour says what it does to the taxes. The
+simple tax and the multipliers of another canton are not coloured: they are not comparable.
 
 Children: an adult child who is not in education is no dependent child. The engine removes it
 before anything is calculated (`withDependentChildren`, `[FED-DEPENDENT-CHILD]` in
@@ -193,21 +206,49 @@ Browser storage (`lib/steuerkarte/storage.ts`, key `sk-angaben-v1`): every input
 civil status, children, «Mehr Angaben» with the amounts remembered per mode, added fields, the
 comparison, the view of the map) is written to `localStorage` 200 ms after a change and on
 `pagehide`, and restored on load. An address with any state parameter is a whole state and wins;
-the stored state then only adds the remembered amounts. The format is versioned by the key,
-reading validates every field (`parseStored`, `sanitizeMore`) and ignores what is invalid, every
-access is in try/catch. The pristine state is never stored. «Angaben löschen» (`store.clearAll`)
-resets everything except the theme and removes the entry. Nothing of it is sent anywhere.
+the stored state only adds to it if the address is the stored state itself (a reload). The format
+is versioned by the key, reading validates every field (`parseStored`, `sanitizeMore`; a
+remembered amount against the limit of its own field) and ignores what is invalid, every access
+is in try/catch. The pristine state is never stored. «Angaben löschen» (`store.clearAll`, and the
+button on `/datenschutz`) resets everything except the theme and removes the entry. Nothing of
+it is sent anywhere.
+
+Deleted stays deleted: the stored state carries an id (`StoredState.id`) from its first write to
+its deletion. Before a page writes, and on every `storage` event and `pageshow` from the page
+cache, it looks at the storage (`storageVerdict`): if its inputs were stored and are gone, they
+were deleted elsewhere (another tab, the privacy page), so the page starts over and writes
+nothing back; if other inputs are there, it takes those. The page also notes the id in the
+session history (`history.state.skAngaben`) for every address it writes itself. Going back to
+such an address after the inputs were deleted restores nothing (`isDeletedOwnAddress`); an
+address without the note is a link someone opened, and wins as before.
+
+Remembered amounts (pension fund, premiums, rent: kept while «Annahme» or «keine» is chosen)
+follow the field: the active amount of a restored or linked state is the remembered one, a
+cleared field forgets it.
 
 Explanations: `components/karte/Info.vue` is the one pattern for text that is not needed to read
 a number: an info button that opens a popover (wide screens) or a small sheet (up to 760 px),
-teleported into `#sk-pop` of the layout. Enter, Space, click or tap open it; Escape, the close
-button, a click elsewhere or moving the focus on close it and the focus returns to the button.
+teleported into `#sk-pop` of the layout. Enter, Space, click or tap open it and the focus moves
+into it once it is rendered and placed. Escape, the close button and a tap on the backdrop of the
+sheet close it and the focus returns to the button; after a click elsewhere the focus follows the
+click, or returns to the button if it would be lost. The small sheet keeps Tab inside itself
+(`data-focus-scope`): a modal sheet it was opened from leaves the keys to it (`useModal`).
+
+No layout shift while loading: the summary card shows its skeleton lines over an invisible copy
+of what follows (quick start, home, compared municipalities). Which one is known before the first
+paint: a script in `<head>` (`summaryBootScript`, next to the theme script) reads the address and
+the stored inputs by the rules of the restore and sets `data-sk-sum` on `<html>`. On small
+screens the server-rendered ranking card takes no room (it is a drawer there) and the compared
+municipalities are one row that scrolls sideways.
 
 Small screens (up to 760 px): the page scrolls normally (map, summary, calculation) and the
 ranking is a modal drawer behind a dock at the bottom; the list scrolls inside the drawer and the
 own row is a footer below it, so nothing lies over the rows. A selection shows its detail in a
 sheet in place of the dock, «Rangliste» goes back to the list where it was. The overlays are
-teleported into `#sk-overlays` (`pages/index.vue`). The comments button of the admin sits above
+teleported into `#sk-overlays` (`pages/index.vue`). Content that is in the page on wide screens
+and in a sheet on small ones uses `components/karte/Move.vue`, not `<Teleport disabled>`: a
+disabled Teleport that is hydrated takes nodes of its target for its anchors and fails when the
+page is left, so a client-side navigation away from the map never finished. The comments button of the admin sits above
 the dock (`--page-dock`).
 
 Sheets and dialogs (inputs sheet, ranking drawer and «Mehr Angaben» on small screens) use

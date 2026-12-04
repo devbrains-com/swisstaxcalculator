@@ -2,8 +2,9 @@ import { subtract } from '~/lib/utils/money';
 import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '~/lib/utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
-import { TaxBasis, TaxConfession, TaxInput } from '../typesClient';
+import { TaxBasis, TaxBasisRule, TaxConfession, TaxInput } from '../typesClient';
 import {
+  ChurchTaxBase,
   getAdditionalCantonFortuneTax,
   getCantonFortuneTaxRate,
   getCantonIncomeTaxRate,
@@ -99,6 +100,16 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   const childReduction = getChildTaxReduction(cantonId);
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
+  // rules of the canton that change an amount after base x multiplier (display only)
+  const rules = {
+    incomeCanton: [] as TaxBasisRule[],
+    incomeCity: [] as TaxBasisRule[],
+    incomeChurch: [] as TaxBasisRule[],
+    fortuneCanton: [] as TaxBasisRule[],
+    fortuneCity: [] as TaxBasisRule[],
+    fortuneChurch: [] as TaxBasisRule[]
+  };
+
   let { incomeBase, incomeBaseCity } = base;
   const rateIncomeCanton = getCantonIncomeTaxRate(cantonId, year, factor.IncomeRateCanton);
   const rateFortuneCanton = getCantonFortuneTaxRate(cantonId, year, factor.FortuneRateCanton);
@@ -126,14 +137,19 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
       );
       return chf(Math.max(amount - rebate, 0), 6);
     };
+    if (incomeCanton > 0) rules.incomeCanton.push('familyRebate');
+    if (incomeCity > 0) rules.incomeCity.push('familyRebate');
     incomeCanton = applyRebate(incomeCanton);
     incomeCity = applyRebate(incomeCity);
   }
 
   if (childReduction?.target === 'canton' && children > 0) {
+    if (incomeCanton > 0) rules.incomeCanton.push('childReduction');
     incomeCanton = subtractMin0(incomeCanton, childReduction.amount * children);
   }
-  incomeCanton = Math.max(incomeCanton, chf(getMinimumCantonIncomeTax(cantonId)));
+  const minimumCanton = chf(getMinimumCantonIncomeTax(cantonId));
+  if (incomeCanton < minimumCanton) rules.incomeCanton.push('minimum');
+  incomeCanton = Math.max(incomeCanton, minimumCanton);
 
   let taxesIncomeCanton = roundChf(incomeCanton);
   let taxesIncomeCity = roundChf(incomeCity);
@@ -143,15 +159,56 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   const fortuneFactor =
     1 -
     getLowIncomeFortuneTaxReduction(cantonId, base.taxableIncome, base.taxableFortune, isFamily);
+  const additionalFortuneCanton = getAdditionalCantonFortuneTax(
+    cantonId,
+    year,
+    base.taxableFortune
+  );
+  if (fortuneFactor !== 1 && base.fortuneBase > 0) rules.fortuneCanton.push('lowIncomeReduction');
+  if (fortuneFactor !== 1 && base.fortuneBaseCity > 0) rules.fortuneCity.push('lowIncomeReduction');
+  if (additionalFortuneCanton > 0) rules.fortuneCanton.push('supplement');
   let taxesFortuneCanton = roundChf(
     sum(
       percentOf(base.fortuneBase, rateFortuneCanton * fortuneFactor),
-      chf(getAdditionalCantonFortuneTax(cantonId, year, base.taxableFortune))
+      chf(additionalFortuneCanton)
     )
   );
   let taxesFortuneCity = roundChf(
     percentOf(base.fortuneBaseCity, factor.FortuneRateCity * fortuneFactor)
   );
+
+  // What the church rate applies to, by the rule of the canton and the confession
+  const churchBaseAmount = (type: 'income' | 'fortune', churchBase: ChurchTaxBase): Chf => {
+    switch (churchBase.type) {
+      case 'cantonTax':
+        return type === 'income' ? taxesIncomeCanton : taxesFortuneCanton;
+      case 'cityTax':
+        return type === 'income'
+          ? incomeCity
+          : percentOf(base.fortuneBaseCity, factor.FortuneRateCity);
+      case 'taxable': {
+        // [UR-StG-40-55] UR: rounded amounts; BL: exact amounts (no rounding rule)
+        const round = (amount: Chf, rounding: number) =>
+          churchBase.roundTaxableAmounts ? chf(Math.floor(amount / rounding) * rounding) : amount;
+        return type === 'income'
+          ? multiplyFactor(round(base.taxableIncome, 100), churchBase.incomeFactor, 6)
+          : multiplyFactor(
+              subtractMin0(
+                round(base.taxableFortuneExact, 1000),
+                (churchBase.fortuneReductionPerChild ?? 0) * children
+              ),
+              churchBase.fortuneFactor,
+              6
+            );
+      }
+      default:
+        return type === 'income' ? incomeBaseCity : base.fortuneBaseCity;
+    }
+  };
+  const churchRateOf = (type: 'income' | 'fortune', confession: TaxConfession) =>
+    type === 'income'
+      ? getChurchIncomeFactor(confession, factor)
+      : getChurchFortuneFactor(confession, factor);
 
   // Church taxes per person (the church rate of each person applies to its share)
   const churchTaxes = (type: 'income' | 'fortune') =>
@@ -160,46 +217,9 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
         chf(0),
         ...taxInput.persons.map((person) => {
           if (person.confession === 'other') return chf(0);
-          const rate =
-            type === 'income'
-              ? getChurchIncomeFactor(person.confession, factor)
-              : getChurchFortuneFactor(person.confession, factor);
+          const rate = churchRateOf(type, person.confession);
           if (rate === 0) return chf(0);
-
-          const churchBase = getChurchTaxBase(cantonId, person.confession);
-          let amount: Chf;
-          switch (churchBase.type) {
-            case 'cantonTax':
-              amount = type === 'income' ? taxesIncomeCanton : taxesFortuneCanton;
-              break;
-            case 'cityTax':
-              amount =
-                type === 'income'
-                  ? incomeCity
-                  : percentOf(base.fortuneBaseCity, factor.FortuneRateCity);
-              break;
-            case 'taxable': {
-              // [UR-StG-40-55] UR: rounded amounts; BL: exact amounts (no rounding rule)
-              const round = (amount: Chf, rounding: number) =>
-                churchBase.roundTaxableAmounts
-                  ? chf(Math.floor(amount / rounding) * rounding)
-                  : amount;
-              amount =
-                type === 'income'
-                  ? multiplyFactor(round(base.taxableIncome, 100), churchBase.incomeFactor, 6)
-                  : multiplyFactor(
-                      subtractMin0(
-                        round(base.taxableFortuneExact, 1000),
-                        (churchBase.fortuneReductionPerChild ?? 0) * children
-                      ),
-                      churchBase.fortuneFactor,
-                      6
-                    );
-              break;
-            }
-            default:
-              amount = type === 'income' ? incomeBaseCity : base.fortuneBaseCity;
-          }
+          const amount = churchBaseAmount(type, getChurchTaxBase(cantonId, person.confession));
           return percentOf(amount, rate / taxInput.persons.length);
         })
       )
@@ -216,20 +236,28 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     if (total <= cap) return components;
     return values.map((c) => roundChf(chf(c - ((total - cap) * c) / total)));
   };
+  /** Names the rule on every component it changed */
+  const mark = (rule: TaxBasisRule, lists: TaxBasisRule[][], before: Chf[], after: Chf[]) =>
+    lists.forEach((list, index) => {
+      if (before[index] !== after[index]) list.push(rule);
+    });
 
   // [LU-StG-62] [VD-LICom-8] maximum burden of the income taxes
   const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily);
   if (maximumBurden) {
     const taxableIncome = Math.floor(base.taxableIncome / 100) * 100;
     const cap = (taxableIncome * maximumBurden.percent) / 100;
+    const before = [taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch];
     if (maximumBurden.includesChurch) {
-      [taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch] = applyCap(
-        [taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch],
-        cap
-      );
+      [taxesIncomeCanton, taxesIncomeCity, taxesIncomeChurch] = applyCap(before, cap);
     } else {
       [taxesIncomeCanton, taxesIncomeCity] = applyCap([taxesIncomeCanton, taxesIncomeCity], cap);
     }
+    mark('maximumBurden', [rules.incomeCanton, rules.incomeCity, rules.incomeChurch], before, [
+      taxesIncomeCanton,
+      taxesIncomeCity,
+      taxesIncomeChurch
+    ]);
   }
 
   // [LU-StG-62] maximum burden of the fortune taxes: whole francs that never exceed the cap
@@ -237,10 +265,13 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   const maximumFortuneBurden = getMaximumFortuneTaxBurden(cantonId, year);
   if (maximumFortuneBurden) {
     const cap = Math.floor((base.taxableFortune * maximumFortuneBurden.perMille) / 1000);
-    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(
-      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch],
-      cap
-    );
+    const before = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
+    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(before, cap);
+    mark('maximumBurden', [rules.fortuneCanton, rules.fortuneCity, rules.fortuneChurch], before, [
+      taxesFortuneCanton,
+      taxesFortuneCity,
+      taxesFortuneChurch
+    ]);
   }
 
   // [BE-StG-66] fortune taxes at most 25 % of the net wealth yield, at least 2.4 per mille of the
@@ -253,42 +284,59 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
         (base.taxableFortune * yieldLimit.minimumPerMille) / 1000
       )
     );
-    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(
-      [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch],
-      cap
-    );
+    const before = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
+    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(before, cap);
+    mark('yieldLimit', [rules.fortuneCanton, rules.fortuneCity, rules.fortuneChurch], before, [
+      taxesFortuneCanton,
+      taxesFortuneCity,
+      taxesFortuneChurch
+    ]);
   }
 
-  // what the taxes were calculated from (display only): the simple tax and the multipliers
-  const members = taxInput.persons.filter((person) => person.confession !== 'other');
-  const churchRate = (type: 'income' | 'fortune') =>
-    members.reduce(
-      (acc, person) =>
-        acc +
-        (type === 'income'
-          ? getChurchIncomeFactor(person.confession, factor)
-          : getChurchFortuneFactor(person.confession, factor)) /
-          taxInput.persons.length,
-      0
+  // what the taxes were calculated from (display only): the base and the multiplier per level
+  const churchPart = (type: 'income' | 'fortune') => {
+    const members = taxInput.persons.filter(
+      (person) => person.confession !== 'other' && churchRateOf(type, person.confession) > 0
     );
-  const churchBases = new Set(
-    members.map(
-      (person) =>
-        getChurchTaxBase(cantonId, person.confession as Exclude<TaxConfession, 'other'>).type
-    )
-  );
+    const bases = members.map((person) =>
+      getChurchTaxBase(cantonId, person.confession as Exclude<TaxConfession, 'other'>)
+    );
+    const list = type === 'income' ? rules.incomeChurch : rules.fortuneChurch;
+    // one formula only if every member is taxed on the same base
+    if (!bases.length || new Set(bases.map((entry) => entry.type)).size > 1)
+      return { of: undefined, part: { base: 0, rate: 0, rules: list } };
+    return {
+      of: bases[0].type,
+      part: {
+        base: churchBaseAmount(type, bases[0]),
+        rate: members.reduce(
+          (acc, person) => acc + churchRateOf(type, person.confession) / taxInput.persons.length,
+          0
+        ),
+        rules: list
+      }
+    };
+  };
+  const churchIncome = churchPart('income');
+  const churchFortune = churchPart('fortune');
   const basis: TaxBasis = {
-    simpleIncomeCanton: incomeBase,
-    simpleIncomeCity: incomeBaseCity,
-    simpleFortuneCanton: base.fortuneBase,
-    simpleFortuneCity: base.fortuneBaseCity,
-    rateIncomeCanton,
-    rateIncomeCity: factor.IncomeRateCity,
-    rateFortuneCanton,
-    rateFortuneCity: factor.FortuneRateCity,
-    rateIncomeChurch: churchRate('income'),
-    rateFortuneChurch: churchRate('fortune'),
-    churchBase: churchBases.size === 1 ? [...churchBases][0] : undefined,
+    canton: {
+      income: { base: incomeBase, rate: rateIncomeCanton, rules: rules.incomeCanton },
+      fortune: { base: base.fortuneBase, rate: rateFortuneCanton, rules: rules.fortuneCanton }
+    },
+    city: {
+      income: { base: incomeBaseCity, rate: factor.IncomeRateCity, rules: rules.incomeCity },
+      fortune: {
+        base: base.fortuneBaseCity,
+        rate: factor.FortuneRateCity,
+        rules: rules.fortuneCity
+      }
+    },
+    church: {
+      income: churchIncome.part,
+      fortune: churchFortune.part,
+      of: churchIncome.of ?? churchFortune.of
+    },
     published: { canton: factor.IncomeRateCanton, city: factor.IncomeRateCity }
   };
 
