@@ -3,25 +3,35 @@
     <KarteMasthead>
       <!-- small screens: sticky summary chip, the inputs open as a sheet -->
       <div class="chipbar">
-        <KarteMark class="brandmark" />
+        <!-- no home yet: the bar looks like the search field it opens (label, placeholder) -->
         <button
+          v-if="chip !== 'home'"
+          class="sumchip ask"
+          :class="chip"
+          type="button"
+          aria-haspopup="dialog"
+          :aria-expanded="store.inputsOpen.value"
+          @click="store.openInputs(true)"
+        >
+          <KarteIcon name="search" />
+          <span class="q"><b>Wo wohnst du?</b><span>Gemeinde oder PLZ</span></span>
+        </button>
+        <button
+          v-else
           class="sumchip"
-          :class="{ cta: store.mounted.value && store.home.value === null }"
           type="button"
           aria-haspopup="dialog"
           :aria-expanded="store.inputsOpen.value"
           aria-label="Deine Angaben ändern"
-          @click="store.openInputs(store.home.value === null)"
+          @click="store.openInputs()"
         >
-          <span v-if="store.homeName.value"
+          <span
             ><b>{{ store.homeName.value }}</b> · CHF {{ store.incomeText.value || '–' }} ·
             {{ relationshipText(store.relationship.value)
             }}{{ store.children.value ? ` · ${childrenText(store.children.value)}` : '' }}</span
           >
-          <span v-else><b>Wo wohnst du?</b> · CHF {{ store.incomeText.value || '–' }}</span>
           <i><KarteIcon name="edit" /></i>
         </button>
-        <KarteThemeButton />
       </div>
 
       <!-- inside the masthead, below the sheet: both are in its stacking context -->
@@ -144,6 +154,17 @@ useHead({
 });
 
 const store = provideTaxMap();
+
+/**
+ * The bar at the top on small screens: the home, or the search field to enter it. Until the result
+ * is there it is not known yet: before mounting the stored inputs say it (data-sk-sum, see
+ * karte-mobile.css), after it the store; meanwhile the field shows no text.
+ */
+const chip = computed(() => {
+  if (store.homeName.value !== undefined) return 'home';
+  if (!store.mounted.value) return 'boot';
+  return store.home.value === null ? 'ask' : 'wait';
+});
 const hero = ref<HTMLElement>();
 const message = ref('');
 

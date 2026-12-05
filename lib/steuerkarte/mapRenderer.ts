@@ -313,6 +313,15 @@ export class TaxMapRenderer {
     select(canvas).call(this.zoomBehavior).on('dblclick.zoom', null);
     canvas.addEventListener('touchstart', this.noteTouch, { passive: true });
     canvas.addEventListener('touchend', this.noteTouch, { passive: true });
+    // The browser may drop the pixels of the canvas while the page is in the background (memory
+    // of a hidden tab, iOS freezing the page, the GPU process restarting). Nothing on the map has
+    // changed then, so nothing else would draw it again: draw it whenever the page comes back
+    // (visible again, out of the back/forward cache, unfrozen, focused, context restored).
+    canvas.addEventListener('contextrestored', this.redraw);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    document.addEventListener('resume', this.redraw);
+    window.addEventListener('pageshow', this.redraw);
+    window.addEventListener('focus', this.redraw);
     // double click zooms in (animated); a double tap does the same, see zoomInAt
     select(canvas).on('dblclick', (event: MouseEvent) => {
       event.preventDefault();
@@ -362,16 +371,29 @@ export class TaxMapRenderer {
     // a double tap)
     if (event.type === 'mousedown')
       return (event as MouseEvent).button === 0 && performance.now() - this.lastTouch > 800;
-    // Touch: at the full view there is nothing to move, one finger scrolls the page (the canvas
-    // has `touch-action: pan-y` then, see `zoomed` in MapView). Two fingers always zoom, and
-    // once zoomed in one finger moves the map.
-    if (event.type === 'touchstart')
-      return (event as TouchEvent).touches.length > 1 || this.isZoomed;
+    // Touch works like any map app, whatever the zoom: one finger moves the map, two fingers
+    // pinch. The canvas has `touch-action: none`; the page scrolls on everything around the map,
+    // which is never taller than about half the screen on a phone (see .maparea).
     return true;
   }
 
   private noteTouch = () => {
     this.lastTouch = performance.now();
+  };
+
+  /**
+   * Draw again from scratch: a frame that was requested while the page was hidden may never have
+   * come (a frozen page drops it, and `invalidate` would wait for it forever).
+   */
+  redraw = () => {
+    if (this.destroyed) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.invalidate();
+  };
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'visible') this.redraw();
   };
 
   /** Tell the renderer that the page is being scrolled (wheel over the page, not the map) */
@@ -385,6 +407,11 @@ export class TaxMapRenderer {
     select(this.canvas).on('.zoom', null).on('dblclick', null);
     this.canvas.removeEventListener('touchstart', this.noteTouch);
     this.canvas.removeEventListener('touchend', this.noteTouch);
+    this.canvas.removeEventListener('contextrestored', this.redraw);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    document.removeEventListener('resume', this.redraw);
+    window.removeEventListener('pageshow', this.redraw);
+    window.removeEventListener('focus', this.redraw);
   }
 
   /* ───── configuration ───── */
