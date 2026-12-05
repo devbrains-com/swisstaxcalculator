@@ -33,6 +33,23 @@ describe('tax map: own home', () => {
     await reject({ home: { rentalValue: '24000' } });
     await reject({ home: { rentalValue: 24000, built: 999 } });
     await reject({ home: { rentalValue: 24000, built: 1995.5 } });
+    // a building is not newer than the tax year (it would get the flat rate of the newest ones)
+    await reject({ home: { rentalValue: 24000, built: 2090 } });
+    await reject({ home: { rentalValue: 24000, built: 2027 } });
+    await expect(
+      calculateTaxMapLedger({
+        year: 2026,
+        income: 120000,
+        bfs: [261],
+        more: { home: { rentalValue: 24000, built: 2027 } }
+      })
+    ).rejects.toThrow('Invalid more.home.built');
+    const newest = await calculateTaxMap({
+      year: 2026,
+      income: 120000,
+      more: { home: { rentalValue: 24000, built: 2026 } }
+    });
+    expect(newest.adjusted).toBe(2);
     await reject({ home: { rentalValue: 24000, roof: 1 } });
     await reject({ home: [] });
     // a tenant's rent and an own home exclude each other
@@ -183,7 +200,10 @@ describe('tax map: own home', () => {
       bund: 80000,
       values: [80000, 80000, 80000],
       edit: 'eigentum',
-      note: 'Abziehbar bis zum Eigenmietwert plus 50’000'
+      note: 'Abziehbar bis zum Eigenmietwert plus 50’000: 80’000',
+      // the limit cuts the amount everywhere
+      tags: ['max.', 'max.', 'max.'],
+      tagBund: 'max.'
     });
     // flat rate: federal and ZH 20 %, BL 25 % (building of 15 years assumed), VD 20 %
     expect(row('Custom_MaintenanceCostsRealEstate_EK')).toMatchObject({
@@ -192,6 +212,11 @@ describe('tax map: own home', () => {
       values: [6000, 7500, 6000]
     });
     expect(row('Custom_MaintenanceCostsRealEstate_EK').note).toContain('11–20 Jahre');
+    // the flat rate of every column, by canton and age of the building
+    expect(row('Custom_MaintenanceCostsRealEstate_EK')).toMatchObject({
+      tags: ['20 %', '25 %', '20 %'],
+      tagBund: '20 %'
+    });
     // wealth: the mortgage counts up to the assets (20'000 + 400'000)
     expect(row('wealth')).toMatchObject({
       label: 'Übriges Reinvermögen',
@@ -216,6 +241,98 @@ describe('tax map: own home', () => {
       expect(rest).toBeGreaterThan(-1);
       expect(rest).toBeLessThan(100);
     }
+  });
+
+  test('the table: what makes up the home deductions in every column', async () => {
+    const row = async (id: string, more: unknown, bfs = [261, 2939, 6458, 6621]) => {
+      const ledger = await calculateTaxMapLedger({ year: 2026, income: 150000, bfs, more });
+      return ledger.rows.find((r) => r.id === id)!;
+    };
+    const maintenance = 'Custom_MaintenanceCostsRealEstate_EK';
+    const interest = 'Custom_DeptInterest_EK';
+
+    // Zürich, Schaffhausen, Neuchâtel, Genève; a building of 6 years, actual costs of 15'000:
+    // only ZH has a higher flat rate (20 % for all ages), the others and the federal tax take
+    // the actual costs
+    const mixed = {
+      home: {
+        rentalValue: 80000,
+        rentalValueBund: 70000,
+        interest: 20000,
+        maintenance: 15000,
+        built: 2020
+      }
+    };
+    expect(await row(maintenance, mixed)).toMatchObject({
+      source: 'flat',
+      bund: 15000,
+      values: [16000, 15000, 15000, 15000],
+      sources: ['flat', 'input', 'input', 'input'],
+      sourceBund: 'input',
+      tags: ['20 %', null, null, null]
+    });
+    expect((await row(maintenance, mixed)).tagBund).toBeUndefined();
+    expect((await row(maintenance, mixed)).note).toContain('Baujahr 2020');
+    // interest below the limit: no caption, the limit is named in the note
+    const within = await row(interest, mixed);
+    expect(within.values).toEqual([20000, 20000, 20000, 20000]);
+    // (the row still says that it can have captions: the table keeps their line free)
+    expect(within.tags).toEqual([null, null, null, null]);
+    expect(within.tagBund).toBeUndefined();
+    expect(within.note).toBe('Hypothekarzinsen; abziehbar bis zum Eigenmietwert plus 50’000');
+
+    // interest above the limit, which is lower for the federal tax (its own rental value)
+    const capped = { home: { rentalValue: 80000, rentalValueBund: 70000, interest: 140000 } };
+    expect(await row(interest, capped)).toMatchObject({
+      bund: 120000,
+      values: [130000, 130000, 130000, 130000],
+      tags: ['max.', 'max.', 'max.', 'max.'],
+      tagBund: 'max.',
+      note: 'Abziehbar bis zum Eigenmietwert plus 50’000: 130’000, beim Bund 120’000'
+    });
+    // the flat rates without a year of construction (15 years assumed): ZH 20 %, SH and GE 25 %,
+    // NE 20 % up to its maximum of 12'000; federal 20 % of 70'000
+    expect(await row(maintenance, capped)).toMatchObject({
+      bund: 14000,
+      values: [16000, 20000, 12000, 20000],
+      tags: ['20 %', '25 %', 'max.', '25 %'],
+      tagBund: '20 %'
+    });
+
+    // Herisau, Chur, Frauenfeld: AR and GR have no flat rate above their yield limit
+    const large = await row(
+      maintenance,
+      { home: { rentalValue: 160000, built: 1990 } },
+      [3001, 3901, 4566]
+    );
+    expect(large).toMatchObject({
+      bund: 32000,
+      values: [0, 0, 32000],
+      tags: [null, null, '20 %'],
+      tagBund: '20 %'
+    });
+    expect(large.note).toContain('AR und GR: keine Pauschale bei diesem Eigenmietwert');
+
+    // an imputed rental value of 0: the flat rate applies everywhere and comes to 0, no canton
+    // is said to have none (Zürich, Herisau, Chur, Frauenfeld; the federal value is 20'000)
+    const zero = await row(
+      maintenance,
+      { home: { rentalValue: 0, rentalValueBund: 20000 } },
+      [261, 3001, 3901, 4566]
+    );
+    expect(zero).toMatchObject({ bund: 4000, values: [0, 0, 0, 0], tagBund: '20 %' });
+    expect(zero.note).not.toContain('keine Pauschale');
+    expect(zero.note).toBe(
+      'Pauschale in % des Eigenmietwerts, je nach Kanton und Alter (Gebäude angenommen 11–20 Jahre alt)'
+    );
+    // with actual costs entered as 0 it is the same
+    const zeroCosts = await row(
+      maintenance,
+      { home: { rentalValue: 0, rentalValueBund: 20000, maintenance: 0 } },
+      [261, 3001, 3901, 4566]
+    );
+    expect(zeroCosts.note).toBe(zero.note);
+    expect(zeroCosts.values).toEqual(zero.values);
   });
 
   test('the batch of all municipalities stays fast with an own home', async () => {

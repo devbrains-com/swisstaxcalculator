@@ -39,11 +39,12 @@
       :id="`sk-grp-${group.id}`"
       :key="group.id"
       class="grp"
-      :class="{ open: group.id === store.profileGroup.value }"
+      :class="{ open: isOpen(group), off: group.off }"
     >
       <button
         type="button"
-        :aria-expanded="group.id === store.profileGroup.value"
+        :disabled="group.off"
+        :aria-expanded="isOpen(group)"
         :aria-controls="`sk-grp-body-${group.id}`"
         @click="toggle(group.id)"
       >
@@ -51,13 +52,9 @@
         <span class="t"
           >{{ group.title }}<span class="s">{{ group.summary }}</span></span
         >
-        <span class="chev"><KarteIcon name="chevron" /></span>
+        <span v-if="!group.off" class="chev"><KarteIcon name="chevron" /></span>
       </button>
-      <div
-        v-if="group.id === store.profileGroup.value"
-        :id="`sk-grp-body-${group.id}`"
-        class="body"
-      >
+      <div v-if="isOpen(group)" :id="`sk-grp-body-${group.id}`" class="body">
         <!-- a person: salary, age, confession -->
         <template v-if="group.id === 'p1' || group.id === 'p2'">
           <template v-for="index in [group.id === 'p1' ? 0 : 1]" :key="index">
@@ -392,23 +389,164 @@
           </div>
         </template>
 
-        <!-- wealth -->
+        <!-- wealth; with an own home: the other net wealth, negative if the other debts are higher -->
         <template v-else-if="group.id === 'verm'">
           <div class="fl">
             <div class="lab">
-              <label for="sk-m-verm">Reinvermögen</label>
-              <KarteInfo label="Erklärung: Reinvermögen">
-                Vermögen minus Schulden, ohne Pensionskasse und Säule 3a.
+              <label for="sk-m-verm">{{
+                store.owner.value ? 'Übriges Reinvermögen' : 'Reinvermögen'
+              }}</label>
+              <KarteInfo
+                :label="`Erklärung: ${store.owner.value ? 'Übriges Reinvermögen' : 'Reinvermögen'}`"
+              >
+                <template v-if="store.owner.value">
+                  Vermögen minus Schulden, ohne Eigenheim und Hypothek, ohne Pensionskasse und Säule
+                  3a. Sind die übrigen Schulden höher als das übrige Vermögen: mit Minus eintragen.
+                </template>
+                <template v-else
+                  >Vermögen minus Schulden, ohne Pensionskasse und Säule 3a.</template
+                >
               </KarteInfo>
             </div>
             <KarteAmount
               id="sk-m-verm"
-              :model-value="store.more.value.wealth"
+              :model-value="wealthShown"
               :max="limits.wealth"
+              :signed="store.owner.value"
+              sign-label="Minus: Schulden höher als Vermögen"
               placeholder="0"
+              :describedby="debtsWaiting ? 'sk-m-verm-hint' : undefined"
               @update:model-value="store.patchMore({ wealth: $event })"
             />
+            <p v-if="debtsWaiting" id="sk-m-verm-hint" class="hint">Zählt mit dem Eigenmietwert.</p>
           </div>
+        </template>
+
+        <!-- own home: the values of the tax assessment, the same in every municipality -->
+        <template v-else-if="group.id === 'eigentum'">
+          <div class="swrow">
+            <button
+              id="sk-m-home"
+              class="tog"
+              type="button"
+              role="switch"
+              :aria-checked="store.owner.value"
+              @click="store.setOwner(!store.owner.value)"
+            >
+              <i aria-hidden="true" />Eigenes Haus / eigene Wohnung
+            </button>
+            <KarteInfo label="Erklärung: Wohneigentum" title="Wohneigentum">
+              <p>Die Werte stehen in deiner Steuerveranlagung.</p>
+              <p>
+                Wir rechnen in jeder Gemeinde mit denselben Werten. Jeder Kanton schätzt
+                Eigenmietwert und Steuerwert aber anders: Der Vergleich stimmt im Groben, einzelne
+                Beträge sind ungefähr.
+              </p>
+              <p>Gilt bis Steuerjahr 2028. Ab 2029 fällt der Eigenmietwert weg.</p>
+            </KarteInfo>
+          </div>
+          <template v-if="store.owner.value">
+            <div class="fl">
+              <label for="sk-m-emw">Eigenmietwert <em>im Jahr</em></label>
+              <KarteAmount
+                id="sk-m-emw"
+                :model-value="homeOf.rentalValue"
+                :max="limits.rentalValue"
+                placeholder="erforderlich"
+                required
+                @update:model-value="store.patchHome({ rentalValue: $event })"
+              />
+            </div>
+            <div class="fl">
+              <label for="sk-m-hzins">Hypothekarzinsen <em>im Jahr</em></label>
+              <KarteAmount
+                id="sk-m-hzins"
+                :model-value="homeOf.interest"
+                :max="limits.interest"
+                placeholder="0"
+                @update:model-value="store.patchHome({ interest: $event })"
+              />
+            </div>
+            <div class="fl2">
+              <div class="fl">
+                <label for="sk-m-hwert">Steuerwert</label>
+                <KarteAmount
+                  id="sk-m-hwert"
+                  :model-value="homeOf.value"
+                  :max="limits.homeValue"
+                  placeholder="0"
+                  @update:model-value="store.patchHome({ value: $event })"
+                />
+              </div>
+              <div class="fl">
+                <label for="sk-m-hypo">Hypothek</label>
+                <KarteAmount
+                  id="sk-m-hypo"
+                  :model-value="homeOf.mortgage"
+                  :max="limits.homeValue"
+                  placeholder="0"
+                  @update:model-value="store.patchHome({ mortgage: $event })"
+                />
+              </div>
+            </div>
+            <button
+              class="pf-adv"
+              type="button"
+              :aria-expanded="homeMore"
+              aria-controls="sk-m-home-more"
+              @click="homeMoreSet = !homeMore"
+            >
+              <KarteIcon name="chevron" />Unterhalt, Baujahr, Bund
+            </button>
+            <div v-if="homeMore" id="sk-m-home-more">
+              <div class="fl">
+                <label for="sk-m-hunt">Unterhalt effektiv <em>im Jahr</em></label>
+                <KarteAmount
+                  id="sk-m-hunt"
+                  :model-value="homeOf.maintenance"
+                  :max="limits.maintenance"
+                  placeholder="Pauschale"
+                  estimated
+                  describedby="sk-m-hunt-hint"
+                  @update:model-value="store.patchHome({ maintenance: $event })"
+                />
+                <p id="sk-m-hunt-hint" class="hint">Die Pauschale gilt, wo sie höher ist.</p>
+              </div>
+              <div class="fl2">
+                <div class="fl">
+                  <div class="lab">
+                    <label for="sk-m-hbau">Baujahr</label>
+                    <span v-if="homeOf.built === undefined" class="src est tag">Annahme</span>
+                  </div>
+                  <div class="inp est" :class="{ invalid: builtInvalid }">
+                    <input
+                      id="sk-m-hbau"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      maxlength="4"
+                      :value="builtText"
+                      :placeholder="builtAssumed"
+                      :aria-invalid="builtInvalid || undefined"
+                      @input="onBuilt"
+                      @blur="onBuiltBlur"
+                    />
+                  </div>
+                </div>
+                <div class="fl">
+                  <label for="sk-m-emwb">Eigenmietwert Bund</label>
+                  <KarteAmount
+                    id="sk-m-emwb"
+                    :model-value="homeOf.rentalValueBund"
+                    :max="limits.rentalValue"
+                    placeholder="wie Kanton"
+                    estimated
+                    @update:model-value="store.patchHome({ rentalValueBund: $event })"
+                  />
+                </div>
+              </div>
+            </div>
+          </template>
         </template>
 
         <!-- further inputs -->
@@ -536,20 +674,17 @@
       </div>
     </div>
 
-    <!-- further groups appear here: «Wohneigentum» is the next one -->
     <div class="pf-more" :class="{ open: adding }">
       <button type="button" :aria-expanded="adding" @click="adding = !adding">
         <KarteIcon name="plus" />Weitere Angabe
       </button>
       <KarteInfo label="Erklärung: Weitere Angaben">
-        Noch nicht möglich: Renten statt Lohn, Erträge aus Wertschriften, Konkubinat. Wohneigentum
-        folgt.
+        Noch nicht möglich: Renten statt Lohn, Erträge aus Wertschriften, Konkubinat.
       </KarteInfo>
       <div v-if="adding" class="addmenu">
         <button v-for="extra in available" :key="extra.id" type="button" @click="add(extra.id)">
           {{ extra.title }}<span>{{ extra.text }}</span>
         </button>
-        <button type="button" disabled>Wohneigentum<span>folgt</span></button>
       </div>
     </div>
     <div class="pf-foot">
@@ -586,7 +721,12 @@ import type { ExtraField, ProfileGroup } from '~/composables/useTaxMap';
 import { taxMapDefaults, taxMapLimits } from '~/lib/taxes/taxMapInput';
 import type { TaxMapConfession } from '~/lib/taxes/taxMapInput';
 import { chf } from '~/lib/steuerkarte/format';
-import { CARE_BELOW_AGE, EDUCATION_FROM_AGE } from '~/lib/steuerkarte/more';
+import {
+  builtYear as builtYearOf,
+  CARE_BELOW_AGE,
+  EDUCATION_FROM_AGE
+} from '~/lib/steuerkarte/more';
+import { defaultBuildingAge } from '~/lib/taxes/ownHome';
 
 /**
  * "Mehr Angaben": the household as an editable summary. Every row says what is assumed or
@@ -718,6 +858,69 @@ const premiumKidsEstimate = computed(() =>
   )
 );
 
+/* ───── own home ───── */
+const homeOf = computed(() => store.more.value.home ?? {});
+/** Other debts need a home: without one the field is empty (the amount is kept for the home) */
+const wealthShown = computed(() => {
+  const wealth = store.more.value.wealth;
+  return !store.owner.value && (wealth ?? 0) < 0 ? undefined : wealth;
+});
+/** Other debts are entered, the home is not part of the calculation yet */
+const debtsWaiting = computed(() => (wealthShown.value ?? 0) < 0 && !store.homeActive.value);
+/** Maintenance, year of construction, federal value: closed until one is entered or asked for */
+const homeMoreFields = ['sk-m-hunt', 'sk-m-hbau', 'sk-m-emwb'];
+const homeMoreSet = ref<boolean>();
+const homeMore = computed(
+  () =>
+    homeMoreSet.value ??
+    (homeOf.value.maintenance !== undefined ||
+      homeOf.value.built !== undefined ||
+      homeOf.value.rentalValueBund !== undefined)
+);
+// open because one of its fields is filled in: it stays open when that field is emptied (it
+// must not close under the cursor); without a home it starts closed again
+watch(
+  homeMore,
+  (open) => {
+    if (open && homeMoreSet.value === undefined) homeMoreSet.value = true;
+  },
+  { immediate: true }
+);
+watch(
+  () => store.owner.value,
+  (owner) => {
+    if (!owner) homeMoreSet.value = undefined;
+  }
+);
+/** Year of construction: four digits, not after the tax year; anything else is not entered */
+const builtText = ref(homeOf.value.built === undefined ? '' : String(homeOf.value.built));
+const builtAssumed = computed(() =>
+  store.year.value === undefined ? 'Annahme' : String(store.year.value - defaultBuildingAge)
+);
+const builtYear = (text: string) =>
+  /^\d{4}$/.test(text) ? builtYearOf(Number(text), store.year.value) : undefined;
+const builtInvalid = computed(
+  () => builtText.value.length === 4 && builtYear(builtText.value) === undefined
+);
+const onBuilt = (event: Event) => {
+  const el = event.target as HTMLInputElement;
+  const digits = el.value.replace(/\D/g, '').slice(0, 4);
+  el.value = digits;
+  builtText.value = digits;
+  store.patchHome({ built: builtYear(digits) });
+};
+const onBuiltBlur = () => {
+  builtText.value = homeOf.value.built === undefined ? '' : String(homeOf.value.built);
+};
+// a year set from outside (reset, the switch, another tab) replaces the text; typing does not
+watch(
+  () => homeOf.value.built,
+  (built) => {
+    if (built !== builtYear(builtText.value))
+      builtText.value = built === undefined ? '' : `${built}`;
+  }
+);
+
 /* ───── groups ───── */
 interface Group {
   id: ProfileGroup;
@@ -725,7 +928,10 @@ interface Group {
   summary: string;
   /** entered, assumed or nothing */
   state: 'in' | 'est' | 'none';
+  /** Does not apply right now (the rent of an owner): shown, not editable */
+  off?: boolean;
 }
+const isOpen = (group: Group) => group.id === store.profileGroup.value && !group.off;
 const amounts = (values: (number | undefined)[]) =>
   values
     .map((value, index) => ({ value: value ?? 0, index }))
@@ -742,6 +948,7 @@ const perEarner = (value: (index: number) => number | undefined) =>
   );
 
 const extras: { id: ExtraField; title: string; text: string; show: () => boolean }[] = [
+  { id: 'eigentum', title: 'Wohneigentum', text: 'Eigenmietwert, Hypothek', show: () => true },
   { id: 'beruf', title: 'Tatsächliche Berufskosten', text: 'statt Pauschale', show: () => true },
   { id: 'miete', title: 'Miete', text: 'nur Zug und Waadt', show: () => true },
   {
@@ -754,7 +961,13 @@ const extras: { id: ExtraField; title: string; text: string; show: () => boolean
 ];
 const isExtra = (id: ProfileGroup) => extras.some((extra) => extra.id === id);
 const available = computed(() =>
-  extras.filter((extra) => extra.show() && !store.extraFields.value.includes(extra.id))
+  extras.filter(
+    (extra) =>
+      extra.show() &&
+      !store.extraFields.value.includes(extra.id) &&
+      // an owner pays no rent
+      !(extra.id === 'miete' && store.homeActive.value)
+  )
 );
 
 const personGroup = (index: number): Group => {
@@ -841,17 +1054,43 @@ const groups = computed<Group[]>(() => {
     summary: `CHF ${chf(more.premiums ?? premiumEstimate.value)}`,
     state: more.premiums === undefined ? 'est' : 'in'
   });
+  const wealth = wealthShown.value;
   list.push({
     id: 'verm',
-    title: 'Vermögen',
-    summary: more.wealth ? `CHF ${chf(more.wealth)}` : 'keines',
-    state: more.wealth ? 'in' : 'none'
+    title: store.owner.value ? 'Übriges Vermögen' : 'Vermögen',
+    summary: wealth ? `CHF ${chf(wealth)}` : 'keines',
+    state: wealth ? 'in' : 'none'
   });
 
   for (const extra of extras) {
     if (!store.extraFields.value.includes(extra.id) || !extra.show()) continue;
     let summary = '';
     let state: Group['state'] = 'none';
+    if (extra.id === 'eigentum') {
+      const home = more.home;
+      const active = store.homeActive.value;
+      list.push({
+        id: extra.id,
+        title: extra.title,
+        summary: !home
+          ? 'nein'
+          : active
+            ? `Eigenmietwert CHF ${chf(home.rentalValue ?? 0)}`
+            : 'Eigenmietwert fehlt',
+        state: active ? 'in' : 'none'
+      });
+      continue;
+    }
+    if (extra.id === 'miete' && store.homeActive.value) {
+      list.push({
+        id: extra.id,
+        title: extra.title,
+        summary: 'entfällt mit Wohneigentum',
+        state: 'none',
+        off: true
+      });
+      continue;
+    }
     if (extra.id === 'beruf') summary = perEarner((index) => person(index).expenses);
     else if (extra.id === 'uebrige') summary = more.other ? `CHF ${chf(more.other)}` : '';
     else if (extra.id === 'miete') {
@@ -875,7 +1114,9 @@ const entered = computed(
   () =>
     store.adjusted.value > 0 ||
     Object.keys(store.moreFitted.value).length > 0 ||
-    Object.keys(store.remembered.value).length > 0
+    Object.keys(store.remembered.value).length > 0 ||
+    store.owner.value ||
+    store.homeKept.value !== undefined
 );
 
 const toggle = (id: ProfileGroup) => {
@@ -886,7 +1127,8 @@ const add = (id: ExtraField) => {
   store.editGroup(id);
 };
 const removeExtra = (id: ProfileGroup) => {
-  if (id === 'beruf')
+  if (id === 'eigentum') store.removeHome();
+  else if (id === 'beruf')
     [0, 1].forEach((index) => person(index).expenses && store.patchPerson(index, { expenses: 0 }));
   else if (id === 'miete') store.patchMore({ rent: undefined });
   else if (id === 'kkkinder') store.patchMore({ premiumsKids: undefined });
@@ -913,6 +1155,7 @@ onBeforeUnmount(() => clearTimeout(confirmTimer));
 // a badge of the calculation opens its group: bring it into view and focus the field it names,
 // else the amount of the group, else the chosen option
 watch(store.focusProfileRequest, async (request) => {
+  if (request.id && homeMoreFields.includes(request.id)) homeMoreSet.value = true;
   await nextTick();
   const group = store.profileGroup.value;
   const el = group && root.value?.querySelector<HTMLElement>(`#sk-grp-${group}`);

@@ -1,8 +1,9 @@
 import { taxMapLimits } from '../taxes/taxMapInput';
-import type { TaxMapMoreInput } from '../taxes/taxMapInput';
+import type { TaxMapHomeInput } from '../taxes/taxMapInput';
 import { parseCompare } from './detail';
 import type { MapView } from './model';
-import { sanitizeMore } from './more';
+import { sanitizeHome, sanitizeMore } from './more';
+import type { MoreState } from './more';
 
 /**
  * The inputs of the page in the storage of the browser (localStorage), so that they survive a
@@ -39,7 +40,7 @@ export const rememberedAmount = (key: RememberedKey, value: unknown) =>
     : undefined;
 
 /** The amounts that are in the fields right now (unknown: a mode like "none", or no own amount) */
-export const activeAmounts = (more: TaxMapMoreInput): Record<RememberedKey, unknown> => ({
+export const activeAmounts = (more: MoreState): Record<RememberedKey, unknown> => ({
   pension0: more.persons?.[0]?.pension,
   pension1: more.persons?.[1]?.pension,
   premiums: more.premiums,
@@ -86,8 +87,13 @@ export interface StoredState {
   relationship: 's' | 'm';
   children: number;
   /** Everything entered in "Mehr Angaben", also what does not apply to the household right now */
-  more: TaxMapMoreInput;
+  more: MoreState;
   remembered: Remembered;
+  /**
+   * The own home while the switch «Eigenes Haus» is off: its values are kept like the amounts of
+   * `remembered`, back on they are there again
+   */
+  homeKept?: Partial<TaxMapHomeInput>;
   /** Fields added with "Weitere Angabe hinzufügen" */
   extraFields: string[];
   compare: number[];
@@ -132,6 +138,7 @@ export const parseStored = (raw: string | null, limits: StorageLimits): StoredSt
       if (value !== undefined) remembered[key] = value;
     }
   }
+  const homeKept = sanitizeHome(data.homeKept);
   return {
     v: 1,
     id: typeof data.id === 'string' && /^[\w-]{1,40}$/.test(data.id) ? data.id : '0',
@@ -139,8 +146,9 @@ export const parseStored = (raw: string | null, limits: StorageLimits): StoredSt
     income: integer(data.income, 0, limits.maxIncome) ?? null,
     relationship: data.relationship === 'm' ? 'm' : 's',
     children: integer(data.children, 0, limits.maxChildren) ?? 0,
-    more: sanitizeMore(data.more),
+    more: sanitizeMore(data.more, homeKept !== undefined),
     remembered,
+    ...(homeKept ? { homeKept } : {}),
     extraFields: Array.isArray(data.extraFields)
       ? limits.extraFields.filter((field) => (data.extraFields as unknown[]).includes(field))
       : [],

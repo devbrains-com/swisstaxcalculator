@@ -1,7 +1,7 @@
 import { taxMapGeometryYears } from './taxMapYears';
 import { dataFileExists } from './data/loader';
 import { calculateDeductionByFormat } from './deduction';
-import { debtInterestAllowance, pillar3aDeduction } from './deduction/common';
+import { debtInterestAllowance, flatMaintenanceRate, pillar3aDeduction } from './deduction/common';
 import { getTaxDecutionTable, loadTaxDeductionTables } from './deduction/provider';
 import { getParsedTaxYears } from './helpers';
 import {
@@ -206,7 +206,7 @@ export const normalizeTaxMapInput = (input: unknown) => {
     relationship: relationship as 's' | 'm',
     children
   };
-  const more = validateTaxMapMore(body.more, household, fail);
+  const more = validateTaxMapMore(body.more, { ...household, year }, fail);
   return { year, bfs, ...household, more, adjusted: countAdjusted(more) };
 };
 
@@ -633,6 +633,16 @@ export interface TaxMapLedgerRow {
   sources?: (TaxDeductionSource | null)[];
   /** Origin of the federal value, only if it differs from `source` */
   sourceBund?: TaxDeductionSource;
+  /**
+   * A short caption per municipality (null: none) that says what makes up the value there: the
+   * flat maintenance rate of the canton ("20 %"), "max." where a limit cuts the amount (debt
+   * interest above the imputed rental value plus 50'000, a flat rate at its maximum). Given on
+   * every row that can have captions, also while no cell has one: the table keeps their line
+   * free, so nothing moves when an amount crosses a limit.
+   */
+  tags?: (string | null)[];
+  /** The caption of the federal value */
+  tagBund?: string;
   edit?: TaxMapEditGroup;
   /** Value of the federal tax (null: the confederation has no such row) */
   bund: number | null;
@@ -809,6 +819,24 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       ...new Set(locations.filter((_, i) => values[i] > 0).map((location) => location.Canton))
     ]);
 
+  /**
+   * The flat maintenance rate of a column (undefined: none there, e.g. a canton without a flat
+   * rate for a property of this yield)
+   */
+  const flatRate = (column: number, jurisdiction: 'canton' | 'bund') => {
+    const input = toTaxInput(household, locations[column]);
+    return flatMaintenanceRate({
+      input,
+      year,
+      jurisdiction,
+      table: getTaxDecutionTable(
+        jurisdiction === 'bund' ? 0 : input.cantonId,
+        year,
+        'EINKOMMENSSTEUER'
+      )
+    });
+  };
+
   const noteOf = (id: string, sum: Sum): string | undefined => {
     const differs = sum.values.some((value) => Math.round(value) !== Math.round(sum.bund));
     switch (id) {
@@ -862,9 +890,13 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       case 'Custom_DeptInterest_EK': {
         const entered = more.home?.interest ?? 0;
         const capped = [sum.bund, ...sum.values].some((value) => value + 0.5 < entered);
-        return capped
-          ? `Abziehbar bis zum Eigenmietwert plus ${chfText(debtInterestAllowance)}`
-          : 'Hypothekarzinsen';
+        const limit = `bis zum Eigenmietwert plus ${chfText(debtInterestAllowance)}`;
+        if (!capped) return `Hypothekarzinsen; abziehbar ${limit}`;
+        const canton = debtInterestAllowance + (more.home?.rentalValue ?? 0);
+        const federal = debtInterestAllowance + (more.home?.rentalValueBund ?? canton);
+        return more.home?.rentalValueBund === undefined || federal === canton
+          ? `Abziehbar ${limit}: ${chfText(canton)}`
+          : `Abziehbar ${limit}: ${chfText(canton)}, beim Bund ${chfText(federal)}`;
       }
       case 'Custom_MaintenanceCostsRealEstate_EK': {
         const cells = [sum.sourceBund, ...sum.sources];
@@ -875,7 +907,19 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
             ? 'Gebäude angenommen 11–20 Jahre alt'
             : `Baujahr ${more.home.built}`;
         const flat = `Pauschale in % des Eigenmietwerts, je nach Kanton und Alter (${age})`;
-        return cells.includes('input') ? `${flat}; wo höher: deine tatsächlichen Kosten` : flat;
+        if (cells.includes('input')) return `${flat}; wo höher: deine tatsächlichen Kosten`;
+        // a canton without a flat rate for a property of this yield (AR, GR, SH): decided by the
+        // rule itself, a flat rate that comes to 0 (an imputed rental value of 0) is still one
+        const none = joinAnd([
+          ...new Set(
+            locations
+              .filter((_, i) => flatRate(i, 'canton') === undefined)
+              .map((location) => location.Canton)
+          )
+        ]);
+        return none
+          ? `${flat}; ${none}: keine Pauschale bei diesem Eigenmietwert, nur tatsächliche Kosten`
+          : flat;
       }
       case 'Custom_OtherDeductions_Person_EK':
       case 'Custom_OtherDeductions_General_EK':
@@ -913,6 +957,35 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
           ? `Gibt es nur in ${cantonsOf(sum.values)}`
           : undefined;
     }
+  };
+
+  /** The caption of a cell of the home deductions (TaxMapLedgerRow.tags) */
+  const percentText = (percent: number) => `${String(percent).replace('.', ',')} %`;
+  const flatTag = (column: number, jurisdiction: 'canton' | 'bund', value: number) => {
+    const rate = flatRate(column, jurisdiction);
+    if (!rate) return null;
+    const atMaximum = rate.maximum !== undefined && Math.round(value) >= rate.maximum;
+    return atMaximum ? 'max.' : percentText(rate.percent);
+  };
+  const tagsOf = (
+    id: string,
+    sum: Sum
+  ): { values: (string | null)[]; bund?: string } | undefined => {
+    if (!more.home) return undefined;
+    if (id === 'Custom_DeptInterest_EK') {
+      const entered = more.home.interest ?? 0;
+      const tag = (value: number) => (value + 0.5 < entered ? 'max.' : null);
+      return { values: sum.values.map(tag), bund: tag(sum.bund) ?? undefined };
+    }
+    if (id === 'Custom_MaintenanceCostsRealEstate_EK') {
+      return {
+        values: sum.values.map((value, i) =>
+          sum.sources[i] === 'flat' ? flatTag(i, 'canton', value) : null
+        ),
+        bund: sum.sourceBund === 'flat' ? (flatTag(0, 'bund', sum.bund) ?? undefined) : undefined
+      };
+    }
+    return undefined;
   };
 
   rows.push({
@@ -979,6 +1052,9 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
         row.sources = sum.sources.map((cell) => cell ?? null);
       }
       if (sum.sourceBund && sum.sourceBund !== source) row.sourceBund = sum.sourceBund;
+      const tags = tagsOf(id, sum);
+      if (tags) row.tags = tags.values;
+      if (tags?.bund) row.tagBund = tags.bund;
       rows.push(row);
     });
   /* wealth */

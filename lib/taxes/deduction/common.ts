@@ -235,6 +235,27 @@ const flatMaintenanceItem = (ctx: DeductionContext) => {
 };
 
 /**
+ * The flat maintenance rate a jurisdiction applies to the own home of the input, for the display:
+ * the percent of the imputed rental value by the age of the building, and the maximum where the
+ * table has one (NE). Undefined: no flat rate there (no own home, no table item, or a property
+ * above the yield limit of the canton). `table`: the income deduction table of the jurisdiction.
+ */
+export const flatMaintenanceRate = (
+  ctx: Pick<DeductionContext, 'input' | 'year' | 'jurisdiction' | 'table'>
+): { percent: number; maximum?: number } | undefined => {
+  if (!ctx.input.ownHome) return undefined;
+  const context = ctx as DeductionContext;
+  const maxRentalValue = flatConditionsOf(context).maxRentalValue;
+  const item = tableItem(context, flatMaintenanceItem(context));
+  if (!item || !item.percent) return undefined;
+  if (maxRentalValue !== undefined && rentalValueOf(ctx.input, ctx.jurisdiction) > maxRentalValue)
+    return undefined;
+  return item.format.includes('MAXIMUM') && item.maximum > 0
+    ? { percent: item.percent, maximum: item.maximum }
+    : { percent: item.percent };
+};
+
+/**
  * Maintenance costs of real estate. Own home: [DBG-32-4] [StHG-9-3] the taxpayer chooses every
  * year between the actual costs and the flat rate (all cantons, ESTV Dossier ch. 6.2.4): the higher
  * of the entered costs and the flat rate of the jurisdiction (percent of its imputed rental

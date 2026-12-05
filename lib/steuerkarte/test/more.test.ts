@@ -2,7 +2,20 @@ import { describe, expect, test } from 'vitest';
 import { countAdjusted, validateTaxMapMore } from '../../taxes/taxMapInput';
 import type { TaxMapHomeInput, TaxMapMoreInput } from '../../taxes/taxMapInput';
 import { calculateTaxMap } from '../../taxes/taxMap';
-import { decodeMore, encodeMore, fitMore, sanitizeMore } from '../more';
+import {
+  builtYear,
+  decodeMore,
+  encodeMore,
+  fitBuilt,
+  fitMore,
+  latestBuilt,
+  patchHome,
+  removeHome,
+  sanitizeHome,
+  sanitizeMore,
+  switchHome
+} from '../more';
+import type { MoreState } from '../more';
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -128,7 +141,7 @@ describe('Mehr Angaben: state, household and address', () => {
   describe('own home', () => {
     const household = { relationship: 's' as const, children: 0 };
 
-    test('fits: only with an imputed rental value, without empty amounts, instead of the rent', () => {
+    test('fits: only with an imputed rental value, every entered amount, instead of the rent', () => {
       expect(
         fitMore({ home: { interest: 9000 } as TaxMapHomeInput, rent: 20000 }, household)
       ).toEqual({ rent: 20000 });
@@ -144,7 +157,9 @@ describe('Mehr Angaben: state, household and address', () => {
           },
           household
         )
-      ).toEqual({ home: { rentalValue: 24000, interest: 9000, built: 1995 } });
+      ).toEqual({
+        home: { rentalValue: 24000, interest: 9000, maintenance: 0, built: 1995, mortgage: 0 }
+      });
     });
 
     test('address: lossless, the server accepts what the page sends', () => {
@@ -219,6 +234,167 @@ describe('Mehr Angaben: state, household and address', () => {
       expect(decodeMore('hz9000.hj1995')).toEqual({});
       expect(decodeMore('hm24000.hj999.hx5.hs-1')).toEqual({ home: { rentalValue: 24000 } });
     });
+
+    test('the switch is on before anything is sent: no home without its imputed rental value', () => {
+      // switched on, nothing entered: the tenant is calculated, the rent stays
+      let more: MoreState = switchHome({ more: { rent: 20000, wealth: 30000 } }, true).more;
+      expect(more.home).toEqual({});
+      expect(fitMore(more, household)).toEqual({ rent: 20000, wealth: 30000 });
+      expect(encodeMore(fitMore(more, household))).toBe('w30000.r20000');
+      // the other amounts first: still nothing of the home is sent
+      more = patchHome(more, { interest: 9000, value: 700000, mortgage: 500000 });
+      expect(fitMore(more, household)).toEqual({ rent: 20000, wealth: 30000 });
+      // with the imputed rental value the home counts and the rent falls away
+      more = patchHome(more, { rentalValue: 24000 });
+      expect(fitMore(more, household)).toEqual({
+        wealth: 30000,
+        home: { rentalValue: 24000, interest: 9000, value: 700000, mortgage: 500000 }
+      });
+      expect(encodeMore(fitMore(more, household))).toBe('w30000.hm24000.hz9000.hs700000.hy500000');
+      // the field cleared: nothing is sent again, the other amounts stay in the state
+      more = patchHome(more, { rentalValue: undefined });
+      expect(more.home).toEqual({ interest: 9000, value: 700000, mortgage: 500000 });
+      expect('rentalValue' in more.home!).toBe(false);
+      expect(fitMore(more, household)).toEqual({ rent: 20000, wealth: 30000 });
+      // an entered 0 is a value: the home counts (hm0), also the federal value (hf0)
+      more = patchHome(more, { rentalValue: 0, rentalValueBund: 0 });
+      expect(encodeMore(fitMore(more, household))).toBe('w30000.hm0.hf0.hz9000.hs700000.hy500000');
+      // an entered 0 of the other amounts stays too: the link shows the fields as filled in
+      more = patchHome(more, { interest: 0, maintenance: 0 });
+      expect(encodeMore(fitMore(more, household))).toBe('w30000.hm0.hf0.hz0.hu0.hs700000.hy500000');
+      // an emptied field is gone
+      more = patchHome(more, { interest: undefined, maintenance: undefined });
+      expect(encodeMore(fitMore(more, household))).toBe('w30000.hm0.hf0.hs700000.hy500000');
+    });
+
+    test('address: an explicit 0 of every amount of the home round-trips', async () => {
+      const text = 'hm0.hf0.hz0.hu0.hs0.hy0';
+      const zeros = {
+        rentalValue: 0,
+        rentalValueBund: 0,
+        interest: 0,
+        maintenance: 0,
+        value: 0,
+        mortgage: 0
+      };
+      const more = fitMore(decodeMore(text), household);
+      expect(more).toEqual({ home: zeros });
+      // the address the page writes for the link is the link
+      expect(encodeMore(more)).toBe(text);
+      expect(encodeMore(fitMore(sanitizeMore(JSON.parse(JSON.stringify(more))), household))).toBe(
+        text
+      );
+      expect(validateTaxMapMore(more, { income: 100000, ...household }, fail)).toEqual(more);
+      // a 0 that is not an imputed rental value changes nothing: not an adjusted input, the
+      // same taxes as without it
+      expect(countAdjusted(more)).toBe(countAdjusted(decodeMore('hm0.hf0')));
+      const totals = async (code: string) =>
+        (await calculateTaxMap({ year: 2026, income: 120000, more: decodeMore(code) })).total;
+      expect(await totals(text)).toEqual(await totals('hm0.hf0'));
+    });
+
+    test('year of construction: not after the tax year, in links and stored inputs', () => {
+      // before the page knows the tax year: the latest year of the map
+      expect(latestBuilt()).toBe(2026);
+      expect(latestBuilt(2025)).toBe(2025);
+      expect(builtYear(2026)).toBe(2026);
+      expect(builtYear(2027)).toBeUndefined();
+      expect(builtYear(2026, 2025)).toBeUndefined();
+      expect(builtYear(999)).toBeUndefined();
+      expect(builtYear(1995.5)).toBeUndefined();
+      expect(builtYear('1995')).toBeUndefined();
+
+      // a link: the year is dropped, the rest of the home stays
+      expect(decodeMore('hm24000.hj2090.hz9000')).toEqual({
+        home: { rentalValue: 24000, interest: 9000 }
+      });
+      expect(decodeMore('hm24000.hj2027')).toEqual({ home: { rentalValue: 24000 } });
+      expect(decodeMore('hm24000.hj2026')).toEqual({ home: { rentalValue: 24000, built: 2026 } });
+      expect(decodeMore('hm24000.hj2026', 2025)).toEqual({ home: { rentalValue: 24000 } });
+      // stored inputs: the home, and the home kept while its switch is off
+      expect(sanitizeHome({ rentalValue: 24000, built: 2090 })).toEqual({ rentalValue: 24000 });
+      expect(sanitizeHome({ rentalValue: 24000, built: 2026 }, 2025)).toEqual({
+        rentalValue: 24000
+      });
+      expect(sanitizeMore({ home: { rentalValue: 24000, built: 2090 } })).toEqual({
+        home: { rentalValue: 24000 }
+      });
+      expect(sanitizeMore({ home: { built: 2026 } }, false, 2025)).toEqual({ home: {} });
+
+      // what is sent follows the tax year of the calculation (the server refuses a later year)
+      const state: MoreState = { home: { rentalValue: 24000, built: 2026 } };
+      expect(fitMore(state, { ...household, year: 2026 })).toEqual(state);
+      expect(fitMore(state, { ...household, year: 2025 })).toEqual({
+        home: { rentalValue: 24000 }
+      });
+      expect(encodeMore(fitMore(state, { ...household, year: 2025 }))).toBe('hm24000');
+      // the state once the tax year is known: only a later year goes
+      expect(fitBuilt(state.home, 2026)).toBe(state.home);
+      expect(fitBuilt(state.home, 2025)).toEqual({ rentalValue: 24000 });
+      expect(fitBuilt(undefined, 2025)).toBeUndefined();
+      expect(() =>
+        validateTaxMapMore(
+          { home: { rentalValue: 24000, built: 2026 } },
+          { income: 100000, ...household, year: 2025 },
+          fail
+        )
+      ).toThrow('Invalid more.home.built');
+    });
+
+    test('the switch off and on again: the amounts are back, also the other debts', () => {
+      const home = { rentalValue: 24000, interest: 9000, built: 1995, value: 700000 };
+      const on = { more: { home, wealth: -50000, rent: 20000 } as MoreState };
+      expect(encodeMore(fitMore(on.more, household))).toBe('d50000.hm24000.hz9000.hj1995.hs700000');
+
+      const off = switchHome(on, false);
+      expect(off).toEqual({ more: { wealth: -50000, rent: 20000 }, homeKept: home });
+      // off: a tenant with the rent again, the other debts are not sent (they need a home)
+      expect(fitMore(off.more, household)).toEqual({ rent: 20000 });
+      expect(encodeMore(fitMore(off.more, household))).toBe('r20000');
+
+      const back = switchHome(off, true);
+      expect(back).toEqual(on);
+      expect(back.homeKept).toBeUndefined();
+      // switching to the state it is in changes nothing
+      expect(switchHome(on, true)).toEqual(on);
+      expect(switchHome(off, false)).toEqual(off);
+      // an empty home leaves nothing to keep
+      expect(switchHome({ more: { home: {} } }, false)).toEqual({ more: {}, homeKept: undefined });
+    });
+
+    test('the switch off with an emptied home: the other debts still wait for it', () => {
+      // other debts entered, then the last amount of the home cleared
+      const on = { more: patchHome({ home: { rentalValue: 24000 }, wealth: -50000 }, {}) };
+      on.more = patchHome(on.more, { rentalValue: undefined });
+      expect(on.more).toEqual({ home: {}, wealth: -50000 });
+
+      const off = switchHome(on, false);
+      // an empty home is kept as the marker of the debts
+      expect(off).toEqual({ more: { wealth: -50000 }, homeKept: {} });
+      expect(fitMore(off.more, household)).toEqual({});
+      // the reload keeps the debts because of it (sanitizeMore with keepDebts, see parseStored)
+      const kept = sanitizeHome(JSON.parse(JSON.stringify(off.homeKept)));
+      expect(kept).toEqual({});
+      const reloaded = {
+        more: sanitizeMore(JSON.parse(JSON.stringify(off.more)), kept !== undefined),
+        homeKept: kept
+      };
+      expect(reloaded).toEqual(off);
+      // back on: the field «Übriges Reinvermögen» holds the debts again
+      expect(switchHome(reloaded, true)).toEqual({ more: { home: {}, wealth: -50000 } });
+      // positive other wealth needs no marker
+      expect(switchHome({ more: { home: {}, wealth: 50000 } }, false)).toEqual({
+        more: { wealth: 50000 },
+        homeKept: undefined
+      });
+    });
+
+    test('«Angabe entfernen»: the home and the other debts are gone, the rest stays', () => {
+      expect(removeHome({ home: { rentalValue: 24000 }, wealth: -50000, rent: 20000 })).toEqual({
+        rent: 20000
+      });
+      expect(removeHome({ home: {}, wealth: 80000 })).toEqual({ wealth: 80000 });
+    });
   });
 
   test('browser storage: keeps what does not apply right now, drops what is invalid', () => {
@@ -246,12 +422,29 @@ describe('Mehr Angaben: state, household and address', () => {
       kids: [{}, { care: 300 }],
       premiums: 0
     });
-    // an own home is kept with its imputed rental value, negative other wealth only with it
+    // an own home is kept, also without its imputed rental value (the switch is on, the amount is
+    // not entered yet); negative other wealth only with a home
     const home = { rentalValue: 24000, interest: 9000, built: 1995, value: 700000 };
     expect(sanitizeMore({ home, wealth: -50000 })).toEqual({ home, wealth: -50000 });
-    expect(sanitizeMore({ home: { interest: 9000 }, wealth: -50000 })).toEqual({});
+    expect(sanitizeMore({ home: { interest: 9000 }, wealth: -50000 })).toEqual({
+      home: { interest: 9000 },
+      wealth: -50000
+    });
+    expect(sanitizeMore({ home: {} })).toEqual({ home: {} });
+    expect(sanitizeMore({ wealth: -50000 })).toEqual({});
+    expect(sanitizeMore({ home: [], wealth: -50000 })).toEqual({});
     expect(sanitizeMore({ home: { rentalValue: 24000, built: 999, mortgage: -1 } })).toEqual({
       home: { rentalValue: 24000 }
     });
+    // an entered 0 survives the storage: the imputed rental values and every other amount
+    expect(sanitizeMore({ home: { rentalValue: 0, rentalValueBund: 0, interest: 0 } })).toEqual({
+      home: { rentalValue: 0, rentalValueBund: 0, interest: 0 }
+    });
+    // the home is switched off and kept: the other debts stay for when it is back
+    expect(sanitizeMore({ wealth: -50000 }, true)).toEqual({ wealth: -50000 });
+    expect(sanitizeMore({ wealth: -2e9 }, true)).toEqual({});
+    expect(sanitizeHome({ rentalValue: 1e9, built: 2101, value: 1.5, roof: 1 })).toEqual({});
+    expect(sanitizeHome('home')).toBeUndefined();
+    expect(sanitizeHome(null)).toBeUndefined();
   });
 });

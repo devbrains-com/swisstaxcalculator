@@ -205,10 +205,19 @@
         Gemeinden neu; Karte, Rangliste und Berechnung zeigen immer dieselben Zahlen.
       </p>
       <p>
-        Noch nicht möglich sind Renten statt Lohn, Wohneigentum (Eigenmietwert), Erträge aus
-        Wertschriften und Konkubinat. Wer an der Quelle besteuert wird (zum Beispiel mit Ausweis B),
-        zahlt nach einem kantonalen Tarif: Die Gemeinde zählt dann erst mit einer ordentlichen
-        Veranlagung.
+        Wohneigentum: Unter «Weitere Angabe» trägst du Eigenmietwert, Hypothekarzinsen, Steuerwert
+        und Hypothek aus deiner Steuerveranlagung ein, auf Wunsch auch die tatsächlichen
+        Unterhaltskosten, das Baujahr und einen abweichenden Eigenmietwert des Bundes. Wir rechnen
+        in jeder Gemeinde mit denselben Werten. In Wirklichkeit schätzt jeder Kanton Eigenmietwert
+        und Steuerwert nach eigener Methode: Der Vergleich stimmt im Groben, einzelne Beträge sind
+        ungefähr. Für den Unterhalt gilt die Pauschale des Kantons (je nach Alter des Gebäudes), wo
+        sie höher ist als deine Kosten; Schuldzinsen sind bis zum Eigenmietwert plus CHF 50’000
+        abziehbar. Das gilt bis zum Steuerjahr 2028, ab 2029 fällt der Eigenmietwert weg.
+      </p>
+      <p>
+        Noch nicht möglich sind Renten statt Lohn, Erträge aus Wertschriften und Konkubinat. Wer an
+        der Quelle besteuert wird (zum Beispiel mit Ausweis B), zahlt nach einem kantonalen Tarif:
+        Die Gemeinde zählt dann erst mit einer ordentlichen Veranlagung.
       </p>
 
       <h3>Wie die Karte zu lesen ist</h3>

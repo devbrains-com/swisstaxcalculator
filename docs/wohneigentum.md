@@ -47,14 +47,37 @@ imputed rental value − deducted maintenance − deducted debt interest. Exampl
 mortgage, imputed rental value 30'000, interest 40'000: fortune taxes 2'880 instead of about
 5'100.
 
-UI requirements (next UI round, `components/` not changed here):
+Page («Mehr Angaben» and «Berechnung», `components/karte/Profile.vue`, `Ledger.vue`,
+`lib/steuerkarte/more.ts`):
 
-- the wealth field of «Mehr Angaben» must accept a negative value when an own home is entered
-  (other debts above the other assets). Today `Amount.vue` strips the minus sign: a linked
-  `m=d50000.hm24000` loads −50'000, but editing the field turns it into 50'000. Needed: a signed
-  wealth field (or a separate "other debts" field) shown only with a home, writing `d` tokens.
-- an explicit 0 of the imputed rental values (canton or federal) is a value, not an empty field
-  (`hm0`, `hf0`).
+- the group «Wohneigentum» is added with «Weitere Angabe» (or the chip «Wohneigentum» below the
+  calculation). Its switch «Eigenes Haus / eigene Wohnung» is on once `more.home` exists in the
+  state of the page (`MoreState`, also empty). The home is sent and written to the address only
+  with its imputed rental value (`fitMore`): an empty field sends nothing and the tenant is
+  calculated, an entered 0 is a value (`hm0`, `hf0`). The other amounts (interest, tax value,
+  mortgage; behind «Unterhalt, Baujahr, Bund»: actual maintenance costs, year of construction,
+  federal imputed rental value) are nothing while empty. An entered 0 of them changes no tax and
+  is not counted as an adjusted input, but it is sent and written to the address (`hz0`, `hu0`,
+  `hs0`, `hy0`), so a link shows the fields as they were filled in.
+- the year of construction is not after the tax year: the API answers 400 (`validateTaxMapMore`
+  with the year of the calculation), the field marks it invalid, a link or stored inputs with a
+  later year lose it (`builtYear` in `decodeMore`, `sanitizeHome`, `fitMore`).
+- the switch off keeps the amounts (`homeKept`, `switchHome`) like the amounts remembered per
+  mode: back on they are there again, also after a reload. With other debts entered an emptied
+  home is kept too (`homeKept: {}`): it is what lets the stored debts survive. The rent stays in the state and is
+  sent whenever no home is (the server rejects both); its group is shown, not editable, while a
+  home counts. «Angabe entfernen» removes the home, what is kept of it and the other debts.
+- the wealth field is «Übriges Reinvermögen» with a home and takes a sign (`Amount.vue` with
+  `signed`, `parseAmount`): a typed minus stays, a button in the field turns the sign (the
+  numeric keyboard of a phone has no minus key). It writes `d` tokens. Without a home a minus is
+  ignored; other debts entered before are kept for when the home is back and not sent.
+- the calculation shows the rows of the endpoint: Eigenmietwert, Schuldzinsen (the limit in the
+  explanation, «max.» in a cell it cuts), Liegenschaftsunterhalt (the flat rate of every column
+  as a caption, e.g. «20 %» and «25 %», `TaxMapLedgerRow.tags` from `flatMaintenanceRate`; a cell
+  with the actual costs has the «eingegeben» marker; both rows keep the line of the captions free
+  in every cell, so nothing moves when an amount crosses a limit), and under «Vermögen» the other net wealth,
+  the tax value, the mortgage (up to the assets) and the taxable wealth. The badge of a row puts
+  the focus on its field.
 
 The imputed rental value and the deductions enter the Reineinkommen the income dependent social
 deductions of the cantons are calculated from (e.g. BE, VD low income deductions).
