@@ -349,6 +349,21 @@ Two tabs: each page remembers what the storage held of the shared inputs when it
 input was edited here and is not stored yet. A tab that was left open therefore never writes
 back the residence it once read. Taking over is not an edit: it writes nothing.
 
+The inputs of this page follow the same rule field by field (`syncedFields`, `mergeFields` over
+`capitalFields`: every input, the comparison, the view): a capital tab takes over what another
+one stored and writes the stored state with its own edits. An older tab in which only the civil
+status is changed does not write back the amount it once read. A tab that finds inputs another
+tab started takes their id, so the two keep one entry.
+
+Deleting against a pending save: a tab with a change that is not stored yet (200 ms, much longer
+in a background tab with throttled timers) must not bring the inputs back after «Angaben
+löschen» elsewhere. `clearAllStored` therefore tells the other tabs: it writes and removes
+`sk-geloescht` in one go, which leaves nothing in the browser and reaches every tab as a
+`storage` event (`isClearSignal`), also one that has stored nothing yet and would find the
+storage as empty as before. Both maps then start over and drop the pending save (`forget`). A
+capital tab without an entry of its own that missed the event still tells from the id of the
+inputs of the income map it read (`readSharedId`): they are gone, or others.
+
 No capital entered (`amountMissing`): nothing is requested, the field is marked invalid with a
 visible message, the results of the last amount are dimmed and inert, and the headline is the
 question again.
@@ -356,6 +371,12 @@ question again.
 Without a residence, «Staffeln oder umziehen?» starts from the municipality in the middle of the
 one-year totals (`medianHome`), not of the staggering on screen: the starting point does not
 move when the staggering changes.
+
+The comparison is a table for assistive technology at both widths (`role="table"`, rows, column
+and row headers, cells): places by years on wide screens, turned on small ones (years as rows,
+the residence and one other place as columns). The control that sets the staggering is a button
+inside the header cell of its year; on small screens it covers its row (`::after`), so a tap
+anywhere on the row is that one button.
 
 ### Usage log
 

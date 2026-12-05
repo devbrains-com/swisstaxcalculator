@@ -245,6 +245,18 @@ export interface StoredCapital {
   search: string;
 }
 
+/**
+ * The stored state field by field (the inputs, the comparison, the view): what a tab compares
+ * with the storage, so that it writes only what was edited in it (mergeFields)
+ */
+export type CapitalFields = CapitalInputs & Pick<StoredCapital, 'compare' | 'view'>;
+export const capitalFields = (
+  state?: Pick<StoredCapital, 'inputs' | 'compare' | 'view'>
+): CapitalFields =>
+  state
+    ? { ...state.inputs, compare: state.compare, view: state.view }
+    : { ...defaultCapitalInputs(), compare: [], view: null };
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const confessions: readonly string[] = ['other', 'protestant', 'roman', 'christ'];

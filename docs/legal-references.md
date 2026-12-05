@@ -317,7 +317,20 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - https://bl.clex.ch/app/de/texts_of_law/191, https://www.estv2.admin.ch/stp/ds/d-kirchensteuern-de.pdf
 - The reduction of the fortune by 7'500 CHF per child (church fortune tax) is applied by the ESTV
   calculator, no legal source found.
-- Code: `lib/taxes/cantonRules.ts` (`getChurchTaxBase`)
+- Families of more than one confession (no confession included): Vereinbarung der Landeskirchen vom
+  23. Mai 2000 (gestützt auf § 8a Abs. 3 Kirchengesetz), https://www.ref-bl.ch/rechtstext/5.16.
+  § 1 Abs. 1: spouses without children "je die Hälfte der gesamten Steuer" (lit. a); the spouses
+  "und die Gesamtheit der ihrer elterlichen Sorge anvertrauten Kinder: je einen Drittel" (lit. b);
+  a single, divorced or widowed parent and the children "je die Hälfte" (lit. c). Abs. 2: within
+  the children's share "nach der Zahl der den einzelnen Konfessionen angehörenden Kinder". § 2:
+  each share by the rules of its church.
+- The share of the children is applied to pension capital, with the confessions of the children
+  (`childrenConfessions`). Without them the children follow their parents (assumption, the
+  agreement names no default; the children of a couple of two confessions half each), which gives
+  half per spouse: the result of the ESTV calculator, which has no confession of the children. The
+  income and wealth tax shares between the persons only.
+- Code: `lib/taxes/cantonRules.ts` (`getChurchTaxBase`), `lib/taxes/pensionCapital/index.ts`
+  (`getPensionCapitalChurchShares`)
 
 ### [UR-StG-42-57] UR church taxes
 
@@ -498,15 +511,15 @@ Beneficiaries: `persons[].capital` gives the amount received by each person (def
 
 ### [BS-StG-39] BS pension capital
 
-- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody, payments of the spouses taxed separately ("ohne Zusammenrechnung unter Ehegatten"); applied to the actual capital (published § 39 tarif from CHF 0; ESTV: rounded down to 100). Church tax: church rate × simple tax (ordinances: percentage of the cantonal income tax; ESTV: none), shared by the couple (half per spouse), whoever receives the payment.
+- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody, payments of the spouses taxed separately ("ohne Zusammenrechnung unter Ehegatten"); applied to the actual capital (published § 39 tarif from CHF 0; ESTV: rounded down to 100). Church tax: church rate × simple tax (ordinances: percentage of the cantonal income tax; ESTV: none), shared by the couple (half per spouse: ERK IV D 1 § 3 Abs. 1 "Gehört nur ein Ehegatte der Kirche an, wird die Hälfte der vollen Steuer erhoben", the same in the Roman Catholic Steuerordnung § 3; no share of the children), whoever receives the payment.
 - Legal basis: [BS-StG-39] § 39 Abs. 1 StG; Roman Catholic Steuerordnung §§ 1, 37; Reformed ordinance IV D 1
 - Source: https://www.gesetzessammlung.bs.ch/api/de/versions/6834/pdf_file ; https://www.rkk-bs.ch/media/files/8AR4L98T/6.10_Steuerordnung.pdf?dl=1 ; https://www.erk-bs.ch/rechtstext/IV+D+1
 
 ### [BL-StG-36] BL pension capital
 
-- Rule: 2 % / 6 % from 400 000, max 4.5 %; payments of jointly assessed persons not added up (§ 36), each beneficiary taxed separately; no rounding (convention (ESTV)). Church: roman catholic % of the cantonal tax; reformed and christ catholic: church rate × 1/5 of the capital (christ catholic: Steuerreglement of the parish § 3, regulation filed by Niederdorf).
-- Legal basis: [BL-StG-36] § 36 Abs. 2 StG; [BL-KirchG-8a] Finanzordnung ref. Kirche Anhang I § 1 Abs. 4
-- Source: https://bl.clex.ch/app/de/texts_of_law/331 ; https://refbl.ch/de/media/download/33eae7953e6a7b68b83aab4498d7ff010e5c2f75 ; https://niederdorf.ch/sites/default/files/2017-11/Christkatholische%20Kirchgemeinde%20BL-%20Vertrag%20Steuereinzug-3500.05.pdf#page=3
+- Rule: 2 % / 6 % from 400 000, max 4.5 %; payments of jointly assessed persons not added up (§ 36), each beneficiary taxed separately; no rounding (convention (ESTV)). Church: roman catholic % of the cantonal tax; reformed and christ catholic: church rate × 1/5 of the capital (christ catholic: Steuerreglement of the parish § 3, regulation filed by Niederdorf). Shared in the family: half per spouse; with `childrenConfessions` one third for each spouse and for the children as a group, half each for a single parent and the children (agreement of the churches of 23 May 2000 § 1).
+- Legal basis: [BL-StG-36] § 36 Abs. 2 StG; [BL-KirchG-8a] Finanzordnung ref. Kirche Anhang I § 1 Abs. 4, Vereinbarung vom 23. Mai 2000 § 1
+- Source: https://bl.clex.ch/app/de/texts_of_law/331 ; https://refbl.ch/de/media/download/33eae7953e6a7b68b83aab4498d7ff010e5c2f75 ; https://niederdorf.ch/sites/default/files/2017-11/Christkatholische%20Kirchgemeinde%20BL-%20Vertrag%20Steuereinzug-3500.05.pdf#page=3 ; https://www.ref-bl.ch/rechtstext/5.16
 
 ### [SH-StG-40] SH pension capital
 

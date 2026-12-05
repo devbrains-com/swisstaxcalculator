@@ -11,6 +11,7 @@ import {
   capitalAsTaxMapResult,
   capitalQuery,
   capitalRequest,
+  capitalFields,
   defaultCapitalInputs,
   MAX_CAPITAL_CHILDREN,
   MAX_YEARS,
@@ -19,7 +20,7 @@ import {
   readStoredCapital,
   writeStoredCapital
 } from '~/lib/steuerkarte/capital';
-import type { CapitalInputs, StoredCapital } from '~/lib/steuerkarte/capital';
+import type { CapitalFields, CapitalInputs, StoredCapital } from '~/lib/steuerkarte/capital';
 import { cantonNumber } from '~/lib/steuerkarte/cantons';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
 import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
@@ -32,10 +33,13 @@ import {
   clearAllStored,
   defaultShared,
   editedShared,
+  isClearSignal,
   isDeletedOwnAddress,
+  mergeFields,
   mergeShared,
   newStorageId,
   readShared,
+  readSharedId,
   STORAGE_KEY,
   storageAvailable,
   storageVerdict,
@@ -569,12 +573,38 @@ const createCapitalMap = () => {
    * differs from it was edited here; what the storage holds differently was changed elsewhere.
    */
   let syncedShared = defaultShared();
+  /** The id of the stored inputs of the income map they were read from (undefined: none) */
+  let sharedId: string | undefined;
+  /** The same for the inputs of this page: its stored state, field by field */
+  let syncedFields = capitalFields();
+  const fieldsNow = (): CapitalFields =>
+    capitalFields({
+      inputs: inputs.value,
+      compare: compare.value,
+      view: viewPinned ? view.value : null
+    });
   /** Taking over what another tab changed is not an edit: nothing is written for it */
   let adopting = false;
+  const adopt = (apply: () => void) => {
+    adopting = true;
+    apply();
+    // the watchers of the inputs run before the next tick: they see `adopting`
+    nextTick(() => (adopting = false));
+    writeUrl();
+  };
   const applyShared = (change: Partial<SharedInputs>) => {
     if (change.home !== undefined) setHome(change.home);
     if (change.relationship !== undefined) relationship.value = change.relationship;
     if (change.children !== undefined) children.value = change.children;
+  };
+  const applyFields = (change: Partial<CapitalFields>) => {
+    const { compare: list, view: chosen, ...entered } = change;
+    if (Object.keys(entered).length) inputs.value = { ...inputs.value, ...entered };
+    if ('compare' in change) compare.value = (list ?? []).filter((id) => id !== home.value);
+    if ('view' in change) {
+      if (chosen && chosen !== view.value) setView(chosen, 'init');
+      viewPinned = !!chosen;
+    }
   };
   /**
    * Looks at the shared inputs in the storage: what another tab changed is taken over, what was
@@ -583,13 +613,31 @@ const createCapitalMap = () => {
   const syncShared = () => {
     const merged = mergeShared(shared.value, syncedShared, readShared() ?? defaultShared());
     syncedShared = merged.synced;
+    sharedId = readSharedId();
     if (!Object.keys(merged.adopt).length) return false;
-    adopting = true;
-    applyShared(merged.adopt);
-    // the watchers of the inputs run before the next tick: they see `adopting`
-    nextTick(() => (adopting = false));
-    writeUrl();
+    adopt(() => applyShared(merged.adopt));
     return true;
+  };
+  /**
+   * The same for the inputs of this page (the amount, the staggering, the persons, the comparison,
+   * the view): a tab that was left open takes over what another one stored since, and keeps what
+   * was edited in it. What it writes afterwards is the stored state with its own edits, never the
+   * amount it once read. True: something was taken over.
+   */
+  const syncFields = () => {
+    const stored = readStoredCapital();
+    const merged = mergeFields(fieldsNow(), syncedFields, capitalFields(stored));
+    syncedFields = merged.synced;
+    // inputs another tab started: they are this tab's stored inputs from now on
+    const joined = !storageKnown && stored !== undefined;
+    if (joined) {
+      storageId = stored.id;
+      storageKnown = true;
+    }
+    const taken = Object.keys(merged.adopt).length > 0;
+    if (taken) adopt(() => applyFields(merged.adopt));
+    else if (joined) writeUrl();
+    return taken;
   };
   /** Takes the stored inputs as the state of the page */
   const applyStored = (
@@ -602,6 +650,8 @@ const createCapitalMap = () => {
       children.value = sharedInputs.children;
     }
     syncedShared = sharedInputs ?? defaultShared();
+    sharedId = readSharedId();
+    syncedFields = capitalFields(stored);
     if (!stored) return;
     inputs.value = stored.inputs;
     compare.value = stored.compare.filter((id) => id !== home.value);
@@ -616,17 +666,35 @@ const createCapitalMap = () => {
    * Looks at the storage before anything is written, and whenever another tab changes it: inputs
    * that were deleted elsewhere (the privacy page, "Angaben löschen" in another tab or on the
    * income map) are not written back, this page starts over too; inputs entered anew elsewhere
-   * replace the ones here. True: the state of the page was replaced.
+   * replace the ones here. A tab that has stored nothing of its own yet tells it from the inputs
+   * of the income map it read: they are gone, or others. True: the state of the page was replaced.
    */
   const syncStorage = () => {
     const stored = readStoredCapital();
     const verdict = storageVerdict(storageKnown ? storageId : undefined, stored?.id);
-    if (verdict === 'write') return false;
+    const sharedVerdict = storageKnown ? 'write' : storageVerdict(sharedId, readSharedId());
+    if (verdict === 'write' && sharedVerdict === 'write') return false;
     clearTimeout(persistTimer);
     resetState();
-    applyStored(verdict === 'adopt' ? stored : undefined, readShared());
+    applyStored(stored, readShared());
     writeUrl();
     return true;
+  };
+  /**
+   * The inputs were deleted in another tab (isClearSignal): this one starts over and writes
+   * nothing that was still pending, also if it had not stored anything yet
+   */
+  const forget = () => {
+    clearTimeout(persistTimer);
+    resetState();
+    applyStored(undefined, undefined);
+    writeUrl();
+  };
+  /** Another tab changed the storage: deleted or replaced inputs, or single ones to take over */
+  const syncTab = () => {
+    if (syncStorage()) return;
+    syncShared();
+    syncFields();
   };
   const persist = () => {
     if (!persistReady || syncStorage()) return;
@@ -636,14 +704,19 @@ const createCapitalMap = () => {
     const edited = editedShared(shared.value, syncedShared);
     if (Object.keys(edited).length && writeShared(edited)) {
       syncedShared = { ...syncedShared, ...edited };
+      sharedId = readSharedId();
     }
+    // ... nor the amount: the stored inputs of this page with what was edited here
+    syncFields();
     if (isPristine()) {
       // nothing entered (any more): nothing is kept, and nothing is known to be stored
       if (storageKnown) writeStoredCapital(null);
       storageKnown = false;
+      syncedFields = capitalFields();
       return;
     }
     storageKnown = writeStoredCapital({ ...snapshot(), id: ensureStorageId() });
+    if (storageKnown) syncedFields = fieldsNow();
   };
   const schedulePersist = () => {
     if (adopting) return;
@@ -666,6 +739,8 @@ const createCapitalMap = () => {
       readUrl();
       // what the link says differently from the storage counts as entered here: it is kept
       syncedShared = readShared() ?? defaultShared();
+      sharedId = readSharedId();
+      syncedFields = capitalFields(stored);
       if (stored) {
         storageId = stored.id;
         storageKnown = true;
@@ -682,11 +757,8 @@ const createCapitalMap = () => {
   };
   /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
   const clearAll = () => {
-    resetState();
-    clearTimeout(persistTimer);
     clearAllStored();
-    syncedShared = defaultShared();
-    writeUrl();
+    forget();
   };
 
   /* ───── lifecycle ───── */
@@ -777,14 +849,13 @@ const createCapitalMap = () => {
     // another tab deleted or replaced the inputs: nothing of the old ones is written back
     // ... or changed the residence, the civil status or the children: they are taken over
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== CAPITAL_STORAGE_KEY && event.key !== STORAGE_KEY)
-        return;
-      if (!syncStorage()) syncShared();
+      if (isClearSignal(event)) forget();
+      else if (event.key === CAPITAL_STORAGE_KEY || event.key === STORAGE_KEY) syncTab();
     };
     window.addEventListener('storage', onStorage);
     // back from the page cache of the browser: the storage may have changed meanwhile
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && !syncStorage()) syncShared();
+      if (event.persisted) syncTab();
     };
     window.addEventListener('pageshow', onPageShow);
 

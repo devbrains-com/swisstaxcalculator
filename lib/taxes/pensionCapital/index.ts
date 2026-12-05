@@ -22,7 +22,13 @@ import {
   isTopRateThresholdInclusive
 } from '../cantonRules';
 import { assertTaxLocation } from '../location';
-import { TaxInput, TaxInputPerson, TaxRelationship, TaxResult } from '../typesClient';
+import {
+  TaxConfession,
+  TaxInput,
+  TaxInputPerson,
+  TaxRelationship,
+  TaxResult
+} from '../typesClient';
 
 const BUND = 0;
 
@@ -70,6 +76,31 @@ export const getPensionCapitalBeneficiaries = (taxInput: TaxInput): PensionCapit
 };
 
 /** true if the household gets the family treatment of the definition */
+/**
+ * Who pays which share of the church tax of the household: the persons in equal shares (a couple:
+ * half each). Where the church tax of a family is shared with the children (BL, agreement of the
+ * churches of 23 May 2000 § 1, https://www.ref-bl.ch/rechtstext/5.16) and their confessions are
+ * given: spouses and the children as a group one third each, a single parent and the children half
+ * each, the children's share by the number of children of each confession.
+ *
+ * Without `childrenConfessions` the children follow the parents (assumption, the agreement names no
+ * default): those of a couple of two confessions half each, so the result is the share per person.
+ */
+export const getPensionCapitalChurchShares = (
+  taxInput: Pick<TaxInput, 'persons' | 'childrenConfessions'>,
+  definition: Pick<PensionCapitalDefinition, 'churchFamilyShares'>
+): { confession: TaxConfession; share: number }[] => {
+  const { persons, childrenConfessions: children } = taxInput;
+  if (!definition.churchFamilyShares || !children?.length) {
+    return persons.map(({ confession }) => ({ confession, share: 1 / persons.length }));
+  }
+  const groups = persons.length + 1;
+  return [
+    ...persons.map(({ confession }) => ({ confession, share: 1 / groups })),
+    ...children.map((confession) => ({ confession, share: 1 / groups / children.length }))
+  ];
+};
+
 export const isPensionCapitalFamily = (
   family: PensionCapitalFamily | undefined,
   relationship: TaxRelationship,
@@ -316,6 +347,8 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
     ? beneficiaries.map((beneficiary) => [beneficiary])
     : [beneficiaries];
 
+  const churchShares = getPensionCapitalChurchShares(taxInput, definition);
+
   const groupTaxes = (group: PensionCapitalBeneficiary[]) => {
     const simpleCanton = simpleTaxOf(taxInput, cantonId, definition, group, 'KANTON');
     const simpleCity = definition.municipalTarif
@@ -340,19 +373,16 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
       city = reduce(city);
     }
 
-    // Church taxes: base x church rate of each person of the household, share per person
-    // (married couples: half each). Also where the payments of the spouses are taxed separately
-    // (BS, BL): the separation is one of the capital tarif, the church tax of a couple is shared
-    // whoever receives the payment (BL: Steuerordnung ref. Kirche, half the tax for the spouse of
-    // another confession, https://www.ref-bl.ch/rechtstext/5.16; as the ESTV calculator)
-    const churchPersons = taxInput.persons;
+    // Church taxes: base x church rate of each member of the household, by its share. Also where
+    // the payments of the spouses are taxed separately (BS, BL): the separation is one of the
+    // capital tarif, the church tax of a couple is shared whoever receives the payment
     const church = sum(
       0,
-      ...churchPersons.map((person) => {
-        if (person.confession === 'other') return 0;
-        const rate = getChurchIncomeFactor(person.confession, factors);
+      ...churchShares.map(({ confession, share }) => {
+        if (confession === 'other') return 0;
+        const rate = getChurchIncomeFactor(confession, factors);
         if (!rate) return 0;
-        const base = definition.churchByConfession?.[person.confession] ??
+        const base = definition.churchByConfession?.[confession] ??
           definition.church ?? { type: 'simple' };
         let amount: number;
         switch (base.type) {
@@ -371,7 +401,7 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
           default:
             amount = simpleCity.simple;
         }
-        return (amount * rate) / 100 / churchPersons.length;
+        return (amount * rate * share) / 100;
       })
     );
     return { canton, city, church };

@@ -7,6 +7,7 @@ import {
 import { getPensionCapitalDefinition } from '../provider';
 import { getConversionRate } from '../conversionTable';
 import { preloadTaxData } from '../../data/preload';
+import { validateTaxInput } from '../../helpers';
 import { TaxConfession, TaxInput, TaxInputPerson, TaxRelationship } from '../../typesClient';
 
 /**
@@ -31,11 +32,17 @@ const input = (
   locationId: number,
   fortune: number,
   persons: Person[] = [{}],
-  options: { relationship?: TaxRelationship; year?: number; children?: number } = {}
+  options: {
+    relationship?: TaxRelationship;
+    year?: number;
+    children?: number;
+    childrenConfessions?: TaxConfession[];
+  } = {}
 ): TaxInput => ({
   calculationType: 'capital',
   relationship: options.relationship ?? (persons.length === 2 ? 'm' : 's'),
-  children: options.children ?? 0,
+  children: options.children ?? options.childrenConfessions?.length ?? 0,
+  ...(options.childrenConfessions && { childrenConfessions: options.childrenConfessions }),
   fortune,
   year: options.year ?? 2026,
   cantonId,
@@ -275,6 +282,110 @@ describe('[BS-StG-39] [BL-StG-36] payments of the spouses are not added up', () 
     expect((await taxes(['other', 'protestant'])).taxesIncomeChurch).toBe(
       both.taxesIncomeChurch / 2
     );
+  });
+
+  // [BL-KirchG-8a] agreement of the churches of 23 May 2000 § 1 (https://www.ref-bl.ch/rechtstext/5.16):
+  // a couple and its children one third each, a single parent and the children half each, the
+  // children's share by the number of children of each confession. Aesch, CHF 500'000: the whole
+  // church tax is 700 (reformed, christ catholic) or 1148 (roman catholic).
+  // ESTV (queried live on 2026-12-05) has no confession of the children: with 2 children it
+  // returns what it returns without (350 / 574 / 924 for a couple, 700 / 1148 for a single
+  // parent), which is the tax of children who follow their parents.
+  test.each<[TaxConfession[], TaxConfession[], number, number]>([
+    // the example of the review: reformed spouse, spouse and children without confession
+    [['protestant', 'other'], ['other', 'other'], 233, 350],
+    [['other', 'protestant'], ['other'], 233, 350],
+    [['protestant', 'other'], ['protestant', 'protestant'], 467, 350],
+    [['protestant', 'other'], ['protestant', 'other'], 350, 350],
+    [['protestant', 'other'], ['protestant', 'other', 'other'], 311, 350],
+    [['christ', 'other'], ['other'], 233, 350],
+    [['roman', 'other'], ['other', 'other'], 383, 574],
+    [['roman', 'protestant'], ['other'], 616, 924],
+    [['roman', 'protestant'], ['roman', 'protestant'], 924, 924],
+    [['other', 'other'], ['protestant'], 233, 0],
+    // one confession in the whole family: the whole tax
+    [['protestant', 'protestant'], ['protestant', 'protestant'], 700, 700],
+    // a single parent and the children: half each
+    [['protestant'], ['other', 'other'], 350, 700],
+    [['protestant'], ['protestant'], 700, 700],
+    [['other'], ['roman', 'roman'], 574, 0],
+    [['roman'], ['protestant', 'other'], 749, 1148]
+  ])(
+    'BL Aesch, family %j with children %j: church tax %i (ESTV: %i)',
+    async (confessions, childrenConfessions, expected, estv) => {
+      const persons = confessions.map((confession) => ({ confession }));
+      const shared = await calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, persons, { childrenConfessions })
+      );
+      expect(shared.taxesIncomeChurch).toBe(expected);
+      expect(shared.taxesIncomeCanton).toBe(14000);
+      expect(shared.taxesIncomeCity).toBe(7840);
+      // without the confessions of the children: they follow the parents, as ESTV
+      const followed = await calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, persons, { children: childrenConfessions.length })
+      );
+      expect(followed.taxesIncomeChurch).toBe(estv);
+    }
+  );
+
+  test('BL: the family shares do not depend on who receives the payments', async () => {
+    const taxes = (capital: [number, number]) =>
+      calculatePensionCapitalTaxes(
+        input(
+          BL,
+          2761,
+          500000,
+          [
+            { confession: 'protestant', capital: capital[0] },
+            { confession: 'other', capital: capital[1] }
+          ],
+          { childrenConfessions: ['other', 'other'] }
+        )
+      );
+    expect((await taxes([500000, 0])).taxesIncomeChurch).toBe(233);
+    expect((await taxes([0, 500000])).taxesIncomeChurch).toBe(233);
+    // 300'000 + 200'000 taxed separately: 2 % of each, the reformed tax of the same 500'000
+    expect((await taxes([300000, 200000])).taxesIncomeChurch).toBe(233);
+  });
+
+  // Basel-Stadt has no share of the children: "Gehört nur ein Ehegatte der Kirche an, wird die
+  // Hälfte der vollen Steuer erhoben" (ERK Steuerordnung IV D 1 § 3 Abs. 1, RKK Steuerordnung § 3);
+  // a child outside the church can only claim back the tax on its own income (§ 2)
+  test('BS: the confessions of the children do not change the church tax', async () => {
+    const church = async (childrenConfessions?: TaxConfession[]) =>
+      (
+        await calculatePensionCapitalTaxes(
+          input(BS, 2701, 500000, [{ confession: 'protestant' }, { confession: 'other' }], {
+            children: 2,
+            childrenConfessions
+          })
+        )
+      ).taxesIncomeChurch;
+    expect(await church()).toBeGreaterThan(0);
+    expect(await church(['other', 'other'])).toBe(await church());
+    expect(await church(['protestant', 'protestant'])).toBe(await church());
+  });
+
+  test('childrenConfessions: one value per child, pension capital only', async () => {
+    const family = [{ confession: 'protestant' as const }, {}];
+    await expect(
+      calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, family, { children: 2, childrenConfessions: ['other'] })
+      )
+    ).rejects.toThrow('Invalid childrenConfessions (one value per child)');
+    await expect(
+      calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, family, {
+          childrenConfessions: ['none' as unknown as TaxConfession]
+        })
+      )
+    ).rejects.toThrow('Invalid childrenConfessions (one value per child)');
+    expect(() =>
+      validateTaxInput({
+        ...input(BL, 2761, 500000, family, { childrenConfessions: ['other'] }),
+        calculationType: 'incomeAndWealth'
+      })
+    ).toThrow('childrenConfessions requires the calculation type capital');
   });
 });
 

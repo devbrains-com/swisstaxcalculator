@@ -88,6 +88,11 @@ export interface PensionCapitalDefinition {
    * separately and the taxes are added (BS § 39, BL § 36)
    */
   separateBeneficiaries?: boolean;
+  /**
+   * The church tax of a family is shared with the children: the spouses and the children as a
+   * group one third each, a single parent and the children half each (BL)
+   */
+  churchFamilyShares?: boolean;
   /** The last (partial) tranche of the tarif is rounded down to the amount (NE: 0.05) */
   trancheRounding?: number;
   /** Family divisor of the rate determining amount (or share: amount x share) */

@@ -209,6 +209,7 @@ Request body (`TaxInput`):
 | `relationship` | `'s' \| 'm' \| 'rp' \| 'c'` | yes | Single, married, registered partnership, cohabitation. `m`/`rp` require `persons.length === 2`; `s`/`c` require `1`. |
 | `children` | `number` | yes | Number of dependent children (affects deductions and the tarif group). |
 | `childrenUnder18` | `number` | no | Number of the children under 18 (default: all children), e.g. for the TG child tax credit. |
+| `childrenConfessions` | `TaxConfession[]` | no | Confession of each child, `calculationType: 'capital'` only (otherwise HTTP 400). Used in BL, where the church tax of a family of more than one confession is shared with the children (a couple and its children one third each, a single parent and the children half each). Default: the children follow their parents, which is half per spouse. |
 | `fortune` | `number` | yes | Net fortune in CHF. For `calculationType: 'capital'` this field carries the total capital amount of the household (the sum of `persons[].capital` if given). |
 | `persons` | `TaxInputPerson[]` | yes | 1 or 2 persons (see below). |
 | `deductions` | `TaxDeductionGeneralInput` | no | Shared household deductions (see below). |

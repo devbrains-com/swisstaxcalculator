@@ -960,12 +960,29 @@
       color: var(--paper);
     }
     .pm {
+      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 96px 96px;
       align-items: stretch;
       border-top: 1px solid var(--line-2);
+    }
+    /* the button of the year cell is the whole row: one control, one tap target */
+    .pm .yr button {
+      display: block;
       width: 100%;
       text-align: left;
+    }
+    .pm .yr button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .pm .yr button:focus-visible {
+      outline: 0;
+    }
+    .pm .yr button:focus-visible::after {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
     }
     .pm > * {
       padding: 9px 12px;

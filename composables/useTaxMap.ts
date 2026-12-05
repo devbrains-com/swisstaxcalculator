@@ -36,6 +36,7 @@ import {
   clearAllStored,
   defaultShared,
   HISTORY_TAG,
+  isClearSignal,
   isDeletedOwnAddress,
   mergeShared,
   newStorageId,
@@ -1052,13 +1053,20 @@ const createTaxMap = () => {
     // the address shows the restored state right away: it can be shared as it is
     if (stored || deleted) writeUrl();
   };
+  /**
+   * The inputs were deleted, here or in another tab (isClearSignal): the page starts over and
+   * writes nothing that was still pending, also if it had not stored anything yet
+   */
+  const forget = () => {
+    clearTimeout(persistTimer);
+    resetState();
+    writeUrl();
+  };
   /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
   const clearAll = () => {
-    resetState();
-    clearTimeout(persistTimer);
     // also what the capital map keeps: nothing is left in the browser
     clearAllStored();
-    writeUrl();
+    forget();
   };
 
   /* ───── lifecycle ───── */
@@ -1192,8 +1200,8 @@ const createTaxMap = () => {
     // another tab deleted or replaced the inputs: nothing of the old ones is written back
     // ... or changed residence, civil status or children on the capital map: they are taken over
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== STORAGE_KEY) return;
-      if (!syncStorage()) syncShared();
+      if (isClearSignal(event)) forget();
+      else if (event.key === STORAGE_KEY && !syncStorage()) syncShared();
     };
     window.addEventListener('storage', onStorage);
     // back from the page cache of the browser: the storage may have changed meanwhile

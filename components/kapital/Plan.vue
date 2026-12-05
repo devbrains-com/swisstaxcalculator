@@ -175,47 +175,55 @@
             </template>
             <span v-else class="sk-line pick-wait" aria-hidden="true" />
           </div>
-          <div class="pm head">
-            <div><span class="micro">Steuern total, CHF</span></div>
-            <div class="r homec">
-              <span class="nm">{{ plan?.baseName ?? ' ' }}</span>
-              <span class="micro">{{ plan ? plan.baseTag : ' ' }}</span>
+          <!-- a table for assistive technology: years are the rows, the two places the columns -->
+          <div
+            class="pm-rows"
+            role="table"
+            aria-label="Steuern total in Franken: Anzahl Jahre nach Ort"
+          >
+            <div class="pm head" role="row">
+              <div role="columnheader"><span class="micro">Steuern total, CHF</span></div>
+              <div class="r homec" role="columnheader">
+                <span class="nm">{{ plan?.baseName ?? ' ' }}</span>
+                <span class="micro">{{ plan ? plan.baseTag : ' ' }}</span>
+              </div>
+              <div class="r" role="columnheader">
+                <span class="nm">{{ plan?.column.name ?? ' ' }}</span>
+                <span class="micro">{{ plan?.column.canton ?? ' ' }}</span>
+              </div>
             </div>
-            <div class="r">
-              <span class="nm">{{ plan?.column.name ?? ' ' }}</span>
-              <span class="micro">{{ plan?.column.canton ?? ' ' }}</span>
+            <div v-for="n in MAX_YEARS" :key="n" class="pm" :class="{ on: n === years }" role="row">
+              <!-- the button of the year cell covers its row: a tap anywhere on it sets the years -->
+              <div class="yr" role="rowheader">
+                <button
+                  type="button"
+                  :aria-pressed="n === years"
+                  :title="`Mit ${yearsText(n)} rechnen`"
+                  @click="store.setYears(n)"
+                >
+                  <b>{{ yearsText(n) }}</b>
+                  <span>{{ plan ? `à ${plan.payouts[n - 1]}` : ' ' }}</span>
+                </button>
+              </div>
+              <template v-if="plan">
+                <div
+                  v-for="(cell, i) in [plan.rows[0].cells[n - 1], plan.column.cells[n - 1]]"
+                  :key="i"
+                  class="r"
+                  :class="{ homec: i === 0 }"
+                  role="cell"
+                >
+                  <b>{{ chf(cell.total) }}</b>
+                  <span v-if="cell.start" class="z">Ausgangslage</span>
+                  <span v-else :class="tone(cell.diff)">{{ signed(cell.diff) }}</span>
+                </div>
+              </template>
+              <template v-else>
+                <div class="r homec" role="cell"><span class="sk-line" aria-hidden="true" /></div>
+                <div class="r" role="cell"><span class="sk-line" aria-hidden="true" /></div>
+              </template>
             </div>
           </div>
-          <button
-            v-for="n in MAX_YEARS"
-            :key="n"
-            class="pm"
-            :class="{ on: n === years }"
-            type="button"
-            :aria-pressed="n === years"
-            @click="store.setYears(n)"
-          >
-            <span class="yr"
-              ><b>{{ yearsText(n) }}</b
-              ><span>{{ plan ? `à ${plan.payouts[n - 1]}` : ' ' }}</span></span
-            >
-            <template v-if="plan">
-              <span
-                v-for="(cell, i) in [plan.rows[0].cells[n - 1], plan.column.cells[n - 1]]"
-                :key="i"
-                class="r"
-                :class="{ homec: i === 0 }"
-              >
-                <b>{{ chf(cell.total) }}</b>
-                <span v-if="cell.start" class="z">Ausgangslage</span>
-                <span v-else :class="tone(cell.diff)">{{ signed(cell.diff) }}</span>
-              </span>
-            </template>
-            <template v-else>
-              <span class="r homec"><span class="sk-line" /></span>
-              <span class="r"><span class="sk-line" /></span>
-            </template>
-          </button>
           <div class="pt-foot"><span>Darunter: Differenz zur Ausgangslage</span></div>
         </div>
       </div>

@@ -3,6 +3,7 @@ import {
   CAPITAL_STATE_PARAMS,
   capitalAdjusted,
   capitalAsTaxMapResult,
+  capitalFields,
   capitalMethods,
   capitalQuery,
   capitalRequest,
@@ -24,12 +25,16 @@ import type { CapitalInputs, StoredCapital } from '../capital';
 import { cantonCodes } from '../cantons';
 import {
   CAPITAL_STORAGE_KEY,
+  CLEAR_SIGNAL_KEY,
   STORAGE_KEY,
   clearAllStored,
   defaultShared,
   editedShared,
+  isClearSignal,
+  mergeFields,
   mergeShared,
   readShared,
+  readSharedId,
   writeShared
 } from '../storage';
 import type { SharedInputs } from '../storage';
@@ -432,6 +437,84 @@ describe('storage of the browser shared by both maps', () => {
     store.set('theme', 'dark');
     expect(clearAllStored()).toBe(true);
     expect([...store.keys()]).toEqual(['theme']);
+  });
+
+  test('«Angaben löschen» tells the other tabs, also those that have nothing stored yet', () => {
+    // what the other tabs see: every change of the storage, as their storage events
+    const events: { key: string | null; newValue: string | null }[] = [];
+    const { localStorage } = (globalThis as unknown as { window: { localStorage: Storage } })
+      .window;
+    const { setItem, removeItem } = localStorage;
+    localStorage.setItem = (key, value) => {
+      if (store.get(key) !== value) events.push({ key, newValue: value });
+      setItem(key, value);
+    };
+    localStorage.removeItem = (key) => {
+      if (store.has(key)) events.push({ key, newValue: null });
+      removeItem(key);
+    };
+    // nothing stored at all: removing the two entries changes nothing, the signal still goes out
+    expect(clearAllStored()).toBe(true);
+    expect(events.map((event) => event.key)).toEqual([CLEAR_SIGNAL_KEY, CLEAR_SIGNAL_KEY]);
+    expect(events.map(isClearSignal)).toEqual([true, false]);
+    // ... and leaves nothing in the browser
+    expect(store.size).toBe(0);
+    // every clear is a signal of its own (the same value twice would be no storage event)
+    expect(clearAllStored()).toBe(true);
+    expect(events[2].newValue).not.toBe(events[0].newValue);
+    // a save of another tab is not a clear, an emptied storage is
+    expect(isClearSignal({ key: CAPITAL_STORAGE_KEY, newValue: null })).toBe(false);
+    expect(isClearSignal({ key: STORAGE_KEY, newValue: '{}' })).toBe(false);
+    expect(isClearSignal({ key: null, newValue: null })).toBe(true);
+  });
+
+  test('the id of the inputs of the income map tells whether they are still the ones read', () => {
+    expect(readSharedId()).toBeUndefined();
+    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 'mf3k2a-9xq1', home: 66 }));
+    expect(readSharedId()).toBe('mf3k2a-9xq1');
+    // as the income map reads a state without a valid id
+    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 7, home: 66 }));
+    expect(readSharedId()).toBe('0');
+    store.set(STORAGE_KEY, '{broken');
+    expect(readSharedId()).toBeUndefined();
+    // the capital map started the state: it has an id from then on
+    store.delete(STORAGE_KEY);
+    writeShared({ home: 66 });
+    expect(readSharedId()).toMatch(/^[\w-]{1,40}$/);
+  });
+
+  test('an older tab writes only what was edited in it: the newer amount stays', () => {
+    const state = (patch: Partial<CapitalInputs>, compare: number[] = []) =>
+      capitalFields({ inputs: inputs(patch), compare, view: null });
+    // both tabs read CHF 500'000 in one year
+    const synced = state({ amount: 500000 });
+    // another tab stored CHF 800'000 and a comparison since
+    const stored = state({ amount: 800000 }, [261]);
+    // nothing edited in the older tab: it takes over what was stored
+    expect(mergeFields(synced, synced, stored)).toEqual({
+      adopt: { amount: 800000, compare: [261] },
+      synced: stored
+    });
+    // the staggering was edited in it: that stays, the amount is the stored one
+    const edited = state({ amount: 500000, years: 3 });
+    const merged = mergeFields(edited, synced, stored);
+    expect(merged.adopt).toEqual({ amount: 800000, compare: [261] });
+    expect({ ...edited, ...merged.adopt }).toEqual(state({ amount: 800000, years: 3 }, [261]));
+    // both edited the amount: the one of this tab, not stored yet, stays
+    expect(mergeFields(state({ amount: 650000 }), synced, stored).adopt).toEqual({
+      compare: [261]
+    });
+    // nothing changed elsewhere: nothing to take over, equal lists are no change
+    expect(
+      mergeFields(state({ years: 2 }, [261]), stored, state({ amount: 800000 }, [261]))
+    ).toEqual({ adopt: {}, synced: stored });
+    // a field that is no longer set elsewhere (the age of the spouse) is taken over as unset
+    const withSpouse = state({ partnerAge: 61 });
+    const unset = mergeFields(withSpouse, withSpouse, state({}));
+    expect(unset.adopt).toEqual({ partnerAge: undefined });
+    expect('partnerAge' in unset.adopt).toBe(true);
+    // nothing stored (yet): the defaults
+    expect(capitalFields()).toEqual(state({}));
   });
 
   test('a storage that throws never breaks the page', () => {
