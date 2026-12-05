@@ -1,0 +1,232 @@
+/*
+ * Steuerkarte Schweiz, part 3: the one bottom sheet of small screens (components/karte/BottomSheet.vue)
+ * for the inputs, the ranking, the selected place, «Mehr Angaben» and the explanations. Loaded
+ * after karte-berechnung.css, scoped to .sk like it.
+ *
+ * Head (grab handle, title, close) and foot never scroll; the body scrolls only when its content
+ * is taller than the sheet may be. The sheet is as tall as its content up to --bs-max; `bs-full`
+ * (the ranking, a virtual list) is always that tall. The keyboard (visualViewport) sets --bs-vh
+ * and --bs-kb on the sheet: it sits on the keyboard and gets shorter.
+ */
+.sk {
+  --bs-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bs-time: 0.32s;
+
+  .bs-scrim {
+    display: none;
+  }
+
+  /* wide screens: the content belongs to the page, the sheet does not box it */
+  @media (min-width: 761px) {
+    .dock {
+      display: none;
+    }
+    .bsheet > .bs-head,
+    .bsheet > .bs-foot {
+      display: none;
+    }
+    .bsheet > .bs-body {
+      display: contents;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .bs-scrim {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(15, 21, 28, 0.46);
+      opacity: 0;
+      pointer-events: none;
+      touch-action: none;
+      transition: opacity var(--bs-time);
+    }
+    .bs-scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bsheet {
+      --bs-max: calc(var(--bs-vh, 100dvh) - max(28px, env(safe-area-inset-top) + 12px));
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0;
+      text-align: left;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: var(--bs-kb, 0px);
+      top: auto;
+      z-index: 50;
+      width: auto;
+      max-height: var(--bs-max);
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      border-radius: 20px 20px 0 0;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 -18px 44px -12px rgba(15, 21, 28, 0.42);
+      transform: translateY(calc(100% + 24px));
+      visibility: hidden;
+      transition:
+        transform var(--bs-time) var(--bs-ease),
+        visibility 0s var(--bs-time);
+    }
+    .bsheet.open {
+      transform: none;
+      visibility: visible;
+      transition: transform var(--bs-time) var(--bs-ease);
+    }
+    .bsheet:focus {
+      outline: none;
+    }
+    .bsheet.bs-full {
+      height: var(--bs-max);
+    }
+
+    /* ───── head: handle, title, close ───── */
+    .bs-head {
+      flex: none;
+      padding: 8px 10px 8px 16px;
+      border-bottom: 1px solid transparent;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: border-color 0.15s;
+    }
+    .bs-head:active {
+      cursor: grabbing;
+    }
+    .bsheet:has(> .bs-body.scrolled) > .bs-head {
+      border-bottom-color: var(--line-2);
+    }
+    .bs-grab {
+      display: block;
+      width: 38px;
+      height: 5px;
+      margin: 0 auto 6px;
+      border-radius: 3px;
+      background: var(--line);
+    }
+    .bs-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+    }
+    .bs-title {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .bs-title h2 {
+      margin: 0;
+      font: 500 22px/1.15 var(--serif);
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+    .bs-title .bs-sub {
+      display: block;
+      margin-top: 2px;
+      font: 400 12.5px/1.3 var(--sans);
+      color: var(--ink-2);
+    }
+    .bs-close {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .bs-close svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* ───── body: scrolls only when it has to ───── */
+    .bs-body {
+      flex: 0 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+    }
+    .bs-full > .bs-body {
+      flex: 1 1 auto;
+    }
+    .bsheet:has(> .bs-foot) > .bs-body {
+      padding-bottom: 16px;
+    }
+    /* the content scrolls a part of itself (the list of the ranking) */
+    .bs-inner > .bs-body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
+    }
+    .bs-foot {
+      flex: none;
+      padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    /* the keyboard is open: the safe area is below it */
+    .bsheet[style*='--bs-kb'] > .bs-body,
+    .bsheet[style*='--bs-kb'] > .bs-foot {
+      padding-bottom: 12px;
+    }
+
+    /* ───── the sheets ───── */
+    /* the closed ranking: a swipe up on the dock opens it */
+    .dock {
+      touch-action: none;
+    }
+    /* the selected place: not modal, above the dock it replaces, below modal sheets */
+    .bsheet.msheet {
+      z-index: 31;
+      box-shadow: 0 -14px 36px -14px rgba(15, 21, 28, 0.34);
+      border-top: 1px solid var(--line);
+    }
+    .bsheet.msheet > .bs-body {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+    /* «Mehr Angaben»: the rows run to the edges */
+    .bsheet.isheet > .bs-body {
+      padding-left: 0;
+      padding-right: 0;
+    }
+    .bsheet.isheet .profile {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    /* an explanation */
+    .bsheet.info-sheet > .bs-body {
+      font: 400 15px/1.5 var(--sans);
+      color: var(--ink-2);
+    }
+  }
+
+  @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+    .bsheet,
+    .bsheet.open,
+    .bs-scrim {
+      transition-duration: 0.01ms;
+    }
+  }
+}

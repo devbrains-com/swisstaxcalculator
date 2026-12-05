@@ -17,16 +17,31 @@
       </svg>
     </button>
     <Teleport v-if="open" to="#sk-pop">
-      <div v-if="sheet" class="info-scrim" @click="close(true)" />
-      <div
+      <!-- small screens: the bottom sheet of the page -->
+      <KarteBottomSheet
+        v-if="sheet"
         :id="id"
-        ref="pop"
+        ref="sheetRef"
+        class="info-sheet"
+        :open="true"
+        :manage-focus="false"
+        :label="title ?? label"
+        :title="title ?? shortLabel"
+        data-focus-scope
+        @close="close(true)"
+        @keydown.tab="onTab"
+        @focusout="onFocusOut"
+      >
+        <div class="info-body"><slot /></div>
+      </KarteBottomSheet>
+      <div
+        v-else
+        :id="id"
+        ref="popEl"
         class="info-pop"
-        :class="{ sheet, above }"
+        :class="{ above }"
         role="dialog"
-        :aria-modal="sheet ? 'true' : undefined"
         :aria-label="title ?? label"
-        :data-focus-scope="sheet ? '' : undefined"
         tabindex="-1"
         :style="style"
         @keydown.esc.stop.prevent="close(true)"
@@ -63,14 +78,19 @@ const current = ref<string | null>(null);
  * the keys to it, see useModal); Tab past the last element of the popover closes it and goes on
  * in the page after the button (onTab).
  */
-withDefaults(defineProps<{ label?: string; title?: string }>(), {
+const props = withDefaults(defineProps<{ label?: string; title?: string }>(), {
   label: 'Erklärung',
   title: undefined
 });
+/** The sheet's title without a title of its own: "Erklärung: Alter" → "Alter" */
+const shortLabel = computed(() => props.label.replace(/^Erklärung:\s*/, ''));
 
 const id = useId();
 const button = ref<HTMLElement>();
-const pop = ref<HTMLElement>();
+const popEl = ref<HTMLElement>();
+const sheetRef = ref<{ el?: HTMLElement }>();
+/** The popover, or the sheet on small screens */
+const pop = computed(() => sheetRef.value?.el ?? popEl.value);
 const sheet = ref(false);
 const above = ref(false);
 const style = ref<Record<string, string>>({});

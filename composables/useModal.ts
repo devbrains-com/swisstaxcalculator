@@ -4,6 +4,27 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
   'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * The page behind a sheet does not scroll. Counted: a sheet opened from another one (an
+ * explanation from the inputs) gives the page back only when the last of them closes.
+ */
+let scrollLocks = 0;
+export const lockPageScroll = () => {
+  let held = true;
+  if (scrollLocks++ === 0) {
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+  }
+  return () => {
+    if (!held) return;
+    held = false;
+    if (--scrollLocks === 0) {
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.overscrollBehavior = '';
+    }
+  };
+};
+
 const focusable = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
@@ -32,6 +53,7 @@ export const useModal = (
   let opener: HTMLElement | null = null;
   let inerted: HTMLElement[] = [];
   let trapped: HTMLElement | undefined;
+  let unlock: (() => void) | undefined;
   /** Element inside the dialog that had the focus last (to notice when it disappears) */
   let lastInside: HTMLElement | null = null;
   let focusRun = 0;
@@ -94,7 +116,8 @@ export const useModal = (
     inerted = [];
     if (trapped) {
       document.removeEventListener('keydown', onKeydown, true);
-      document.documentElement.style.overflow = '';
+      unlock?.();
+      unlock = undefined;
       trapped = undefined;
     }
   };
@@ -116,7 +139,7 @@ export const useModal = (
       node = parent;
     }
     document.addEventListener('keydown', onKeydown, true);
-    document.documentElement.style.overflow = 'hidden';
+    unlock = lockPageScroll();
   };
 
   const sync = async () => {

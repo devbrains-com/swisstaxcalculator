@@ -1,26 +1,9 @@
 <template>
   <div ref="root" class="card profile">
-    <div class="pf-head">
+    <!-- small screens: title and explanation are in the head of the sheet -->
+    <div v-if="!sheet" class="pf-head">
       <h3 id="sk-more-title">Mehr Angaben</h3>
-      <KarteInfo label="Erklärung: Mehr Angaben" title="Mehr Angaben">
-        <p>
-          Je mehr du angibst, desto näher kommt die Rechnung an deine Steuerrechnung. Jede Änderung
-          rechnet Karte und Tabelle sofort neu.
-        </p>
-        <p>
-          Was du nicht angibst, nehmen wir an. Der Punkt vor jeder Zeile zeigt es: gefüllt =
-          eingegeben, gestrichelt = Annahme.
-        </p>
-      </KarteInfo>
-      <button
-        v-if="sheet"
-        class="iconbtn"
-        type="button"
-        aria-label="Mehr Angaben schliessen"
-        @click="store.profileOpen.value = false"
-      >
-        <KarteIcon name="close" />
-      </button>
+      <KarteMoreInfo />
     </div>
     <div class="pf-state" :class="{ none: !store.adjusted.value }" aria-live="polite">
       <template v-if="store.adjusted.value">

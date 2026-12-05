@@ -57,28 +57,38 @@
         <i>{{ store.adjusted.value ? 'Ändern' : 'Ergänzen' }}</i>
       </button>
       <KarteMove to="#sk-overlays" :active="store.isMobile.value">
-        <aside
+        <KarteBottomSheet
           id="angaben-mehr"
-          ref="sheet"
+          tag="aside"
           class="pf-wrap"
-          :class="{ isheet: store.isMobile.value, open: store.profileOpen.value }"
-          :role="store.isMobile.value ? 'dialog' : undefined"
-          :aria-modal="store.isMobile.value ? 'true' : undefined"
-          aria-labelledby="sk-more-title"
-          tabindex="-1"
-          @keydown.esc="store.profileOpen.value = false"
+          :class="{ isheet: store.isMobile.value }"
+          :open="store.profileOpen.value"
+          :sheet="store.isMobile.value"
+          label="Mehr Angaben"
+          close-label="Mehr Angaben schliessen"
+          :initial-focus="initialFocus"
+          :aria-labelledby="store.isMobile.value ? undefined : 'sk-more-title'"
+          @close="store.profileOpen.value = false"
         >
+          <template #title>
+            <h2>Mehr Angaben</h2>
+            <KarteMoreInfo />
+          </template>
           <KarteProfile :sheet="store.isMobile.value" />
-          <div v-if="store.isMobile.value" class="done">
-            <div class="live" aria-live="polite">
-              {{ store.homeName.value ? `Steuern in ${store.homeName.value}` : 'Schweizer Median' }}
-              <b>CHF {{ chf(store.model.value?.reference ?? 0) }}</b>
+          <template v-if="store.isMobile.value" #foot>
+            <div class="done">
+              <div class="live" aria-live="polite">
+                {{
+                  store.homeName.value ? `Steuern in ${store.homeName.value}` : 'Schweizer Median'
+                }}
+                <b>CHF {{ chf(store.model.value?.reference ?? 0) }}</b>
+              </div>
+              <button class="btn pri" type="button" @click="store.profileOpen.value = false">
+                Fertig
+              </button>
             </div>
-            <button class="btn pri" type="button" @click="store.profileOpen.value = false">
-              Fertig
-            </button>
-          </div>
-        </aside>
+          </template>
+        </KarteBottomSheet>
       </KarteMove>
       <KarteLedger />
     </div>
@@ -93,7 +103,6 @@ import { chf } from '~/lib/steuerkarte/format';
  * about, next to the inputs that refine them ("Mehr Angaben").
  */
 const store = useTaxMapStore();
-const sheet = ref<HTMLElement>();
 
 /** The municipality of the first column */
 const reference = computed(() => {
@@ -106,9 +115,18 @@ const adjustedText = computed(() =>
   store.adjusted.value === 1 ? '1 Angabe angepasst' : `${store.adjusted.value} Angaben angepasst`
 );
 
-// small screens: the sheet is modal (focus stays inside, the page behind it does not scroll)
-const open = () => store.profileOpen.value && store.isMobile.value;
-useModal(sheet, open, open, {
-  initialFocus: (el) => el.querySelector<HTMLElement>('.grp.open .body input, .pf-head .iconbtn')
+// the height reserved for the table on a reload (ledgerBootScript) is for the first load only
+onMounted(() => {
+  const release = () => document.documentElement.style.removeProperty('--sk-ledger-h');
+  watch(
+    () =>
+      store.mounted.value && (store.ledger.value !== undefined || !store.ledgerIds.value.length),
+    (done) => done && release(),
+    { immediate: true }
+  );
 });
+
+// small screens: the open group's first field, else the close button
+const initialFocus = (el: HTMLElement) =>
+  el.querySelector<HTMLElement>('.grp.open .body input, .bs-close');
 </script>

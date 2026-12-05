@@ -470,50 +470,6 @@
   .info-body dd {
     margin: 0;
   }
-  /* small screens: a small sheet at the bottom */
-  .info-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    background: rgba(15, 21, 28, 0.38);
-  }
-  .info-pop.sheet {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    max-height: 72dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
-    border: 0;
-    border-radius: 20px 20px 0 0;
-    font-size: 15px;
-    animation: sk-info-up 0.22s cubic-bezier(0.3, 0.7, 0.2, 1);
-  }
-  .info-pop.sheet .info-title {
-    font-size: 19px;
-    margin-bottom: 8px;
-  }
-  .info-pop.sheet .info-x {
-    width: 40px;
-    height: 40px;
-    margin: -10px -10px 0 10px;
-  }
-  .info-pop.sheet .info-x svg {
-    width: 16px;
-    height: 16px;
-  }
-  @keyframes sk-info-up {
-    from {
-      transform: translateY(24px);
-      opacity: 0;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .info-pop.sheet {
-      animation: none;
-    }
-  }
 
   /* ───────── Berechnung ───────── */
   .calc {
@@ -1163,6 +1119,14 @@
   }
   .ledger-empty .sk-line {
     display: block;
+  }
+  /* until the table is there: the height it had for these inputs (ledgerBootScript), and no
+     «Für welche Gemeinde?» while a home is being restored */
+  .ledger:has(> .ledger-empty) {
+    min-height: var(--sk-ledger-h, auto);
+  }
+  :root[data-sk-sum~='home'] & .ledger-empty:has(> h3) > * {
+    visibility: hidden;
   }
   .lg-sec {
     display: flex;
@@ -1894,6 +1858,11 @@
     .side > .listcard:not(.drawer) {
       display: none;
     }
+    /* the same for «Mehr Angaben»: a sheet here, the server's copy in the page takes no room
+       (it collapsed by 610 px when the app started) */
+    .calc-grid > .pf-wrap:not(.isheet) {
+      display: none;
+    }
     .cmpbar-side {
       margin: 0 -14px;
       padding: 9px 12px 11px 14px;
@@ -2293,20 +2262,6 @@
     .overlays > * {
       display: revert;
     }
-    .overlays .scrim {
-      display: block;
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(15, 21, 28, 0.46);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s;
-    }
-    .overlays .scrim.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
     .dock {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2326,9 +2281,7 @@
       text-align: left;
       transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
     }
-    .dock::before,
-    .drawer .grab,
-    .msheet::before {
+    .dock::before {
       content: '';
       position: absolute;
       left: 50%;
@@ -2381,45 +2334,6 @@
       width: 15px;
       height: 15px;
     }
-    .listcard.drawer {
-      display: flex;
-      flex-direction: column;
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 50;
-      height: 86dvh;
-      border: 0;
-      border-radius: 20px 20px 0 0;
-      box-shadow: 0 -18px 44px -12px rgba(23, 32, 42, 0.4);
-      transform: translateY(102%);
-      visibility: hidden;
-      transition:
-        transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1),
-        visibility 0s 0.3s;
-      overscroll-behavior: contain;
-    }
-    .listcard.drawer.open {
-      transform: none;
-      visibility: visible;
-      transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
-    }
-    .drawer-grip {
-      position: relative;
-      flex: none;
-      height: 22px;
-      touch-action: none;
-    }
-    .drawer-grip .iconbtn {
-      position: absolute;
-      right: 14px;
-      top: 16px;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      z-index: 2;
-    }
     .drawer .ranking {
       display: flex;
       flex-direction: column;
@@ -2428,26 +2342,16 @@
     }
     .drawer .lhead {
       display: block;
-      padding: 0 14px 10px;
+      padding: 2px 16px 10px;
       flex: none;
     }
+    /* title and count are in the head of the sheet */
     .drawer .lhead > div {
-      padding-right: 52px;
-      min-height: 40px;
-    }
-    .drawer .lhead h2 {
-      font: 500 22px/1.1 var(--serif);
-      margin: 0;
-    }
-    .drawer .lhead p {
-      font-size: 12.5px;
-      color: var(--ink-2);
-      margin: 2px 0 0;
+      display: none;
     }
     .drawer .lsearch {
       width: 100%;
       height: 42px;
-      margin-top: 11px;
       border-color: var(--ink);
       border-radius: 12px;
       background: var(--surface);
@@ -2458,7 +2362,7 @@
     }
     .drawer .chips {
       flex: none;
-      padding: 0 14px 10px;
+      padding: 0 16px 10px;
     }
     /* two lines per row (the same height the list calculates with) */
     .row {
@@ -2493,47 +2397,18 @@
       opacity: 0.4;
     }
 
-    /* detail sheet (not modal): takes the place of the dock while a place is selected */
-    .msheet {
-      display: block;
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 31;
-      max-height: 78dvh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      background: var(--surface);
-      border-top: 1px solid var(--line);
-      border-radius: 20px 20px 0 0;
-      box-shadow: 0 -14px 36px -14px rgba(23, 32, 42, 0.34);
-      padding: 20px 14px calc(14px + env(safe-area-inset-bottom));
-      transform: translateY(102%);
-      visibility: hidden;
-      transition:
-        transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1),
-        visibility 0s 0.3s;
-    }
-    .msheet:focus {
-      outline: none;
-    }
-    .msheet.open {
-      transform: none;
-      visibility: visible;
-      transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
-    }
+    /* detail sheet (not modal): takes the place of the dock while a place is selected; «Rangliste»
+       and the close button are in its head */
     .msheet .back {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 32px;
-      padding: 0 11px 0 8px;
+      height: 34px;
+      padding: 0 12px 0 8px;
       border: 1px solid var(--line);
-      border-radius: 16px;
-      font-size: 12.5px;
+      border-radius: 17px;
+      font-size: 13px;
       font-weight: 550;
-      margin-bottom: 10px;
     }
     .msheet .back svg {
       width: 14px;
@@ -2543,10 +2418,7 @@
       font-size: 23px;
     }
     .msheet .d-close {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      margin: -4px -4px 0 0;
+      display: none;
     }
     .msheet .d-total strong {
       font-size: 28px;
@@ -2563,54 +2435,6 @@
       font-size: 14px;
     }
 
-    /* "Mehr Angaben" sheet */
-    .pf-wrap.isheet {
-      display: flex;
-      flex-direction: column;
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      top: auto;
-      z-index: 50;
-      max-height: 92dvh;
-      background: var(--surface);
-      border-radius: 20px 20px 0 0;
-      box-shadow: 0 -18px 44px -12px rgba(23, 32, 42, 0.4);
-      transform: translateY(102%);
-      visibility: hidden;
-      transition:
-        transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1),
-        visibility 0s 0.3s;
-    }
-    .pf-wrap.isheet.open {
-      transform: none;
-      visibility: visible;
-      transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
-    }
-    .isheet .profile {
-      border: 0;
-      border-radius: 20px 20px 0 0;
-      box-shadow: none;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      flex: 1;
-      min-height: 0;
-    }
-    .isheet .pf-head {
-      padding: 18px 14px 12px;
-    }
-    .isheet .pf-head .iconbtn {
-      display: grid;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      margin: -4px 0 -4px auto;
-    }
-    .isheet .pf-head p {
-      grid-column: 1 / -1;
-      margin: 0;
-    }
     .isheet .pf-state,
     .isheet .pf-more,
     .isheet .pf-foot {
@@ -2654,10 +2478,6 @@
       padding: 10px 0;
     }
     .isheet .done {
-      flex: none;
-      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
-      border-top: 1px solid var(--line);
-      background: var(--surface);
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 12px;
