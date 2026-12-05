@@ -291,10 +291,10 @@ as the income map; the masthead has the two maps as tabs («Einkommen | Kapitalb
 
 ### Data flow
 
-| Request                      | When                                                                 | Payload                                                                                                                                                                                                                                                 |
-| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/tax-map/locations` | once (shared with the income map)                                    | the municipalities in the order of the result columns                                                                                                                                                                                                   |
-| `POST /api/capital-map`      | every input change (amount debounced 250 ms, stale requests aborted) | `{ bfs?, amount, relationship, children, years, age, sex, confession, partner? }` → `canton`, `city`, `church` of the chosen staggering, `totals[5][n]` (taxes in total for 1 to 5 yearly withdrawals), `bund[5]`, `parts[5]`; about 92 KB (20 KB gzip) |
+| Request                      | When                                                                 | Payload                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (shared with the income map)                                    | the municipalities in the order of the result columns                                                                                                                                                                                                                                                                                                            |
+| `POST /api/capital-map`      | every input change (amount debounced 250 ms, stale requests aborted) | `{ bfs?, amount, relationship, children, years, age, sex, confession, partner? }` → `canton`, `city`, `church` of the chosen staggering, `totals[5][n]` (taxes in total for 1 to 5 yearly withdrawals), `yearly[years][n]` (taxes of each year of the chosen staggering), `bund[5]`, `payouts[5][]`; 92 KB for one year up to 144 KB for five (20 to 27 KB gzip) |
 
 One request answers everything the page shows: the map and the ranking read the columns of the
 chosen staggering, «Staffeln oder umziehen?» reads `totals` of all five. Choosing another
@@ -308,13 +308,21 @@ year is taxed on its own (DBG Art. 38, StHG Art. 11 Abs. 3), so N yearly withdra
 calculations of a part of the capital, added up. Simplifications, also stated on the page
 («Unsere Annahmen») and on `/datenschutz#kapitalbezug`:
 
-- equal parts of `amount / N`, rounded to the franc (spouses: each one's capital / N);
+- equal parts of `amount / N` in whole francs that add up exactly to the amount
+  (`capitalMapPayouts`): the francs that do not divide are spread over the years, for each
+  spouse's capital on its own (person 1: the first years, the spouse: the last ones, so the
+  household withdraws as evenly as it can). Nothing is rounded up: CHF 19'999 in two years is
+  10'000 + 9'999, not twice 10'000, which matters at a threshold (FR does not tax a payment
+  below 10'000);
 - every withdrawal is taxed with the tarifs and multipliers of the tax year of the request;
 - the ages advance by one year per withdrawal. They only matter where the capital is converted
-  into an annuity by age and sex (TI, VS: `annuityFactor: 'conversionTable'`), so the later
-  withdrawals are only calculated for the municipalities of those cantons; everywhere else
-  they equal the first one. Five staggerings are therefore 5 batches of all municipalities plus
-  10 small ones: about 35 ms;
+  into an annuity by age and sex (TI, VS: `annuityFactor: 'conversionTable'`);
+- a calculation is only reused where everything the tariffs read is the same: one batch per
+  distinct pair of parts for the municipalities where the age does not matter, one batch per
+  year for those where it does. A capital that divides: 5 batches of the first and 15 small
+  ones, about 35 ms; one that does not, split between spouses: up to 12 and 15, about 50 ms.
+  The years of a staggering are therefore not always taxed alike: `yearly` has each year, the
+  detail card lists them where they differ and the table says «Ø pro Jahr» instead of «je»;
 - no other capital payment in the same years, and the tax office accepts the staggering.
 
 ### Inputs
@@ -325,13 +333,29 @@ a `partner` without `relationship: 'm'` or a partner capital above the amount an
 Defaults: CHF 500'000, one withdrawal, age 65, male column of the conversion table (as the ESTV
 calculator), no confession, one beneficiary.
 
-Residence and civil status are shared with the income map: they live in its stored state
-(`sk-angaben-v1`, `readShared` / `writeShared` in `lib/steuerkarte/storage.ts`), everything else
-of this page under `sk-kapital-v1` (`lib/steuerkarte/capital.ts`) with the same rules (versioned,
-an id against writing back deleted inputs, a link wins, pristine state is never stored). The
-tabs link to the plain address of the other page, which restores from the storage; only where
-the browser stores nothing do they carry `bfs` and `status`. «Angaben löschen» on either page
-and the button on `/datenschutz` remove both entries (`clearAllStored`).
+Residence, civil status and the number of children are shared with the income map: they live in
+its stored state (`sk-angaben-v1`, `readShared` / `writeShared` in
+`lib/steuerkarte/storage.ts`), everything else of this page under `sk-kapital-v1`
+(`lib/steuerkarte/capital.ts`) with the same rules (versioned, an id against writing back
+deleted inputs, a link wins, pristine state is never stored). The tabs link to the plain address
+of the other page, which restores from the storage; only where the browser stores nothing do
+they carry `bfs`, `status` and `kids`. «Angaben löschen» on either page and the button on
+`/datenschutz` remove both entries (`clearAllStored`).
+
+Two tabs: each page remembers what the storage held of the shared inputs when it last looked
+(`syncedShared`). The capital map writes only the fields that were edited in its tab
+(`editedShared`), and both pages take over what another tab changed (`mergeShared`, on the
+`storage` event, on `pageshow` from the page cache and before every write), unless the same
+input was edited here and is not stored yet. A tab that was left open therefore never writes
+back the residence it once read. Taking over is not an edit: it writes nothing.
+
+No capital entered (`amountMissing`): nothing is requested, the field is marked invalid with a
+visible message, the results of the last amount are dimmed and inert, and the headline is the
+question again.
+
+Without a residence, «Staffeln oder umziehen?» starts from the municipality in the middle of the
+one-year totals (`medianHome`), not of the staggering on screen: the starting point does not
+move when the staggering changes.
 
 ### Usage log
 

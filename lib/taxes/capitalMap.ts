@@ -18,8 +18,9 @@ export type { CapitalMapInput };
  * municipalities of a year, column-oriented (index i of every array belongs to municipality i of
  * TaxMapLocations with the same version), only what the page needs.
  *
- * Staggering: the capital is withdrawn in N equal yearly parts, each taxed on its own. See
- * calculateCapitalMap for what that simplifies.
+ * Staggering: the capital is withdrawn in N yearly parts that are as equal as whole francs allow
+ * and add up to the capital, each taxed on its own. See calculateCapitalMap for what that
+ * simplifies.
  */
 export interface CapitalMapResult {
   year: number;
@@ -33,8 +34,11 @@ export interface CapitalMapResult {
   years: number;
   /** Number of inputs behind "Mehr Angaben" that differ from the simple case */
   adjusted: number;
-  /** Capital of one withdrawal per staggering (index: years - 1) */
-  parts: number[];
+  /**
+   * Capital withdrawn in each year per staggering (index: years - 1): whole francs that add up
+   * to `amount` and differ by one at most.
+   */
+  payouts: number[][];
   /** Federal tax of all withdrawals per staggering (index: years - 1): the same everywhere */
   bund: number[];
   /** Taxes of all withdrawals of the staggering `years`, per municipality */
@@ -43,6 +47,12 @@ export interface CapitalMapResult {
   church: number[];
   /** Taxes in total (incl. federal tax) per staggering (index: years - 1) and municipality */
   totals: number[][];
+  /**
+   * Taxes in total (incl. federal tax) of each year of the staggering `years`, per municipality:
+   * the years of a staggering are not taxed alike where the parts differ by a franc or the age
+   * matters (TI, VS). Empty for one year (it is `totals[0]`).
+   */
+  yearly: number[][];
   /** Duration of the batch calculations on the server in ms */
   calcMs: number;
 }
@@ -151,21 +161,40 @@ export type CapitalMapSpec = ReturnType<typeof normalizeCapitalMapInput>;
 const engineSex = (sex: CapitalMapSex): TaxInputPerson['sex'] => (sex === 'f' ? 'female' : 'male');
 
 /**
- * Capital of one of `years` equal withdrawals per person (person 1, spouse), rounded to the
- * franc: the parts of a capital that is not divisible may differ from it by less than a franc
- * per withdrawal.
+ * `years` whole parts of a capital that add up to it: the francs left over go one each to the
+ * first years (or to the last ones)
  */
-export const capitalMapParts = (
+const splitCapital = (capital: number, years: number, lastYears = false) => {
+  const part = Math.floor(capital / years);
+  const rest = capital - part * years;
+  return Array.from(
+    { length: years },
+    (_, year) => part + ((lastYears ? years - 1 - year : year) < rest ? 1 : 0)
+  );
+};
+
+/**
+ * Capital of each of `years` yearly withdrawals per person (person 1, spouse). Each person's
+ * capital is split on its own, so the parts of both add up exactly to what they receive: nothing
+ * is rounded away or added (a rounded part of 10'000 instead of 9'999.50 can cross a threshold
+ * of a tariff). The francs that do not divide go to the first years for person 1 and to the last
+ * ones for the spouse: that way the withdrawals of the household are as equal as they can be too.
+ */
+export const capitalMapPayouts = (
   spec: Pick<CapitalMapSpec, 'amount' | 'partner'>,
   years: number
-) => {
-  const second = Math.round(spec.partner.capital / years);
-  return [Math.round((spec.amount - spec.partner.capital) / years), second] as const;
+): (readonly [first: number, second: number])[] => {
+  const first = splitCapital(spec.amount - spec.partner.capital, years);
+  const second = splitCapital(spec.partner.capital, years, true);
+  return first.map((capital, year) => [capital, second[year]] as const);
 };
 
 /** The household of one withdrawal: `later` years after the first one (the ages advance) */
-const withdrawal = (spec: CapitalMapSpec, years: number, later: number) => {
-  const [first, second] = capitalMapParts(spec, years);
+const withdrawal = (
+  spec: CapitalMapSpec,
+  [first, second]: readonly [number, number],
+  later: number
+) => {
   const person = (
     of: { age: number; sex: CapitalMapSex; confession: CapitalMapConfession },
     capital: number
@@ -198,7 +227,8 @@ const withdrawal = (spec: CapitalMapSpec, years: number, later: number) => {
  * Staggering is not a rule of the law but follows from it: every tax year is taxed on its own
  * (DBG Art. 38, StHG Art. 11 Abs. 3), so N yearly withdrawals are N calculations of a part of the
  * capital, added up. What this simplifies:
- * - equal parts of amount / N, rounded to the franc (spouses: each one's capital / N);
+ * - equal parts of amount / N in whole francs that add up to the amount: the francs that do not
+ *   divide are spread over the years (spouses: each one's capital on its own);
  * - every withdrawal is taxed with the tarifs and multipliers of the tax year of the request
  *   (those of later years are not known);
  * - the ages advance by one year per withdrawal (they only matter where the capital is converted
@@ -206,8 +236,9 @@ const withdrawal = (spec: CapitalMapSpec, years: number, later: number) => {
  * - no other capital payment falls into the same years, and the tax office accepts the
  *   staggering (it can add up withdrawals that are staggered too tightly).
  *
- * One batch of all municipalities per staggering; the later withdrawals of a staggering are only
- * calculated where the age matters, everywhere else they equal the first one.
+ * A calculation is only reused where everything the tariff reads is the same: the withdrawals of
+ * a staggering with the same parts are one batch of all municipalities where the age does not
+ * matter, and one batch per year of those where it does.
  */
 export const calculateCapitalMap = async (rawInput: unknown): Promise<CapitalMapResult> => {
   const spec = normalizeCapitalMapInput(rawInput);
@@ -219,6 +250,7 @@ export const calculateCapitalMap = async (rawInput: unknown): Promise<CapitalMap
   }
   /** Municipalities where the tax depends on the age (annuity by the conversion table) */
   const byAge: number[] = [];
+  const ageless: number[] = [];
   const ageCantons = new Map<number, boolean>();
   locations.forEach((location, index) => {
     let dependsOnAge = ageCantons.get(location.CantonID);
@@ -227,17 +259,31 @@ export const calculateCapitalMap = async (rawInput: unknown): Promise<CapitalMap
       dependsOnAge = definition.annuityFactor === 'conversionTable';
       ageCantons.set(location.CantonID, dependsOnAge);
     }
-    if (dependsOnAge) byAge.push(index);
+    (dependsOnAge ? byAge : ageless).push(index);
   });
 
-  const inputsOf = (years: number, later: number, indices?: number[]): TaxInput[] => {
-    const household = withdrawal(spec, years, later);
-    const at = (index: number): TaxInput => ({
-      ...household,
-      locationId: locations[index].BfsID,
-      cantonId: locations[index].CantonID
-    });
-    return indices ? indices.map(at) : locations.map((_, index) => at(index));
+  /**
+   * One batch per set of inputs the tariffs read: the parts of both persons, and the year of the
+   * withdrawal only where the age matters. Withdrawals with the same key are taxed alike.
+   */
+  const batches = new Map<string, Promise<TaxResult[]>>();
+  const batch = (payout: readonly [number, number], later: number, indices: number[]) => {
+    const key = `${payout[0]}:${payout[1]}:${later}:${indices === byAge ? 'age' : 'all'}`;
+    let results = batches.get(key);
+    if (!results) {
+      const household = withdrawal(spec, payout, later);
+      results = calculateTaxesBatch(
+        indices.map(
+          (index): TaxInput => ({
+            ...household,
+            locationId: locations[index].BfsID,
+            cantonId: locations[index].CantonID
+          })
+        )
+      );
+      batches.set(key, results);
+    }
+    return results;
   };
 
   const result: CapitalMapResult = {
@@ -249,39 +295,53 @@ export const calculateCapitalMap = async (rawInput: unknown): Promise<CapitalMap
     children: spec.children,
     years: spec.years,
     adjusted: spec.adjusted,
-    parts: [],
+    payouts: [],
     bund: [],
     canton: [],
     city: [],
     church: [],
     totals: [],
+    yearly: [],
     calcMs: 0
   };
 
   const start = performance.now();
+  const columns = () => new Array<number>(locations.length).fill(0);
   for (let years = 1; years <= capitalMapMaxYears; years++) {
-    const first = await calculateTaxesBatch(inputsOf(years, 0));
-    const canton = first.map((r) => r.taxesIncomeCanton * years);
-    const city = first.map((r) => r.taxesIncomeCity * years);
-    const church = first.map((r) => r.taxesIncomeChurch * years);
-    const total = first.map((r) => r.taxesTotalNet * years);
-    // where the age matters, the later withdrawals replace the copies of the first one
-    for (let later = 1; later < years && byAge.length; later++) {
-      const results = await calculateTaxesBatch(inputsOf(years, later, byAge));
-      results.forEach((r: TaxResult, position) => {
-        const index = byAge[position];
-        canton[index] += r.taxesIncomeCanton - first[index].taxesIncomeCanton;
-        city[index] += r.taxesIncomeCity - first[index].taxesIncomeCity;
-        church[index] += r.taxesIncomeChurch - first[index].taxesIncomeChurch;
-        total[index] += r.taxesTotalNet - first[index].taxesTotalNet;
-      });
+    const payouts = capitalMapPayouts(spec, years);
+    const canton = columns();
+    const city = columns();
+    const church = columns();
+    const total = columns();
+    const yearly: number[][] = [];
+    let bund = 0;
+    for (let later = 0; later < years; later++) {
+      const ofYear = columns();
+      const sets: [number[], TaxResult[]][] = [
+        // the age does not matter: the year of the withdrawal is not part of the key
+        [ageless, await batch(payouts[later], 0, ageless)],
+        [byAge, byAge.length ? await batch(payouts[later], later, byAge) : []]
+      ];
+      for (const [indices, results] of sets) {
+        results.forEach((r, position) => {
+          const index = indices[position];
+          canton[index] += r.taxesIncomeCanton;
+          city[index] += r.taxesIncomeCity;
+          church[index] += r.taxesIncomeChurch;
+          total[index] += r.taxesTotalNet;
+          ofYear[index] = r.taxesTotalNet;
+        });
+      }
+      // the federal tax does not depend on the municipality or the age
+      bund += (sets[0][1][0] ?? sets[1][1][0])?.taxesIncomeBund ?? 0;
+      yearly.push(ofYear);
     }
-    const [capitalFirst, capitalSecond] = capitalMapParts(spec, years);
-    result.parts.push(capitalFirst + capitalSecond);
-    // the federal tax does not depend on the municipality or the age
-    result.bund.push((first[0]?.taxesIncomeBund ?? 0) * years);
+    result.payouts.push(payouts.map(([first, second]) => first + second));
+    result.bund.push(bund);
     result.totals.push(total);
-    if (years === spec.years) Object.assign(result, { canton, city, church });
+    if (years === spec.years) {
+      Object.assign(result, { canton, city, church, yearly: years > 1 ? yearly : [] });
+    }
   }
   result.calcMs = Math.round((performance.now() - start) * 10) / 10;
   return result;

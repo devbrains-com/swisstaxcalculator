@@ -68,12 +68,24 @@
         </div>
       </div>
 
-      <p v-if="years > 1" class="d-split">
-        <span>{{ years }} Bezüge à CHF {{ chf(partCapital) }}</span>
-        <span
-          >je <b>CHF {{ chf(detail.item.value / years) }}</b></span
+      <div v-if="years > 1 && yearly" class="d-split">
+        <span>{{ years }} Bezüge à {{ payout }}</span>
+        <span v-if="yearly.even"
+          >je <b>CHF {{ chf(yearly.taxes[0]) }}</b></span
         >
-      </p>
+        <!-- the years are not taxed alike: the average says so, each year is listed -->
+        <template v-else>
+          <span
+            >Ø <b>CHF {{ chf(yearly.average) }}</b> pro Jahr</span
+          >
+          <ol class="d-years" aria-label="Steuern pro Jahr">
+            <li v-for="(tax, index) in yearly.taxes" :key="index">
+              <span>Jahr {{ index + 1 }}</span>
+              <b class="num">{{ chf(tax) }}</b>
+            </li>
+          </ol>
+        </template>
+      </div>
       <p v-if="provisional" class="d-warn">
         <KapitalMethod :canton="detail.item.canton" label="Hinweis zum Kanton Schwyz" />
         <span>Schwyz veranlagt vorläufig noch nach altem, höherem Tarif.</span>
@@ -186,7 +198,12 @@
 
 <script setup lang="ts">
 import type { Detail } from '~/lib/steuerkarte/detailOf';
-import { capitalMethods, PROVISIONAL_CANTON } from '~/lib/steuerkarte/capital';
+import {
+  capitalMethods,
+  payoutText,
+  PROVISIONAL_CANTON,
+  yearlyTaxes
+} from '~/lib/steuerkarte/capital';
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { MAX_COMPARE, percent } from '~/lib/steuerkarte/detail';
 import { chf, chfAbs } from '~/lib/steuerkarte/format';
@@ -211,7 +228,13 @@ const provisional = computed(() => props.detail.item.canton === PROVISIONAL_CANT
 
 /** The staggering of the result on the card (not the one being requested) */
 const years = computed(() => store.capital.value?.years ?? 1);
-const partCapital = computed(() => store.capital.value?.parts[years.value - 1] ?? 0);
+const payout = computed(() =>
+  payoutText(store.capital.value?.payouts[years.value - 1] ?? [], chf, 'CHF ')
+);
+/** The taxes of each year here: alike, or an average with the years listed */
+const yearly = computed(() =>
+  props.detail.kind === 'g' ? yearlyTaxes(store.yearlyOf(props.detail.item.id) ?? []) : undefined
+);
 
 // federal, cantonal and municipal tax always, the church tax where there is one
 const parts = computed(() =>

@@ -34,9 +34,12 @@ import { chf, parseIncome } from '~/lib/steuerkarte/format';
 import {
   activeAmounts,
   clearAllStored,
+  defaultShared,
   HISTORY_TAG,
   isDeletedOwnAddress,
+  mergeShared,
   newStorageId,
+  readShared,
   readStored,
   rememberedAmount,
   restoredRemembered,
@@ -48,7 +51,12 @@ import {
   summaryTokens,
   writeStored
 } from '~/lib/steuerkarte/storage';
-import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
+import type {
+  Remembered,
+  RememberedKey,
+  SharedInputs,
+  StoredState
+} from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
@@ -909,6 +917,42 @@ const createTaxMap = () => {
     if (view.value !== first) setView(first, 'init');
     storageId = undefined;
     storageKnown = false;
+    syncedShared = defaultShared();
+  };
+  /**
+   * Residence, civil status and children are shared with the capital map (/kapitalbezug), which
+   * writes them into the stored inputs of this page. `syncedShared`: what the storage held when
+   * this tab last looked; what the storage holds differently was changed in another tab and is
+   * taken over, unless the same input was edited here and is not stored yet.
+   */
+  let syncedShared = defaultShared();
+  /** Taking over what another tab changed is not an edit: nothing is written for it */
+  let adopting = false;
+  const sharedNow = (): SharedInputs => ({
+    home: home.value,
+    relationship: relationship.value,
+    children: children.value
+  });
+  /** True: something was taken over from another tab */
+  const syncShared = () => {
+    const stored = readStored(storageLimits);
+    const merged = mergeShared(sharedNow(), syncedShared, readShared() ?? defaultShared());
+    syncedShared = merged.synced;
+    const { adopt } = merged;
+    if (!Object.keys(adopt).length) return false;
+    adopting = true;
+    if (adopt.home !== undefined) setHome(adopt.home);
+    if (adopt.relationship !== undefined) relationship.value = adopt.relationship;
+    if (adopt.children !== undefined) children.value = adopt.children;
+    // inputs the other page started: they are this page's stored inputs from now on
+    if (!storageKnown && stored) {
+      storageId = stored.id;
+      storageKnown = true;
+    }
+    // the watchers of the inputs run before the next tick: they see `adopting`
+    nextTick(() => (adopting = false));
+    writeUrl();
+    return true;
   };
   /** Takes the stored inputs as the state of the page */
   const applyStored = (stored: StoredState) => {
@@ -929,6 +973,7 @@ const createTaxMap = () => {
     }
     storageId = stored.id;
     storageKnown = true;
+    syncedShared = sharedNow();
   };
   /**
    * Looks at the storage before anything is written, and whenever another tab changes it: inputs
@@ -948,16 +993,21 @@ const createTaxMap = () => {
   };
   const persist = () => {
     if (!persistReady || syncStorage()) return;
+    // first what the capital map changed in another tab: it is not written back as it was here
+    syncShared();
     const state = snapshot();
     if (JSON.stringify(state) === pristine) {
       // nothing entered (any more): nothing is kept, and nothing is known to be stored
       if (storageKnown) writeStored(null);
       storageKnown = false;
+      syncedShared = defaultShared();
       return;
     }
     storageKnown = writeStored({ ...state, id: ensureStorageId() });
+    if (storageKnown) syncedShared = sharedNow();
   };
   const schedulePersist = () => {
+    if (adopting) return;
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
   };
@@ -976,6 +1026,8 @@ const createTaxMap = () => {
     const deleted = linked && isDeletedOwnAddress(historyTag(), stored?.id, storageAvailable());
     if (linked && !deleted) {
       readUrl();
+      // what the link says differently from the storage counts as entered here
+      syncedShared = readShared() ?? defaultShared();
       if (stored) {
         storageId = stored.id;
         storageKnown = true;
@@ -1138,13 +1190,15 @@ const createTaxMap = () => {
     };
     window.addEventListener('pagehide', flush);
     // another tab deleted or replaced the inputs: nothing of the old ones is written back
+    // ... or changed residence, civil status or children on the capital map: they are taken over
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === STORAGE_KEY) syncStorage();
+      if (event.key !== null && event.key !== STORAGE_KEY) return;
+      if (!syncStorage()) syncShared();
     };
     window.addEventListener('storage', onStorage);
     // back from the page cache of the browser: the storage may have changed meanwhile
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) syncStorage();
+      if (event.persisted && !syncStorage()) syncShared();
     };
     window.addEventListener('pageshow', onPageShow);
 
@@ -1196,7 +1250,7 @@ const createTaxMap = () => {
   };
 
   /**
-   * The two map pages (the tabs of the masthead). Residence and civil status go along in the
+   * The two map pages (the tabs of the masthead). Residence, civil status and children go along in the
    * stored inputs; only where the browser keeps nothing they go in the address (a link with
    * inputs is a whole state of its own there: it would replace what the other page has stored).
    */
@@ -1206,6 +1260,7 @@ const createTaxMap = () => {
     if (!canStore.value) {
       if (home.value !== null) query.bfs = String(home.value);
       if (relationship.value === 'm') query.status = 'm';
+      if (children.value) query.kids = String(children.value);
     }
     return { income: { path: '/' }, capital: { path: '/kapitalbezug', query } };
   });

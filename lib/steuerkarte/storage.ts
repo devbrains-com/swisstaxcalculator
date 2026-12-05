@@ -206,9 +206,14 @@ export const clearAllStored = () => {
 export interface SharedInputs {
   home: number | null;
   relationship: 's' | 'm';
+  children: number;
 }
+export const sharedKeys = ['home', 'relationship', 'children'] as const;
+export const defaultShared = (): SharedInputs => ({ home: null, relationship: 's', children: 0 });
+/** Most children both pages take */
+const MAX_SHARED_CHILDREN = 9;
 
-/** The stored state of the income map as it is (not validated: only two of its fields are used) */
+/** The stored state of the income map as it is (not validated: only a few fields are used) */
 const rawStored = (): Record<string, unknown> | undefined => {
   try {
     const data: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
@@ -218,38 +223,69 @@ const rawStored = (): Record<string, unknown> | undefined => {
   }
 };
 
-/** Residence and civil status as the income map stored them (undefined: nothing stored) */
+const sharedOf = (data: Record<string, unknown>): SharedInputs => ({
+  home: integer(data.home, 1, 99999) ?? null,
+  relationship: data.relationship === 'm' ? 'm' : 's',
+  children: integer(data.children, 0, MAX_SHARED_CHILDREN) ?? 0
+});
+
+/** Residence, civil status and children as the income map stored them (undefined: nothing) */
 export const readShared = (): SharedInputs | undefined => {
   const data = rawStored();
-  if (!data) return undefined;
-  return {
-    home: integer(data.home, 1, 99999) ?? null,
-    relationship: data.relationship === 'm' ? 'm' : 's'
-  };
+  return data ? sharedOf(data) : undefined;
 };
 
 /**
- * Writes the residence and the civil status into the stored state of the income map; everything
- * else in it stays as it is (also fields this version does not know). Without a stored state one
- * is started, unless there is nothing to carry over. Never throws: false if the storage did not
- * take it.
+ * Writes shared inputs into the stored state of the income map: only the fields given, everything
+ * else in it stays as it is (also fields this version does not know, and the shared inputs
+ * another tab wrote meanwhile). Without a stored state one is started, unless there is nothing to
+ * carry over. Never throws: false if the storage did not take it.
  */
-export const writeShared = (shared: SharedInputs) => {
+export const writeShared = (change: Partial<SharedInputs>) => {
   try {
+    const keys = sharedKeys.filter((key) => change[key] !== undefined);
+    if (!keys.length) return true;
     let data = rawStored();
-    if (!data) {
-      if (shared.home === null && shared.relationship === 's') return true;
-      data = { v: 1, id: newStorageId() };
-    }
-    const stored = (data.relationship === 'm' ? 'm' : 's') + String(data.home ?? null);
-    if (stored === shared.relationship + String(shared.home)) return true;
-    data.home = shared.home;
-    data.relationship = shared.relationship;
+    const before = data ? sharedOf(data) : defaultShared();
+    if (keys.every((key) => before[key] === change[key])) return true;
+    data ??= { v: 1, id: newStorageId() };
+    for (const key of keys) data[key] = change[key];
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;
   }
+};
+
+/**
+ * The shared inputs a tab edited since it last looked at the storage (`synced`: what the storage
+ * held then). Only these are written: a tab that was left open does not write back a residence
+ * that another tab changed meanwhile.
+ */
+export const editedShared = (current: SharedInputs, synced: SharedInputs) => {
+  const edited: Partial<SharedInputs> = {};
+  for (const key of sharedKeys) {
+    if (current[key] !== synced[key]) Object.assign(edited, { [key]: current[key] });
+  }
+  return edited;
+};
+
+/**
+ * A tab looks at the storage again (`stored`; `synced`: what it held the last time): what another
+ * tab changed is taken over (`adopt`), unless this tab edited the same field and has not stored it
+ * yet. What the storage holds now is the new `synced`.
+ */
+export const mergeShared = (
+  current: SharedInputs,
+  synced: SharedInputs,
+  stored: SharedInputs
+): { adopt: Partial<SharedInputs>; synced: SharedInputs } => {
+  const adopt: Partial<SharedInputs> = {};
+  for (const key of sharedKeys) {
+    const untouched = current[key] === synced[key];
+    if (untouched && stored[key] !== current[key]) Object.assign(adopt, { [key]: stored[key] });
+  }
+  return { adopt, synced: { ...stored } };
 };
 
 /** Whether this browser keeps anything at all (private mode, storage disabled: false) */

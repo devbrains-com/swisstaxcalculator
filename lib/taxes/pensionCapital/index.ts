@@ -340,11 +340,12 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
       city = reduce(city);
     }
 
-    // Church taxes: base x church rate of each person; payments added up: share per person
-    // (married couples: half each), separately taxed payments: the beneficiary
-    const churchPersons = definition.separateBeneficiaries
-      ? group.map((beneficiary) => taxInput.persons[beneficiary.personIndex])
-      : taxInput.persons;
+    // Church taxes: base x church rate of each person of the household, share per person
+    // (married couples: half each). Also where the payments of the spouses are taxed separately
+    // (BS, BL): the separation is one of the capital tarif, the church tax of a couple is shared
+    // whoever receives the payment (BL: Steuerordnung ref. Kirche, half the tax for the spouse of
+    // another confession, https://www.ref-bl.ch/rechtstext/5.16; as the ESTV calculator)
+    const churchPersons = taxInput.persons;
     const church = sum(
       0,
       ...churchPersons.map((person) => {

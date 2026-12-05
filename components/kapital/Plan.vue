@@ -48,84 +48,107 @@
       <div>
         <!-- wide screens: places by years; a column sets the staggering of the whole page -->
         <div class="ptable">
-          <div class="pt head">
-            <div class="lab">Steuern total, CHF</div>
-            <button
-              v-for="n in MAX_YEARS"
-              :key="n"
-              class="col"
-              :class="{ on: n === years }"
-              type="button"
-              :aria-pressed="n === years"
-              :title="`Mit ${yearsText(n)} rechnen`"
-              @click="store.setYears(n)"
-            >
-              <b>{{ yearsText(n) }}</b>
-              <span>{{ plan ? `à ${chf(plan.parts[n - 1])}` : ' ' }}</span>
-            </button>
+          <!-- a table for assistive technology: places are the rows, years the columns -->
+          <div
+            class="pt-rows"
+            role="table"
+            aria-label="Steuern total in Franken: Orte nach Anzahl Jahren"
+          >
+            <div class="pt head" role="row">
+              <div class="lab" role="columnheader">Steuern total, CHF</div>
+              <div
+                v-for="n in MAX_YEARS"
+                :key="n"
+                class="colh"
+                :class="{ on: n === years }"
+                role="columnheader"
+              >
+                <button
+                  class="col"
+                  type="button"
+                  :aria-pressed="n === years"
+                  :title="`Mit ${yearsText(n)} rechnen`"
+                  @click="store.setYears(n)"
+                >
+                  <b>{{ yearsText(n) }}</b>
+                  <span>{{ plan ? `à ${plan.payouts[n - 1]}` : ' ' }}</span>
+                </button>
+              </div>
+            </div>
+            <template v-if="plan">
+              <div
+                v-for="row in plan.rows"
+                :key="row.id"
+                class="pt"
+                role="row"
+                :class="{ home: row.isBase, prov: row.provisional }"
+              >
+                <div class="lab" role="rowheader">
+                  <button
+                    v-if="!row.isBase || store.home.value !== null"
+                    class="nm"
+                    type="button"
+                    :title="`${row.name} auf der Karte zeigen`"
+                    @click="show(row.id)"
+                  >
+                    {{ row.name }}
+                  </button>
+                  <span v-else class="nm">{{ row.name }}</span>
+                  <span class="kt">{{ row.canton }}</span>
+                  <span v-if="row.isBase && store.home.value !== null" class="du">Du</span>
+                  <button
+                    v-if="row.provisional"
+                    class="rm"
+                    type="button"
+                    :disabled="store.compare.value.length >= MAX_COMPARE"
+                    :aria-label="`${row.name} im Vergleich behalten`"
+                    title="Im Vergleich behalten"
+                    @click="store.toggleCompare(row.id)"
+                  >
+                    <KarteIcon name="plus" />
+                  </button>
+                  <button
+                    v-else-if="!row.isBase"
+                    class="rm"
+                    type="button"
+                    :aria-label="`${row.name} aus dem Vergleich entfernen`"
+                    title="Entfernen"
+                    @click="store.toggleCompare(row.id)"
+                  >
+                    <KarteIcon name="close" />
+                  </button>
+                </div>
+                <div
+                  v-for="cell in row.cells"
+                  :key="cell.years"
+                  class="n"
+                  role="cell"
+                  :class="{ on: cell.on }"
+                >
+                  <b>{{ chf(cell.total) }}</b>
+                  <span v-if="cell.start" class="z">Ausgangslage</span>
+                  <span v-else :class="tone(cell.diff)">{{ signed(cell.diff) }}</span>
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <div v-for="n in waitRows" :key="n" class="pt" aria-hidden="true">
+                <div class="lab"><span class="sk-line" style="width: 60%" /></div>
+                <div v-for="m in MAX_YEARS" :key="m" class="n">
+                  <span class="sk-line" style="height: 34px" />
+                </div>
+              </div>
+            </template>
           </div>
-          <template v-if="plan">
-            <div
-              v-for="row in plan.rows"
-              :key="row.id"
-              class="pt"
-              :class="{ home: row.isBase, prov: row.provisional }"
-            >
-              <div class="lab">
-                <button
-                  v-if="!row.isBase || store.home.value !== null"
-                  class="nm"
-                  type="button"
-                  :title="`${row.name} auf der Karte zeigen`"
-                  @click="show(row.id)"
-                >
-                  {{ row.name }}
-                </button>
-                <span v-else class="nm">{{ row.name }}</span>
-                <span class="kt">{{ row.canton }}</span>
-                <span v-if="row.isBase && store.home.value !== null" class="du">Du</span>
-                <button
-                  v-if="row.provisional"
-                  class="rm"
-                  type="button"
-                  :disabled="store.compare.value.length >= MAX_COMPARE"
-                  :aria-label="`${row.name} im Vergleich behalten`"
-                  title="Im Vergleich behalten"
-                  @click="store.toggleCompare(row.id)"
-                >
-                  <KarteIcon name="plus" />
-                </button>
-                <button
-                  v-else-if="!row.isBase"
-                  class="rm"
-                  type="button"
-                  :aria-label="`${row.name} aus dem Vergleich entfernen`"
-                  title="Entfernen"
-                  @click="store.toggleCompare(row.id)"
-                >
-                  <KarteIcon name="close" />
-                </button>
-              </div>
-              <div v-for="cell in row.cells" :key="cell.years" class="n" :class="{ on: cell.on }">
-                <b>{{ chf(cell.total) }}</b>
-                <span v-if="cell.start" class="z">Ausgangslage</span>
-                <span v-else :class="tone(cell.diff)">{{ signed(cell.diff) }}</span>
-              </div>
-            </div>
-          </template>
-          <template v-else>
-            <div v-for="n in waitRows" :key="n" class="pt" aria-hidden="true">
-              <div class="lab"><span class="sk-line" style="width: 60%" /></div>
-              <div v-for="m in MAX_YEARS" :key="m" class="n">
-                <span class="sk-line" style="height: 34px" />
-              </div>
-            </div>
-          </template>
           <div class="pt-foot">
-            <span v-if="plan && years > 1"
-              >Gewählt: <b>{{ years }} Bezüge à CHF {{ chf(plan.parts[years - 1]) }}</b
-              >, in {{ plan.baseName }} je
-              <b>CHF {{ chf(plan.rows[0].cells[years - 1].total / years) }}</b> Steuern</span
+            <span v-if="plan && plan.yearly && plan.years > 1"
+              >Gewählt: <b>{{ plan.years }} Bezüge à {{ plan.payoutsChf[plan.years - 1] }}</b
+              >, in {{ plan.baseName }}
+              <template v-if="plan.yearly.even"
+                >je <b>CHF {{ chf(plan.yearly.taxes[0]) }}</b> Steuern</template
+              ><template v-else
+                >Ø <b>CHF {{ chf(plan.yearly.average) }}</b> Steuern pro Jahr</template
+              ></span
             >
             <span v-else
               >Tipp auf eine Spalte: Karte und Rangliste rechnen mit dieser Staffelung.</span
@@ -136,17 +159,21 @@
 
         <!-- small screens: the table turned, years as rows, home and one other place -->
         <div class="plan-m">
-          <div v-if="plan && plan.others.length > 1" class="pm-pick">
+          <!-- always there, one line: nothing below it moves when the places arrive -->
+          <div class="pm-pick">
             <span class="micro">Vergleich</span>
-            <button
-              v-for="row in plan.others"
-              :key="row.id"
-              type="button"
-              :aria-pressed="row.id === plan.column.id"
-              @click="mobileColumn = row.id"
-            >
-              {{ row.name }}
-            </button>
+            <template v-if="plan">
+              <button
+                v-for="row in plan.picks"
+                :key="row.id"
+                type="button"
+                :aria-pressed="row.id === plan.column.id"
+                @click="mobileColumn = row.id"
+              >
+                {{ row.name }}
+              </button>
+            </template>
+            <span v-else class="sk-line pick-wait" aria-hidden="true" />
           </div>
           <div class="pm head">
             <div><span class="micro">Steuern total, CHF</span></div>
@@ -170,7 +197,7 @@
           >
             <span class="yr"
               ><b>{{ yearsText(n) }}</b
-              ><span>{{ plan ? `à ${chf(plan.parts[n - 1])}` : ' ' }}</span></span
+              ><span>{{ plan ? `à ${plan.payouts[n - 1]}` : ' ' }}</span></span
             >
             <template v-if="plan">
               <span
@@ -185,8 +212,8 @@
               </span>
             </template>
             <template v-else>
-              <span class="r homec"><span class="sk-line" style="height: 32px" /></span>
-              <span class="r"><span class="sk-line" style="height: 32px" /></span>
+              <span class="r homec"><span class="sk-line" /></span>
+              <span class="r"><span class="sk-line" /></span>
             </template>
           </button>
           <div class="pt-foot"><span>Darunter: Differenz zur Ausgangslage</span></div>
@@ -197,7 +224,13 @@
 </template>
 
 <script setup lang="ts">
-import { inYearsText, MAX_YEARS, yearsText } from '~/lib/steuerkarte/capital';
+import {
+  inYearsText,
+  MAX_YEARS,
+  payoutText,
+  yearlyTaxes,
+  yearsText
+} from '~/lib/steuerkarte/capital';
 import { MAX_COMPARE } from '~/lib/steuerkarte/detail';
 import { chf, signed } from '~/lib/steuerkarte/format';
 
@@ -238,8 +271,11 @@ const plan = computed(() => {
   const data = store.capital.value;
   if (!model || !data || !model.g.items.length) return undefined;
   const items = model.g.items;
-  // without a residence the municipality in the middle of the ranking stands in for it
-  const base = model.g.home ?? items[Math.ceil(items.length / 2) - 1];
+  // without a residence the municipality in the middle stands in for it: the middle of everything
+  // in one year, so the starting point is the same whatever staggering is on screen
+  const median = store.medianHome.value;
+  const base = model.g.home ?? (median === undefined ? undefined : model.g.byId.get(median));
+  if (!base) return undefined;
   const baseTotals = store.totalsOf(base.id);
   if (!baseTotals) return undefined;
   const baseTotal = baseTotals[0];
@@ -316,12 +352,17 @@ const plan = computed(() => {
   const column = others.find((r) => r.id === mobileColumn.value) ?? others[0] ?? target ?? rows[0];
   return {
     amount: data.amount,
-    parts: data.parts,
+    /** The staggering of the result on screen */
+    years: data.years,
+    payouts: data.payouts.map((parts) => payoutText(parts, chf)),
+    payoutsChf: data.payouts.map((parts) => payoutText(parts, chf, 'CHF ')),
+    /** The taxes of each year at the starting place: alike, or an average */
+    yearly: yearlyTaxes(store.yearlyOf(base.id) ?? []),
     baseName,
     baseTag: `${hasHome ? 'Du · ' : ''}${base.canton}`,
     baseTotal,
     rows,
-    others,
+    picks: others.length ? others : [column],
     column,
     levers
   };

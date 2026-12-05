@@ -210,21 +210,71 @@ describe('[BS-StG-39] [BL-StG-36] payments of the spouses are not added up', () 
     }
   );
 
-  test('BS church tax in percent of the cantonal tax, by the beneficiary', async () => {
-    const church = (confession: TaxConfession, capital: [number, number]) =>
+  test('BS church tax in percent of the cantonal tax, shared by the couple', async () => {
+    const church = (confessions: [TaxConfession, TaxConfession], capital: [number, number]) =>
       calculatePensionCapitalTaxes(
         input(BS, 2701, capital[0] + capital[1], [
-          { confession, capital: capital[0] },
-          { confession: 'other', capital: capital[1] }
+          { confession: confessions[0], capital: capital[0] },
+          { confession: confessions[1], capital: capital[1] }
         ])
       );
-    const member = await church('roman', [250000, 0]);
-    const nonMember = await church('roman', [0, 250000]);
+    const both = await church(['roman', 'roman'], [250000, 0]);
     // Basel: canton 50 % + city 50 % of the simple tax, church 8 % of the simple tax
-    expect(member.taxesIncomeChurch).toBe(
-      Math.round(((member.taxesIncomeCanton + member.taxesIncomeCity) * 8) / 100)
+    expect(both.taxesIncomeChurch).toBe(
+      Math.round(((both.taxesIncomeCanton + both.taxesIncomeCity) * 8) / 100)
     );
-    expect(nonMember.taxesIncomeChurch).toBe(0);
+    // a mixed couple pays half of it, whoever receives the payment
+    const member = await church(['roman', 'other'], [250000, 0]);
+    const nonMember = await church(['roman', 'other'], [0, 250000]);
+    expect(member.taxesIncomeChurch).toBe(both.taxesIncomeChurch / 2);
+    expect(nonMember.taxesIncomeChurch).toBe(both.taxesIncomeChurch / 2);
+    expect((await church(['other', 'other'], [250000, 0])).taxesIncomeChurch).toBe(0);
+  });
+
+  // ESTV capital payment calculator (API_calculateManyCapitalTaxes), 2026, married, no children,
+  // CHF 500'000, queried live on 2026-12-05: the church tax of a couple is half per spouse
+  test.each<[TaxConfession, TaxConfession, number]>([
+    ['protestant', 'other', 350],
+    ['other', 'protestant', 350],
+    ['christ', 'other', 350],
+    ['roman', 'other', 574],
+    ['other', 'roman', 574],
+    ['roman', 'protestant', 924],
+    ['protestant', 'protestant', 700],
+    ['roman', 'roman', 1148],
+    ['other', 'other', 0]
+  ])('BL Aesch, couple %s / %s: church tax %i (ESTV)', async (first, second, estv) => {
+    const taxes = (capital: [number, number]) =>
+      calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, [
+          { confession: first, capital: capital[0] },
+          { confession: second, capital: capital[1] }
+        ])
+      );
+    // ESTV knows one payment of the household: whoever receives it, the church tax is the same
+    const one = await taxes([500000, 0]);
+    expect(one.taxesIncomeChurch).toBe(estv);
+    expect(one.taxesIncomeCanton).toBe(14000);
+    expect(one.taxesIncomeCity).toBe(7840);
+    expect(one.taxesIncomeBund).toBe(10176);
+    expect((await taxes([0, 500000])).taxesIncomeChurch).toBe(estv);
+  });
+
+  test('BL: two payments are taxed separately, their church tax is shared all the same', async () => {
+    const taxes = (confessions: [TaxConfession, TaxConfession]) =>
+      calculatePensionCapitalTaxes(
+        input(BL, 2761, 500000, [
+          { confession: confessions[0], capital: 300000 },
+          { confession: confessions[1], capital: 200000 }
+        ])
+      );
+    const both = await taxes(['protestant', 'protestant']);
+    expect((await taxes(['protestant', 'other'])).taxesIncomeChurch).toBe(
+      both.taxesIncomeChurch / 2
+    );
+    expect((await taxes(['other', 'protestant'])).taxesIncomeChurch).toBe(
+      both.taxesIncomeChurch / 2
+    );
   });
 });
 

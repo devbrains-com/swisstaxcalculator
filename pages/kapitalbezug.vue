@@ -1,5 +1,8 @@
 <template>
-  <div class="kapital">
+  <div class="kapital" :class="{ noamount: store.amountMissing.value }">
+    <!-- small screens: the headline of the page for assistive technology (the visible one is in
+         the inputs sheet, which is hidden while it is closed) -->
+    <h1 class="mh1">{{ headline }}</h1>
     <KarteMasthead>
       <!-- small screens: sticky summary chip, the inputs open as a sheet -->
       <div class="chipbar">
@@ -52,7 +55,7 @@
             }}</span
           >
           <!-- the headline is the answer; it has the room of its longest form from the start -->
-          <h1 v-if="answer" class="kh1" :class="answer.size">
+          <component :is="headingTag" v-if="answer" class="kh1" :class="answer.size">
             CHF {{ chf(answer.amount) }}
             <template v-if="answer.years > 1">{{ inYearsText(answer.years) }}&nbsp;</template
             >beziehen: <span class="pl">in {{ answer.home }}</span
@@ -60,10 +63,10 @@
               >, <span class="pl">in {{ answer.other.name }}</span
               >&nbsp;<em :class="answer.other.tone">CHF {{ chf(answer.other.total) }}</em></template
             >.
-          </h1>
-          <h1 v-else class="kh1 q" :class="{ wait: !store.ready.value }">
+          </component>
+          <component :is="headingTag" v-else class="kh1 q" :class="{ wait: !store.ready.value }">
             Wo kostet dein Kapitalbezug <em>am wenigsten?</em>
-          </h1>
+          </component>
           <p class="h1sub">
             <template v-if="answer?.other">
               <span class="pill" :class="answer.other.tone"
@@ -103,7 +106,10 @@
           <KapitalInputs />
           <div ref="more" class="kmore-wrap" @keydown.esc="onMoreEsc">
             <p class="heronote">
-              <span v-if="message" class="msg">{{ message }} · </span>
+              <span v-if="store.amountMissing.value" class="msg bad" role="alert"
+                >Bitte gib dein Kapital ein ·
+              </span>
+              <span v-else-if="message" class="msg">{{ message }} · </span>
               <span v-else class="morenote"
                 ><b v-if="store.adjusted.value">{{ adjustedText }}</b
                 ><template v-else>{{ moreText }}</template
@@ -158,6 +164,7 @@
         class="work"
         :class="{ stale: store.stale.value }"
         :aria-busy="!store.ready.value || store.stale.value"
+        :inert="store.amountMissing.value || undefined"
       >
         <KarteMapView>
           <template #detail="{ detail }"><KapitalDetail :detail="detail" /></template>
@@ -170,7 +177,13 @@
         </div>
       </section>
 
-      <KapitalPlan />
+      <KapitalPlan :inert="store.amountMissing.value || undefined" />
+      <!-- no capital entered: what is on screen belongs to the last amount, it is dimmed and
+           says what is missing -->
+      <p v-if="store.amountMissing.value" class="needamount" role="status">
+        <span>Ohne Kapital keine Rechnung.</span>
+        <button class="btn pri" type="button" @click="toAmount">Kapital eingeben</button>
+      </p>
 
       <!-- one line next to the results; what it means is behind the info button -->
       <aside class="disclaimer" aria-label="Hinweis zur Berechnung">
@@ -246,7 +259,8 @@ const tone = (cls: number) => (cls < 4 ? 'cheap' : cls > 4 ? 'dear' : 'same');
 const answer = computed(() => {
   const home = store.homeDetail.value;
   const data = store.capital.value;
-  if (!home || !data || !store.ready.value) return undefined;
+  // no valid capital: the amounts on screen answer nothing
+  if (!home || !data || !store.ready.value || store.amountMissing.value) return undefined;
   const other = store.selectedPlace.value;
   const longest = Math.max(home.item.name.length, other?.item.name.length ?? 0);
   return {
@@ -264,7 +278,22 @@ const answer = computed(() => {
     size: longest > 22 ? 'xlong' : longest > 13 ? 'long' : ''
   };
 });
-const cheapest = computed(() => (store.ready.value ? store.model.value?.g.items[0] : undefined));
+const cheapest = computed(() =>
+  store.ready.value && !store.amountMissing.value ? store.model.value?.g.items[0] : undefined
+);
+/** The headline as plain text */
+const headline = computed(() => {
+  const a = answer.value;
+  if (!a) return 'Wo kostet dein Kapitalbezug am wenigsten?';
+  const staggered = a.years > 1 ? ` ${inYearsText(a.years)}` : '';
+  const other = a.other ? `, in ${a.other.name} CHF ${chf(a.other.total)}` : '';
+  return `CHF ${chf(a.amount)}${staggered} beziehen: in ${a.home} CHF ${chf(a.homeTotal)} Steuern${other}.`;
+});
+/**
+ * Small screens: the page has its headline outside the sheet (.mh1), the one in the sheet is a
+ * paragraph there, so there is one h1 whether the sheet is open or not.
+ */
+const headingTag = computed(() => (store.isMobile.value ? 'p' : 'h1'));
 
 /* ───── the inputs in words ───── */
 const chipText = computed(() => {
@@ -277,8 +306,8 @@ const chipText = computed(() => {
   }${staggered ? ` · ${years} J.` : ''}`;
 });
 const moreText = computed(() => {
-  const { age, confession, children } = store.inputs.value;
-  return `Alter ${age} · ${confessionText(confession)} · ${childrenText(children)}`;
+  const { age, confession } = store.inputs.value;
+  return `Alter ${age} · ${confessionText(confession)} · ${childrenText(store.children.value)}`;
 });
 const adjustedText = computed(() =>
   store.adjusted.value === 1 ? '1 Angabe angepasst' : `${store.adjusted.value} Angaben angepasst`
@@ -309,6 +338,12 @@ watch(moreOpen, (open) => {
 
 const closeInputs = () => {
   store.inputsOpen.value = false;
+};
+/** To the field of the capital (small screens: the inputs sheet opens first) */
+const toAmount = async () => {
+  if (store.isMobile.value) store.inputsOpen.value = true;
+  await nextTick();
+  document.getElementById('sk-capital')?.focus();
 };
 const onPicked = () => {
   message.value = '';

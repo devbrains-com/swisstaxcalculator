@@ -61,17 +61,17 @@
         <button
           type="button"
           aria-label="Ein Kind weniger"
-          :disabled="inputs.children <= 0"
-          @click="store.patch({ children: inputs.children - 1 })"
+          :disabled="children <= 0"
+          @click="store.setChildren(children - 1)"
         >
           <KarteIcon name="minus" />
         </button>
-        <output aria-live="polite">{{ inputs.children }}</output>
+        <output aria-live="polite">{{ children }}</output>
         <button
           type="button"
           aria-label="Ein Kind mehr"
-          :disabled="inputs.children >= MAX_CAPITAL_CHILDREN"
-          @click="store.patch({ children: inputs.children + 1 })"
+          :disabled="children >= MAX_CAPITAL_CHILDREN"
+          @click="store.setChildren(children + 1)"
         >
           <KarteIcon name="plus" />
         </button>
@@ -193,6 +193,7 @@ import {
  */
 const store = useCapitalMapStore();
 const inputs = computed(() => store.inputs.value);
+const children = computed(() => store.children.value);
 const married = computed(() => store.relationship.value === 'm');
 const sexes = [
   { value: 'm', label: 'Mann' },

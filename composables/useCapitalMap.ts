@@ -12,7 +12,9 @@ import {
   capitalQuery,
   capitalRequest,
   defaultCapitalInputs,
+  MAX_CAPITAL_CHILDREN,
   MAX_YEARS,
+  medianIndex,
   readCapitalQuery,
   readStoredCapital,
   writeStoredCapital
@@ -28,7 +30,10 @@ import type { PlzIndex } from '~/lib/steuerkarte/search';
 import {
   CAPITAL_STORAGE_KEY,
   clearAllStored,
+  defaultShared,
+  editedShared,
   isDeletedOwnAddress,
+  mergeShared,
   newStorageId,
   readShared,
   STORAGE_KEY,
@@ -48,8 +53,9 @@ import type { Timing } from './useTaxMap';
  * useMapStore), so those components are shared; the rest is provided as the store of this page
  * (useCapitalMapStore).
  *
- * Residence and civil status are shared with the income map (its stored inputs), everything else
- * is kept under a key of its own, with the same rules: a link wins over the stored inputs, inputs
+ * Residence, civil status and children are shared with the income map (its stored inputs): a tab
+ * writes only what was edited in it and takes over what another tab changed. Everything else is
+ * kept under a key of its own, with the same rules: a link wins over the stored inputs, inputs
  * deleted elsewhere are not written back, "Angaben löschen" leaves nothing in the browser.
  */
 
@@ -71,6 +77,7 @@ const createCapitalMap = () => {
   /* ───── input ───── */
   const home = ref<number | null>(null);
   const relationship = ref<'s' | 'm'>('s');
+  const children = ref(0);
   const inputs = ref<CapitalInputs>(defaultCapitalInputs());
   const view = ref<MapView>('g');
   /** The view was chosen with the switch (not by zooming) */
@@ -79,8 +86,14 @@ const createCapitalMap = () => {
 
   const shared = computed<SharedInputs>(() => ({
     home: home.value,
-    relationship: relationship.value
+    relationship: relationship.value,
+    children: children.value
   }));
+  const setChildren = (count: number) => {
+    children.value = Math.max(0, Math.min(MAX_CAPITAL_CHILDREN, Math.round(count)));
+  };
+  /** The field of the capital holds no valid amount: there is nothing to calculate */
+  const amountMissing = computed(() => inputs.value.amount === null);
   const patch = (change: Partial<CapitalInputs>) => {
     inputs.value = { ...inputs.value, ...change };
   };
@@ -88,13 +101,12 @@ const createCapitalMap = () => {
     patch({ years: Math.max(1, Math.min(MAX_YEARS, Math.round(years))) });
   /** Number of inputs behind "Mehr Angaben" that differ from the simple case */
   const adjusted = computed(() => capitalAdjusted(shared.value, inputs.value));
-  /** "Mehr Angaben" back to the simple case (amount, staggering and children stay) */
+  /** "Mehr Angaben" back to the simple case (amount and staggering stay, children too) */
   const resetMore = () => {
     const { age, sex, confession, partnerCapital, partnerConfession } = defaultCapitalInputs();
     inputs.value = {
       amount: inputs.value.amount,
       years: inputs.value.years,
-      children: inputs.value.children,
       age,
       sex,
       confession,
@@ -104,7 +116,7 @@ const createCapitalMap = () => {
   };
   /** What the taxes depend on (not the residence: it does not change them) */
   const taxKey = computed(() => {
-    const request = capitalRequest({ home: null, relationship: relationship.value }, inputs.value);
+    const request = capitalRequest({ ...shared.value, home: null }, inputs.value);
     return request ? JSON.stringify(request) : '';
   });
 
@@ -207,6 +219,28 @@ const createCapitalMap = () => {
     if (index === undefined || !data || data.version !== locations.value?.version) return undefined;
     return data.totals.map((column) => column[index]);
   };
+  /**
+   * Taxes of a municipality in each year of the staggering on screen (one year: its total). The
+   * years are not taxed alike where the parts differ by a franc or the age matters (TI, VS).
+   */
+  const yearlyOf = (bfs: number): number[] | undefined => {
+    const index = locations.value?.indexByBfs.get(bfs);
+    const data = capital.value;
+    if (index === undefined || !data || data.version !== locations.value?.version) return undefined;
+    return data.years === 1 ? [data.totals[0][index]] : data.yearly.map((column) => column[index]);
+  };
+  /**
+   * The municipality that stands in for a residence nobody chose: the one in the middle when
+   * everything is withdrawn in one year. Not the middle of the staggering on screen: the starting
+   * point of "Staffeln oder umziehen?" must not move when the staggering changes.
+   */
+  const medianHome = computed(() => {
+    const data = capital.value;
+    const list = locations.value;
+    if (!data || !list || data.version !== list.version) return undefined;
+    const index = medianIndex(data.totals[0]);
+    return index < 0 ? undefined : list.bfs[index];
+  });
 
   /** Selects a municipality or canton; `from` tells who has to follow (map or list) */
   const select = (id: number | null, from?: 'map' | 'list' | 'search') => {
@@ -441,6 +475,7 @@ const createCapitalMap = () => {
     const read = readCapitalQuery(query);
     home.value = read.shared.home;
     relationship.value = read.shared.relationship;
+    children.value = read.shared.children;
     inputs.value = read.inputs;
     compare.value = parseCompare(query.get('vs'));
     const urlView = query.get('view');
@@ -509,6 +544,7 @@ const createCapitalMap = () => {
   const isPristine = () =>
     home.value === null &&
     relationship.value === 's' &&
+    children.value === 0 &&
     JSON.stringify({ ...snapshot(), search: '' }) === pristine;
   let persistTimer: ReturnType<typeof setTimeout> | undefined;
   let persistReady = false;
@@ -516,6 +552,7 @@ const createCapitalMap = () => {
   const resetState = () => {
     home.value = null;
     relationship.value = 's';
+    children.value = 0;
     inputs.value = defaultCapitalInputs();
     compare.value = [];
     selected.value = null;
@@ -527,6 +564,33 @@ const createCapitalMap = () => {
     storageId = undefined;
     storageKnown = false;
   };
+  /**
+   * Residence, civil status and children as the storage held them when this tab last looked. What
+   * differs from it was edited here; what the storage holds differently was changed elsewhere.
+   */
+  let syncedShared = defaultShared();
+  /** Taking over what another tab changed is not an edit: nothing is written for it */
+  let adopting = false;
+  const applyShared = (change: Partial<SharedInputs>) => {
+    if (change.home !== undefined) setHome(change.home);
+    if (change.relationship !== undefined) relationship.value = change.relationship;
+    if (change.children !== undefined) children.value = change.children;
+  };
+  /**
+   * Looks at the shared inputs in the storage: what another tab changed is taken over, what was
+   * edited here and is not stored yet stays. True: something was taken over.
+   */
+  const syncShared = () => {
+    const merged = mergeShared(shared.value, syncedShared, readShared() ?? defaultShared());
+    syncedShared = merged.synced;
+    if (!Object.keys(merged.adopt).length) return false;
+    adopting = true;
+    applyShared(merged.adopt);
+    // the watchers of the inputs run before the next tick: they see `adopting`
+    nextTick(() => (adopting = false));
+    writeUrl();
+    return true;
+  };
   /** Takes the stored inputs as the state of the page */
   const applyStored = (
     stored: StoredCapital | undefined,
@@ -535,10 +599,12 @@ const createCapitalMap = () => {
     if (sharedInputs) {
       home.value = sharedInputs.home;
       relationship.value = sharedInputs.relationship;
+      children.value = sharedInputs.children;
     }
+    syncedShared = sharedInputs ?? defaultShared();
     if (!stored) return;
     inputs.value = stored.inputs;
-    compare.value = stored.compare;
+    compare.value = stored.compare.filter((id) => id !== home.value);
     if (stored.view) {
       view.value = stored.view;
       viewPinned = true;
@@ -558,25 +624,29 @@ const createCapitalMap = () => {
     if (verdict === 'write') return false;
     clearTimeout(persistTimer);
     resetState();
-    if (verdict === 'adopt') applyStored(stored, readShared());
+    applyStored(verdict === 'adopt' ? stored : undefined, readShared());
     writeUrl();
     return true;
   };
   const persist = () => {
     if (!persistReady || syncStorage()) return;
+    // first what another tab changed meanwhile, then only what was edited here: a tab that was
+    // left open never writes back the residence it once read
+    syncShared();
+    const edited = editedShared(shared.value, syncedShared);
+    if (Object.keys(edited).length && writeShared(edited)) {
+      syncedShared = { ...syncedShared, ...edited };
+    }
     if (isPristine()) {
       // nothing entered (any more): nothing is kept, and nothing is known to be stored
       if (storageKnown) writeStoredCapital(null);
       storageKnown = false;
-      // the income map starts with a single person without a residence again, too
-      writeShared(shared.value);
       return;
     }
     storageKnown = writeStoredCapital({ ...snapshot(), id: ensureStorageId() });
-    // residence and civil status go to the stored inputs of the income map
-    writeShared(shared.value);
   };
   const schedulePersist = () => {
+    if (adopting) return;
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
   };
@@ -594,6 +664,8 @@ const createCapitalMap = () => {
     const deleted = linked && isDeletedOwnAddress(historyTag(), stored?.id, storageAvailable());
     if (linked && !deleted) {
       readUrl();
+      // what the link says differently from the storage counts as entered here: it is kept
+      syncedShared = readShared() ?? defaultShared();
       if (stored) {
         storageId = stored.id;
         storageKnown = true;
@@ -613,11 +685,12 @@ const createCapitalMap = () => {
     resetState();
     clearTimeout(persistTimer);
     clearAllStored();
+    syncedShared = defaultShared();
     writeUrl();
   };
 
   /* ───── lifecycle ───── */
-  /** Where the browser keeps nothing, residence and civil status go to the other page by link */
+  /** Where the browser keeps nothing, the shared inputs go to the other page by link */
   const canStore = ref(true);
   const init = () => {
     const mobileQuery = window.matchMedia('(max-width: 760px)');
@@ -677,8 +750,8 @@ const createCapitalMap = () => {
       if (typed) debounceTimer = setTimeout(calculate, AMOUNT_DEBOUNCE_MS);
       else calculate();
     });
-    watch([home, relationship, inputs, view, compare], writeUrl);
-    watch([home, relationship, inputs, view, compare], schedulePersist);
+    watch([home, relationship, children, inputs, view, compare], writeUrl);
+    watch([home, relationship, children, inputs, view, compare], schedulePersist);
     // a state that came with a link is kept too
     schedulePersist();
     // an unknown municipality in the address (other year, typo) is not a residence
@@ -702,14 +775,16 @@ const createCapitalMap = () => {
     };
     window.addEventListener('pagehide', flush);
     // another tab deleted or replaced the inputs: nothing of the old ones is written back
+    // ... or changed the residence, the civil status or the children: they are taken over
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === CAPITAL_STORAGE_KEY || event.key === STORAGE_KEY)
-        syncStorage();
+      if (event.key !== null && event.key !== CAPITAL_STORAGE_KEY && event.key !== STORAGE_KEY)
+        return;
+      if (!syncStorage()) syncShared();
     };
     window.addEventListener('storage', onStorage);
     // back from the page cache of the browser: the storage may have changed meanwhile
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) syncStorage();
+      if (event.persisted && !syncStorage()) syncShared();
     };
     window.addEventListener('pageshow', onPageShow);
 
@@ -755,6 +830,7 @@ const createCapitalMap = () => {
     if (!canStore.value) {
       if (home.value !== null) query.bfs = String(home.value);
       if (relationship.value === 'm') query.status = 'm';
+      if (children.value) query.kids = String(children.value);
     }
     return { income: { path: '/', query }, capital: { path: '/kapitalbezug', query: {} } };
   });
@@ -770,7 +846,10 @@ const createCapitalMap = () => {
     // input
     home,
     relationship,
+    children,
+    setChildren,
     inputs,
+    amountMissing,
     patch,
     setYears,
     adjusted,
@@ -824,6 +903,8 @@ const createCapitalMap = () => {
     isCompared,
     toggleCompare,
     totalsOf,
+    yearlyOf,
+    medianHome,
     // actions
     init,
     retry,

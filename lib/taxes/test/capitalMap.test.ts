@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
-import { calculateCapitalMap, capitalMapParts, CapitalMapResult } from '../capitalMap';
+import { calculateCapitalMap, capitalMapPayouts, CapitalMapResult } from '../capitalMap';
 import { countCapitalAdjusted } from '../capitalMapInput';
 import { getCantonIdByCityId } from '../location';
 import { getTaxMapDefaultYear, getTaxMapLocations, TaxMapLocations } from '../taxMap';
@@ -15,6 +15,8 @@ const COEUVE = 6781;
 const LUGANO = 5192;
 const SION = 6266;
 const BASEL = 2701;
+const AVRY = 2174;
+const BRIG = 6002;
 
 describe('capital map', () => {
   let locations: TaxMapLocations;
@@ -64,7 +66,15 @@ describe('capital map', () => {
       years: 1,
       adjusted: 0
     });
-    expect(result.parts).toEqual([500000, 250000, 166667, 125000, 100000]);
+    expect(result.payouts).toEqual([
+      [500000],
+      [250000, 250000],
+      [166667, 166667, 166666],
+      [125000, 125000, 125000, 125000],
+      [100000, 100000, 100000, 100000, 100000]
+    ]);
+    // one year: its taxes are the total
+    expect(result.yearly).toEqual([]);
     expect(result.totals).toHaveLength(5);
     for (const column of [result.canton, result.city, result.church, ...result.totals]) {
       expect(column).toHaveLength(n);
@@ -84,10 +94,11 @@ describe('capital map', () => {
         'church',
         'city',
         'home',
-        'parts',
+        'payouts',
         'relationship',
         'totals',
         'version',
+        'yearly',
         'year',
         'years'
       ].sort()
@@ -125,9 +136,15 @@ describe('capital map', () => {
   test('a staggering is the sum of its yearly withdrawals, each taxed on its own', async () => {
     for (const bfs of [OPFIKON, WOLLERAU, COEUVE, BASEL]) {
       for (const years of [2, 3, 5]) {
-        const one = await single(bfs, result.parts[years - 1], {});
-        expect(result.totals[years - 1][at(bfs)]).toBe(years * one.taxesTotalNet);
-        expect(result.bund[years - 1]).toBe(years * one.taxesIncomeBund);
+        let total = 0;
+        let bund = 0;
+        for (const capital of result.payouts[years - 1]) {
+          const one = await single(bfs, capital, {});
+          total += one.taxesTotalNet;
+          bund += one.taxesIncomeBund;
+        }
+        expect(result.totals[years - 1][at(bfs)]).toBe(total);
+        expect(result.bund[years - 1]).toBe(bund);
       }
     }
   });
@@ -140,8 +157,19 @@ describe('capital map', () => {
       expect(three.bund[2] + three.canton[i] + three.city[i] + three.church[i]).toBe(total);
     });
     const one = await single(OPFIKON, 166667, {});
-    expect(three.canton[at(OPFIKON)]).toBe(3 * one.taxesIncomeCanton);
-    expect(three.city[at(OPFIKON)]).toBe(3 * one.taxesIncomeCity);
+    const last = await single(OPFIKON, 166666, {});
+    expect(three.canton[at(OPFIKON)]).toBe(2 * one.taxesIncomeCanton + last.taxesIncomeCanton);
+    expect(three.city[at(OPFIKON)]).toBe(2 * one.taxesIncomeCity + last.taxesIncomeCity);
+    // the taxes of each year of the chosen staggering add up to its total
+    expect(three.yearly).toHaveLength(3);
+    expect(three.yearly.map((column) => column[at(OPFIKON)])).toEqual([
+      one.taxesTotalNet,
+      one.taxesTotalNet,
+      last.taxesTotalNet
+    ]);
+    three.totals[2].forEach((total, i) => {
+      expect(three.yearly[0][i] + three.yearly[1][i] + three.yearly[2][i]).toBe(total);
+    });
     // one year: the parts of the single withdrawal
     result.totals[0].forEach((total, i) => {
       expect(result.bund[0] + result.canton[i] + result.city[i] + result.church[i]).toBe(total);
@@ -212,17 +240,99 @@ describe('capital map', () => {
     expect(split.totals[0][at(BASEL)]).toBe(basel.taxesTotalNet);
     expect(split.totals[0][at(BASEL)]).toBeLessThan(together.totals[0][at(BASEL)]);
     expect(split.totals[0][at(OPFIKON)]).toBe(together.totals[0][at(OPFIKON)]);
-    expect(split.parts).toEqual(together.parts);
+    // the household withdraws the same amounts every year, whoever receives them
+    expect(split.payouts).toEqual(together.payouts);
     expect(split.adjusted).toBe(1);
     // each one's capital is split into the yearly parts
-    expect(capitalMapParts({ amount: 600000, partner: { capital: 200000 } as never }, 3)).toEqual([
-      133333, 66667
+    const payouts = capitalMapPayouts({ amount: 600000, partner: { capital: 200000 } as never }, 3);
+    expect(payouts).toEqual([
+      [133334, 66666],
+      [133333, 66667],
+      [133333, 66667]
     ]);
-    const basel3 = await single(BASEL, 200000, {
-      relationship: 'm',
-      persons: [{ capital: 133333 }, { capital: 66667 }]
-    });
-    expect(split.totals[2][at(BASEL)]).toBe(3 * basel3.taxesTotalNet);
+    let basel3 = 0;
+    for (const [first, second] of payouts) {
+      const year = await single(BASEL, first + second, {
+        relationship: 'm',
+        persons: [{ capital: first }, { capital: second }]
+      });
+      basel3 += year.taxesTotalNet;
+    }
+    expect(split.totals[2][at(BASEL)]).toBe(basel3);
+  });
+
+  test('the parts of a staggering add up to the capital, for each spouse', () => {
+    for (const [amount, partner] of [
+      [19999, 0],
+      [500000, 0],
+      [1, 0],
+      [0, 0],
+      [1234567, 0],
+      [600000, 200000],
+      [1000001, 333333],
+      [7, 7],
+      [99999999, 12345678]
+    ]) {
+      for (let years = 1; years <= 5; years++) {
+        const payouts = capitalMapPayouts(
+          { amount, partner: { capital: partner } as never },
+          years
+        );
+        expect(payouts).toHaveLength(years);
+        const sum = (person: 0 | 1) => payouts.reduce((total, part) => total + part[person], 0);
+        expect(sum(0)).toBe(amount - partner);
+        expect(sum(1)).toBe(partner);
+        for (const person of [0, 1] as const) {
+          const parts = payouts.map((part) => part[person]);
+          // whole francs, as equal as they can be
+          expect(parts.every((part) => Number.isInteger(part) && part >= 0)).toBe(true);
+          expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
+        }
+        // and so are the withdrawals of the household
+        const household = payouts.map((part) => part[0] + part[1]);
+        expect(Math.max(...household) - Math.min(...household)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('a capital that does not divide is not rounded up over a threshold (Avry FR)', async () => {
+    // CHF 19'999 in two years is 10'000 + 9'999, and Fribourg does not tax a payment below
+    // 10'000: twice 10'000 would be CHF 20'000 withdrawn and twice the tax
+    const map = await calculateCapitalMap({ year: 2026, bfs: AVRY, amount: 19999, years: 2 });
+    expect(map.payouts[1]).toEqual([10000, 9999]);
+    const first = await single(AVRY, 10000, {});
+    const second = await single(AVRY, 9999, {});
+    expect(first.taxesTotalNet).toBe(169);
+    expect(second.taxesTotalNet).toBe(0);
+    expect(map.totals[1][at(AVRY)]).toBe(169);
+    expect(map.yearly.map((column) => column[at(AVRY)])).toEqual([169, 0]);
+    expect(map.canton[at(AVRY)] + map.city[at(AVRY)] + map.church[at(AVRY)] + map.bund[1]).toBe(
+      169
+    );
+    // every staggering of every municipality: the sum of its own parts, never of a copy
+    for (const bfs of [AVRY, OPFIKON, BASEL, SION]) {
+      for (let years = 1; years <= 5; years++) {
+        let total = 0;
+        for (const [later, capital] of map.payouts[years - 1].entries()) {
+          total += (await single(bfs, capital, { persons: [{ age: 65 + later }] })).taxesTotalNet;
+        }
+        expect(map.totals[years - 1][at(bfs)]).toBe(total);
+      }
+    }
+  });
+
+  test('Wallis: the years of a staggering are not taxed alike, each one is reported', async () => {
+    const map = await calculateCapitalMap({ year: 2026, bfs: BRIG, amount: 500000, years: 2 });
+    const years = map.yearly.map((column) => column[at(BRIG)]);
+    expect(years).toHaveLength(2);
+    expect(years[0]).not.toBe(years[1]);
+    expect(years[0] + years[1]).toBe(map.totals[1][at(BRIG)]);
+    for (const [later, total] of years.entries()) {
+      const one = await single(BRIG, 250000, { persons: [{ age: 65 + later }] });
+      expect(total).toBe(one.taxesTotalNet);
+    }
+    // where the age does not matter and the parts are equal, every year is the same
+    expect(map.yearly[0][at(OPFIKON)]).toBe(map.yearly[1][at(OPFIKON)]);
   });
 
   test('applies the defaults: CHF 500’000, single, one year, no home', async () => {
@@ -242,7 +352,9 @@ describe('capital map', () => {
 
   test('no capital: no taxes', async () => {
     const none = await calculateCapitalMap({ year: 2026, amount: 0, years: 4 });
-    expect(none.parts).toEqual([0, 0, 0, 0, 0]);
+    expect(none.payouts.map((years) => years.reduce((sum, part) => sum + part, 0))).toEqual([
+      0, 0, 0, 0, 0
+    ]);
     expect(none.totals.every((column) => column.every((value) => value === 0))).toBe(true);
   });
 

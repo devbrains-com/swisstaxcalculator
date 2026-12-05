@@ -26,13 +26,15 @@ export const MAX_CAPITAL_CHILDREN = 9;
 export const MAX_YEARS = capitalMapMaxYears;
 export const [MIN_AGE, MAX_AGE] = capitalMapLimits.age;
 
-/** The inputs only this page has (residence and civil status are shared with the income map) */
+/**
+ * The inputs only this page has (residence, civil status and children are shared with the income
+ * map: SharedInputs)
+ */
 export interface CapitalInputs {
   /** Capital withdrawn in total (null: the field does not hold a valid amount) */
   amount: number | null;
   /** Staggering: number of yearly withdrawals */
   years: number;
-  children: number;
   age: number;
   sex: CapitalMapSex;
   confession: CapitalMapConfession;
@@ -48,7 +50,6 @@ export interface CapitalInputs {
 export const defaultCapitalInputs = (): CapitalInputs => ({
   amount: capitalMapDefaults.amount,
   years: capitalMapDefaults.years,
-  children: 0,
   age: capitalMapDefaults.age,
   sex: capitalMapDefaults.sex,
   confession: capitalMapDefaults.confession,
@@ -74,7 +75,7 @@ export const capitalRequest = (
     bfs: shared.home ?? undefined,
     amount: inputs.amount,
     relationship: shared.relationship,
-    children: inputs.children,
+    children: shared.children,
     years: inputs.years,
     age: inputs.age,
     sex: inputs.sex,
@@ -124,7 +125,7 @@ export const capitalAsTaxMapResult = (result: CapitalMapResult): TaxMapResult =>
 
 /* ───── the address ───── */
 
-/** Parameters of the address that carry inputs of this page (bfs and status: the shared ones) */
+/** Parameters of the address that carry inputs of this page (bfs, status, kids: the shared ones) */
 export const CAPITAL_STATE_PARAMS: readonly string[] = [
   'bfs',
   'status',
@@ -168,7 +169,7 @@ export const capitalQuery = (shared: SharedInputs, inputs: CapitalInputs) => {
   if (shared.relationship === 'm') query.status = 'm';
   if (inputs.amount !== null && inputs.amount !== defaults.amount) query.k = String(inputs.amount);
   if (inputs.years !== defaults.years) query.n = String(inputs.years);
-  if (inputs.children) query.kids = String(inputs.children);
+  if (shared.children) query.kids = String(shared.children);
   if (inputs.age !== defaults.age) query.age = String(inputs.age);
   if (inputs.sex !== defaults.sex) query.sex = inputs.sex;
   const confession = confessionCode(inputs.confession);
@@ -205,12 +206,12 @@ export const readCapitalQuery = (
   return {
     shared: {
       home: number('bfs', 1, 99999) ?? null,
-      relationship: status === 'm' || status === 'verheiratet' ? 'm' : 's'
+      relationship: status === 'm' || status === 'verheiratet' ? 'm' : 's',
+      children: number('kids', 0, MAX_CAPITAL_CHILDREN) ?? 0
     },
     inputs: {
       amount,
       years: number('n', 1, MAX_YEARS) ?? defaults.years,
-      children: number('kids', 0, MAX_CAPITAL_CHILDREN) ?? 0,
       age: number('age', MIN_AGE, MAX_AGE) ?? defaults.age,
       sex: sex('sex') ?? defaults.sex,
       confession: confessionOfCode(query.get('conf')),
@@ -230,8 +231,8 @@ export const CAPITAL_HISTORY_TAG = 'skKapital';
 /**
  * The inputs of this page in the storage of the browser (key CAPITAL_STORAGE_KEY), with the same
  * rules as the income map (lib/steuerkarte/storage.ts): versioned key, an id that tells inputs
- * deleted elsewhere from inputs never stored, invalid data ignored. Residence and civil status
- * are not in here: they are the stored inputs of the income map.
+ * deleted elsewhere from inputs never stored, invalid data ignored. Residence, civil status and
+ * children are not in here: they are the stored inputs of the income map.
  */
 export interface StoredCapital {
   v: 1;
@@ -262,7 +263,6 @@ export const sanitizeCapitalInputs = (raw: unknown): CapitalInputs => {
     // null: the field held no valid amount when it was stored
     amount: raw.amount === null ? null : (integer(raw.amount, 0, MAX_CAPITAL) ?? defaults.amount),
     years: integer(raw.years, 1, MAX_YEARS) ?? defaults.years,
-    children: integer(raw.children, 0, MAX_CAPITAL_CHILDREN) ?? 0,
     age: integer(raw.age, MIN_AGE, MAX_AGE) ?? defaults.age,
     sex: sexOf(raw.sex) ?? defaults.sex,
     confession: confessionOf(raw.confession),
@@ -316,6 +316,39 @@ export const writeStoredCapital = (state: StoredCapital | null) => {
 /* ───── words ───── */
 
 export const yearsText = (years: number) => (years === 1 ? '1 Jahr' : `${years} Jahre`);
+/**
+ * The capital of one of the yearly withdrawals in words: "CHF 250’000", or "ca. CHF 166’667"
+ * where the capital does not divide (the parts then differ by a franc)
+ */
+export const payoutText = (
+  payouts: readonly number[],
+  format: (value: number) => string,
+  currency = ''
+) => {
+  if (!payouts.length) return '';
+  const even = payouts.every((part) => part === payouts[0]);
+  return `${even ? '' : 'ca. '}${currency}${format(payouts[0])}`;
+};
+/**
+ * The taxes of the years of a staggering: one amount if every year is taxed alike (`each`), else
+ * their average, to be labelled as one (the years differ where the parts differ by a franc or the
+ * age matters: Tessin, Wallis)
+ */
+export const yearlyTaxes = (taxes: readonly number[]) => {
+  if (!taxes.length) return undefined;
+  const even = taxes.every((tax) => tax === taxes[0]);
+  const average = taxes.reduce((sum, tax) => sum + tax, 0) / taxes.length;
+  return { even, average, taxes };
+};
+/**
+ * Index of the municipality in the middle of a column of taxes (the lower median; equal taxes in
+ * the order of the columns): the stand-in for a residence nobody chose yet
+ */
+export const medianIndex = (column: readonly number[]) => {
+  if (!column.length) return -1;
+  const order = column.map((_, index) => index).sort((a, b) => column[a] - column[b] || a - b);
+  return order[Math.ceil(order.length / 2) - 1];
+};
 export const inYearsText = (years: number) =>
   years === 1 ? 'in einem Jahr' : `in ${years} Jahren`;
 

@@ -8,13 +8,16 @@ import {
   capitalRequest,
   defaultCapitalInputs,
   inYearsText,
+  medianIndex,
   parseStoredCapital,
   partnerCapitalOf,
   partnerSexOf,
+  payoutText,
   readCapitalQuery,
   readStoredCapital,
   sanitizeCapitalInputs,
   writeStoredCapital,
+  yearlyTaxes,
   yearsText
 } from '../capital';
 import type { CapitalInputs, StoredCapital } from '../capital';
@@ -23,6 +26,9 @@ import {
   CAPITAL_STORAGE_KEY,
   STORAGE_KEY,
   clearAllStored,
+  defaultShared,
+  editedShared,
+  mergeShared,
   readShared,
   writeShared
 } from '../storage';
@@ -30,8 +36,9 @@ import type { SharedInputs } from '../storage';
 import type { CapitalMapResult } from '../../taxes/capitalMap';
 import { normalizeCapitalMapInput } from '../../taxes/capitalMap';
 
-const single: SharedInputs = { home: 66, relationship: 's' };
-const married: SharedInputs = { home: 66, relationship: 'm' };
+const single: SharedInputs = { home: 66, relationship: 's', children: 0 };
+const married: SharedInputs = { home: 66, relationship: 'm', children: 0 };
+const nowhere: SharedInputs = { home: null, relationship: 's', children: 0 };
 const inputs = (patch: Partial<CapitalInputs> = {}): CapitalInputs => ({
   ...defaultCapitalInputs(),
   ...patch
@@ -55,7 +62,7 @@ describe('request of the capital map', () => {
   });
 
   test('no residence: no bfs; no valid amount: no request', () => {
-    expect(capitalRequest({ home: null, relationship: 's' }, inputs())?.bfs).toBeUndefined();
+    expect(capitalRequest(nowhere, inputs())?.bfs).toBeUndefined();
     expect(capitalRequest(single, inputs({ amount: null }))).toBeUndefined();
   });
 
@@ -92,8 +99,8 @@ describe('request of the capital map', () => {
   test('every request the page can build passes the validation of the server', () => {
     const cases: [SharedInputs, CapitalInputs][] = [
       [single, inputs()],
-      [{ home: null, relationship: 's' }, inputs({ amount: 0 })],
-      [single, inputs({ years: 5, children: 9, age: 70, sex: 'f', confession: 'christ' })],
+      [nowhere, inputs({ amount: 0 })],
+      [{ ...single, children: 9 }, inputs({ years: 5, age: 70, sex: 'f', confession: 'christ' })],
       [married, inputs({ partnerConfession: 'protestant' })],
       [married, inputs({ amount: 100000, partnerCapital: 300000, partnerAge: 58 })],
       [married, inputs({ partnerCapital: 250000, partnerSex: 'm' })]
@@ -120,21 +127,24 @@ describe('request of the capital map', () => {
 
 describe('address of the capital map', () => {
   test('the simple case has an empty query', () => {
-    expect(capitalQuery({ home: null, relationship: 's' }, inputs())).toEqual({});
+    expect(capitalQuery(nowhere, inputs())).toEqual({});
     expect(capitalQuery(single, inputs())).toEqual({ bfs: '66' });
   });
 
   test('names only what differs from the defaults', () => {
     expect(
-      capitalQuery(married, inputs({ amount: 1000000, years: 3, children: 2, confession: 'roman' }))
+      capitalQuery(
+        { ...married, children: 2 },
+        inputs({ amount: 1000000, years: 3, confession: 'roman' })
+      )
     ).toEqual({ bfs: '66', status: 'm', k: '1000000', n: '3', kids: '2', conf: 'kath' });
   });
 
   test('round trip of every input', () => {
     const cases: [SharedInputs, CapitalInputs][] = [
       [single, inputs()],
-      [{ home: null, relationship: 'm' }, inputs({ amount: 0 })],
-      [single, inputs({ amount: 123456, years: 5, children: 9, age: 58, sex: 'f' })],
+      [{ home: null, relationship: 'm', children: 0 }, inputs({ amount: 0 })],
+      [{ ...single, children: 9 }, inputs({ amount: 123456, years: 5, age: 58, sex: 'f' })],
       [single, inputs({ confession: 'protestant' })],
       [married, inputs({ confession: 'christ', partnerConfession: 'roman' })],
       [
@@ -177,7 +187,7 @@ describe('address of the capital map', () => {
         'bfs=0&status=x&k=-5&n=6&kids=10&age=17&sex=x&conf=zen&pk=1e6&pa=200&ps=1&pc='
       )
     );
-    expect(read).toEqual({ shared: { home: null, relationship: 's' }, inputs: inputs() });
+    expect(read).toEqual({ shared: nowhere, inputs: inputs() });
     expect(readCapitalQuery(new URLSearchParams('k=99999999999')).inputs.amount).toBe(500000);
     expect(readCapitalQuery(new URLSearchParams('n=3.5')).inputs.years).toBe(1);
   });
@@ -190,11 +200,10 @@ describe('address of the capital map', () => {
 
   test('every parameter the query writes is a state parameter', () => {
     const query = capitalQuery(
-      married,
+      { ...married, children: 1 },
       inputs({
         amount: 1,
         years: 2,
-        children: 1,
         age: 60,
         sex: 'f',
         confession: 'roman',
@@ -217,7 +226,6 @@ describe('stored inputs of the capital map', () => {
     inputs: inputs({
       amount: 800000,
       years: 3,
-      children: 1,
       age: 63,
       sex: 'f',
       confession: 'roman',
@@ -309,11 +317,17 @@ describe('storage of the browser shared by both maps', () => {
     expect(readShared()).toBeUndefined();
   });
 
-  test('reads residence and civil status of the income map', () => {
-    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 'a', home: 66, relationship: 'm' }));
-    expect(readShared()).toEqual({ home: 66, relationship: 'm' });
-    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 'a', home: 'x', relationship: 7 }));
-    expect(readShared()).toEqual({ home: null, relationship: 's' });
+  test('reads residence, civil status and children of the income map', () => {
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({ v: 1, id: 'a', home: 66, relationship: 'm', children: 3 })
+    );
+    expect(readShared()).toEqual({ home: 66, relationship: 'm', children: 3 });
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({ v: 1, id: 'a', home: 'x', relationship: 7, children: 10 })
+    );
+    expect(readShared()).toEqual(defaultShared());
   });
 
   test('writing keeps everything else of the income map', () => {
@@ -331,24 +345,68 @@ describe('storage of the browser shared by both maps', () => {
     store.set(STORAGE_KEY, JSON.stringify(stored));
     expect(writeShared({ home: 66, relationship: 'm' })).toBe(true);
     expect(income()).toEqual({ ...stored, home: 66, relationship: 'm' });
-    expect(readShared()).toEqual({ home: 66, relationship: 'm' });
-    expect(writeShared({ home: null, relationship: 'm' })).toBe(true);
-    expect(income()).toEqual({ ...stored, home: null, relationship: 'm' });
+    expect(readShared()).toEqual({ home: 66, relationship: 'm', children: 2 });
+    expect(writeShared({ home: null, children: 0 })).toBe(true);
+    expect(income()).toEqual({ ...stored, home: null, relationship: 'm', children: 0 });
+  });
+
+  test('only the fields given are written: what another tab stored meanwhile stays', () => {
+    // an old tab of the capital map: it read Opfikon, single; the years were changed in it
+    const oldTab = { home: 66, relationship: 's', children: 0 } as const;
+    // meanwhile another tab moved to Wollerau and married
+    store.set(
+      STORAGE_KEY,
+      JSON.stringify({ v: 1, id: 'a', home: 1323, relationship: 'm', children: 0 })
+    );
+    // nothing of the shared inputs was edited in the old tab: nothing of them is written
+    expect(editedShared(oldTab, oldTab)).toEqual({});
+    expect(writeShared(editedShared(oldTab, oldTab))).toBe(true);
+    expect(readShared()).toEqual({ home: 1323, relationship: 'm', children: 0 });
+    // the old tab adds a child: only that goes into the storage
+    const edited = editedShared({ ...oldTab, children: 1 }, oldTab);
+    expect(edited).toEqual({ children: 1 });
+    expect(writeShared(edited)).toBe(true);
+    expect(readShared()).toEqual({ home: 1323, relationship: 'm', children: 1 });
+  });
+
+  test('a tab takes over what another tab changed, unless it edited the same input', () => {
+    const synced = { home: 66, relationship: 's', children: 0 } as const;
+    const stored = { home: 1323, relationship: 'm', children: 2 } as const;
+    // nothing edited here: everything that changed elsewhere is taken over
+    expect(mergeShared(synced, synced, stored)).toEqual({ adopt: stored, synced: stored });
+    // nothing changed elsewhere: nothing to take over
+    expect(mergeShared({ ...synced, children: 1 }, synced, synced)).toEqual({
+      adopt: {},
+      synced
+    });
+    // the residence was edited here too and is not stored yet: it stays, the rest is taken over
+    const merged = mergeShared({ ...synced, home: 261 }, synced, stored);
+    expect(merged.adopt).toEqual({ relationship: 'm', children: 2 });
+    expect(merged.synced).toEqual(stored);
+    // ... and is what this tab still has to write
+    expect(editedShared({ home: 261, relationship: 'm', children: 2 }, merged.synced)).toEqual({
+      home: 261
+    });
+    // the inputs were deleted elsewhere: the tab goes back to the start with them
+    expect(mergeShared(synced, synced, defaultShared()).adopt).toEqual({ home: null });
+    expect(mergeShared(stored, stored, defaultShared()).adopt).toEqual(defaultShared());
   });
 
   test('the same values are not written again', () => {
     const raw = JSON.stringify({ relationship: 'm', v: 1, home: 66, id: 'a' });
     store.set(STORAGE_KEY, raw);
-    expect(writeShared({ home: 66, relationship: 'm' })).toBe(true);
+    expect(writeShared({ home: 66, relationship: 'm', children: 0 })).toBe(true);
+    expect(writeShared({})).toBe(true);
     expect(store.get(STORAGE_KEY)).toBe(raw);
   });
 
   test('without a stored state one is started, but never for the pristine state', () => {
-    expect(writeShared({ home: null, relationship: 's' })).toBe(true);
+    expect(writeShared(defaultShared())).toBe(true);
     expect(store.has(STORAGE_KEY)).toBe(false);
-    expect(writeShared({ home: 66, relationship: 's' })).toBe(true);
-    expect(income()).toMatchObject({ v: 1, home: 66, relationship: 's' });
+    expect(writeShared({ children: 2 })).toBe(true);
+    expect(income()).toMatchObject({ v: 1, children: 2 });
     expect(income().id).toMatch(/^[\w-]{1,40}$/);
+    expect(readShared()).toEqual({ home: null, relationship: 's', children: 2 });
   });
 
   test('the capital inputs have their own entry', () => {
@@ -396,7 +454,7 @@ describe('result of the capital map as the shared model reads it', () => {
     children: 0,
     years: 3,
     adjusted: 0,
-    parts: [500000, 250000, 166667, 125000, 100000],
+    payouts: [[500000], [250000, 250000], [166667, 166667, 166666], [], []],
     bund: [9000, 7000, 5000, 4000, 3000],
     canton: [100, 200],
     city: [50, 60],
@@ -407,6 +465,11 @@ describe('result of the capital map as the shared model reads it', () => {
       [5150, 5265],
       [4100, 4200],
       [3050, 3150]
+    ],
+    yearly: [
+      [1717, 1755],
+      [1717, 1755],
+      [1716, 1755]
     ],
     calcMs: 12
   };
@@ -431,6 +494,43 @@ describe('words', () => {
     expect(yearsText(3)).toBe('3 Jahre');
     expect(inYearsText(1)).toBe('in einem Jahr');
     expect(inYearsText(4)).toBe('in 4 Jahren');
+  });
+
+  test('the capital of one withdrawal: exact, or about', () => {
+    const chf = (value: number) => String(value);
+    expect(payoutText([250000, 250000], chf)).toBe('250000');
+    expect(payoutText([500000], chf)).toBe('500000');
+    expect(payoutText([166667, 166667, 166666], chf)).toBe('ca. 166667');
+    expect(payoutText([166667, 166667, 166666], chf, 'CHF ')).toBe('ca. CHF 166667');
+    expect(payoutText([250000, 250000], chf, 'CHF ')).toBe('CHF 250000');
+    expect(payoutText([], chf)).toBe('');
+  });
+
+  test('the taxes of the years: one amount if they are alike, else an average', () => {
+    expect(yearlyTaxes([])).toBeUndefined();
+    expect(yearlyTaxes([8901, 8901, 8901])).toEqual({
+      even: true,
+      average: 8901,
+      taxes: [8901, 8901, 8901]
+    });
+    // Brig-Glis, two years: the second withdrawal is taxed at a higher age
+    expect(yearlyTaxes([13507, 13557])).toEqual({
+      even: false,
+      average: 13532,
+      taxes: [13507, 13557]
+    });
+  });
+
+  test('the municipality in the middle of a column', () => {
+    expect(medianIndex([])).toBe(-1);
+    expect(medianIndex([7])).toBe(0);
+    // the lower median; equal taxes in the order of the columns
+    expect(medianIndex([30, 10, 20])).toBe(2);
+    expect(medianIndex([30, 10, 20, 40])).toBe(2);
+    expect(medianIndex([5, 5, 5, 5])).toBe(1);
+    // it does not move with the order of the other columns
+    const oneYear = [40557, 23551, 32198, 51753, 22701];
+    expect(medianIndex(oneYear)).toBe(2);
   });
 
   test('every canton has its method, in Swiss spelling', () => {

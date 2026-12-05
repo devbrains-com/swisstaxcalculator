@@ -7,6 +7,7 @@
         :model-value="store.inputs.value.amount ?? undefined"
         :max="MAX_CAPITAL"
         describedby="sk-capital-hint"
+        :invalid="invalid"
         @update:model-value="store.patch({ amount: $event ?? null })"
       />
       <span id="sk-capital-hint" class="sr-only">
@@ -70,5 +71,5 @@ const relationships = [
 ] as const;
 
 const years = computed(() => store.inputs.value.years);
-const invalid = computed(() => store.inputs.value.amount === null);
+const invalid = computed(() => store.amountMissing.value);
 </script>

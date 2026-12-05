@@ -498,7 +498,7 @@ Beneficiaries: `persons[].capital` gives the amount received by each person (def
 
 ### [BS-StG-39] BS pension capital
 
-- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody, payments of the spouses taxed separately ("ohne Zusammenrechnung unter Ehegatten"); applied to the actual capital (published § 39 tarif from CHF 0; ESTV: rounded down to 100). Church tax: church rate × simple tax (ordinances: percentage of the cantonal income tax; ESTV: none), by the beneficiary's confession.
+- Rule: 3/4/6/8 % (VORSORGESTEUER table), the same for everybody, payments of the spouses taxed separately ("ohne Zusammenrechnung unter Ehegatten"); applied to the actual capital (published § 39 tarif from CHF 0; ESTV: rounded down to 100). Church tax: church rate × simple tax (ordinances: percentage of the cantonal income tax; ESTV: none), shared by the couple (half per spouse), whoever receives the payment.
 - Legal basis: [BS-StG-39] § 39 Abs. 1 StG; Roman Catholic Steuerordnung §§ 1, 37; Reformed ordinance IV D 1
 - Source: https://www.gesetzessammlung.bs.ch/api/de/versions/6834/pdf_file ; https://www.rkk-bs.ch/media/files/8AR4L98T/6.10_Steuerordnung.pdf?dl=1 ; https://www.erk-bs.ch/rechtstext/IV+D+1
 

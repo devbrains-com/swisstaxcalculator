@@ -126,11 +126,11 @@
           deine Angaben im lokalen Speicher (localStorage, Eintrag «{{ STORAGE_KEY }}»): Wohnort,
           Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
           Karte. Die Angaben zum Kapitalbezug (Kapital, Jahre, «Mehr Angaben», Vergleich) stehen in
-          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»); Wohnort und Zivilstand gelten für
-          beide Karten. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in diesem
-          Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung, wie
-          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert beide Einträge, auch für
-          andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
+          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»); Wohnort, Zivilstand und Kinder gelten
+          für beide Karten. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in
+          diesem Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung,
+          wie oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert beide Einträge, auch
+          für andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
           <button class="btn sm" type="button" @click="clearStored">
             Gespeicherte Angaben löschen
           </button>
@@ -306,11 +306,11 @@
           die deines Ehepartners. Wir rechnen mit einem Betrag für Pensionskasse und Säule 3a.
         </li>
         <li>
-          <b>Auf mehrere Jahre verteilt</b> heisst: gleich grosse Teile, jeder für sich besteuert
-          und zusammengezählt. Für jedes Jahr gelten die Tarife und Steuerfüsse des gezeigten
-          Steuerjahres (spätere kennt niemand), du wirst jedes Jahr ein Jahr älter (zählt nur im
-          Tessin und im Wallis), sonst bleibt alles gleich. Ob dein Steueramt die Staffelung
-          anerkennt und was deine Pensionskasse erlaubt, kann die Karte nicht wissen.
+          <b>Auf mehrere Jahre verteilt</b> heisst: gleich grosse Teile auf den Franken genau, jeder
+          für sich besteuert und zusammengezählt. Für jedes Jahr gelten die Tarife und Steuerfüsse
+          des gezeigten Steuerjahres (spätere kennt niemand), du wirst jedes Jahr ein Jahr älter
+          (zählt nur im Tessin und im Wallis), sonst bleibt alles gleich. Ob dein Steueramt die
+          Staffelung anerkennt und was deine Pensionskasse erlaubt, kann die Karte nicht wissen.
         </li>
         <li>
           Ohne weitere Angaben: Alter 65, konfessionslos, keine Kinder im Haushalt; bei Ehepaaren
