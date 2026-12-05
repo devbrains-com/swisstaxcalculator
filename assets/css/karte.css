@@ -575,14 +575,10 @@ body.sk-body {
     background: var(--surface);
     outline-offset: -3px;
   }
-  /* Touch: at the full view one finger scrolls the page and two fingers zoom the map; once
-     zoomed in the map takes every touch (TaxMapRenderer.acceptZoomEvent). */
+  /* Touch: the map takes every touch, like a map app: one finger moves it, two fingers zoom
+     (TaxMapRenderer.acceptZoomEvent). The page scrolls on everything around it. */
   .stage,
   .stage canvas {
-    touch-action: pan-y;
-  }
-  .stage.zoomed,
-  .stage.zoomed canvas {
     touch-action: none;
   }
   .mapbg {
@@ -2126,10 +2122,6 @@ body.sk-body {
     .sumchip i svg {
       width: 14px;
       height: 14px;
-    }
-    .sumchip.cta {
-      border-color: var(--ink);
-      box-shadow: 0 0 0 1px var(--ink);
     }
     .chipbar .iconbtn {
       width: 40px;

@@ -178,7 +178,7 @@ Everything else is derived in the browser (`lib/steuerkarte/model.ts`, about 2 m
 | `lib/steuerkarte/model.ts`, `detail.ts`, `search.ts`, `format.ts`, `lv95.ts` | pure functions with tests in `lib/steuerkarte/test`                                                                                                     |
 | `lib/steuerkarte/more.ts`, `storage.ts`, `source.ts`                         | advanced inputs on the page (`fitMore`, `encodeMore`, `decodeMore`), the state kept in the browser, the three words for the origin of a value           |
 | `components/karte/`                                                          | masthead, inputs, map, legend, detail card, ranking (virtualized listbox; a drawer behind a dock on phones), «Berechnung» (`Calc`, `Profile`, `Ledger`) |
-| `assets/css/karte.css`, `karte-berechnung.css`                               | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched                                                                        |
+| `assets/css/karte.css`, `karte-berechnung.css`, `karte-mobile.css`           | tokens (light / dark) and styles, scoped to `.sk` so the calculator is untouched; phones: no cards, full-width bands, one 16px gutter                   |
 
 Map gestures (`TaxMapRenderer`, `MapView.vue`):
 
@@ -193,11 +193,23 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
 - Wheel and trackpad: at the full view a plain scroll scrolls the page and a short hint says how
   to zoom (Ctrl or Cmd + scroll; a pinch on a trackpad sends Ctrl + wheel and zooms directly).
   Once zoomed in the wheel zooms, and zooming out at the full view scrolls on.
-- Touch: at the full view one finger scrolls the page (`touch-action: pan-y`, single touches are
-  not taken by d3-zoom), two fingers zoom. Once zoomed in (`.stage.zoomed`, `touch-action: none`)
-  one finger moves the map. A double tap zooms in like a double click; the mouse events a tap
-  also sends are ignored (they would stop that zoom), and a pan that keeps a place in view waits
-  until the zoom has ended.
+- Touch: the map behaves like a map app, the same at every zoom: one finger moves it, two fingers
+  pinch (`touch-action: none` on the stage, d3-zoom takes every touch). There is no mode that
+  depends on the zoom (before, one finger at the full view did nothing and scrolled the page, and
+  moved the map once zoomed in, which felt broken). The page still scrolls: on a phone the map is
+  at most about half the screen high (`.maparea`, `karte-mobile.css`) and the bars above it, the
+  legend and everything below scroll as usual. A tap selects; a double tap zooms in like a double
+  click; the mouse events a tap also sends are ignored (they would stop that zoom), and a pan that
+  keeps a place in view waits until the zoom has ended.
+- Redraw: the browser may drop the pixels of a canvas while the page is in the background
+  (Chrome frees the 2D canvas of a hidden tab under memory pressure and restores the context
+  empty, `contextlost`/`contextrestored`; iOS Safari purges canvas memory of a backgrounded or
+  frozen page; a frame requested while the page is frozen may never come). Nothing on the map has
+  changed then, so before only the next pan or zoom drew it again: the map was blank once the
+  page came back. `TaxMapRenderer.redraw` now draws from scratch on `contextrestored`,
+  `visibilitychange` (visible), `pageshow` (back/forward cache), `resume` (unfrozen) and window
+  `focus`; `MapView` lays the canvas out again when the pixel ratio changes (`matchMedia` on
+  `resolution`), resizes and data updates already drew.
 
 URL state: `bfs`, `income`, `status=m`, `kids`, `view=g|k` (only if chosen with the switch),
 `vs=261,1711` (compared municipalities, the columns of the calculation table; «Details» of another

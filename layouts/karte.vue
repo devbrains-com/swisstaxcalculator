@@ -16,6 +16,7 @@ import '@fontsource-variable/geist-mono/wght.css';
 import '~/assets/css/karte.css';
 import '~/assets/css/karte-berechnung.css';
 import '~/assets/css/kapital.css';
+import '~/assets/css/karte-mobile.css';
 import { themeBootScript } from '~/composables/useKarteTheme';
 import { summaryBootScript } from '~/lib/steuerkarte/storage';
 

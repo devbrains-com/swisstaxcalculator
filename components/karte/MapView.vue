@@ -5,7 +5,6 @@
       <div
         ref="stage"
         class="stage"
-        :class="{ zoomed: zoom > 1.001 }"
         tabindex="0"
         role="group"
         aria-label="Karte. Pfeiltasten verschieben, Plus und Minus zoomen, 0 zeigt die ganze Schweiz."
@@ -432,6 +431,17 @@ const canvasLabel = computed(() => {
 
 /* ───── lifecycle ───── */
 let observer: ResizeObserver | undefined;
+/* Another pixel ratio (the window moved to another screen, browser zoom): a sharp canvas again */
+let resolution: MediaQueryList | undefined;
+const onResolution = () => {
+  layout();
+  watchResolution();
+};
+const watchResolution = () => {
+  resolution?.removeEventListener('change', onResolution);
+  resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  resolution.addEventListener('change', onResolution);
+};
 const onWheel = (event: WheelEvent) => {
   // a scroll gesture that starts outside the map keeps scrolling the page over the map
   if (event.target !== canvas.value) renderer.value?.notePageScroll();
@@ -470,11 +480,13 @@ onMounted(() => {
   if (stage.value) observer.observe(stage.value);
   if (/Mac|iPhone|iPad/.test(navigator.platform)) zoomKey.value = '⌘';
   window.addEventListener('wheel', onWheel, { passive: true });
+  watchResolution();
   create();
 });
 onBeforeUnmount(() => {
   observer?.disconnect();
   window.removeEventListener('wheel', onWheel);
+  resolution?.removeEventListener('change', onResolution);
   cancelAnimationFrame(hoverFrame);
   clearTimeout(wheelHintTimer);
   store.municipalityAt.value = undefined;

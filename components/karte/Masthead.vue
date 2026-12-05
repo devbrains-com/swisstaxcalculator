@@ -1,6 +1,10 @@
 <template>
   <!-- small screens: the two maps as a strip above the sticky bar of the page -->
-  <nav class="mtabs" aria-label="Karten">
+  <nav class="mtabs" :class="{ full: !slim }" aria-label="Karten">
+    <!-- the map pages: brand and theme up here, the bar below holds only the home input -->
+    <NuxtLink v-if="!slim" class="mbrand" to="/" aria-label="Steuerkarte Schweiz">
+      <KarteMark class="brandmark" />
+    </NuxtLink>
     <component
       :is="tab.current ? 'a' : NuxtLink"
       v-for="tab in tabs"
@@ -11,6 +15,7 @@
     >
       <KarteIcon :name="tab.icon" />{{ tab.label }}
     </component>
+    <KarteThemeButton v-if="!slim" />
   </nav>
   <header class="mast" :class="{ slim }">
     <div class="wrap">

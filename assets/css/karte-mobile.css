@@ -1,0 +1,252 @@
+/*
+ * Steuerkarte Schweiz, part 4: phones (both map pages). Loaded last, scoped to .sk like the rest.
+ *
+ * No cards on a phone: a card costs its border and its padding on top of the page gutter. The map
+ * runs from edge to edge, the other sections are full-width bands on the paper, separated by
+ * hairlines and their headings, and everything that is text keeps one gutter of 16px. Desktop and
+ * tablet keep their cards.
+ */
+.sk {
+  @media (max-width: 760px) {
+    /* ───── header: the two maps (with the brand and the theme), then the home input ───── */
+    .mtabs.full {
+      grid-template-columns: auto 1fr 1fr auto;
+      align-items: center;
+      padding: 0 8px 0 16px;
+      column-gap: 4px;
+    }
+    .mtabs.full a {
+      height: 50px;
+    }
+    .mtabs .mbrand::after {
+      display: none;
+    }
+    .mtabs .brandmark {
+      width: 26px;
+      height: 26px;
+    }
+    .mtabs .iconbtn {
+      width: 40px;
+      height: 40px;
+      border: 0;
+      background: none;
+      border-radius: 50%;
+    }
+    /* sticky: 52px field, 9 + 10px around it and the hairline below (72px, see .cmpbar) */
+    .chipbar {
+      height: auto;
+      padding: 9px 16px 10px;
+      gap: 0;
+    }
+    .sumchip {
+      height: 52px;
+      gap: 12px;
+      padding: 0 6px 0 16px;
+      border-radius: 14px;
+      font-size: 14.5px;
+    }
+    /* no home yet: the chip is the search field it opens, label and placeholder included */
+    .sumchip.ask {
+      padding-left: 14px;
+      border-color: var(--ink);
+      box-shadow: 0 0 0 1px var(--ink);
+    }
+    /* the home is not known yet (stored, the result is on its way): a quiet empty field */
+    .sumchip.wait,
+    :root[data-sk-sum~='home'] & .sumchip.boot {
+      border-color: var(--line);
+      box-shadow: none;
+    }
+    .sumchip.wait > *,
+    :root[data-sk-sum~='home'] & .sumchip.boot > * {
+      visibility: hidden;
+    }
+    .sumchip.ask .q {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .sumchip.ask .q b {
+      font: 500 10.5px/1 var(--mono);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .sumchip.ask .q span {
+      font: 400 17px/1.15 var(--sans);
+      color: var(--ink-3);
+    }
+    .sumchip > svg {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      color: var(--ink);
+    }
+
+    /* ───── map: edge to edge, about half the screen (the page scrolls around it) ───── */
+    main.wrap {
+      padding: 0;
+    }
+    .work {
+      padding-top: 0;
+    }
+    .mapcard {
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .maparea {
+      height: max(260px, min(calc(64vw + 72px), 56svh));
+    }
+    .mapbar {
+      left: 16px;
+      right: 16px;
+      top: 12px;
+    }
+    .zoomctl {
+      right: 16px;
+      bottom: 12px;
+    }
+    .legendbar {
+      padding: 12px 16px 12px;
+      border-top: 1px solid var(--line-2);
+    }
+
+    /* ───── summary: a band on the paper ───── */
+    .side {
+      margin-top: 0;
+    }
+    .result {
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+      background: none;
+      padding: 18px 16px 20px;
+    }
+    .cmpbar-side {
+      margin: 0 -16px;
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .disclaimer {
+      margin: 14px 16px 0;
+    }
+    .errorbar {
+      margin: 10px 16px;
+    }
+
+    /* ───── «So rechnen wir»: heading and table at the gutter, the table a full-width band ───── */
+    .calc {
+      padding-top: 36px;
+      scroll-margin-top: 76px;
+    }
+    .calc-head {
+      margin: 0 16px;
+    }
+    .pf-open {
+      width: calc(100% - 32px);
+      margin: 0 16px 16px;
+    }
+    .ledger {
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .lg-sec {
+      padding: 18px 16px 8px;
+    }
+    /* gross to net: rows between hairlines, no box in the box */
+    .eq {
+      margin: 0 16px 6px;
+      border: 0;
+      border-top: 1px solid var(--line-2);
+      border-bottom: 1px solid var(--line-2);
+      border-radius: 0;
+      background: none;
+    }
+    .eq > div {
+      padding: 9px 0;
+    }
+    .eq .who {
+      padding: 9px 0 6px;
+    }
+    .eq .sum {
+      border-radius: 0;
+      padding: 9px 0;
+    }
+    .eq-total {
+      margin: 8px 16px 0;
+    }
+    .cmpbar {
+      top: 72px;
+      padding: 9px 16px 0;
+    }
+    .cmpbar .pick {
+      margin: 0 -16px;
+      padding: 0 16px 9px;
+    }
+    .cmpbar .heads {
+      margin: 0 -16px;
+      padding: 0 4px 0 16px;
+    }
+    .tb {
+      padding: 0 4px 0 16px;
+    }
+    .peeknote {
+      margin: 12px 16px 0;
+    }
+    .notin {
+      margin: 12px 16px 0;
+      padding: 12px 0 0;
+      border: 0;
+      border-top: 1px dashed var(--line);
+      border-radius: 0;
+      background: none;
+    }
+    .ledger-foot,
+    .rc-toggle {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .rc-body {
+      padding: 2px 16px 16px;
+    }
+
+    /* ───── Kapitalbezug: «Staffeln» and the table by year ───── */
+    .plan {
+      padding: 34px 0 0;
+      scroll-margin-top: 80px;
+    }
+    .plan-head {
+      margin: 0 16px;
+    }
+    .levers,
+    .plan-m {
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .levers {
+      padding: 14px 16px 6px;
+    }
+    .plan-m {
+      margin-top: 0;
+      border-top: 0;
+    }
+    .pm-pick {
+      padding: 11px 16px 10px;
+    }
+    .pm > *:first-child,
+    .pt-foot {
+      padding-left: 16px;
+    }
+    .kapital .disclaimer {
+      margin: 22px 16px 0;
+    }
+  }
+}
