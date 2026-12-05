@@ -24,6 +24,8 @@ type SharedKey =
   | 'model'
   | 'viewModel'
   | 'ready'
+  | 'mounted'
+  | 'error'
   | 'isMobile'
   | 'reducedMotion'
   | 'homeName'

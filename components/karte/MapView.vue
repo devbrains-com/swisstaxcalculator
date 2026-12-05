@@ -13,7 +13,7 @@
         <canvas
           ref="canvas"
           role="img"
-          :class="{ pointing }"
+          :class="{ pointing, wait: !painted && !store.error.value }"
           :aria-label="canvasLabel"
           @pointermove="onPointerMove"
           @pointerleave="onPointerLeave"
@@ -23,13 +23,6 @@
           @touchstart.passive="onTouchStart"
           @touchmove.passive="onTouchMove"
         />
-        <div v-if="!renderer" class="mapskel" aria-hidden="true">
-          <svg viewBox="0 0 100 64" fill="currentColor">
-            <path
-              d="M38 6l7-3 4 3 7-2 3 3 6-1 2 5 8-1 4 5 7 2-1 6 6 3-2 6-6-1-2 6-7 1-3 7-6-3-5 6-6-2-2-7-7 4-6-2-4 5-7 1-3-5-6 2-1-6-7 3-2-5 7-8 4-9 8-6 6-8 8-2z"
-            />
-          </svg>
-        </div>
         <div class="pins" aria-hidden="true">
           <div v-if="duPin" class="pin pin-du" :style="pinStyle(duPin)">
             <span class="lbl">Du</span><span class="dot" />
@@ -46,16 +39,20 @@
         </div>
         <div class="mapbar">
           <div class="seg" role="group" aria-label="Ansicht der Karte">
+            <!-- before mounting the view is not known yet: data-sk-view of <html> (viewBootScript)
+                 marks the one the page will show -->
             <button
               type="button"
-              :aria-pressed="store.view.value === 'g'"
+              data-view="g"
+              :aria-pressed="store.mounted.value ? store.view.value === 'g' : undefined"
               @click="store.setView('g')"
             >
               Gemeinden
             </button>
             <button
               type="button"
-              :aria-pressed="store.view.value === 'k'"
+              data-view="k"
+              :aria-pressed="store.mounted.value ? store.view.value === 'k' : undefined"
               @click="store.setView('k')"
             >
               Kantone
@@ -156,6 +153,12 @@ const pointing = ref(false);
 const duPin = ref<[number, number]>();
 const selPin = ref<{ at: [number, number]; label?: string }>();
 const tip = ref<[number, number]>();
+/**
+ * The map is shown once, with its final colours: until the first colouring is drawn the canvas
+ * is transparent (the paper of the map shows), then it fades in. No outline that is replaced, no
+ * grey map that is coloured later.
+ */
+const painted = ref(false);
 let size: [number, number] = [0, 0];
 
 /** What the colors compare with: the home municipality, without one the Swiss median */
@@ -320,6 +323,8 @@ const recolor = (animate = true) => {
   const model = store.model.value;
   const locations = store.locations.value;
   if (!map || !model || !locations) return;
+  // the first colours are drawn at once: the canvas fades in with them
+  const first = !painted.value;
   map.setColoring(
     {
       view: store.view.value,
@@ -330,7 +335,7 @@ const recolor = (animate = true) => {
         return index === undefined ? undefined : locations.cantonNo[index];
       }
     },
-    animate
+    animate && !first
   );
   map.setNames(names.value);
   map.setHome(
@@ -339,6 +344,14 @@ const recolor = (animate = true) => {
       : null
   );
   map.whenDrawn().then(store.noteRecolored);
+  // shown once the names are drawn in the web font: they do not move after the map appears
+  if (first) {
+    (document.fonts?.ready ?? Promise.resolve())
+      .then(() => map.whenDrawn())
+      .then(() => {
+        if (renderer.value === map) painted.value = true;
+      });
+  }
   updateOverlays();
 };
 

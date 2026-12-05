@@ -4,6 +4,29 @@
  * Colors belong to the data: blue = cheaper, orange = more expensive; controls are ink.
  */
 
+/*
+ * Fallback faces with the metrics of the web fonts: width of German text measured in the browser
+ * against Georgia and Arial (Fraunces 1.033 at 46 px to 1.07 at 13 px with its optical size,
+ * Geist 1.043), ascent and descent of the font files. Until Fraunces and Geist are loaded the
+ * text takes the same room, so the swap does not move lines (see docs/steuerkarte.md, «Reload»).
+ */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia'), local('Times New Roman'), local('Noto Serif'), local('DejaVu Serif');
+  size-adjust: 104%;
+  ascent-override: 94%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  size-adjust: 104.3%;
+  ascent-override: 96.4%;
+  descent-override: 28.3%;
+  line-gap-override: 0%;
+}
+
 /* ───────── Tokens ───────── */
 :root {
   --paper: #f4f1ea;
@@ -39,8 +62,8 @@
   --r-s: 6px;
   --r-m: 12px;
   --r-l: 20px;
-  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
-  --sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Fraunces Variable', 'Fraunces Fallback', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Geist Variable', 'Geist Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
   /* identity colors of compared municipalities (not the map scale) */
   --q1: #0f766e;
@@ -296,9 +319,6 @@ body.sk-body {
     font-style: italic;
     font-weight: 400;
   }
-  .hero-sheet-head {
-    display: none;
-  }
   .search {
     position: relative;
   }
@@ -483,7 +503,9 @@ body.sk-body {
   .seg button:hover {
     color: var(--ink);
   }
-  .seg button[aria-pressed='true'] {
+  .seg button[aria-pressed='true'],
+  :root[data-sk-view='g'] & .mapbar .seg button[data-view='g']:not([aria-pressed]),
+  :root[data-sk-view='k'] & .mapbar .seg button[data-view='k']:not([aria-pressed]) {
     background: var(--ink);
     color: var(--paper);
   }
@@ -530,10 +552,6 @@ body.sk-body {
   .btn.donebtn {
     display: none;
   }
-  .scrim {
-    display: none;
-  }
-
   /* ───────── Workspace ───────── */
   main.wrap {
     padding-top: 0;
@@ -600,28 +618,18 @@ body.sk-body {
     cursor: grab;
     z-index: 2;
     transition:
-      opacity 0.2s,
+      opacity 0.3s,
       filter 0.2s;
+  }
+  /* until its first colours are drawn (MapView: painted) */
+  .work .stage canvas.wait {
+    opacity: 0;
   }
   .stage canvas:active {
     cursor: grabbing;
   }
   .stage canvas.pointing {
     cursor: pointer;
-  }
-  .mapskel {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    z-index: 2;
-    pointer-events: none;
-  }
-  .mapskel svg {
-    width: min(78%, 620px);
-    height: auto;
-    color: var(--skel);
-    animation: sk-pulse 1.6s ease-in-out infinite;
   }
   .mapbar {
     position: absolute;
@@ -2140,54 +2148,13 @@ body.sk-body {
       flex: none;
     }
 
-    /* the hero becomes the inputs sheet */
-    .hero {
-      display: block;
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 50;
-      max-height: calc(100dvh - 24px);
-      overflow-y: auto;
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: 22px 22px 0 0;
-      padding: 8px 16px calc(22px + env(safe-area-inset-bottom));
-      transform: translateY(105%);
-      visibility: hidden;
-      transition:
-        transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
-        visibility 0s 0.32s;
-      box-shadow: var(--shadow-pop);
-    }
-    .hero.open {
-      transform: none;
-      visibility: visible;
-      transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
+    /* the hero becomes the inputs sheet (KarteBottomSheet, karte-sheet.css) */
     .hero-l {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip: rect(0, 0, 0, 0);
-    }
-    .hero-sheet-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 0 14px;
-    }
-    .hero-sheet-head h2 {
-      font: 500 22px/1.2 var(--serif);
-      margin: 0;
-    }
-    .hero-sheet-head .d-close {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      margin: 0;
     }
     .searchbox {
       box-shadow: none;
@@ -2236,20 +2203,6 @@ body.sk-body {
       margin-top: 18px;
       font-size: 15px;
       border-radius: 14px;
-    }
-    .scrim {
-      display: block;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 21, 28, 0.5);
-      z-index: 40;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s;
-    }
-    .scrim.open {
-      opacity: 1;
-      pointer-events: auto;
     }
 
     main.wrap {

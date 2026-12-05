@@ -295,7 +295,7 @@ screens the server-rendered ranking card takes no room (it is a drawer there) an
 municipalities are one row that scrolls sideways.
 
 Small screens (up to 760 px): the page scrolls normally (map, summary, calculation) and the
-ranking is a modal drawer behind a dock at the bottom; the list scrolls inside the drawer and the
+ranking is a modal sheet behind a dock at the bottom; the list scrolls inside the drawer and the
 own row is a footer below it, so nothing lies over the rows. A selection shows its detail in a
 sheet in place of the dock, «Rangliste» goes back to the list where it was. The overlays are
 teleported into `#sk-overlays` (`pages/index.vue`). Content that is in the page on wide screens
@@ -304,12 +304,105 @@ disabled Teleport that is hydrated takes nodes of its target for its anchors and
 page is left, so a client-side navigation away from the map never finished. The comments button of the admin sits above
 the dock (`--page-dock`).
 
-Sheets and dialogs (inputs sheet, ranking drawer and «Mehr Angaben» on small screens) use
-`composables/useModal.ts`: focus trap, inert page behind, focus back to the opener. The focus is
-set again in the following frames if the element is not visible yet (with
-`prefers-reduced-motion` every element has a short transition) and when the focused element is
-removed. Theme: `data-theme` on `<html>`, `localStorage` key
-`sk-theme`.
+### Sheets (small screens)
+
+Every bottom sheet of both map pages is one component, `components/karte/BottomSheet.vue`, styled
+by `assets/css/karte-sheet.css`:
+
+| Sheet                                  | Where                                                  | Modal                     | Size                         |
+| -------------------------------------- | ------------------------------------------------------ | ------------------------- | ---------------------------- |
+| Inputs («Deine Angaben», «Dein Bezug») | `pages/index.vue`, `pages/kapitalbezug.vue` (the hero) | yes                       | content                      |
+| Rangliste                              | `components/karte/Sheet.vue`                           | yes                       | full (virtual list)          |
+| Selected place                         | `components/karte/Sheet.vue`                           | no (the map stays usable) | content                      |
+| «Mehr Angaben»                         | `components/karte/Calc.vue`                            | yes                       | content, fixed foot «Fertig» |
+| Explanations                           | `components/karte/Info.vue` (wide screens: a popover)  | yes                       | content                      |
+
+On /kapitalbezug «Mehr Angaben» are rows of the inputs sheet, not a sheet of their own.
+
+- Head: grab handle, title, close button (40 px, same place in every sheet). It never scrolls.
+  The body scrolls only when the content is taller than `--bs-max` (the viewport minus 28 px or
+  the top safe area), with `overscroll-behavior: contain`; a sheet whose content fits is not
+  scrollable at all. The «few pixels» the owner saw: before, the whole sheet (head included) was
+  the scroll container (`overflow-y: auto` on the hero, the info sheet and the detail), so the
+  handle scrolled with the content and iOS rubber-banded it; now head and foot are outside the
+  scroller and the body has no padding or margin that can overflow it.
+- Drag: the head (pointer events, `touch-action: none`) and the body when what is under the
+  finger is scrolled to the top (touch events, decided after 6 px: downwards and more vertical
+  than horizontal, else the content scrolls). The sheet follows the finger (upwards with
+  resistance), the backdrop fades with it; a release closes past 30 % of the height or 140 px,
+  or with a flick (> 0.5 px/ms), otherwise the sheet snaps back. Buttons, links and fields in the
+  head are not grips; `data-sheet-nodrag` excludes a part of the body.
+- Snap points: two states only, closed and open. The Rangliste has a peek state, the dock at the
+  bottom of the page (tap or swipe up opens it); every other sheet is closed or open at its
+  content height. No half-open states: content-sized sheets would have none to offer, and the
+  Rangliste is a list to scroll, not to resize.
+- Backdrop tap, Escape and the close button close. Modal sheets use `composables/useModal.ts`
+  (focus trap, inert page behind, focus back to the opener; initial focus on the close button
+  unless a sheet asks for another element). The page behind does not scroll
+  (`lockPageScroll`, counted: an explanation opened from the inputs keeps the lock until both
+  are closed). The explanation keeps its own focus handling (`manage-focus=false`).
+- Keyboard: while a sheet is open, `visualViewport` sets `--bs-kb` (the covered height) and
+  `--bs-vh` on it, so it sits on the keyboard, gets shorter and keeps the focused field visible.
+- Bottom safe area in the body (or the foot); `prefers-reduced-motion` drops the slide.
+- Wide screens: the same element is part of the page (`sheet` false): head and foot are hidden
+  and the body is `display: contents`, so the hero and the cards keep their grid.
+
+The ranking and «Mehr Angaben» are rendered by the server into the page and moved into
+`#sk-overlays` on small screens (`Move.vue`); their server copies take no room there
+(`.side > .listcard:not(.drawer)`, `.calc-grid > .pf-wrap:not(.isheet)`). Theme: `data-theme` on
+`<html>`, `localStorage` key `sk-theme`.
+
+### Reload
+
+A reload must show the final layout in its first frame and never swap the map. Measured with a
+throttled load (Playwright, 4× CPU, 1.6 Mbit/s, 150 ms; screencast frames and
+`PerformanceObserver('layout-shift')`, at 390 and 1440 px, with empty storage, stored inputs and
+a link). What was wrong, and the fix:
+
+- **The map changed its shape.** Until the geometry was loaded a hand-drawn outline of
+  Switzerland stood in for the map (`.mapskel`), then the real map was drawn grey, then
+  coloured with a transition. Now the canvas stays transparent (the paper of the map shows) until
+  the first colouring is drawn, without a transition, and the web fonts are loaded (the names on
+  the map are laid out once); then it fades in once (`painted` in `MapView.vue`).
+- **The map switch jumped from «Gemeinden» to «Kantone»** on small screens: the server renders
+  the default of wide screens, the client switched after mounting. `viewBootScript`
+  (`lib/steuerkarte/boot.ts`) sets `data-sk-view` on `<html>` before the first paint (address,
+  stored view, else the default of the screen size); until mounting the buttons have no
+  `aria-pressed` and CSS marks the one of `data-sk-view`.
+- **The page collapsed by 610 px when the app started** (small screens): the server rendered
+  «Mehr Angaben» into the page, the client moved it into its sheet. The server copy takes no
+  room on small screens now.
+- **The calculation table grew from 126 or 302 px to 2'126 px** (small screens; 1'447 px wide)
+  once it was calculated, below whatever the user looked at. The layout keeps its height per
+  page and window width in the session storage (`sk-layout-v1`, noted when the page is left);
+  `ledgerBootScript` sets `--sk-ledger-h` before the first paint and the placeholder reserves it
+  until the table is there (without a home, nothing is reserved). The «Für welche Gemeinde?»
+  placeholder is invisible while a home is being restored.
+- **A reload lost the scroll position** (the router sets `scrollRestoration` to `manual` once it
+  replaced the address, so the browser did not restore it; with empty storage the browser
+  restored it into a page that then collapsed). The position is kept with the height and set by
+  `scrollBootScript` at the end of the server's body, before the app starts; the heights above
+  it are final by then.
+- **The dock appeared after the app started** (it was rendered on the client only): the server
+  renders it, CSS shows it on small screens.
+- **Font swap**: the fallbacks are metric-matched faces (`Fraunces Fallback` on Georgia,
+  `Geist Fallback` on Arial, `size-adjust` measured in the browser), so the swap does not wrap
+  the headline differently.
+
+| CLS (throttled)                      | before                   | after                    |
+| ------------------------------------ | ------------------------ | ------------------------ |
+| `/` empty, 390                       | 0.0011                   | 0.0011                   |
+| `/` stored, 390                      | 0.0002                   | 0.0002                   |
+| `/` link, 390                        | 0.0002                   | 0.0002                   |
+| `/kapitalbezug` empty / stored, 390  | 0.0003 / 0.0005          | 0.0000 / 0.0001          |
+| `/` empty / stored / link, 1440      | 0.0006 / 0.0009 / 0.0009 | 0.0003 / 0.0006 / 0.0006 |
+| `/kapitalbezug` empty / stored, 1440 | 0.0005 / 0.0005          | 0.0002 / 0.0005          |
+
+CLS was low before as well: the big jumps happened below the viewport (the collapse, the growing
+table) or as a swap of pixels in place (the map, the switch), which CLS does not count. They are
+measured as the height of the page from the first frame to the final one: before 2'362 → 1'927 →
+3'771 px on a reload with stored inputs at 390 px and the scroll position lost; after 3'751 →
+3'771 px (the footer) and the position kept.
 
 ## Kapitalbezug (`/kapitalbezug`)
 

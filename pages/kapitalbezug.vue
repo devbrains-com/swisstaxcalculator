@@ -35,30 +35,17 @@
         </button>
       </div>
 
-      <!-- inside the masthead, below the sheet: both are in its stacking context -->
-      <div
-        class="scrim"
-        :class="{ open: store.inputsOpen.value }"
-        data-modal-backdrop
-        @click="closeInputs"
-      />
-      <section
+      <!-- small screens: the inputs sheet (its backdrop is next to it, in the stacking context of
+           the masthead); wide screens: the hero of the page -->
+      <KarteBottomSheet
         id="angaben"
-        ref="hero"
         class="hero khero"
-        tabindex="-1"
-        :class="{ open: store.inputsOpen.value }"
-        :role="store.isMobile.value ? 'dialog' : undefined"
-        :aria-modal="store.isMobile.value ? 'true' : undefined"
-        :aria-label="store.isMobile.value ? 'Dein Bezug' : undefined"
-        @keydown.esc="closeInputs"
+        :open="store.inputsOpen.value"
+        :sheet="store.isMobile.value"
+        label="Dein Bezug"
+        title="Dein Bezug"
+        @close="closeInputs"
       >
-        <div class="hero-sheet-head">
-          <h2>Dein Bezug</h2>
-          <button class="d-close" type="button" aria-label="Schliessen" @click="closeInputs">
-            <KarteIcon name="close" />
-          </button>
-        </div>
         <div class="hero-l">
           <span class="micro eyebrow"
             >Pensionskasse und Säule 3a{{
@@ -162,7 +149,7 @@
           </div>
           <button class="btn pri donebtn" type="button" @click="closeInputs">Karte anzeigen</button>
         </div>
-      </section>
+      </KarteBottomSheet>
     </KarteMasthead>
 
     <main class="wrap">
@@ -222,15 +209,8 @@
 
     <KarteFooter />
 
-    <!-- small screens: the sheets (ranking drawer, detail) and their backdrop -->
-    <div id="sk-overlays" class="overlays">
-      <div
-        class="scrim"
-        :class="{ open: store.drawer.value }"
-        data-modal-backdrop
-        @click="store.drawer.value = false"
-      />
-    </div>
+    <!-- small screens: the sheets (ranking, detail, «Mehr Angaben»), each with its backdrop -->
+    <div id="sk-overlays" class="overlays" />
   </div>
 </template>
 
@@ -267,7 +247,6 @@ const chip = computed(() => {
   if (!store.mounted.value) return 'boot';
   return store.home.value === null ? 'ask' : 'wait';
 });
-const hero = ref<HTMLElement>();
 const more = ref<HTMLElement>();
 const moreButton = ref<HTMLElement>();
 const message = ref('');
@@ -386,12 +365,6 @@ onBeforeUnmount(() => {
   stop?.();
 });
 
-// the inputs sheet is modal on small screens: the focus stays in it, the page behind it is inert
-// and does not scroll, closing gives the focus back to the button that opened it
-const sheetOpen = () => store.inputsOpen.value && store.isMobile.value;
-useModal(hero, sheetOpen, sheetOpen, {
-  initialFocus: (el) => el.querySelector<HTMLElement>('.d-close')
-});
 // desktop: "Wohnort wählen" just focuses the search
 watch(store.inputsOpen, (open) => {
   if (open && !store.isMobile.value) store.inputsOpen.value = false;

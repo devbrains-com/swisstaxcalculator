@@ -16,9 +16,16 @@ import '@fontsource-variable/geist-mono/wght.css';
 import '~/assets/css/karte.css';
 import '~/assets/css/karte-berechnung.css';
 import '~/assets/css/kapital.css';
+import '~/assets/css/karte-sheet.css';
 import '~/assets/css/karte-mobile.css';
 import { themeBootScript } from '~/composables/useKarteTheme';
 import { summaryBootScript } from '~/lib/steuerkarte/storage';
+import {
+  ledgerBootScript,
+  noteLayout,
+  scrollBootScript,
+  viewBootScript
+} from '~/lib/steuerkarte/boot';
 
 useHead({
   bodyAttrs: { class: 'sk-body' },
@@ -29,11 +36,32 @@ useHead({
     { name: 'color-scheme', content: 'light dark' }
   ],
   link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
-  // before the first paint: data-theme (no flash of the wrong theme) and what the summary of
-  // the restored inputs will show (data-sk-sum: its skeleton reserves that height)
+  // before the first paint: data-theme (no flash of the wrong theme), what the summary of the
+  // restored inputs will show (data-sk-sum: its skeleton reserves that height), the view of the
+  // map switch, the height of the calculation table; at the end of the body, before the app
+  // starts: the scroll position of a reload (see lib/steuerkarte/boot.ts)
   script: [
     { innerHTML: themeBootScript, tagPosition: 'head' },
-    { innerHTML: summaryBootScript, tagPosition: 'head' }
+    { innerHTML: summaryBootScript, tagPosition: 'head' },
+    { innerHTML: viewBootScript, tagPosition: 'head' },
+    { innerHTML: ledgerBootScript, tagPosition: 'head' },
+    { innerHTML: scrollBootScript, tagPosition: 'bodyClose' }
   ]
 });
+
+/**
+ * Leaving the page (also a reload): its scroll position and the height of the calculation table,
+ * for the boot scripts of the next load. A table that is still loading keeps the height it had.
+ */
+const onPageHide = () => {
+  const ledger = document.querySelector<HTMLElement>('.sk .ledger');
+  const loading = !!ledger?.querySelector('.ledger-empty .sk-line');
+  const empty = !ledger || !!ledger.querySelector('.ledger-empty');
+  noteLayout({
+    y: Math.round(window.scrollY),
+    ...(loading ? {} : { h: empty ? 0 : Math.round(ledger?.getBoundingClientRect().height ?? 0) })
+  });
+};
+onMounted(() => window.addEventListener('pagehide', onPageHide));
+onBeforeUnmount(() => window.removeEventListener('pagehide', onPageHide));
 </script>
