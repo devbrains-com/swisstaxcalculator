@@ -180,6 +180,171 @@ export const writeStored = (state: StoredState | null) => {
   }
 };
 
+/**
+ * The capital map (/kapitalbezug) keeps its own inputs under its own key (the amount, the
+ * staggering, age, confession, ...: lib/steuerkarte/capitalStorage.ts). The residence and the
+ * civil status are the same on both pages: they live in the stored state of the income map, which
+ * the capital map reads and patches (readShared, writeShared).
+ */
+export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
+
+/**
+ * Tells the other tabs that the inputs were deleted. A tab can not see that from the two keys
+ * alone: one that has nothing stored yet (a first input, its save still pending) finds the storage
+ * as empty as before. The key is written and removed in one go: the other tabs get the storage
+ * event, nothing is left in the browser.
+ */
+export const CLEAR_SIGNAL_KEY = 'sk-geloescht';
+
+/**
+ * "Angaben löschen", on either page and on the privacy page: nothing of the inputs is left in the
+ * browser, and no other tab writes them back (isClearSignal). Never throws: false if the storage
+ * is not available.
+ */
+export const clearAllStored = () => {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(CAPITAL_STORAGE_KEY);
+    try {
+      window.localStorage.setItem(CLEAR_SIGNAL_KEY, newStorageId());
+    } finally {
+      window.localStorage.removeItem(CLEAR_SIGNAL_KEY);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A storage event that says the inputs were deleted in another tab (or the whole storage was
+ * emptied): a page drops its inputs and every save that is still pending, whether it has stored
+ * anything yet or not.
+ */
+export const isClearSignal = (event: { key: string | null; newValue: string | null }) =>
+  event.key === null || (event.key === CLEAR_SIGNAL_KEY && event.newValue !== null);
+
+/** The inputs both map pages share */
+export interface SharedInputs {
+  home: number | null;
+  relationship: 's' | 'm';
+  children: number;
+}
+export const sharedKeys = ['home', 'relationship', 'children'] as const;
+export const defaultShared = (): SharedInputs => ({ home: null, relationship: 's', children: 0 });
+/** Most children both pages take */
+const MAX_SHARED_CHILDREN = 9;
+
+/** The stored state of the income map as it is (not validated: only a few fields are used) */
+const rawStored = (): Record<string, unknown> | undefined => {
+  try {
+    const data: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    return isObject(data) && data.v === 1 ? data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const sharedOf = (data: Record<string, unknown>): SharedInputs => ({
+  home: integer(data.home, 1, 99999) ?? null,
+  relationship: data.relationship === 'm' ? 'm' : 's',
+  children: integer(data.children, 0, MAX_SHARED_CHILDREN) ?? 0
+});
+
+/**
+ * The id of the stored inputs of the income map (undefined: nothing stored). The capital map notes
+ * it with the shared inputs it reads: inputs that are gone, or others, were deleted elsewhere.
+ */
+export const readSharedId = () => {
+  const data = rawStored();
+  if (!data) return undefined;
+  return typeof data.id === 'string' && /^[\w-]{1,40}$/.test(data.id) ? data.id : '0';
+};
+
+/** Residence, civil status and children as the income map stored them (undefined: nothing) */
+export const readShared = (): SharedInputs | undefined => {
+  const data = rawStored();
+  return data ? sharedOf(data) : undefined;
+};
+
+/**
+ * Writes shared inputs into the stored state of the income map: only the fields given, everything
+ * else in it stays as it is (also fields this version does not know, and the shared inputs
+ * another tab wrote meanwhile). Without a stored state one is started, unless there is nothing to
+ * carry over. Never throws: false if the storage did not take it.
+ */
+export const writeShared = (change: Partial<SharedInputs>) => {
+  try {
+    const keys = sharedKeys.filter((key) => change[key] !== undefined);
+    if (!keys.length) return true;
+    let data = rawStored();
+    const before = data ? sharedOf(data) : defaultShared();
+    if (keys.every((key) => before[key] === change[key])) return true;
+    data ??= { v: 1, id: newStorageId() };
+    for (const key of keys) data[key] = change[key];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The shared inputs a tab edited since it last looked at the storage (`synced`: what the storage
+ * held then). Only these are written: a tab that was left open does not write back a residence
+ * that another tab changed meanwhile.
+ */
+export const editedShared = (current: SharedInputs, synced: SharedInputs) => {
+  const edited: Partial<SharedInputs> = {};
+  for (const key of sharedKeys) {
+    if (current[key] !== synced[key]) Object.assign(edited, { [key]: current[key] });
+  }
+  return edited;
+};
+
+/**
+ * A tab looks at the storage again (`stored`; `synced`: what it held the last time): what another
+ * tab changed is taken over (`adopt`), unless this tab edited the same field and has not stored it
+ * yet. What the storage holds now is the new `synced`.
+ */
+export const mergeShared = (
+  current: SharedInputs,
+  synced: SharedInputs,
+  stored: SharedInputs
+): { adopt: Partial<SharedInputs>; synced: SharedInputs } => {
+  const adopt: Partial<SharedInputs> = {};
+  for (const key of sharedKeys) {
+    const untouched = current[key] === synced[key];
+    if (untouched && stored[key] !== current[key]) Object.assign(adopt, { [key]: stored[key] });
+  }
+  return { adopt, synced: { ...stored } };
+};
+
+/** Two stored values are the same (lists and null included) */
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The same for any set of stored fields (the inputs of the capital map): a tab looks at the
+ * storage again. What another tab stored is taken over (`adopt`: field by field, undefined for a
+ * field that is no longer set), unless this tab edited the field since it last looked (`current`
+ * differs from `synced`): its edits stay and are what it writes. What the storage holds now is
+ * the new `synced`. A tab that was left open therefore never writes back what it once read.
+ */
+export const mergeFields = <T extends object>(
+  current: T,
+  synced: T,
+  stored: T
+): { adopt: Partial<T>; synced: T } => {
+  const adopt: Partial<T> = {};
+  const keys = new Set([...Object.keys(current), ...Object.keys(synced), ...Object.keys(stored)]);
+  for (const name of keys) {
+    const key = name as keyof T;
+    const untouched = sameValue(current[key], synced[key]);
+    if (untouched && !sameValue(stored[key], current[key])) adopt[key] = stored[key];
+  }
+  return { adopt, synced: { ...stored } };
+};
+
 /** Whether this browser keeps anything at all (private mode, storage disabled: false) */
 export const storageAvailable = () => {
   try {

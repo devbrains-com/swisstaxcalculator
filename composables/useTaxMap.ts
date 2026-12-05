@@ -11,7 +11,7 @@ import type {
 import { countAdjusted } from '~/lib/taxes/taxMapInput';
 import type { TaxMapChildInput, TaxMapHomeInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
 import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
-import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
+import { cantonNumber } from '~/lib/steuerkarte/cantons';
 import {
   decodeMore,
   encodeMore,
@@ -23,12 +23,24 @@ import {
 } from '~/lib/steuerkarte/more';
 import type { MoreState } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
+import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
+import type {
+  CantonDetail,
+  CantonPlace,
+  Detail,
+  MunicipalityDetail
+} from '~/lib/steuerkarte/detailOf';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
 import {
   activeAmounts,
+  clearAllStored,
+  defaultShared,
   HISTORY_TAG,
+  isClearSignal,
   isDeletedOwnAddress,
+  mergeShared,
   newStorageId,
+  readShared,
   readStored,
   rememberedAmount,
   restoredRemembered,
@@ -40,15 +52,14 @@ import {
   summaryTokens,
   writeStored
 } from '~/lib/steuerkarte/storage';
-import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
-import { BASEL_BFS, buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
 import type {
-  CantonAggregate,
-  MapItem,
-  MapView,
-  PreparedLocations,
-  TaxPart
-} from '~/lib/steuerkarte/model';
+  Remembered,
+  RememberedKey,
+  SharedInputs,
+  StoredState
+} from '~/lib/steuerkarte/storage';
+import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
+import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -79,54 +90,6 @@ const STALE_AFTER_MS = 300;
 const ZOOM_TO_MUNICIPALITIES = 1.7;
 const ZOOM_BACK_TO_CANTONS = 1.15;
 
-export interface MunicipalityDetail {
-  kind: 'g';
-  item: MapItem;
-  cantonName: string;
-  isHome: boolean;
-  parts: TaxPart[];
-  /** Largest part of this and the home municipality (scale of the bars) */
-  partsMax: number;
-  /** Taxes in percent of the gross income (undefined without income) */
-  effectiveRate?: number;
-  cantonRank: number;
-  cantonCount: number;
-  count: number;
-}
-
-/** A municipality of a canton with its municipal part (municipal and church tax) */
-export interface CantonPlace {
-  id: number;
-  name: string;
-  /** Municipal and church tax */
-  part: number;
-  total: number;
-}
-
-export interface CantonDetail {
-  kind: 'k';
-  item: MapItem;
-  isHome: boolean;
-  aggregate: CantonAggregate;
-  cheapest: MapItem;
-  dearest: MapItem;
-  count: number;
-  /** What the taxes consist of: the federal tax is the same everywhere */
-  bund: number;
-  /** Cantonal tax: the same in the whole canton (a range where it is not, e.g. Basel-Stadt) */
-  cantonTax: [number, number];
-  /** Personal tax of the median municipality */
-  personal: number;
-  /** Municipal part of every municipality, ascending: the range strip */
-  parts: number[];
-  /** The municipalities with the lowest, the median and the highest taxes of the canton */
-  low: CantonPlace;
-  mid: CantonPlace;
-  high: CantonPlace;
-  /** The home municipality, if it is in this canton: its municipal part and rank in the canton */
-  home?: { part: number; rank: number };
-}
-
 /** Field of "Mehr Angaben" behind "Weitere Angabe hinzufügen" */
 export type ExtraField = 'eigentum' | 'essen' | 'beruf' | 'miete' | 'kkkinder' | 'uebrige';
 /** Group of "Mehr Angaben" (a row that opens its fields) */
@@ -140,7 +103,7 @@ const EXTRA_FIELDS: readonly string[] = [
   'uebrige'
 ];
 
-export type Detail = MunicipalityDetail | CantonDetail;
+export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
 
 export interface Timing {
   /** Input change (request start) -> response parsed */
@@ -391,76 +354,8 @@ const createTaxMap = () => {
   const municipalityAt = shallowRef<(east: number, north: number) => number | null>();
   let requestCounter = 0;
 
-  const detailOf = (id: number | null, of: MapView = view.value): Detail | undefined => {
-    const m = model.value;
-    const r = result.value;
-    const l = locations.value;
-    if (id === null || !m || !r || !l) return undefined;
-    const item = m[of].byId.get(id);
-    if (!item) return undefined;
-    if (of === 'k') {
-      const aggregate = m.cantons.find((canton) => canton.number === id);
-      if (!aggregate) return undefined;
-      const cheapest = m.g.byId.get(l.bfs[aggregate.minIndex]);
-      const dearest = m.g.byId.get(l.bfs[aggregate.maxIndex]);
-      if (!cheapest || !dearest) return undefined;
-      // the city of Basel has no municipal tax: its "city" half belongs to the canton
-      const cantonOf = (index: number) =>
-        r.canton[index] + (l.bfs[index] === BASEL_BFS ? r.city[index] : 0);
-      const partOf = (index: number) =>
-        (l.bfs[index] === BASEL_BFS ? 0 : r.city[index]) + r.church[index];
-      const place = (index: number): CantonPlace => ({
-        id: l.bfs[index],
-        name: l.display[index],
-        part: partOf(index),
-        total: r.total[index]
-      });
-      const sorted = [...l.byCanton[id]].sort(
-        (a, b) => r.total[a] - r.total[b] || l.nameRank[a] - l.nameRank[b]
-      );
-      const midIndex = sorted[Math.ceil(sorted.length / 2) - 1];
-      const cantonTaxes = sorted.map(cantonOf);
-      const inCanton = m.homeIndex >= 0 && l.cantonNo[m.homeIndex] === id;
-      return {
-        kind: 'k',
-        item,
-        isHome: m.k.home === item,
-        aggregate,
-        cheapest,
-        dearest,
-        count: m.k.items.length,
-        bund: r.bund,
-        cantonTax: [Math.min(...cantonTaxes), Math.max(...cantonTaxes)],
-        personal: r.personal[midIndex],
-        parts: sorted.map(partOf).sort((a, b) => a - b),
-        low: place(sorted[0]),
-        mid: place(midIndex),
-        high: place(sorted[sorted.length - 1]),
-        home: inCanton
-          ? {
-              part: partOf(m.homeIndex),
-              rank: 1 + sorted.filter((index) => r.total[index] < r.total[m.homeIndex]).length
-            }
-          : undefined
-      };
-    }
-    const parts = taxParts(r, l, item.index, m.homeIndex);
-    const inCanton = l.byCanton[l.cantonNo[item.index]];
-    let cantonRank = 1;
-    for (const index of inCanton) if (r.total[index] < item.value) cantonRank++;
-    return {
-      kind: 'g',
-      item,
-      cantonName: cantonName(item.canton),
-      isHome: m.g.home === item,
-      parts,
-      partsMax: Math.max(1, ...parts.map((p) => Math.max(Math.abs(p.value), p.home ?? 0))),
-      effectiveRate: r.income > 0 ? (item.value / r.income) * 100 : undefined,
-      cantonRank,
-      cantonCount: inCanton.length,
-      count: m.g.items.length
-    };
-  };
+  const detailOf = (id: number | null, of: MapView = view.value): Detail | undefined =>
+    detailOfModel(model.value, result.value, locations.value, id, of);
   const selectedDetail = computed(() => {
     const detail = detailOf(selected.value);
     if (detail || view.value !== 'g' || !focusCard.value || !cantonFilter.value) return detail;
@@ -1023,6 +918,42 @@ const createTaxMap = () => {
     if (view.value !== first) setView(first, 'init');
     storageId = undefined;
     storageKnown = false;
+    syncedShared = defaultShared();
+  };
+  /**
+   * Residence, civil status and children are shared with the capital map (/kapitalbezug), which
+   * writes them into the stored inputs of this page. `syncedShared`: what the storage held when
+   * this tab last looked; what the storage holds differently was changed in another tab and is
+   * taken over, unless the same input was edited here and is not stored yet.
+   */
+  let syncedShared = defaultShared();
+  /** Taking over what another tab changed is not an edit: nothing is written for it */
+  let adopting = false;
+  const sharedNow = (): SharedInputs => ({
+    home: home.value,
+    relationship: relationship.value,
+    children: children.value
+  });
+  /** True: something was taken over from another tab */
+  const syncShared = () => {
+    const stored = readStored(storageLimits);
+    const merged = mergeShared(sharedNow(), syncedShared, readShared() ?? defaultShared());
+    syncedShared = merged.synced;
+    const { adopt } = merged;
+    if (!Object.keys(adopt).length) return false;
+    adopting = true;
+    if (adopt.home !== undefined) setHome(adopt.home);
+    if (adopt.relationship !== undefined) relationship.value = adopt.relationship;
+    if (adopt.children !== undefined) children.value = adopt.children;
+    // inputs the other page started: they are this page's stored inputs from now on
+    if (!storageKnown && stored) {
+      storageId = stored.id;
+      storageKnown = true;
+    }
+    // the watchers of the inputs run before the next tick: they see `adopting`
+    nextTick(() => (adopting = false));
+    writeUrl();
+    return true;
   };
   /** Takes the stored inputs as the state of the page */
   const applyStored = (stored: StoredState) => {
@@ -1043,6 +974,7 @@ const createTaxMap = () => {
     }
     storageId = stored.id;
     storageKnown = true;
+    syncedShared = sharedNow();
   };
   /**
    * Looks at the storage before anything is written, and whenever another tab changes it: inputs
@@ -1062,16 +994,21 @@ const createTaxMap = () => {
   };
   const persist = () => {
     if (!persistReady || syncStorage()) return;
+    // first what the capital map changed in another tab: it is not written back as it was here
+    syncShared();
     const state = snapshot();
     if (JSON.stringify(state) === pristine) {
       // nothing entered (any more): nothing is kept, and nothing is known to be stored
       if (storageKnown) writeStored(null);
       storageKnown = false;
+      syncedShared = defaultShared();
       return;
     }
     storageKnown = writeStored({ ...state, id: ensureStorageId() });
+    if (storageKnown) syncedShared = sharedNow();
   };
   const schedulePersist = () => {
+    if (adopting) return;
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
   };
@@ -1090,6 +1027,8 @@ const createTaxMap = () => {
     const deleted = linked && isDeletedOwnAddress(historyTag(), stored?.id, storageAvailable());
     if (linked && !deleted) {
       readUrl();
+      // what the link says differently from the storage counts as entered here
+      syncedShared = readShared() ?? defaultShared();
       if (stored) {
         storageId = stored.id;
         storageKnown = true;
@@ -1114,12 +1053,20 @@ const createTaxMap = () => {
     // the address shows the restored state right away: it can be shared as it is
     if (stored || deleted) writeUrl();
   };
+  /**
+   * The inputs were deleted, here or in another tab (isClearSignal): the page starts over and
+   * writes nothing that was still pending, also if it had not stored anything yet
+   */
+  const forget = () => {
+    clearTimeout(persistTimer);
+    resetState();
+    writeUrl();
+  };
   /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
   const clearAll = () => {
-    resetState();
-    clearTimeout(persistTimer);
-    writeStored(null);
-    writeUrl();
+    // also what the capital map keeps: nothing is left in the browser
+    clearAllStored();
+    forget();
   };
 
   /* ───── lifecycle ───── */
@@ -1133,6 +1080,7 @@ const createTaxMap = () => {
     mobileQuery.addEventListener('change', onMobile);
     motionQuery.addEventListener('change', onMotion);
 
+    canStore.value = storageAvailable();
     restore();
     // small screens start with the 26 cantons, zooming in shows the municipalities
     if (!viewPinned && isMobile.value) view.value = 'k';
@@ -1250,13 +1198,15 @@ const createTaxMap = () => {
     };
     window.addEventListener('pagehide', flush);
     // another tab deleted or replaced the inputs: nothing of the old ones is written back
+    // ... or changed residence, civil status or children on the capital map: they are taken over
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === STORAGE_KEY) syncStorage();
+      if (isClearSignal(event)) forget();
+      else if (event.key === STORAGE_KEY && !syncStorage()) syncShared();
     };
     window.addEventListener('storage', onStorage);
     // back from the page cache of the browser: the storage may have changed meanwhile
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) syncStorage();
+      if (event.persisted && !syncStorage()) syncShared();
     };
     window.addEventListener('pageshow', onPageShow);
 
@@ -1307,7 +1257,26 @@ const createTaxMap = () => {
     if (focusSearch) focusSearchRequest.value++;
   };
 
+  /**
+   * The two map pages (the tabs of the masthead). Residence, civil status and children go along in the
+   * stored inputs; only where the browser keeps nothing they go in the address (a link with
+   * inputs is a whole state of its own there: it would replace what the other page has stored).
+   */
+  const canStore = ref(true);
+  const pageLinks = computed(() => {
+    const query: Record<string, string> = {};
+    if (!canStore.value) {
+      if (home.value !== null) query.bfs = String(home.value);
+      if (relationship.value === 'm') query.status = 'm';
+      if (children.value) query.kids = String(children.value);
+    }
+    return { income: { path: '/' }, capital: { path: '/kapitalbezug', query } };
+  });
+
   return {
+    /** Which map page this is: the shared components word a few things differently */
+    kind: 'income' as 'income' | 'capital',
+    pageLinks,
     // input
     home,
     incomeText,
@@ -1427,6 +1396,8 @@ const storeKey: InjectionKey<TaxMapStore> = Symbol('taxMap');
 export const provideTaxMap = () => {
   const store = createTaxMap();
   provide(storeKey, store);
+  // the part of it the components share with the capital map
+  provideMapStore(store);
   return store;
 };
 

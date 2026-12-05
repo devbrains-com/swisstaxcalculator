@@ -24,7 +24,15 @@ const paths = {
   up: 'M12 19V5M6 11l6-6 6 6',
   left: 'M19 12H5M11 6l-6 6 6 6',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
-  table: 'M4 5h16v14H4zM4 10h16M10 10v9'
+  table: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  // the two maps (masthead) and the inputs of the capital map
+  wage: 'M4 19V9M10 19V5M16 19v-7M21 19H3',
+  nest: 'M4 11c0 4.4 3.6 8 8 8s8-3.6 8-8zM9 11a3 3 0 0 1 6 0M12 5v1',
+  steps: 'M4 19h5v-5h5V9h6',
+  wallet:
+    'M4 7.5h14a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7.5V6a2 2 0 0 1 2-2h10v3.5M16 13.8h.01',
+  user: 'M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 20a7 7 0 0 1 14 0',
+  calendar: 'M5 6h14v14H5zM5 10h14M9 3.5V8M15 3.5V8'
 } as const;
 
 defineProps<{ name: keyof typeof paths }>();

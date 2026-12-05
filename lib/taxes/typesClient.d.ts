@@ -72,6 +72,13 @@ export interface TaxInput {
    */
   childrenChildcareCosts?: number[];
   /**
+   * Per child: its confession. Only where the church tax of a family is shared with the children
+   * (BL: one third for the children of a couple, half for those of a single parent) and only for
+   * calculationType 'capital'. Default: the children follow the parents (the children of a couple
+   * of two confessions half each), which is the same as no share of the children.
+   */
+  childrenConfessions?: TaxConfession[];
+  /**
    * Tenure of the own home: 'owner' gets no tenant rent deduction (ZG); default: tenant (the rent
    * deductions of VD and ZG apply, with the entered or estimated rent)
    */

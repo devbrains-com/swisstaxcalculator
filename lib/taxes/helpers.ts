@@ -110,6 +110,11 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   perChild(taxInput.childrenSchoolStage, 'childrenSchoolStage', (v) =>
     ['preschool', 'kindergarten', 'school'].includes(v)
   );
+  perChild(taxInput.childrenConfessions, 'childrenConfessions', (v) => confessions.includes(v));
+  // the income and wealth tax shares the church tax between the persons only
+  if (taxInput.childrenConfessions !== undefined && taxInput.calculationType !== 'capital') {
+    fail('childrenConfessions requires the calculation type capital');
+  }
   perChild(
     taxInput.childrenChildcareCosts,
     'childrenChildcareCosts',

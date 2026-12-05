@@ -44,6 +44,7 @@
           Die Bundessteuer (CHF {{ chf(store.result.value.bund) }}) ist überall gleich und färbt die
           Karte nie.
         </p>
+        <p v-if="capital">Bund: ein Fünftel des normalen Tarifs, höchstens 2,3 % des Kapitals.</p>
       </KarteInfo>
     </span>
     <!-- always one line: nothing moves when a class is highlighted -->
@@ -58,7 +59,9 @@
 <script setup lang="ts">
 import { chf, signed } from '~/lib/steuerkarte/format';
 
-const store = useTaxMapStore();
+const store = useMapStore();
+/** The capital map shows a tax that is paid once */
+const capital = store.kind === 'capital';
 const classes = [1, 2, 3, 4, 5, 6, 7];
 
 const model = computed(() => store.model.value);
@@ -91,7 +94,7 @@ const classText = (cls: number) => {
 };
 const title = computed(() => {
   const reference = store.homeName.value ?? 'zum Schweizer Median';
-  return `Differenz ${store.homeName.value ? `zu ${reference}` : reference}, CHF pro Jahr`;
+  return `Differenz ${store.homeName.value ? `zu ${reference}` : reference}, ${capital ? 'CHF einmalig' : 'CHF pro Jahr'}`;
 });
 
 const onEnter = (event: PointerEvent, cls: number) => {

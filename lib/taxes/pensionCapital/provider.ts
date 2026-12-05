@@ -250,10 +250,17 @@ const definitions: Record<number, Record<number, PensionCapitalDefinition>> = {
   // catholic: Steuerreglement of the parish § 3 "mit 20% des Einkommenssatzes" (regulation filed
   // by Niederdorf, https://niederdorf.ch/sites/default/files/2017-11/Christkatholische%20Kirchgemeinde%20BL-%20Vertrag%20Steuereinzug-3500.05.pdf#page=3;
   // identical coverage of every christ catholic parish not found).
+  // Families of more than one confession: Vereinbarung der Landeskirchen vom 23. Mai 2000 (gestützt
+  // auf § 8a Abs. 3 Kirchengesetz) § 1 Abs. 1 lit. b "für die beiden ... Ehegatten ... und die
+  // Gesamtheit der ihrer elterlichen Sorge anvertrauten Kinder: je einen Drittel der gesamten
+  // Steuer", lit. c single parent and children "je die Hälfte", Abs. 2 the children's share "nach
+  // der Zahl der den einzelnen Konfessionen angehörenden Kinder"; § 2: each share by the rules of
+  // its church. https://www.ref-bl.ch/rechtstext/5.16
   [CANTON.BL]: {
     2022: {
       tarif: 'VORSORGESTEUER',
       separateBeneficiaries: true,
+      churchFamilyShares: true,
       maximum: { percent: 4.5, of: 'capital' },
       churchByConfession: {
         roman: { type: 'cantonTax' },

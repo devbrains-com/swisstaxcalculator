@@ -74,6 +74,8 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
         expect(applied).toContain('004_optional_home.sql');
         // "Mehr Angaben": the number of adjusted fields (calculation_log.adjusted)
         expect(applied).toContain('005_adjusted_inputs.sql');
+        // the capital map: the type of a calculation and its staggering
+        expect(applied).toContain('006_calculation_type.sql');
       },
       { timeout: 12000 }
     );
@@ -218,11 +220,58 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
             relationship: 'm',
             children: 0,
             client_kind: 'desktop',
-            adjusted: 5
+            adjusted: 5,
+            type: 'income',
+            years: null
           }
         }
       ]);
     });
+  });
+
+  it('logs a capital map calculation with its type and staggering, never the advanced inputs', async () => {
+    const res = await post('/api/capital-map', {
+      year: 2026,
+      bfs: 1323,
+      amount: 499600,
+      relationship: 'm',
+      years: 3,
+      age: 63,
+      sex: 'f',
+      confession: 'roman',
+      partner: { capital: 100000, confession: 'protestant' }
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('server-timing')).toMatch(/^calc;dur=[\d.]+;desc="batch",total;dur=/);
+    const body = await res.json();
+    expect(body.amount).toBe(499600);
+    expect(body.adjusted).toBe(5);
+    await vi.waitFor(async () => {
+      const rows = (
+        await control.query(
+          "SELECT to_jsonb(calculation_log) - 'id' - 'created_at' - 'response_ms' AS row FROM calculation_log WHERE type = 'capital'"
+        )
+      ).rows;
+      expect(rows).toEqual([
+        {
+          row: {
+            year: 2026,
+            bfs: 1323,
+            // the capital, rounded to CHF 1'000 like an income
+            income: 500000,
+            relationship: 'm',
+            children: 0,
+            client_kind: 'desktop',
+            adjusted: 5,
+            type: 'capital',
+            years: 3
+          }
+        }
+      ]);
+    });
+    // unknown fields are rejected, and so is a body above the size cap
+    expect((await post('/api/capital-map', { amount: 500000, income: 1 })).status).toBe(400);
+    expect((await post('/api/capital-map', { pad: 'x'.repeat(5000) })).status).toBe(413);
   });
 
   it('drops excess analytics while inserts are blocked', async () => {

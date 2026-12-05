@@ -1,4 +1,17 @@
 <template>
+  <!-- small screens: the two maps as a strip above the sticky bar of the page -->
+  <nav class="mtabs" aria-label="Karten">
+    <component
+      :is="tab.current ? 'a' : NuxtLink"
+      v-for="tab in tabs"
+      :key="tab.key"
+      v-bind="tab.current ? { href: tab.to.path } : { to: tab.to }"
+      :aria-current="tab.current ? 'page' : undefined"
+      @click="onTab($event, tab.current)"
+    >
+      <KarteIcon :name="tab.icon" />{{ tab.label }}
+    </component>
+  </nav>
   <header class="mast" :class="{ slim }">
     <div class="wrap">
       <div class="top">
@@ -6,9 +19,21 @@
           <KarteMark />
           Steuerkarte Schweiz
         </NuxtLink>
-        <span class="micro meta">{{ year ? `Steuerjahr ${year} · ` : '' }}alle Gemeinden</span>
-        <nav aria-label="Seiten">
-          <NuxtLink v-if="slim" to="/">Karte</NuxtLink>
+        <!-- one product, two maps: residence and civil status go along (see pageLinks) -->
+        <nav class="modes" aria-label="Karten">
+          <component
+            :is="tab.current ? 'a' : NuxtLink"
+            v-for="tab in tabs"
+            :key="tab.key"
+            v-bind="tab.current ? { href: tab.to.path } : { to: tab.to }"
+            :aria-current="tab.current ? 'page' : undefined"
+            :title="tab.current || !store ? undefined : tab.title"
+            @click="onTab($event, tab.current)"
+          >
+            <KarteIcon :name="tab.icon" />{{ tab.label }}
+          </component>
+        </nav>
+        <nav class="pages" aria-label="Seiten">
           <NuxtLink to="/datenschutz#methodik">Methodik</NuxtLink>
           <NuxtLink to="/datenschutz">Datenschutz</NuxtLink>
           <NuxtLink :to="store?.calculatorLink.value ?? '/rechner'">Detaillierter Rechner</NuxtLink>
@@ -21,9 +46,40 @@
 </template>
 
 <script setup lang="ts">
+import { NuxtLink } from '#components';
+
 defineProps<{ slim?: boolean }>();
 
-// the tax year is the year of the result (text pages have no result: no year)
-const store = useOptionalTaxMapStore();
-const year = computed(() => store?.year.value);
+/**
+ * The masthead of the map pages and the text pages. The two maps (income, capital withdrawal)
+ * are tabs right after the brand; the map page provides where they lead (text pages have no
+ * store: the plain addresses).
+ */
+const store = useOptionalMapStore();
+
+const tabs = computed(() => {
+  const links = store?.pageLinks.value;
+  return [
+    {
+      key: 'income',
+      label: 'Einkommen',
+      icon: 'wage',
+      title: 'Zur Einkommenskarte: Wohnort und Zivilstand bleiben',
+      to: links?.income ?? { path: '/' },
+      current: store?.kind === 'income'
+    },
+    {
+      key: 'capital',
+      label: 'Kapitalbezug',
+      icon: 'nest',
+      title: 'Zum Kapitalbezug: Wohnort und Zivilstand bleiben',
+      to: links?.capital ?? { path: '/kapitalbezug' },
+      current: store?.kind === 'capital'
+    }
+  ] as const;
+});
+/** The tab of the page itself stays where it is (its address holds the inputs) */
+const onTab = (event: Event, current: boolean) => {
+  if (current) event.preventDefault();
+};
 </script>

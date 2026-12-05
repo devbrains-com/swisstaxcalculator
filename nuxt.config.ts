@@ -33,6 +33,13 @@ export default defineNuxtConfig({
         rateLimiter: { tokensPerInterval: 600, interval: 300000 }
       }
     },
+    // capital map: one request per input change like the tax map (five batches, about 40 ms)
+    '/api/capital-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
     '/geo/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
@@ -51,7 +58,7 @@ export default defineNuxtConfig({
     prerender: {
       // every page is prerendered (the server has no Vue renderer, see copyDataModule);
       // the pages only call the API on the client
-      routes: ['/', '/rechner', '/datenschutz', '/poc/tax-map', '/admin']
+      routes: ['/', '/kapitalbezug', '/rechner', '/datenschutz', '/poc/tax-map', '/admin']
     }
   },
   security: {
