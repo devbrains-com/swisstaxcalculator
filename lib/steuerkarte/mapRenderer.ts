@@ -6,7 +6,9 @@ import { zoom as d3Zoom, zoomIdentity } from 'd3-zoom';
 import type { ZoomBehavior, ZoomTransform } from 'd3-zoom';
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import { cantonCodeOfNumber } from './cantons';
+import { cantonCodeOfNumber, cantonName } from './cantons';
+import { isMajorPlace, labelPriority, labelThreshold, placeLabels } from './labels';
+import type { Box, LabelCandidate } from './labels';
 import type { MapView } from './model';
 
 /**
@@ -31,6 +33,8 @@ export interface MapPalette {
   /** Canton borders */
   cantonLine: string;
   ink: string;
+  /** Names of smaller places */
+  inkSoft: string;
   inkMuted: string;
   surface: string;
   sans: string;
@@ -45,6 +49,14 @@ interface Shape {
   centroid: [number, number];
   /** Canton number of a municipality */
   canton: number;
+  /** Where the name is placed (reference frame): the point farthest inside the land */
+  label: [number, number];
+  /** Permanent residents (rounded), 0 if unknown */
+  population: number;
+  /** Priority of the name, see labelPriority */
+  priority: number;
+  /** Cities and canton capitals: larger type */
+  major: boolean;
 }
 
 export interface MapGeometry {
@@ -52,6 +64,8 @@ export interface MapGeometry {
   cantons: Shape[];
   municipalityById: Map<number, Shape>;
   cantonById: Map<number, Shape>;
+  /** Municipalities by the priority of their name, highest first */
+  labelOrder: Shape[];
   lakes: Path2D;
   municipalityMesh: Path2D;
   cantonMesh: Path2D;
@@ -84,15 +98,32 @@ export const buildGeometry = (topology: Topology): MapGeometry => {
     geoPath(projection, path as unknown as GeoContext)(object);
     return path;
   };
+  // label points are quantized like the arcs (scripts/geo/build-labels.mjs)
+  const quantum = topology.transform;
   const toShapes = (collection: GeometryCollection): Shape[] =>
     feature(topology, collection).features.map((f) => {
       const [[bx0, by0], [bx1, by1]] = measure.bounds(f);
+      const id = Number(f.id);
+      const centroid = measure.centroid(f);
+      const { p, l } = (f.properties ?? {}) as { p?: number; l?: [number, number] };
+      const population = p ?? 0;
+      const label =
+        l && quantum
+          ? (projection([
+              l[0] * quantum.scale[0] + quantum.translate[0],
+              l[1] * quantum.scale[1] + quantum.translate[1]
+            ]) as [number, number])
+          : centroid;
       return {
-        id: Number(f.id),
+        id,
         path: toPath(f),
         bounds: [bx0, by0, bx1, by1],
-        centroid: measure.centroid(f),
-        canton: 0
+        centroid,
+        canton: 0,
+        label,
+        population,
+        priority: labelPriority(id, population),
+        major: isMajorPlace(id, population)
       };
     });
 
@@ -106,6 +137,7 @@ export const buildGeometry = (topology: Topology): MapGeometry => {
     cantons,
     municipalityById: new Map(municipalities.map((shape) => [shape.id, shape])),
     cantonById: new Map(cantons.map((shape) => [shape.id, shape])),
+    labelOrder: [...municipalities].sort((a, b) => b.priority - a.priority || a.id - b.id),
     lakes,
     municipalityMesh: toPath(mesh(topology, objects.municipalities, (a, b) => a !== b)),
     cantonMesh: toPath(mesh(topology, objects.cantons, (a, b) => a !== b)),
@@ -115,50 +147,6 @@ export const buildGeometry = (topology: Topology): MapGeometry => {
     project: (point) => projection(point) as [number, number]
   };
 };
-
-/** Larger cities as orientation, by BFS number; tier 2 only appears when there is room */
-const cityLabels: [bfs: number, name: string, tier: number][] = [
-  [261, 'Zürich', 1],
-  [6621, 'Genève', 1],
-  [2701, 'Basel', 1],
-  [351, 'Bern', 1],
-  [5586, 'Lausanne', 1],
-  [5192, 'Lugano', 1],
-  [3901, 'Chur', 1],
-  [1061, 'Luzern', 2],
-  [3203, 'St. Gallen', 2],
-  [6266, 'Sion', 2],
-  [230, 'Winterthur', 2],
-  [371, 'Biel/Bienne', 2],
-  [6458, 'Neuchâtel', 2],
-  [2196, 'Fribourg', 2],
-  [2939, 'Schaffhausen', 2],
-  [5002, 'Bellinzona', 2],
-  [942, 'Thun', 2],
-  [4001, 'Aarau', 2],
-  [3851, 'Davos', 2],
-  [6248, 'Sierre', 3],
-  [1701, 'Baar', 3],
-  [1711, 'Zug', 3],
-  [1301, 'Einsiedeln', 3],
-  [1372, 'Schwyz', 3],
-  [1632, 'Glarus', 3],
-  [4401, 'Arbon', 3],
-  [4566, 'Frauenfeld', 3],
-  [2581, 'Olten', 3],
-  [2601, 'Solothurn', 3],
-  [6711, 'Delémont', 3],
-  [5938, 'Yverdon-les-Bains', 3],
-  [5890, 'Vevey', 3],
-  [6136, 'Martigny', 3],
-  [6002, 'Brig-Glis', 3],
-  [5113, 'Locarno', 3],
-  [3787, 'St. Moritz', 3],
-  [3271, 'Buchs', 3],
-  [3340, 'Rapperswil-Jona', 3],
-  [1024, 'Emmen', 3],
-  [581, 'Interlaken', 3]
-];
 
 /** Offsets (px at zoom 1) of the canton abbreviations that do not fit on their centroid */
 const cantonLabelOffsets: Record<string, [number, number]> = {
@@ -270,7 +258,15 @@ export class TaxMapRenderer {
   private selected?: Shape;
   private hovered?: Shape;
   /** Rectangles (screen px) labels must not cover, e.g. the home pin */
-  private reserved: [number, number, number, number][] = [];
+  private reserved: Box[] = [];
+  /** Municipality names by BFS number */
+  private names = new Map<number, string>();
+  /** Names that are always shown (compared places) */
+  private pinnedLabels: Shape[] = [];
+  /** Text widths by font and text (measureText is the expensive part of placing names) */
+  private textWidths = new Map<string, number>();
+  /** Duration of the last placement of the names in ms (diagnostics) */
+  lastLabelMs = 0;
 
   private frame = 0;
   private lastScrollThrough = 0;
@@ -371,9 +367,10 @@ export class TaxMapRenderer {
     // a double tap)
     if (event.type === 'mousedown')
       return (event as MouseEvent).button === 0 && performance.now() - this.lastTouch > 800;
-    // Touch works like any map app, whatever the zoom: one finger moves the map, two fingers
-    // pinch. The canvas has `touch-action: none`; the page scrolls on everything around the map,
-    // which is never taller than about half the screen on a phone (see .maparea).
+    // Touch, the same at every zoom (cooperative gestures): one finger scrolls the page
+    // (`touch-action: pan-y` on the canvas), two fingers move and pinch the map. d3-zoom takes all
+    // current touches once the second finger is down, so the pinch starts with both of them.
+    if (event.type === 'touchstart') return (event as TouchEvent).touches.length >= 2;
     return true;
   }
 
@@ -588,8 +585,29 @@ export class TaxMapRenderer {
     this.invalidate();
   }
 
-  setReserved(rects: [number, number, number, number][]) {
+  setReserved(rects: Box[]) {
     this.reserved = rects;
+    this.invalidate();
+  }
+
+  /** Municipality names by BFS number (without the canton suffix) */
+  setNames(names: Map<number, string>) {
+    this.names = names;
+    this.invalidate();
+  }
+
+  /** Municipalities whose name is always shown (compared places) */
+  setPinnedLabels(ids: number[]) {
+    this.pinnedLabels = ids
+      .map((id) => this.geometry.municipalityById.get(id))
+      .filter((shape): shape is Shape => shape !== undefined);
+    this.invalidate();
+  }
+
+  /** The web fonts have loaded: measure the names again */
+  fontsChanged() {
+    this.textWidths.clear();
+    this.invalidate();
   }
 
   /** Resolves after the next frame was drawn (measurement) */
@@ -930,30 +948,60 @@ export class TaxMapRenderer {
     if (running || gliding) this.invalidate();
   }
 
+  /** Width of a text in a font, measured once */
+  private textWidth(font: string, text: string) {
+    const key = `${font}\n${text}`;
+    let width = this.textWidths.get(key);
+    if (width === undefined) {
+      this.ctx.font = font;
+      width = this.ctx.measureText(text).width;
+      this.textWidths.set(key, width);
+    }
+    return width;
+  }
+
+  /**
+   * Names on the map. Canton view: the abbreviations, the full names once zoomed in.
+   * Municipality view: the home municipality and the compared places always, the others by
+   * priority as far as the zoom allows and as long as they do not touch each other or a pin.
+   */
   private drawLabels() {
+    const started = performance.now();
     const { ctx, dpr, palette, geometry } = this;
     const zoom = this.transform.k;
+    /** Screen px per reference unit */
     const k = this.scale * zoom;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
-    const placed: [number, number, number, number][] = [...this.reserved];
-    const collides = (box: [number, number, number, number]) =>
-      placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1]);
-    const inside = (box: [number, number, number, number]) =>
-      box[0] >= 2 && box[1] >= 2 && box[2] <= this.width - 2 && box[3] <= this.height - 2;
-    const haloText = (text: string, x: number, y: number) => {
+    ctx.miterLimit = 2;
+    /** Crisp text: whole device pixels */
+    const snap = (value: number) => Math.round(value * dpr) / dpr;
+
+    type Label = LabelCandidate & { text: string; font: string; color: string };
+    const candidates: Label[] = [];
+    const draw = (labels: Label[], shown: number[]) => {
+      const byId = new Map(labels.map((label) => [label.id, label]));
       ctx.strokeStyle = palette.surface;
-      ctx.lineWidth = 3;
-      ctx.strokeText(text, x, y);
-      ctx.fillStyle = palette.ink;
-      ctx.fillText(text, x, y);
+      for (const id of shown) {
+        const label = byId.get(id) as Label;
+        const x = snap(label.x);
+        const y = snap(label.y);
+        ctx.font = label.font;
+        // the halo in the colour of the paper keeps the name legible on every class colour
+        ctx.lineWidth = 4;
+        ctx.strokeText(label.text, x, y);
+        ctx.fillStyle = label.color;
+        ctx.fillText(label.text, x, y);
+      }
     };
 
     if (this.view === 'k') {
-      // canton abbreviations
-      ctx.font = `600 ${k > 0.55 ? 11 : 10}px ${palette.mono}`;
-      ctx.textAlign = 'center';
+      const codeFont = `600 ${k > 0.55 ? 11 : 10}px ${palette.mono}`;
+      const nameFont = `500 11px ${palette.sans}`;
+      const withNames = zoom >= 2;
+      const names: Label[] = [];
       for (const canton of geometry.cantons) {
         const code = cantonCodeOfNumber(canton.id);
         if (!code) continue;
@@ -962,41 +1010,99 @@ export class TaxMapRenderer {
         const f = Math.min(zoom, 3) * Math.min(1, this.scale / 0.6);
         const x = cx + off[0] * f;
         const y = cy + off[1] * f;
-        const w = ctx.measureText(code).width;
-        const box: [number, number, number, number] = [x - w / 2 - 2, y - 7, x + w / 2 + 2, y + 7];
-        if (collides(box)) continue;
-        placed.push(box);
-        haloText(code, x, y);
+        candidates.push({
+          id: canton.id,
+          x,
+          y,
+          width: this.textWidth(codeFont, code) + 2,
+          height: 12,
+          text: code,
+          font: codeFont,
+          color: palette.ink
+        });
+        if (withNames) {
+          const name = cantonName(code);
+          names.push({
+            id: 100 + canton.id,
+            x,
+            y: y + 13,
+            width: this.textWidth(nameFont, name),
+            height: 12,
+            text: name,
+            font: nameFont,
+            color: palette.inkSoft
+          });
+        }
       }
+      const all = [...candidates, ...names];
+      const shown = placeLabels(all, {
+        reserved: this.reserved,
+        // the abbreviations may stand at the edge, the full names must fit
+        bounds: [-1e6, -1e6, 1e6, 1e6]
+      }).filter((id) => {
+        if (id < 100) return true;
+        const label = names.find((name) => name.id === id) as Label;
+        return label.x - label.width / 2 >= 4 && label.x + label.width / 2 <= this.width - 4;
+      });
+      draw(all, shown);
+      this.lastLabelMs = performance.now() - started;
       return;
     }
 
-    // cities: more of them the larger the map is drawn
-    const maxTier = k < 0.5 ? 1 : k < 1.5 ? 2 : 3;
-    ctx.font = `600 11px ${palette.sans}`;
-    ctx.textAlign = 'left';
-    for (const [bfs, name, tier] of cityLabels) {
-      if (tier > maxTier) continue;
-      const shape = geometry.municipalityById.get(bfs);
-      if (!shape || shape === this.home || shape === this.selected) continue;
-      const [x, y] = this.toScreen(shape.centroid);
-      const w = ctx.measureText(name).width;
-      // label to the right of the dot, or to the left when there is no room
-      const right: [number, number, number, number] = [x - 4, y - 8, x + 8 + w, y + 8];
-      const left: [number, number, number, number] = [x - 8 - w, y - 8, x + 4, y + 8];
-      const box =
-        inside(right) && !collides(right) ? right : inside(left) && !collides(left) ? left : null;
-      if (!box) continue;
-      placed.push(box);
-      ctx.beginPath();
-      ctx.arc(x, y, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = palette.ink;
-      ctx.fill();
-      ctx.strokeStyle = palette.surface;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      haloText(name, box === right ? x + 7 : x - 7 - w, y + 0.5);
+    const majorFont = `600 12px ${palette.sans}`;
+    const minorFont = `500 11px ${palette.sans}`;
+    const pinnedFont = `650 12px ${palette.sans}`;
+    const bounds: Box = [4, 4, this.width - 4, this.height - 4];
+    const margin = 40;
+    const visible = (x: number, y: number) =>
+      x > -margin && x < this.width + margin && y > -margin && y < this.height + margin;
+    const used = new Set<Shape>();
+    const add = (
+      shape: Shape,
+      at: [number, number],
+      font: string,
+      color: string,
+      forced = false
+    ) => {
+      const text = this.names.get(shape.id);
+      if (!text) return;
+      used.add(shape);
+      candidates.push({
+        id: shape.id,
+        x: at[0],
+        y: at[1],
+        width: this.textWidth(font, text),
+        height: font === minorFont ? 12 : 13,
+        forced,
+        text,
+        font,
+        color
+      });
+    };
+    // the selected place is named by its pin (an overlay of the page)
+    if (this.selected) used.add(this.selected);
+    if (this.home && this.home !== this.selected) {
+      // below the "Du" pin, which stands on the centroid
+      const [x, y] = this.toScreen(this.home.centroid);
+      add(this.home, [x, y + 16], pinnedFont, palette.ink, true);
     }
+    for (const shape of this.pinnedLabels) {
+      if (used.has(shape)) continue;
+      const at = this.toScreen(shape.label);
+      if (visible(...at)) add(shape, at, pinnedFont, palette.ink, true);
+    }
+    const threshold = labelThreshold(k, this.width);
+    const focus = this.focus?.id;
+    for (const shape of geometry.labelOrder) {
+      if (shape.priority < threshold) break;
+      if (used.has(shape) || (focus !== undefined && shape.canton !== focus)) continue;
+      const at = this.toScreen(shape.label);
+      if (!visible(...at)) continue;
+      if (shape.major) add(shape, at, majorFont, palette.ink);
+      else add(shape, at, minorFont, palette.inkSoft);
+    }
+    draw(candidates, placeLabels(candidates, { reserved: this.reserved, bounds, padding: 3 }));
+    this.lastLabelMs = performance.now() - started;
   }
 }
 
