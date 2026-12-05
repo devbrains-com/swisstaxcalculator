@@ -12,7 +12,7 @@ Vercel still builds the same code with its own preset until it is retired (below
 
 | What | Where |
 | --- | --- |
-| Public URL (temporary) | `https://swisstax.178.104.3.94.sslip.io`: the single variable `SWISSTAX_HOST` in [`deploy/k8s/host.env`](../deploy/k8s/host.env) |
+| Public URL | `https://taxes.miguvida.com`: the single variable `SWISSTAX_HOST` in [`deploy/k8s/host.env`](../deploy/k8s/host.env) |
 | Image | `ghcr.io/devbrains-com/swisstaxcalculator`, deployed **by digest** ([`deploy/docker/Dockerfile`](../deploy/docker/Dockerfile)) |
 | Manifests | [`deploy/k8s/`](../deploy/k8s/): `*.tpl` rendered by [`apply.sh`](../deploy/k8s/apply.sh); `namespace.yaml` and `rbac.yaml` by [`bootstrap.sh`](../deploy/k8s/bootstrap.sh) only |
 | CI/CD identity | ServiceAccount `deployer`, namespace `swisstax` only; GitHub environment `production`, `master` only |
@@ -134,9 +134,9 @@ package's page on GitHub. Then revert the commit on `master`, or the next CD run
 **Check it:**
 
 ```bash
-curl -s https://swisstax.178.104.3.94.sslip.io/api/health
+curl -s https://taxes.miguvida.com/api/health
 curl -s -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
-  https://swisstax.178.104.3.94.sslip.io/api/tax-map | head -c 300
+  https://taxes.miguvida.com/api/tax-map | head -c 300
 kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax logs deploy/swisstax-web --tail=50
 ```
 
@@ -236,8 +236,7 @@ certificate follows within about a minute.
    the domain mapped and keeps serving it (below).
 8. After a quiet week, raise the TTL back to Automatic and remove the rehearsal subdomain.
 
-**If venus gets a new IPv4** while the sslip.io name is still in use, the name changes with it: set the
-new address in `host.env` (and in the A record of a real domain).
+**If venus gets a new IPv4**, update the A record of `taxes.miguvida.com` to the new address.
 
 ## Retire Vercel
 
