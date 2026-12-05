@@ -21,6 +21,7 @@
       :value="text"
       :placeholder="placeholder"
       :aria-describedby="describedby"
+      :aria-required="required || undefined"
       @input="onInput"
       @focus="focused = true"
       @blur="onBlur"
@@ -44,6 +45,8 @@ const props = defineProps<{
   max: number;
   placeholder?: string;
   describedby?: string;
+  /** The field has to be filled in for its group to count (announced, never blocks) */
+  required?: boolean;
   /** The placeholder is an estimate that is used while the field is empty */
   estimated?: boolean;
   /** Negative amounts are allowed (down to −max) */

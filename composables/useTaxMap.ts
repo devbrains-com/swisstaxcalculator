@@ -15,6 +15,7 @@ import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import {
   decodeMore,
   encodeMore,
+  fitBuilt,
   fitMore,
   patchHome as patchHomeOf,
   removeHome as removeHomeOf,
@@ -65,6 +66,8 @@ export const MAX_CHILDREN = 9;
  * is the year of the result, otherwise the geometry of that year is loaded.
  */
 const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
+/** The earliest year the server can decide for (it offers the years with map data only) */
+const EARLIEST_YEAR = Math.min(...taxMapGeometryYears);
 const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
 const plzUrl = (year: number) => `/geo/plz-${year}.json`;
 const INCOME_DEBOUNCE_MS = 250;
@@ -172,7 +175,13 @@ const createTaxMap = () => {
   const more = ref<MoreState>({});
   /** What applies to the household: sent to the server and written to the address */
   const moreFitted = computed(() =>
-    fitMore(more.value, { relationship: relationship.value, children: children.value })
+    fitMore(more.value, {
+      relationship: relationship.value,
+      children: children.value,
+      // until the server names the tax year: the earliest it can be (a later year of
+      // construction waits for it, the server refuses a building newer than the tax year)
+      year: year.value ?? EARLIEST_YEAR
+    })
   );
   const moreKey = computed(() => encodeMore(moreFitted.value));
   /** Number of advanced inputs that differ from the simple case */
@@ -890,7 +899,7 @@ const createTaxMap = () => {
       children.value = kids;
     }
     compare.value = parseCompare(query.get('vs'));
-    more.value = decodeMore(query.get('m'));
+    more.value = decodeMore(query.get('m'), year.value);
     extraFields.value = extrasOf(more.value);
     const urlView = query.get('view');
     if (urlView === 'g' || urlView === 'k') {
@@ -1164,6 +1173,10 @@ const createTaxMap = () => {
       if (ofYear === undefined) return;
       loadGeometry(ofYear).catch(geometryFailed);
       if (plzYear !== undefined && plzYear !== ofYear) loadPlz();
+      // a restored year of construction after the tax year is not an input of this year
+      const fitted = fitBuilt(more.value.home, ofYear);
+      if (fitted !== more.value.home) more.value = { ...more.value, home: fitted };
+      homeKept.value = fitBuilt(homeKept.value, ofYear);
     });
 
     watch(income, () => {

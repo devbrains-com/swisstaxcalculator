@@ -206,7 +206,7 @@ export const normalizeTaxMapInput = (input: unknown) => {
     relationship: relationship as 's' | 'm',
     children
   };
-  const more = validateTaxMapMore(body.more, household, fail);
+  const more = validateTaxMapMore(body.more, { ...household, year }, fail);
   return { year, bfs, ...household, more, adjusted: countAdjusted(more) };
 };
 
@@ -636,7 +636,9 @@ export interface TaxMapLedgerRow {
   /**
    * A short caption per municipality (null: none) that says what makes up the value there: the
    * flat maintenance rate of the canton ("20 %"), "max." where a limit cuts the amount (debt
-   * interest above the imputed rental value plus 50'000, a flat rate at its maximum)
+   * interest above the imputed rental value plus 50'000, a flat rate at its maximum). Given on
+   * every row that can have captions, also while no cell has one: the table keeps their line
+   * free, so nothing moves when an amount crosses a limit.
    */
   tags?: (string | null)[];
   /** The caption of the federal value */
@@ -817,6 +819,24 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       ...new Set(locations.filter((_, i) => values[i] > 0).map((location) => location.Canton))
     ]);
 
+  /**
+   * The flat maintenance rate of a column (undefined: none there, e.g. a canton without a flat
+   * rate for a property of this yield)
+   */
+  const flatRate = (column: number, jurisdiction: 'canton' | 'bund') => {
+    const input = toTaxInput(household, locations[column]);
+    return flatMaintenanceRate({
+      input,
+      year,
+      jurisdiction,
+      table: getTaxDecutionTable(
+        jurisdiction === 'bund' ? 0 : input.cantonId,
+        year,
+        'EINKOMMENSSTEUER'
+      )
+    });
+  };
+
   const noteOf = (id: string, sum: Sum): string | undefined => {
     const differs = sum.values.some((value) => Math.round(value) !== Math.round(sum.bund));
     switch (id) {
@@ -888,10 +908,13 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
             : `Baujahr ${more.home.built}`;
         const flat = `Pauschale in % des Eigenmietwerts, je nach Kanton und Alter (${age})`;
         if (cells.includes('input')) return `${flat}; wo höher: deine tatsächlichen Kosten`;
-        // a canton without a flat rate for a property of this yield (AR, GR, SH)
+        // a canton without a flat rate for a property of this yield (AR, GR, SH): decided by the
+        // rule itself, a flat rate that comes to 0 (an imputed rental value of 0) is still one
         const none = joinAnd([
           ...new Set(
-            locations.filter((_, i) => sum.values[i] === 0).map((location) => location.Canton)
+            locations
+              .filter((_, i) => flatRate(i, 'canton') === undefined)
+              .map((location) => location.Canton)
           )
         ]);
         return none
@@ -939,17 +962,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
   /** The caption of a cell of the home deductions (TaxMapLedgerRow.tags) */
   const percentText = (percent: number) => `${String(percent).replace('.', ',')} %`;
   const flatTag = (column: number, jurisdiction: 'canton' | 'bund', value: number) => {
-    const input = toTaxInput(household, locations[column]);
-    const rate = flatMaintenanceRate({
-      input,
-      year,
-      jurisdiction,
-      table: getTaxDecutionTable(
-        jurisdiction === 'bund' ? 0 : input.cantonId,
-        year,
-        'EINKOMMENSSTEUER'
-      )
-    });
+    const rate = flatRate(column, jurisdiction);
     if (!rate) return null;
     const atMaximum = rate.maximum !== undefined && Math.round(value) >= rate.maximum;
     return atMaximum ? 'max.' : percentText(rate.percent);
@@ -1040,7 +1053,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       }
       if (sum.sourceBund && sum.sourceBund !== source) row.sourceBund = sum.sourceBund;
       const tags = tagsOf(id, sum);
-      if (tags?.values.some(Boolean)) row.tags = tags.values;
+      if (tags) row.tags = tags.values;
       if (tags?.bund) row.tagBund = tags.bund;
       rows.push(row);
     });

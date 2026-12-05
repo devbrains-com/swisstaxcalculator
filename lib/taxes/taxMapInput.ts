@@ -131,6 +131,8 @@ export interface TaxMapHousehold {
   income: number;
   relationship: 's' | 'm';
   children: number;
+  /** Tax year of the calculation: a home is not built after it */
+  year?: number;
 }
 
 type Fail = (message: string) => never;
@@ -280,7 +282,10 @@ export const validateTaxMapMore = (
       'maintenance',
       amount(h.maintenance, taxMapLimits.maintenance, `${name}.maintenance`)
     );
-    set(home, 'built', integer(h.built, taxMapLimits.built, `${name}.built`));
+    // a building of a later year than the tax year does not exist yet: without this limit it
+    // would get the flat rate of the newest buildings
+    const latestBuilt = Math.min(taxMapLimits.built[1], household.year ?? taxMapLimits.built[1]);
+    set(home, 'built', integer(h.built, [taxMapLimits.built[0], latestBuilt], `${name}.built`));
     set(home, 'value', amount(h.value, taxMapLimits.homeValue, `${name}.value`));
     set(home, 'mortgage', amount(h.mortgage, taxMapLimits.homeValue, `${name}.mortgage`));
     more.home = home;

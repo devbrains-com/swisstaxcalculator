@@ -204,7 +204,7 @@ municipality shows it as a column the user only looks at, `store.peek`, which is
 and replaces a saved one only on request) and `m`, the
 advanced inputs as dot-joined tokens (`m=a45.cr.s7258.2i60000.k0a3.w500000`: person 1 aged 45,
 roman catholic, pillar 3a 7'258; person 2 earns 60'000; child 1 aged 3; wealth 500'000; negative
-wealth with a home `d50000`; own home `hm24000.hf0…`, an explicit 0 of the imputed rental values is
+wealth with a home `d50000`; own home `hm24000.hf0…`, an explicit 0 of its amounts is
 kept; see `lib/steuerkarte/more.ts`). The link "Detaillierter Rechner" opens
 `/rechner?year=&bfs=&income=&status=&kids=`; the calculator reads these on mount, sets the simple
 case of the map and calculates, so it starts with the number of the map.

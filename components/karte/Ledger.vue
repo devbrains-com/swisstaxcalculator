@@ -295,7 +295,7 @@
                   :title="`Hier: ${sourceNames[cell.source][1]}`"
                   ><span class="sr-only">{{ sourceNames[cell.source][1] }}:</span></span
                 >{{ cell.text
-                }}<small v-if="cell.small || cell.tag"
+                }}<small v-if="cell.small || cell.tag || cell.hold" :class="{ hold: cell.hold }"
                   ><span v-if="cell.tag" class="ct" :class="{ sep: cell.small }">{{
                     cell.tag
                   }}</span
@@ -442,6 +442,11 @@ interface Cell {
   source?: TaxDeductionSource;
   /** What makes up the value here: the flat rate of the canton (20 %), a limit (max.) */
   tag?: string;
+  /**
+   * The line below the amount stays free: the row can get captions (row.tags), so it keeps its
+   * height when one appears (the interest crosses its limit)
+   */
+  hold?: boolean;
 }
 interface Row {
   id: string;
@@ -589,6 +594,8 @@ const toRow = (row: TaxMapLedgerRow): Row => {
       });
     }
   }
+  // a row that can have captions keeps their line, in every cell (the amounts stay aligned)
+  if (row.tags) for (const cell of cells) cell.hold = !cell.small && !cell.tag;
   // "Nur Unterschiede" compares the columns on screen (small screens: two)
   const onScreen = shown.value.map((index) => row.values[index]);
   if (bundSecond.value) onScreen.push(row.bund ?? NaN);

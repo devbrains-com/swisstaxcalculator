@@ -209,6 +209,20 @@ describe('stored inputs of the browser', () => {
     const off = reloaded({ more: { wealth: -50000, rent: 20000 }, homeKept: home });
     expect(off.homeKept).toEqual(home);
     expect(off.more).toEqual({ wealth: -50000, rent: 20000 });
+    // switched off with an emptied home: the empty home is kept, it holds the other debts
+    const emptied = reloaded({ more: { wealth: -50000 }, homeKept: {} });
+    expect(emptied.homeKept).toEqual({});
+    expect(emptied.more).toEqual({ wealth: -50000 });
+    // a year of construction after the tax year is not restored
+    expect(
+      reloaded({
+        more: { home: { rentalValue: 24000, built: 2090 } },
+        homeKept: { interest: 9000, built: 2090 }
+      })
+    ).toMatchObject({ more: { home: { rentalValue: 24000 } }, homeKept: { interest: 9000 } });
+    expect(
+      reloaded({ more: { home: { rentalValue: 24000, built: 2090 } } }).more.home
+    ).not.toHaveProperty('built');
     // without a kept home there are no other debts, and nothing invalid is kept
     expect(reloaded({ more: { wealth: -50000 } }).more).toEqual({});
     expect('homeKept' in reloaded({ more: {} })).toBe(false);

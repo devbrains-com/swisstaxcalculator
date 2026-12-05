@@ -453,6 +453,7 @@
                 :model-value="homeOf.rentalValue"
                 :max="limits.rentalValue"
                 placeholder="erforderlich"
+                required
                 @update:model-value="store.patchHome({ rentalValue: $event })"
               />
             </div>
@@ -720,7 +721,11 @@ import type { ExtraField, ProfileGroup } from '~/composables/useTaxMap';
 import { taxMapDefaults, taxMapLimits } from '~/lib/taxes/taxMapInput';
 import type { TaxMapConfession } from '~/lib/taxes/taxMapInput';
 import { chf } from '~/lib/steuerkarte/format';
-import { CARE_BELOW_AGE, EDUCATION_FROM_AGE } from '~/lib/steuerkarte/more';
+import {
+  builtYear as builtYearOf,
+  CARE_BELOW_AGE,
+  EDUCATION_FROM_AGE
+} from '~/lib/steuerkarte/more';
 import { defaultBuildingAge } from '~/lib/taxes/ownHome';
 
 /**
@@ -872,16 +877,28 @@ const homeMore = computed(
       homeOf.value.built !== undefined ||
       homeOf.value.rentalValueBund !== undefined)
 );
+// open because one of its fields is filled in: it stays open when that field is emptied (it
+// must not close under the cursor); without a home it starts closed again
+watch(
+  homeMore,
+  (open) => {
+    if (open && homeMoreSet.value === undefined) homeMoreSet.value = true;
+  },
+  { immediate: true }
+);
+watch(
+  () => store.owner.value,
+  (owner) => {
+    if (!owner) homeMoreSet.value = undefined;
+  }
+);
 /** Year of construction: four digits, not after the tax year; anything else is not entered */
 const builtText = ref(homeOf.value.built === undefined ? '' : String(homeOf.value.built));
 const builtAssumed = computed(() =>
   store.year.value === undefined ? 'Annahme' : String(store.year.value - defaultBuildingAge)
 );
-const builtYear = (text: string) => {
-  const year = /^\d{4}$/.test(text) ? Number(text) : undefined;
-  const latest = Math.min(limits.built[1], store.year.value ?? limits.built[1]);
-  return year !== undefined && year >= limits.built[0] && year <= latest ? year : undefined;
-};
+const builtYear = (text: string) =>
+  /^\d{4}$/.test(text) ? builtYearOf(Number(text), store.year.value) : undefined;
 const builtInvalid = computed(
   () => builtText.value.length === 4 && builtYear(builtText.value) === undefined
 );

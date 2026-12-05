@@ -56,9 +56,15 @@ Page («Mehr Angaben» and «Berechnung», `components/karte/Profile.vue`, `Ledg
   with its imputed rental value (`fitMore`): an empty field sends nothing and the tenant is
   calculated, an entered 0 is a value (`hm0`, `hf0`). The other amounts (interest, tax value,
   mortgage; behind «Unterhalt, Baujahr, Bund»: actual maintenance costs, year of construction,
-  federal imputed rental value) are nothing while empty or 0.
+  federal imputed rental value) are nothing while empty. An entered 0 of them changes no tax and
+  is not counted as an adjusted input, but it is sent and written to the address (`hz0`, `hu0`,
+  `hs0`, `hy0`), so a link shows the fields as they were filled in.
+- the year of construction is not after the tax year: the API answers 400 (`validateTaxMapMore`
+  with the year of the calculation), the field marks it invalid, a link or stored inputs with a
+  later year lose it (`builtYear` in `decodeMore`, `sanitizeHome`, `fitMore`).
 - the switch off keeps the amounts (`homeKept`, `switchHome`) like the amounts remembered per
-  mode: back on they are there again, also after a reload. The rent stays in the state and is
+  mode: back on they are there again, also after a reload. With other debts entered an emptied
+  home is kept too (`homeKept: {}`): it is what lets the stored debts survive. The rent stays in the state and is
   sent whenever no home is (the server rejects both); its group is shown, not editable, while a
   home counts. «Angabe entfernen» removes the home, what is kept of it and the other debts.
 - the wealth field is «Übriges Reinvermögen» with a home and takes a sign (`Amount.vue` with
@@ -68,7 +74,8 @@ Page («Mehr Angaben» and «Berechnung», `components/karte/Profile.vue`, `Ledg
 - the calculation shows the rows of the endpoint: Eigenmietwert, Schuldzinsen (the limit in the
   explanation, «max.» in a cell it cuts), Liegenschaftsunterhalt (the flat rate of every column
   as a caption, e.g. «20 %» and «25 %», `TaxMapLedgerRow.tags` from `flatMaintenanceRate`; a cell
-  with the actual costs has the «eingegeben» marker), and under «Vermögen» the other net wealth,
+  with the actual costs has the «eingegeben» marker; both rows keep the line of the captions free
+  in every cell, so nothing moves when an amount crosses a limit), and under «Vermögen» the other net wealth,
   the tax value, the mortgage (up to the assets) and the taxable wealth. The badge of a row puts
   the focus on its field.
 

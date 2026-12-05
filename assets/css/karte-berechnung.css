@@ -1378,6 +1378,10 @@
   .tb .n .ct.sep {
     margin-right: 7px;
   }
+  /* a row that can get captions keeps their line free: nothing moves when one appears */
+  .tb .n small.hold::before {
+    content: '\00a0';
+  }
   .tb .srcc {
     display: flex;
     align-items: flex-start;

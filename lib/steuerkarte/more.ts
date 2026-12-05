@@ -6,6 +6,7 @@ import type {
   TaxMapMoreInput,
   TaxMapPersonInput
 } from '../taxes/taxMapInput';
+import { taxMapGeometryYears } from '../taxes/taxMapYears';
 
 /**
  * "Mehr Angaben" on the page: the state is the object the server validates (TaxMapMoreInput).
@@ -20,6 +21,8 @@ export const EDUCATION_FROM_AGE = 16;
 export interface MoreHousehold {
   relationship: 's' | 'm';
   children: number;
+  /** Tax year of the calculation, once the page knows it (limits the year of construction) */
+  year?: number;
 }
 
 /**
@@ -84,7 +87,7 @@ export const fitMore = (more: MoreState, household: MoreHousehold): TaxMapMoreIn
   });
 
   // an own home counts once its imputed rental value is entered (0 too); it replaces the rent
-  const home = fitHome(more.home);
+  const home = fitHome(more.home, household.year);
   return compact<TaxMapMoreInput>({
     persons: persons.length ? persons : undefined,
     kids: kids.some((kid) => Object.keys(kid).length) ? kids : undefined,
@@ -99,21 +102,52 @@ export const fitMore = (more: MoreState, household: MoreHousehold): TaxMapMoreIn
 };
 
 /**
- * The own home without empty amounts, undefined without an imputed rental value. An explicit 0 of
- * the imputed rental values is kept: it is a value of the tax bill (e.g. a federal value of 0
- * overrides the default, the cantonal value), not an empty field.
+ * Latest year of construction: a building is not newer than the tax year. Before the page knows
+ * the tax year (the server decides it, see useTaxMap), the latest year the map can show.
  */
-const fitHome = (home: Partial<TaxMapHomeInput> | undefined): TaxMapHomeInput | undefined => {
+export const latestBuilt = (year?: number) =>
+  Math.min(taxMapLimits.built[1], year ?? Math.max(...taxMapGeometryYears));
+
+/** A year of construction the calculation of the tax year takes (undefined: none, out of range) */
+export const builtYear = (value: unknown, year?: number) =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= taxMapLimits.built[0] &&
+  value <= latestBuilt(year)
+    ? value
+    : undefined;
+
+/** The home without a year of construction after the tax year (the same object if it is fine) */
+export const fitBuilt = <T extends Partial<TaxMapHomeInput>>(
+  home: T | undefined,
+  year?: number
+): T | undefined => {
+  if (!home || home.built === undefined || builtYear(home.built, year) !== undefined) return home;
+  const rest = { ...home };
+  delete rest.built;
+  return rest;
+};
+
+/**
+ * The own home as it is sent, undefined without an imputed rental value. Every entered amount is
+ * kept, an explicit 0 too: it is what the user typed (and a federal imputed rental value of 0
+ * overrides the default, the cantonal value), so a link shows the fields as they were filled in.
+ * Only a year of construction after the tax year is left out (the server refuses it).
+ */
+const fitHome = (
+  home: Partial<TaxMapHomeInput> | undefined,
+  year?: number
+): TaxMapHomeInput | undefined => {
   const rentalValue = home?.rentalValue;
   if (!home || rentalValue === undefined) return undefined;
   return compact<TaxMapHomeInput>({
     rentalValue,
     rentalValueBund: home.rentalValueBund,
-    interest: positive(home.interest),
-    maintenance: positive(home.maintenance),
-    built: home.built,
-    value: positive(home.value),
-    mortgage: positive(home.mortgage)
+    interest: home.interest,
+    maintenance: home.maintenance,
+    built: builtYear(home.built, year),
+    value: home.value,
+    mortgage: home.mortgage
   });
 };
 
@@ -129,12 +163,17 @@ export interface HomeState {
  * The switch «Eigenes Haus / eigene Wohnung». Off, the home leaves the inputs and its amounts are
  * kept (like the amounts remembered per mode); on, they are back. The rent and a negative other
  * wealth stay in the state either way: fitMore sends what applies.
+ *
+ * Other debts (a negative other wealth) need a home. While they wait for the switch, something is
+ * always kept of the home, an empty one if no amount is left: it is what tells the stored state
+ * that the debts belong to a home that is switched off (sanitizeMore), so they survive a reload.
  */
 export const switchHome = ({ more, homeKept }: HomeState, on: boolean): HomeState => {
   if (on === (more.home !== undefined)) return { more, homeKept };
   if (on) return { more: { ...more, home: homeKept ?? {} } };
   const { home, ...rest } = more;
-  return { more: rest, homeKept: home && Object.keys(home).length ? home : undefined };
+  const debts = (rest.wealth ?? 0) < 0;
+  return { more: rest, homeKept: home && (debts || Object.keys(home).length) ? home : undefined };
 };
 
 /** Sets amounts of the home; undefined empties a field (an entered 0 stays a value) */
@@ -215,8 +254,11 @@ export const encodeMore = (more: TaxMapMoreInput): string => {
 
 const MAX_KIDS = 20;
 
-/** Reads the parameter of the address; tokens that are unknown or out of range are ignored */
-export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
+/**
+ * Reads the parameter of the address; tokens that are unknown or out of range are ignored (a year
+ * of construction after the tax year `year` too: default the latest year of the map).
+ */
+export const decodeMore = (raw: string | null | undefined, year?: number): TaxMapMoreInput => {
   const more: TaxMapMoreInput = {};
   const person = (index: number) => {
     more.persons ??= [];
@@ -255,7 +297,8 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
       else if (key === 'f') set(target, 'rentalValueBund', amount(value, taxMapLimits.rentalValue));
       else if (key === 'z') set(target, 'interest', amount(value, taxMapLimits.interest));
       else if (key === 'u') set(target, 'maintenance', amount(value, taxMapLimits.maintenance));
-      else if (key === 'j') set(target, 'built', within(value, taxMapLimits.built));
+      else if (key === 'j')
+        set(target, 'built', builtYear(amount(value, taxMapLimits.built[1]), year));
       else if (key === 's') set(target, 'value', amount(value, taxMapLimits.homeValue));
       else if (key === 'y') set(target, 'mortgage', amount(value, taxMapLimits.homeValue));
       continue;
@@ -306,22 +349,25 @@ export const decodeMore = (raw: string | null | undefined): TaxMapMoreInput => {
 /**
  * Reads an own home that was stored in the browser. Lenient like sanitizeMore: a home without its
  * imputed rental value stays (the switch is on, the amount is not entered yet); undefined if the
- * value is not an object.
+ * value is not an object. A year of construction after the tax year `year` (default: the latest
+ * year of the map) is dropped like any value out of range.
  */
-export const sanitizeHome = (value: unknown): Partial<TaxMapHomeInput> | undefined => {
+export const sanitizeHome = (
+  value: unknown,
+  year?: number
+): Partial<TaxMapHomeInput> | undefined => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
   const amount = (entry: unknown, max: number) =>
     typeof entry === 'number' && Number.isInteger(entry) && entry >= 0 && entry <= max
       ? entry
       : undefined;
-  const built = amount(raw.built, taxMapLimits.built[1]);
   return compact<Partial<TaxMapHomeInput>>({
     rentalValue: amount(raw.rentalValue, taxMapLimits.rentalValue),
     rentalValueBund: amount(raw.rentalValueBund, taxMapLimits.rentalValue),
     interest: amount(raw.interest, taxMapLimits.interest),
     maintenance: amount(raw.maintenance, taxMapLimits.maintenance),
-    built: built !== undefined && built >= taxMapLimits.built[0] ? built : undefined,
+    built: builtYear(raw.built, year),
     value: amount(raw.value, taxMapLimits.homeValue),
     mortgage: amount(raw.mortgage, taxMapLimits.homeValue)
   });
@@ -334,9 +380,9 @@ export const sanitizeHome = (value: unknown): Partial<TaxMapHomeInput> | undefin
  * Unknown fields, wrong types and values out of range are dropped, never repaired.
  *
  * `keepDebts`: a negative wealth stays without a home too (the switch «Eigenes Haus» is off and
- * its values are kept: back on, the other debts are back as well).
+ * its values are kept: back on, the other debts are back as well). `year`: see sanitizeHome.
  */
-export const sanitizeMore = (value: unknown, keepDebts = false): MoreState => {
+export const sanitizeMore = (value: unknown, keepDebts = false, year?: number): MoreState => {
   const more: MoreState = {};
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return more;
   const raw = value as Record<string, unknown>;
@@ -377,7 +423,7 @@ export const sanitizeMore = (value: unknown, keepDebts = false): MoreState => {
       });
     });
   }
-  const home = sanitizeHome(raw.home);
+  const home = sanitizeHome(raw.home, year);
   // negative wealth (other debts above the other assets) only with an own home
   const debts =
     (home || keepDebts) && typeof raw.wealth === 'number' && raw.wealth < 0
