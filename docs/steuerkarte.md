@@ -13,7 +13,7 @@ production server has no Vue renderer) and only call the API on the client.
 | `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children, more? }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
 | `POST /api/tax-map/ledger`   | with every result, for the home municipality and the compared ones (debounced 120 ms)                | `{ bfs: number[] (max. 4), income, …, more? }` → the rows of the calculation table («Berechnung») with a column per municipality, about 3 KB            |
 | `POST /api/tax-map/detail`   | when the tax rate curve below the calculation table is opened                                        | `{ bfs: number[] (max. 4), income, …, more? }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
-| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry, 358 KB (85 KB brotli)                                                                                                                         |
+| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry with population and label point per municipality, 442 KB (125 KB gzip; the label data adds 18 KB gzip)                                         |
 | `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                                     |
 
 The home municipality is optional and does not change the taxes; it is only sent so the usage
@@ -193,14 +193,30 @@ Map gestures (`TaxMapRenderer`, `MapView.vue`):
 - Wheel and trackpad: at the full view a plain scroll scrolls the page and a short hint says how
   to zoom (Ctrl or Cmd + scroll; a pinch on a trackpad sends Ctrl + wheel and zooms directly).
   Once zoomed in the wheel zooms, and zooming out at the full view scrolls on.
-- Touch: the map behaves like a map app, the same at every zoom: one finger moves it, two fingers
-  pinch (`touch-action: none` on the stage, d3-zoom takes every touch). There is no mode that
-  depends on the zoom (before, one finger at the full view did nothing and scrolled the page, and
-  moved the map once zoomed in, which felt broken). The page still scrolls: on a phone the map is
-  at most about half the screen high (`.maparea`, `karte-mobile.css`) and the bars above it, the
-  legend and everything below scroll as usual. A tap selects; a double tap zooms in like a double
-  click; the mouse events a tap also sends are ignored (they would stop that zoom), and a pan that
-  keeps a place in view waits until the zoom has ended.
+- Touch: cooperative gestures, the same at every zoom. One finger scrolls the page, also over the
+  map (`touch-action: pan-y` on the stage); two fingers move and pinch the map (the d3-zoom filter
+  accepts a `touchstart` only with two touches, d3-zoom then takes both). A one-finger drag on the
+  map shows «Mit zwei Fingern verschieben und zoomen» in the middle of the map for 1.5 s
+  (`.touchhint`, `role="status"`, overlay without layout shift); the second finger hides it. + and
+  − are shown on phones too (one-handed zoom), the reset once zoomed in. History: PR #27 made one
+  finger always move the map, which hid what scrolls, the map or the page; before that one finger
+  only moved the map once zoomed in, a mode switch that felt broken. A tap selects; a double tap
+  zooms in like a double click; the mouse events a tap also sends are ignored (they would stop
+  that zoom), and a pan that keeps a place in view waits until the zoom has ended.
+- Names: municipality names appear progressively with the zoom (`lib/steuerkarte/labels.ts`,
+  `TaxMapRenderer.drawLabels`). Priority = permanent population (BFS STATPOP), canton capitals
+  triple. The lowest priority shown falls with the screen px per reference unit
+  (`labelThreshold`, a narrow map counts somewhat denser): the full view shows the large cities
+  (phone: the five largest), the closest zoom nearly every name. Names are placed greedily by
+  priority with a uniform grid for the collision test; a name must fit inside the map and must not
+  touch another name, a pin or a control (`.mapbar`, `.zoomctl`, `.mapcredit`, measured on
+  layout). The home municipality (below the «Du» pin) and the compared places are always named;
+  the selected place is named by its pin. A framed canton names only its municipalities. Each
+  name sits on the pole of inaccessibility of the land part of the municipality (lakes cut out),
+  precomputed at build time. Text in Geist 11 px (cities and capitals 600 12 px) with a 4 px halo
+  in the surface colour, snapped to device pixels; widths are measured once and cached. The canton
+  view keeps the abbreviations and adds the full names from zoom 2. Placing costs well under 1 ms
+  per frame, so it runs in every frame of a pan or zoom.
 - Redraw: the browser may drop the pixels of a canvas while the page is in the background
   (Chrome frees the 2D canvas of a hidden tab under memory pressure and restores the context
   empty, `contextlost`/`contextrestored`; iOS Safari purges canvas memory of a backgrounded or
@@ -415,6 +431,7 @@ municipality and the canton card carry a note with the explanation (`PROVISIONAL
 
 ```bash
 scripts/geo/build-geometry.sh 2026      # public/geo/ch-2026.topo.json (swiss-maps 4.7.0 + mapshaper 0.8.17)
+node scripts/geo/build-labels.mjs 2026  # population + label point per municipality (BFS PxWeb; build-geometry runs it)
 node scripts/geo/build-plz.mjs 2026     # public/geo/plz-2026.json (swisstopo, Amtliches Ortschaftenverzeichnis)
 node scripts/geo/fetch-wappen.mjs       # public/wappen/*.svg (Wikimedia Commons, public domain, see SOURCES.md)
 ```

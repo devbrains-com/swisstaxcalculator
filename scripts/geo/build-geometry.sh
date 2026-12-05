@@ -49,3 +49,6 @@ fs.writeFileSync(process.argv[1], JSON.stringify(topo));
 ' "$OUT"
 
 echo "$OUT: $(wc -c <"$OUT") bytes raw, $(gzip -9c "$OUT" | wc -c) bytes gzip"
+
+# Population and label point of every municipality (the names on the map)
+node "$ROOT/scripts/geo/build-labels.mjs" "$YEAR"

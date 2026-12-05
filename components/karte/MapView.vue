@@ -20,6 +20,8 @@
           @pointerdown="onPointerDown"
           @pointerup="onPointerUp"
           @click="onClick"
+          @touchstart.passive="onTouchStart"
+          @touchmove.passive="onTouchMove"
         />
         <div v-if="!renderer" class="mapskel" aria-hidden="true">
           <svg viewBox="0 0 100 64" fill="currentColor">
@@ -109,6 +111,10 @@
         <p class="maphint" :class="{ on: wheelHint }" aria-hidden="true">
           <kbd>{{ zoomKey }}</kbd> + Scrollen zum Zoomen
         </p>
+        <!-- one finger scrolls the page: how to move the map instead -->
+        <p class="maphint touchhint" :class="{ on: touchHint }" role="status" aria-live="polite">
+          {{ touchHint ? 'Mit zwei Fingern verschieben und zoomen' : '' }}
+        </p>
         <span v-show="!detailOpen" class="mapcredit micro">Grenzen: BFS, GEOSTAT</span>
         <div class="progress" />
       </div>
@@ -135,6 +141,7 @@ import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
 import { chf, chfAbs } from '~/lib/steuerkarte/format';
 import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
 import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
+import type { Box } from '~/lib/steuerkarte/labels';
 
 const store = useMapStore();
 const { theme } = useKarteTheme();
@@ -186,6 +193,7 @@ const readPalette = (): MapPalette => {
     mapLine: token('--map-line'),
     cantonLine: token('--kt-line'),
     ink: token('--ink'),
+    inkSoft: token('--ink-2'),
     inkMuted: token('--ink-3'),
     surface: token('--surface'),
     sans: token('--sans'),
@@ -203,6 +211,7 @@ const layout = (animate = false) => {
   const height = el.clientHeight;
   if (!width || !height) return;
   size = [width, height];
+  nextTick(measureControls);
   if (store.isMobile.value) {
     // the country sits below the view switch
     map.layout(
@@ -243,6 +252,23 @@ const focusPoint = (): [number, number] => {
 };
 
 /* ───── overlays ───── */
+/** The controls on the map (screen px): no name is drawn below them */
+let controls: Box[] = [];
+const measureControls = () => {
+  const el = stage.value;
+  if (!el) return;
+  const origin = el.getBoundingClientRect();
+  controls = [...el.querySelectorAll<HTMLElement>('.mapbar > *, .zoomctl, .mapcredit')]
+    .map((item) => item.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0)
+    .map((box) => [
+      box.left - origin.left - 2,
+      box.top - origin.top - 2,
+      box.right - origin.left + 2,
+      box.bottom - origin.top + 2
+    ]);
+  updateOverlays();
+};
 const updateOverlays = () => {
   const map = renderer.value;
   if (!map) return;
@@ -261,8 +287,8 @@ const updateOverlays = () => {
           at: map.centroid(store.view.value, selected) ?? [-99, -99],
           label: store.view.value === 'g' ? detail.item.name : undefined
         };
-  // keep the city labels away from the pins
-  const reserved: [number, number, number, number][] = [];
+  // keep the names away from the pins and the controls
+  const reserved: Box[] = [...controls];
   if (duPin.value)
     reserved.push([
       duPin.value[0] - 18,
@@ -278,6 +304,14 @@ const updateOverlays = () => {
 };
 const pinStyle = ([x, y]: [number, number]) => ({
   transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+});
+
+/* ───── names ───── */
+const names = computed(() => {
+  const locations = store.locations.value;
+  return new Map(
+    locations ? locations.bfs.map((bfs, index) => [bfs, locations.display[index]]) : []
+  );
 });
 
 /* ───── colors ───── */
@@ -298,6 +332,7 @@ const recolor = (animate = true) => {
     },
     animate
   );
+  map.setNames(names.value);
   map.setHome(
     store.home.value !== null && locations.indexByBfs.has(store.home.value)
       ? store.home.value
@@ -399,6 +434,31 @@ const showWheelHint = () => {
   wheelHintTimer = setTimeout(() => (wheelHint.value = false), 1800);
 };
 
+/* "Two fingers": a one-finger drag on the map scrolls the page, the map says how to move it */
+const touchHint = ref(false);
+let touchHintTimer: ReturnType<typeof setTimeout> | undefined;
+let touchFrom: [number, number] | undefined;
+const hideTouchHint = () => {
+  clearTimeout(touchHintTimer);
+  touchHint.value = false;
+};
+const onTouchStart = (event: TouchEvent) => {
+  const touch = event.touches.length === 1 ? event.touches[0] : undefined;
+  touchFrom = touch ? [touch.clientX, touch.clientY] : undefined;
+  // the second finger: the user knows
+  if (event.touches.length > 1) hideTouchHint();
+};
+const onTouchMove = (event: TouchEvent) => {
+  if (!touchFrom || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  if (!near([touch.clientX, touch.clientY], touchFrom, 12)) {
+    touchFrom = undefined;
+    touchHint.value = true;
+    clearTimeout(touchHintTimer);
+    touchHintTimer = setTimeout(() => (touchHint.value = false), 1500);
+  }
+};
+
 const zoomBy = (factor: number) => renderer.value?.zoomBy(factor, undefined, true);
 const resetZoom = () => {
   renderer.value?.reset();
@@ -465,7 +525,8 @@ const create = () => {
   map.setFocusCanton(focused.value?.number ?? null);
   layout();
   recolor(true);
-  document.fonts?.ready.then(() => map.invalidate());
+  map.setPinnedLabels(store.compare.value);
+  document.fonts?.ready.then(() => map.fontsChanged());
 };
 
 onMounted(() => {
@@ -489,6 +550,7 @@ onBeforeUnmount(() => {
   resolution?.removeEventListener('change', onResolution);
   cancelAnimationFrame(hoverFrame);
   clearTimeout(wheelHintTimer);
+  clearTimeout(touchHintTimer);
   store.municipalityAt.value = undefined;
   renderer.value?.destroy();
 });
@@ -516,6 +578,10 @@ watch(store.highlightClass, (cls) => renderer.value?.setHighlightClass(cls));
 watch([store.selected, store.view], () => {
   renderer.value?.setSelected(store.view.value, store.selected.value);
   updateOverlays();
+});
+watch(store.compare, (ids) => renderer.value?.setPinnedLabels(ids));
+watch([focused, store.ready, atHome, store.isMobile, detailOpen], () => measureControls(), {
+  flush: 'post'
 });
 watch(store.hovered, (id) => renderer.value?.setHovered(store.view.value, id));
 // A click on a zoomed map selects without moving it, unless the detail card would then lie on

@@ -575,11 +575,11 @@ body.sk-body {
     background: var(--surface);
     outline-offset: -3px;
   }
-  /* Touch: the map takes every touch, like a map app: one finger moves it, two fingers zoom
-     (TaxMapRenderer.acceptZoomEvent). The page scrolls on everything around it. */
+  /* Touch (cooperative gestures, TaxMapRenderer.acceptZoomEvent): one finger scrolls the page,
+     two fingers move and pinch the map; a one-finger drag shows a short hint (.touchhint). */
   .stage,
   .stage canvas {
-    touch-action: none;
+    touch-action: pan-y;
   }
   .mapbg {
     position: absolute;
@@ -756,6 +756,16 @@ body.sk-body {
   .maphint.on {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+  /* "Two fingers": in the middle of the map, for a moment after a one-finger drag */
+  .maphint.touchhint {
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, calc(-50% + 4px));
+    font-weight: 500;
+  }
+  .maphint.touchhint.on {
+    transform: translate(-50%, -50%);
   }
   .maphint kbd {
     font: 600 11.5px/1 var(--sans);
@@ -2281,10 +2291,8 @@ body.sk-body {
     .lg-ticks {
       font-size: 10.5px;
     }
-    .zoomctl button:not(.zreset) {
-      display: none;
-    }
-    .zoomctl.at-home {
+    /* one finger scrolls the page: + and − zoom with one hand, the reset once zoomed in */
+    .zoomctl.at-home .zreset {
       display: none;
     }
     .zoomctl button {
