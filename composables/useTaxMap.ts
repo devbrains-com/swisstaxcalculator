@@ -11,7 +11,7 @@ import type {
 import { countAdjusted } from '~/lib/taxes/taxMapInput';
 import type { TaxMapChildInput, TaxMapHomeInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
 import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
-import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
+import { cantonNumber } from '~/lib/steuerkarte/cantons';
 import {
   decodeMore,
   encodeMore,
@@ -23,9 +23,17 @@ import {
 } from '~/lib/steuerkarte/more';
 import type { MoreState } from '~/lib/steuerkarte/more';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
+import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
+import type {
+  CantonDetail,
+  CantonPlace,
+  Detail,
+  MunicipalityDetail
+} from '~/lib/steuerkarte/detailOf';
 import { chf, parseIncome } from '~/lib/steuerkarte/format';
 import {
   activeAmounts,
+  clearAllStored,
   HISTORY_TAG,
   isDeletedOwnAddress,
   newStorageId,
@@ -41,14 +49,8 @@ import {
   writeStored
 } from '~/lib/steuerkarte/storage';
 import type { Remembered, RememberedKey, StoredState } from '~/lib/steuerkarte/storage';
-import { BASEL_BFS, buildModel, prepareLocations, taxParts } from '~/lib/steuerkarte/model';
-import type {
-  CantonAggregate,
-  MapItem,
-  MapView,
-  PreparedLocations,
-  TaxPart
-} from '~/lib/steuerkarte/model';
+import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
+import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -79,54 +81,6 @@ const STALE_AFTER_MS = 300;
 const ZOOM_TO_MUNICIPALITIES = 1.7;
 const ZOOM_BACK_TO_CANTONS = 1.15;
 
-export interface MunicipalityDetail {
-  kind: 'g';
-  item: MapItem;
-  cantonName: string;
-  isHome: boolean;
-  parts: TaxPart[];
-  /** Largest part of this and the home municipality (scale of the bars) */
-  partsMax: number;
-  /** Taxes in percent of the gross income (undefined without income) */
-  effectiveRate?: number;
-  cantonRank: number;
-  cantonCount: number;
-  count: number;
-}
-
-/** A municipality of a canton with its municipal part (municipal and church tax) */
-export interface CantonPlace {
-  id: number;
-  name: string;
-  /** Municipal and church tax */
-  part: number;
-  total: number;
-}
-
-export interface CantonDetail {
-  kind: 'k';
-  item: MapItem;
-  isHome: boolean;
-  aggregate: CantonAggregate;
-  cheapest: MapItem;
-  dearest: MapItem;
-  count: number;
-  /** What the taxes consist of: the federal tax is the same everywhere */
-  bund: number;
-  /** Cantonal tax: the same in the whole canton (a range where it is not, e.g. Basel-Stadt) */
-  cantonTax: [number, number];
-  /** Personal tax of the median municipality */
-  personal: number;
-  /** Municipal part of every municipality, ascending: the range strip */
-  parts: number[];
-  /** The municipalities with the lowest, the median and the highest taxes of the canton */
-  low: CantonPlace;
-  mid: CantonPlace;
-  high: CantonPlace;
-  /** The home municipality, if it is in this canton: its municipal part and rank in the canton */
-  home?: { part: number; rank: number };
-}
-
 /** Field of "Mehr Angaben" behind "Weitere Angabe hinzufügen" */
 export type ExtraField = 'eigentum' | 'essen' | 'beruf' | 'miete' | 'kkkinder' | 'uebrige';
 /** Group of "Mehr Angaben" (a row that opens its fields) */
@@ -140,7 +94,7 @@ const EXTRA_FIELDS: readonly string[] = [
   'uebrige'
 ];
 
-export type Detail = MunicipalityDetail | CantonDetail;
+export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
 
 export interface Timing {
   /** Input change (request start) -> response parsed */
@@ -391,76 +345,8 @@ const createTaxMap = () => {
   const municipalityAt = shallowRef<(east: number, north: number) => number | null>();
   let requestCounter = 0;
 
-  const detailOf = (id: number | null, of: MapView = view.value): Detail | undefined => {
-    const m = model.value;
-    const r = result.value;
-    const l = locations.value;
-    if (id === null || !m || !r || !l) return undefined;
-    const item = m[of].byId.get(id);
-    if (!item) return undefined;
-    if (of === 'k') {
-      const aggregate = m.cantons.find((canton) => canton.number === id);
-      if (!aggregate) return undefined;
-      const cheapest = m.g.byId.get(l.bfs[aggregate.minIndex]);
-      const dearest = m.g.byId.get(l.bfs[aggregate.maxIndex]);
-      if (!cheapest || !dearest) return undefined;
-      // the city of Basel has no municipal tax: its "city" half belongs to the canton
-      const cantonOf = (index: number) =>
-        r.canton[index] + (l.bfs[index] === BASEL_BFS ? r.city[index] : 0);
-      const partOf = (index: number) =>
-        (l.bfs[index] === BASEL_BFS ? 0 : r.city[index]) + r.church[index];
-      const place = (index: number): CantonPlace => ({
-        id: l.bfs[index],
-        name: l.display[index],
-        part: partOf(index),
-        total: r.total[index]
-      });
-      const sorted = [...l.byCanton[id]].sort(
-        (a, b) => r.total[a] - r.total[b] || l.nameRank[a] - l.nameRank[b]
-      );
-      const midIndex = sorted[Math.ceil(sorted.length / 2) - 1];
-      const cantonTaxes = sorted.map(cantonOf);
-      const inCanton = m.homeIndex >= 0 && l.cantonNo[m.homeIndex] === id;
-      return {
-        kind: 'k',
-        item,
-        isHome: m.k.home === item,
-        aggregate,
-        cheapest,
-        dearest,
-        count: m.k.items.length,
-        bund: r.bund,
-        cantonTax: [Math.min(...cantonTaxes), Math.max(...cantonTaxes)],
-        personal: r.personal[midIndex],
-        parts: sorted.map(partOf).sort((a, b) => a - b),
-        low: place(sorted[0]),
-        mid: place(midIndex),
-        high: place(sorted[sorted.length - 1]),
-        home: inCanton
-          ? {
-              part: partOf(m.homeIndex),
-              rank: 1 + sorted.filter((index) => r.total[index] < r.total[m.homeIndex]).length
-            }
-          : undefined
-      };
-    }
-    const parts = taxParts(r, l, item.index, m.homeIndex);
-    const inCanton = l.byCanton[l.cantonNo[item.index]];
-    let cantonRank = 1;
-    for (const index of inCanton) if (r.total[index] < item.value) cantonRank++;
-    return {
-      kind: 'g',
-      item,
-      cantonName: cantonName(item.canton),
-      isHome: m.g.home === item,
-      parts,
-      partsMax: Math.max(1, ...parts.map((p) => Math.max(Math.abs(p.value), p.home ?? 0))),
-      effectiveRate: r.income > 0 ? (item.value / r.income) * 100 : undefined,
-      cantonRank,
-      cantonCount: inCanton.length,
-      count: m.g.items.length
-    };
-  };
+  const detailOf = (id: number | null, of: MapView = view.value): Detail | undefined =>
+    detailOfModel(model.value, result.value, locations.value, id, of);
   const selectedDetail = computed(() => {
     const detail = detailOf(selected.value);
     if (detail || view.value !== 'g' || !focusCard.value || !cantonFilter.value) return detail;
@@ -1118,7 +1004,8 @@ const createTaxMap = () => {
   const clearAll = () => {
     resetState();
     clearTimeout(persistTimer);
-    writeStored(null);
+    // also what the capital map keeps: nothing is left in the browser
+    clearAllStored();
     writeUrl();
   };
 
@@ -1133,6 +1020,7 @@ const createTaxMap = () => {
     mobileQuery.addEventListener('change', onMobile);
     motionQuery.addEventListener('change', onMotion);
 
+    canStore.value = storageAvailable();
     restore();
     // small screens start with the 26 cantons, zooming in shows the municipalities
     if (!viewPinned && isMobile.value) view.value = 'k';
@@ -1307,7 +1195,25 @@ const createTaxMap = () => {
     if (focusSearch) focusSearchRequest.value++;
   };
 
+  /**
+   * The two map pages (the tabs of the masthead). Residence and civil status go along in the
+   * stored inputs; only where the browser keeps nothing they go in the address (a link with
+   * inputs is a whole state of its own there: it would replace what the other page has stored).
+   */
+  const canStore = ref(true);
+  const pageLinks = computed(() => {
+    const query: Record<string, string> = {};
+    if (!canStore.value) {
+      if (home.value !== null) query.bfs = String(home.value);
+      if (relationship.value === 'm') query.status = 'm';
+    }
+    return { income: { path: '/' }, capital: { path: '/kapitalbezug', query } };
+  });
+
   return {
+    /** Which map page this is: the shared components word a few things differently */
+    kind: 'income' as 'income' | 'capital',
+    pageLinks,
     // input
     home,
     incomeText,
@@ -1427,6 +1333,8 @@ const storeKey: InjectionKey<TaxMapStore> = Symbol('taxMap');
 export const provideTaxMap = () => {
   const store = createTaxMap();
   provide(storeKey, store);
+  // the part of it the components share with the capital map
+  provideMapStore(store);
   return store;
 };
 

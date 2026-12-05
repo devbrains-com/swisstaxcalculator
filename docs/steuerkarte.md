@@ -138,6 +138,7 @@ Marginal rate: the table and the curve vary the household income with the same f
   answer with 400, never with 500 or a silent default. `?year=` of the locations must be four
   digits.
 - Body size: `server/middleware/0.tax-map-body.ts` reads the body of the three POST routes
+  (and of `/api/capital-map`)
   itself, up to 4096 bytes (a body with every advanced input of a couple with nine children has
   about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
   are cut off after the limit.
@@ -281,6 +282,77 @@ set again in the following frames if the element is not visible yet (with
 `prefers-reduced-motion` every element has a short transition) and when the focused element is
 removed. Theme: `data-theme` on `<html>`, `localStorage` key
 `sk-theme`.
+
+## Kapitalbezug (`/kapitalbezug`)
+
+The second map of the product: the one-off tax on a withdrawal of pension capital (pillar 2,
+vested benefits, pillar 3a) in every municipality. Same layout, map, legend, ranking and sheets
+as the income map; the masthead has the two maps as tabs («Einkommen | Kapitalbezug»).
+
+### Data flow
+
+| Request                      | When                                                                 | Payload                                                                                                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (shared with the income map)                                    | the municipalities in the order of the result columns                                                                                                                                                                                                   |
+| `POST /api/capital-map`      | every input change (amount debounced 250 ms, stale requests aborted) | `{ bfs?, amount, relationship, children, years, age, sex, confession, partner? }` → `canton`, `city`, `church` of the chosen staggering, `totals[5][n]` (taxes in total for 1 to 5 yearly withdrawals), `bund[5]`, `parts[5]`; about 92 KB (20 KB gzip) |
+
+One request answers everything the page shows: the map and the ranking read the columns of the
+chosen staggering, «Staffeln oder umziehen?» reads `totals` of all five. Choosing another
+staggering sends a new request (the columns by recipient are only sent for one), but the table
+is already there.
+
+### Staggering
+
+`lib/taxes/capitalMap.ts`. Staggering is not a rule of the law but follows from it: every tax
+year is taxed on its own (DBG Art. 38, StHG Art. 11 Abs. 3), so N yearly withdrawals are N
+calculations of a part of the capital, added up. Simplifications, also stated on the page
+(«Unsere Annahmen») and on `/datenschutz#kapitalbezug`:
+
+- equal parts of `amount / N`, rounded to the franc (spouses: each one's capital / N);
+- every withdrawal is taxed with the tarifs and multipliers of the tax year of the request;
+- the ages advance by one year per withdrawal. They only matter where the capital is converted
+  into an annuity by age and sex (TI, VS: `annuityFactor: 'conversionTable'`), so the later
+  withdrawals are only calculated for the municipalities of those cantons; everywhere else
+  they equal the first one. Five staggerings are therefore 5 batches of all municipalities plus
+  10 small ones: about 35 ms;
+- no other capital payment in the same years, and the tax office accepts the staggering.
+
+### Inputs
+
+`lib/taxes/capitalMapInput.ts` (wire format, defaults, limits, `countCapitalAdjusted`), shared
+by the server and the page. Strict validation like the income map: unknown fields, wrong types,
+a `partner` without `relationship: 'm'` or a partner capital above the amount answer with 400.
+Defaults: CHF 500'000, one withdrawal, age 65, male column of the conversion table (as the ESTV
+calculator), no confession, one beneficiary.
+
+Residence and civil status are shared with the income map: they live in its stored state
+(`sk-angaben-v1`, `readShared` / `writeShared` in `lib/steuerkarte/storage.ts`), everything else
+of this page under `sk-kapital-v1` (`lib/steuerkarte/capital.ts`) with the same rules (versioned,
+an id against writing back deleted inputs, a link wins, pristine state is never stored). The
+tabs link to the plain address of the other page, which restores from the storage; only where
+the browser stores nothing do they carry `bfs` and `status`. «Angaben löschen» on either page
+and the button on `/datenschutz` remove both entries (`clearAllStored`).
+
+### Usage log
+
+`logCapitalCalculation` writes the same row as the income map with `type = 'capital'`, the
+capital rounded to CHF 1'000 in `income` and the staggering in `years`
+(`migrations/006_calculation_type.sql`). Of «Mehr Angaben» only the number of adjusted inputs
+is kept. The admin statistics count income rows only.
+
+### Code
+
+| File                             | Content                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/taxes/capitalMap.ts`        | validation, the batches per staggering, the column result                                                                            |
+| `server/api/capital-map.post.ts` | the route (Server-Timing, usage log)                                                                                                 |
+| `composables/useCapitalMap.ts`   | the store of the page; `composables/useMapStore.ts` is the part both maps share with the map, the legend, the ranking and the search |
+| `lib/steuerkarte/capital.ts`     | inputs, address and storage codec, the result as the shared map model reads it, the method of each canton in one sentence            |
+| `components/kapital/*.vue`       | inputs, «Mehr Angaben», summary, detail card, «Staffeln oder umziehen?»                                                              |
+
+Schwyz: the engine applies the law in force (cap of 1.5 % from 2026); the canton assesses
+provisionally with the former cap until the Federal Supreme Court has decided. Every Schwyz
+municipality and the canton card carry a note with the explanation (`PROVISIONAL_CANTON`).
 
 ## Static data (rebuild per year)
 

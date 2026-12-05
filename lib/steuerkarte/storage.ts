@@ -180,6 +180,78 @@ export const writeStored = (state: StoredState | null) => {
   }
 };
 
+/**
+ * The capital map (/kapitalbezug) keeps its own inputs under its own key (the amount, the
+ * staggering, age, confession, ...: lib/steuerkarte/capitalStorage.ts). The residence and the
+ * civil status are the same on both pages: they live in the stored state of the income map, which
+ * the capital map reads and patches (readShared, writeShared).
+ */
+export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
+
+/**
+ * "Angaben löschen", on either page and on the privacy page: nothing of the inputs is left in the
+ * browser. Never throws: false if the storage is not available.
+ */
+export const clearAllStored = () => {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(CAPITAL_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The inputs both map pages share */
+export interface SharedInputs {
+  home: number | null;
+  relationship: 's' | 'm';
+}
+
+/** The stored state of the income map as it is (not validated: only two of its fields are used) */
+const rawStored = (): Record<string, unknown> | undefined => {
+  try {
+    const data: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    return isObject(data) && data.v === 1 ? data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Residence and civil status as the income map stored them (undefined: nothing stored) */
+export const readShared = (): SharedInputs | undefined => {
+  const data = rawStored();
+  if (!data) return undefined;
+  return {
+    home: integer(data.home, 1, 99999) ?? null,
+    relationship: data.relationship === 'm' ? 'm' : 's'
+  };
+};
+
+/**
+ * Writes the residence and the civil status into the stored state of the income map; everything
+ * else in it stays as it is (also fields this version does not know). Without a stored state one
+ * is started, unless there is nothing to carry over. Never throws: false if the storage did not
+ * take it.
+ */
+export const writeShared = (shared: SharedInputs) => {
+  try {
+    let data = rawStored();
+    if (!data) {
+      if (shared.home === null && shared.relationship === 's') return true;
+      data = { v: 1, id: newStorageId() };
+    }
+    const stored = (data.relationship === 'm' ? 'm' : 's') + String(data.home ?? null);
+    if (stored === shared.relationship + String(shared.home)) return true;
+    data.home = shared.home;
+    data.relationship = shared.relationship;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Whether this browser keeps anything at all (private mode, storage disabled: false) */
 export const storageAvailable = () => {
   try {

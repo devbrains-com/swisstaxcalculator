@@ -119,7 +119,9 @@
         aria-label="Ausgewählter Ort"
       >
         <div class="dcard is-pinned">
-          <KarteDetail :detail="store.selectedDetail.value" context="card" />
+          <slot name="detail" :detail="store.selectedDetail.value">
+            <KarteDetail :detail="store.selectedDetail.value" context="card" />
+          </slot>
         </div>
       </aside>
     </div>
@@ -135,7 +137,7 @@ import { chf, chfAbs } from '~/lib/steuerkarte/format';
 import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
 import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
 
-const store = useTaxMapStore();
+const store = useMapStore();
 const { theme } = useKarteTheme();
 
 const stage = ref<HTMLElement>();

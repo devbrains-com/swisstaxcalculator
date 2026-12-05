@@ -1,5 +1,5 @@
 <template>
-  <div class="ranking sheet-list">
+  <div class="ranking sheet-list" :class="{ capital }">
     <div class="lhead">
       <div>
         <h2 id="sk-ranking-title">Rangliste</h2>
@@ -47,7 +47,8 @@
     <div class="rowgrid colhead micro" aria-hidden="true">
       <span>Rang</span>
       <span>{{ store.view.value === 'k' ? 'Kanton' : 'Gemeinde' }}</span>
-      <span>CHF/Jahr</span>
+      <span>{{ capital ? 'CHF' : 'CHF/Jahr' }}</span>
+      <span v-if="capital" title="Prozent vom Kapital">%</span>
       <span>Differenz</span>
       <span>− &nbsp;·&nbsp; +</span>
     </div>
@@ -68,6 +69,7 @@
             <span class="sk-line" style="width: 16px" />
             <span class="sk-line" :style="{ width: `${44 + ((n * 37) % 40)}%` }" />
             <span class="sk-line" />
+            <span v-if="capital" class="sk-line" />
             <span class="sk-line" />
             <span class="sk-line" />
           </li>
@@ -110,7 +112,10 @@
               }}<span v-if="store.view.value === 'g'" class="kt">{{ item.canton }}</span
               ><span v-if="item === homeItem" class="du">Du</span></span
             >
-            <span class="val">{{ chf(item.value) }}</span>
+            <span class="val" :data-pc="capital ? share(item.value) : undefined">{{
+              chf(item.value)
+            }}</span>
+            <span v-if="capital" class="pc">{{ share(item.value) }}</span>
             <span class="df">{{ signed(item.diff) }}</span>
             <span class="bar"
               ><i
@@ -157,6 +162,7 @@
 
 <script setup lang="ts">
 import { cantonName, cantons } from '~/lib/steuerkarte/cantons';
+import { percent } from '~/lib/steuerkarte/detail';
 import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
 import type { MapItem } from '~/lib/steuerkarte/model';
 import { normalize } from '~/lib/steuerkarte/search';
@@ -166,13 +172,20 @@ import { normalize } from '~/lib/steuerkarte/search';
  * height, windowed), so 2110 rows cost the same as 30. The list is a listbox: arrow keys move
  * through the rows, Enter selects.
  */
-const store = useTaxMapStore();
+const store = useMapStore();
 const list = ref<HTMLElement>();
 const query = ref('');
 const scrollTop = ref(0);
 const viewport = ref(480);
 const activeIndex = ref(-1);
 const OVERSCAN = 8;
+
+/** The capital map: a tax paid once, with its share of the capital in a column of its own */
+const capital = store.kind === 'capital';
+const share = (value: number) => {
+  const amount = store.result.value?.income ?? 0;
+  return amount > 0 ? percent((value / amount) * 100) : '';
+};
 
 const rowHeight = computed(() => (store.isMobile.value ? 54 : 40));
 const searchLabel = computed(() =>
@@ -227,7 +240,7 @@ const rowLabel = (item: MapItem) => {
     item.diff === 0
       ? 'gleich'
       : `${chfAbs(item.diff)} Franken ${item.diff < 0 ? 'günstiger' : 'teurer'}`;
-  return `Rang ${item.rank}: ${where}, ${chf(item.value)} Franken pro Jahr, ${diff}${item === homeItem.value ? ', dein Wohnort' : ''}`;
+  return `Rang ${item.rank}: ${where}, ${chf(item.value)} Franken ${capital ? 'einmalig' : 'pro Jahr'}, ${diff}${item === homeItem.value ? ', dein Wohnort' : ''}`;
 };
 
 /* ───── scrolling ───── */

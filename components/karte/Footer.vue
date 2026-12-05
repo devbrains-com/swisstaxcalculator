@@ -40,6 +40,6 @@
 
 <script setup lang="ts">
 // the tax year is the year of the result (text pages have no result: no year)
-const store = useOptionalTaxMapStore();
+const store = useOptionalMapStore();
 const year = computed(() => store?.year.value);
 </script>

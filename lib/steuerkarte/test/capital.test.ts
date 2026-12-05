@@ -1,0 +1,443 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import {
+  CAPITAL_STATE_PARAMS,
+  capitalAdjusted,
+  capitalAsTaxMapResult,
+  capitalMethods,
+  capitalQuery,
+  capitalRequest,
+  defaultCapitalInputs,
+  inYearsText,
+  parseStoredCapital,
+  partnerCapitalOf,
+  partnerSexOf,
+  readCapitalQuery,
+  readStoredCapital,
+  sanitizeCapitalInputs,
+  writeStoredCapital,
+  yearsText
+} from '../capital';
+import type { CapitalInputs, StoredCapital } from '../capital';
+import { cantonCodes } from '../cantons';
+import {
+  CAPITAL_STORAGE_KEY,
+  STORAGE_KEY,
+  clearAllStored,
+  readShared,
+  writeShared
+} from '../storage';
+import type { SharedInputs } from '../storage';
+import type { CapitalMapResult } from '../../taxes/capitalMap';
+import { normalizeCapitalMapInput } from '../../taxes/capitalMap';
+
+const single: SharedInputs = { home: 66, relationship: 's' };
+const married: SharedInputs = { home: 66, relationship: 'm' };
+const inputs = (patch: Partial<CapitalInputs> = {}): CapitalInputs => ({
+  ...defaultCapitalInputs(),
+  ...patch
+});
+const queryOf = (shared: SharedInputs, value: CapitalInputs) =>
+  new URLSearchParams(capitalQuery(shared, value));
+
+describe('request of the capital map', () => {
+  test('the simple case sends the defaults and no spouse', () => {
+    expect(capitalRequest(single, inputs())).toEqual({
+      bfs: 66,
+      amount: 500000,
+      relationship: 's',
+      children: 0,
+      years: 1,
+      age: 65,
+      sex: 'm',
+      confession: 'other',
+      partner: undefined
+    });
+  });
+
+  test('no residence: no bfs; no valid amount: no request', () => {
+    expect(capitalRequest({ home: null, relationship: 's' }, inputs())?.bfs).toBeUndefined();
+    expect(capitalRequest(single, inputs({ amount: null }))).toBeUndefined();
+  });
+
+  test('a spouse without capital sends no age and no sex', () => {
+    expect(capitalRequest(married, inputs({ partnerConfession: 'roman' }))?.partner).toEqual({
+      capital: 0,
+      confession: 'roman'
+    });
+  });
+
+  test('a spouse with capital: same age and the other sex unless entered', () => {
+    expect(capitalRequest(married, inputs({ partnerCapital: 200000 }))?.partner).toEqual({
+      capital: 200000,
+      confession: 'other',
+      age: 65,
+      sex: 'f'
+    });
+    expect(
+      capitalRequest(
+        married,
+        inputs({ sex: 'f', partnerCapital: 200000, partnerAge: 62, partnerSex: 'f' })
+      )?.partner
+    ).toEqual({ capital: 200000, confession: 'other', age: 62, sex: 'f' });
+    expect(partnerSexOf(inputs({ sex: 'f' }))).toBe('m');
+  });
+
+  test('the capital of the spouse never exceeds the amount and is dropped for singles', () => {
+    expect(partnerCapitalOf(inputs({ amount: 100000, partnerCapital: 300000 }), 'm')).toBe(100000);
+    expect(partnerCapitalOf(inputs({ partnerCapital: 300000 }), 's')).toBe(0);
+    expect(partnerCapitalOf(inputs({ amount: null, partnerCapital: 300000 }), 'm')).toBe(0);
+    expect(capitalRequest(single, inputs({ partnerCapital: 300000 }))?.partner).toBeUndefined();
+  });
+
+  test('every request the page can build passes the validation of the server', () => {
+    const cases: [SharedInputs, CapitalInputs][] = [
+      [single, inputs()],
+      [{ home: null, relationship: 's' }, inputs({ amount: 0 })],
+      [single, inputs({ years: 5, children: 9, age: 70, sex: 'f', confession: 'christ' })],
+      [married, inputs({ partnerConfession: 'protestant' })],
+      [married, inputs({ amount: 100000, partnerCapital: 300000, partnerAge: 58 })],
+      [married, inputs({ partnerCapital: 250000, partnerSex: 'm' })]
+    ];
+    for (const [shared, value] of cases) {
+      const request = capitalRequest(shared, value);
+      // as it travels: JSON drops what is undefined
+      expect(() => normalizeCapitalMapInput(JSON.parse(JSON.stringify(request)))).not.toThrow();
+    }
+  });
+
+  test('counts what «Mehr Angaben» changed', () => {
+    expect(capitalAdjusted(single, inputs())).toBe(0);
+    expect(capitalAdjusted(single, inputs({ amount: null }))).toBe(0);
+    // the amount, the staggering and the children are not behind «Mehr Angaben»
+    expect(capitalAdjusted(single, inputs({ amount: 900000, years: 3 }))).toBe(0);
+    expect(capitalAdjusted(single, inputs({ age: 60 }))).toBe(1);
+    expect(capitalAdjusted(single, inputs({ age: 60, sex: 'f', confession: 'roman' }))).toBe(3);
+    // inputs of a spouse do not count for a single person
+    expect(capitalAdjusted(single, inputs({ partnerCapital: 100000 }))).toBe(0);
+    expect(capitalAdjusted(married, inputs({ partnerCapital: 100000 }))).toBeGreaterThan(0);
+  });
+});
+
+describe('address of the capital map', () => {
+  test('the simple case has an empty query', () => {
+    expect(capitalQuery({ home: null, relationship: 's' }, inputs())).toEqual({});
+    expect(capitalQuery(single, inputs())).toEqual({ bfs: '66' });
+  });
+
+  test('names only what differs from the defaults', () => {
+    expect(
+      capitalQuery(married, inputs({ amount: 1000000, years: 3, children: 2, confession: 'roman' }))
+    ).toEqual({ bfs: '66', status: 'm', k: '1000000', n: '3', kids: '2', conf: 'kath' });
+  });
+
+  test('round trip of every input', () => {
+    const cases: [SharedInputs, CapitalInputs][] = [
+      [single, inputs()],
+      [{ home: null, relationship: 'm' }, inputs({ amount: 0 })],
+      [single, inputs({ amount: 123456, years: 5, children: 9, age: 58, sex: 'f' })],
+      [single, inputs({ confession: 'protestant' })],
+      [married, inputs({ confession: 'christ', partnerConfession: 'roman' })],
+      [
+        married,
+        inputs({
+          partnerCapital: 200000,
+          partnerAge: 61,
+          partnerSex: 'm',
+          partnerConfession: 'roman'
+        })
+      ]
+    ];
+    for (const [shared, value] of cases)
+      expect(readCapitalQuery(queryOf(shared, value))).toEqual({ shared, inputs: value });
+  });
+
+  test('of the spouse only what applies is written', () => {
+    // single: nothing of a spouse
+    expect(
+      capitalQuery(single, inputs({ partnerCapital: 200000, partnerConfession: 'roman' }))
+    ).toEqual({ bfs: '66' });
+    // no capital of the spouse: neither age nor sex
+    expect(capitalQuery(married, inputs({ partnerAge: 60, partnerSex: 'm' }))).toEqual({
+      bfs: '66',
+      status: 'm'
+    });
+    // the same age and the other sex are the defaults
+    expect(
+      capitalQuery(married, inputs({ partnerCapital: 1, partnerAge: 65, partnerSex: 'f' }))
+    ).toEqual({ bfs: '66', status: 'm', pk: '1' });
+  });
+
+  test('an invalid amount is not written and reads as the default', () => {
+    expect(capitalQuery(single, inputs({ amount: null }))).toEqual({ bfs: '66' });
+  });
+
+  test('what a query names wrongly is the default', () => {
+    const read = readCapitalQuery(
+      new URLSearchParams(
+        'bfs=0&status=x&k=-5&n=6&kids=10&age=17&sex=x&conf=zen&pk=1e6&pa=200&ps=1&pc='
+      )
+    );
+    expect(read).toEqual({ shared: { home: null, relationship: 's' }, inputs: inputs() });
+    expect(readCapitalQuery(new URLSearchParams('k=99999999999')).inputs.amount).toBe(500000);
+    expect(readCapitalQuery(new URLSearchParams('n=3.5')).inputs.years).toBe(1);
+  });
+
+  test('reads the civil status of the calculator links too', () => {
+    expect(readCapitalQuery(new URLSearchParams('status=verheiratet')).shared.relationship).toBe(
+      'm'
+    );
+  });
+
+  test('every parameter the query writes is a state parameter', () => {
+    const query = capitalQuery(
+      married,
+      inputs({
+        amount: 1,
+        years: 2,
+        children: 1,
+        age: 60,
+        sex: 'f',
+        confession: 'roman',
+        partnerCapital: 1,
+        partnerAge: 61,
+        partnerSex: 'f',
+        partnerConfession: 'roman'
+      })
+    );
+    for (const name of Object.keys(query)) expect(CAPITAL_STATE_PARAMS).toContain(name);
+    // all of them but the comparison and the view, which the page writes itself
+    expect(Object.keys(query).length).toBe(CAPITAL_STATE_PARAMS.length - 2);
+  });
+});
+
+describe('stored inputs of the capital map', () => {
+  const state: StoredCapital = {
+    v: 1,
+    id: 'mf3k2a-9xq1',
+    inputs: inputs({
+      amount: 800000,
+      years: 3,
+      children: 1,
+      age: 63,
+      sex: 'f',
+      confession: 'roman',
+      partnerCapital: 300000,
+      partnerAge: 66,
+      partnerSex: 'm',
+      partnerConfession: 'protestant'
+    }),
+    compare: [261, 1711],
+    view: 'k',
+    search: 'bfs=66&k=800000&n=3'
+  };
+
+  test('reads back what was written', () => {
+    expect(parseStoredCapital(JSON.stringify(state))).toEqual(state);
+    // an amount that was not valid when stored stays empty
+    const empty = { ...state, inputs: { ...state.inputs, amount: null } };
+    expect(parseStoredCapital(JSON.stringify(empty))).toEqual(empty);
+  });
+
+  test('ignores what is not this format', () => {
+    for (const raw of [null, '', '{broken', '[1,2]', '"text"', 'null'])
+      expect(parseStoredCapital(raw)).toBeUndefined();
+    expect(parseStoredCapital(JSON.stringify({ ...state, v: 2 }))).toBeUndefined();
+  });
+
+  test('invalid fields fall back to their default, valid ones stay', () => {
+    const parsed = parseStoredCapital(
+      JSON.stringify({
+        v: 1,
+        id: '<script>',
+        inputs: {
+          amount: '800000',
+          years: 9,
+          children: -1,
+          age: 63,
+          sex: 'x',
+          confession: 'zen',
+          partnerCapital: 1.5,
+          partnerAge: 12,
+          partnerSex: 'f',
+          extra: true
+        },
+        compare: [261, 'x', 261, -4, 1711],
+        view: 'z',
+        search: 7
+      })
+    );
+    expect(parsed).toEqual({
+      v: 1,
+      id: '0',
+      inputs: inputs({ age: 63, partnerSex: 'f' }),
+      compare: [261, 1711],
+      view: null,
+      search: ''
+    });
+    expect(sanitizeCapitalInputs('text')).toEqual(inputs());
+    expect(sanitizeCapitalInputs(null)).toEqual(inputs());
+  });
+});
+
+describe('storage of the browser shared by both maps', () => {
+  let store: Map<string, string>;
+  let broken = false;
+  const fail = () => {
+    throw new Error('storage disabled');
+  };
+  beforeEach(() => {
+    store = new Map();
+    broken = false;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => (broken ? fail() : (store.get(key) ?? null)),
+        setItem: (key: string, value: string) => (broken ? fail() : void store.set(key, value)),
+        removeItem: (key: string) => (broken ? fail() : void store.delete(key))
+      }
+    };
+  });
+  afterEach(() => {
+    delete (globalThis as { window?: unknown }).window;
+  });
+  const income = () => JSON.parse(store.get(STORAGE_KEY) ?? 'null');
+
+  test('nothing stored: nothing shared', () => {
+    expect(readShared()).toBeUndefined();
+    store.set(STORAGE_KEY, '{broken');
+    expect(readShared()).toBeUndefined();
+    store.set(STORAGE_KEY, JSON.stringify({ v: 2, home: 66 }));
+    expect(readShared()).toBeUndefined();
+  });
+
+  test('reads residence and civil status of the income map', () => {
+    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 'a', home: 66, relationship: 'm' }));
+    expect(readShared()).toEqual({ home: 66, relationship: 'm' });
+    store.set(STORAGE_KEY, JSON.stringify({ v: 1, id: 'a', home: 'x', relationship: 7 }));
+    expect(readShared()).toEqual({ home: null, relationship: 's' });
+  });
+
+  test('writing keeps everything else of the income map', () => {
+    const stored = {
+      v: 1,
+      id: 'mf3k2a-9xq1',
+      home: 261,
+      income: 160000,
+      relationship: 's',
+      children: 2,
+      more: { premiums: 8000 },
+      compare: [1711],
+      future: { unknown: true }
+    };
+    store.set(STORAGE_KEY, JSON.stringify(stored));
+    expect(writeShared({ home: 66, relationship: 'm' })).toBe(true);
+    expect(income()).toEqual({ ...stored, home: 66, relationship: 'm' });
+    expect(readShared()).toEqual({ home: 66, relationship: 'm' });
+    expect(writeShared({ home: null, relationship: 'm' })).toBe(true);
+    expect(income()).toEqual({ ...stored, home: null, relationship: 'm' });
+  });
+
+  test('the same values are not written again', () => {
+    const raw = JSON.stringify({ relationship: 'm', v: 1, home: 66, id: 'a' });
+    store.set(STORAGE_KEY, raw);
+    expect(writeShared({ home: 66, relationship: 'm' })).toBe(true);
+    expect(store.get(STORAGE_KEY)).toBe(raw);
+  });
+
+  test('without a stored state one is started, but never for the pristine state', () => {
+    expect(writeShared({ home: null, relationship: 's' })).toBe(true);
+    expect(store.has(STORAGE_KEY)).toBe(false);
+    expect(writeShared({ home: 66, relationship: 's' })).toBe(true);
+    expect(income()).toMatchObject({ v: 1, home: 66, relationship: 's' });
+    expect(income().id).toMatch(/^[\w-]{1,40}$/);
+  });
+
+  test('the capital inputs have their own entry', () => {
+    const state: StoredCapital = {
+      v: 1,
+      id: 'a',
+      inputs: inputs({ years: 3 }),
+      compare: [],
+      view: null,
+      search: 'n=3'
+    };
+    expect(readStoredCapital()).toBeUndefined();
+    expect(writeStoredCapital(state)).toBe(true);
+    expect([...store.keys()]).toEqual([CAPITAL_STORAGE_KEY]);
+    expect(readStoredCapital()).toEqual(state);
+    expect(writeStoredCapital(null)).toBe(true);
+    expect(store.size).toBe(0);
+  });
+
+  test('«Angaben löschen» leaves neither entry, other keys stay', () => {
+    store.set(STORAGE_KEY, '{}');
+    store.set(CAPITAL_STORAGE_KEY, '{}');
+    store.set('theme', 'dark');
+    expect(clearAllStored()).toBe(true);
+    expect([...store.keys()]).toEqual(['theme']);
+  });
+
+  test('a storage that throws never breaks the page', () => {
+    broken = true;
+    expect(readShared()).toBeUndefined();
+    expect(writeShared({ home: 66, relationship: 'm' })).toBe(false);
+    expect(readStoredCapital()).toBeUndefined();
+    expect(writeStoredCapital(null)).toBe(false);
+    expect(clearAllStored()).toBe(false);
+  });
+});
+
+describe('result of the capital map as the shared model reads it', () => {
+  const result: CapitalMapResult = {
+    year: 2026,
+    version: 'v',
+    home: 1,
+    amount: 500000,
+    relationship: 's',
+    children: 0,
+    years: 3,
+    adjusted: 0,
+    parts: [500000, 250000, 166667, 125000, 100000],
+    bund: [9000, 7000, 5000, 4000, 3000],
+    canton: [100, 200],
+    city: [50, 60],
+    church: [0, 5],
+    totals: [
+      [9500, 9600],
+      [7400, 7500],
+      [5150, 5265],
+      [4100, 4200],
+      [3050, 3150]
+    ],
+    calcMs: 12
+  };
+
+  test('takes the columns of the chosen staggering and the capital as the amount', () => {
+    const map = capitalAsTaxMapResult(result);
+    expect(map.income).toBe(500000);
+    expect(map.bund).toBe(5000);
+    expect(map.total).toEqual([5150, 5265]);
+    expect(map.personal).toEqual([0, 0]);
+    expect(map.persons).toEqual([]);
+    // the parts add up to the total of every municipality
+    map.total.forEach((total, i) =>
+      expect(map.bund + map.canton[i] + map.city[i] + map.church[i]).toBe(total)
+    );
+  });
+});
+
+describe('words', () => {
+  test('years', () => {
+    expect(yearsText(1)).toBe('1 Jahr');
+    expect(yearsText(3)).toBe('3 Jahre');
+    expect(inYearsText(1)).toBe('in einem Jahr');
+    expect(inYearsText(4)).toBe('in 4 Jahren');
+  });
+
+  test('every canton has its method, in Swiss spelling', () => {
+    expect(Object.keys(capitalMethods).sort()).toEqual([...cantonCodes].sort());
+    for (const [, rule] of Object.values(capitalMethods)) {
+      expect(rule).not.toContain('ß');
+      expect(rule.endsWith('.')).toBe(true);
+    }
+  });
+});

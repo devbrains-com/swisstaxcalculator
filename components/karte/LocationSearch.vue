@@ -3,7 +3,11 @@
     <div class="searchbox">
       <KarteIcon name="search" style="width: 22px; height: 22px" />
       <div class="fld">
-        <label for="sk-home">Wo wohnst du?</label>
+        <span class="lbl">
+          <label for="sk-home">{{ label ?? 'Wo wohnst du?' }}</label>
+          <!-- an explanation next to the label (the capital map: which residence counts) -->
+          <slot name="info" />
+        </span>
         <input
           id="sk-home"
           ref="input"
@@ -73,8 +77,9 @@
 import { wgs84ToLv95 } from '~/lib/steuerkarte/lv95';
 import { searchLocations } from '~/lib/steuerkarte/search';
 
+defineProps<{ label?: string }>();
 const emit = defineEmits<{ picked: []; message: [text: string] }>();
-const store = useTaxMapStore();
+const store = useMapStore();
 
 const input = ref<HTMLInputElement>();
 const text = ref('');

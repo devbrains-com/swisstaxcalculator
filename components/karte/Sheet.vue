@@ -65,11 +65,9 @@
       <button class="back" type="button" @click="backToList">
         <KarteIcon name="left" />Rangliste
       </button>
-      <KarteDetail
-        v-if="store.selectedDetail.value"
-        :detail="store.selectedDetail.value"
-        context="sheet"
-      />
+      <slot v-if="store.selectedDetail.value" name="detail" :detail="store.selectedDetail.value">
+        <KarteDetail :detail="store.selectedDetail.value" context="sheet" />
+      </slot>
     </section>
   </Teleport>
 </template>
@@ -83,7 +81,7 @@ import { chf } from '~/lib/steuerkarte/format';
  * while it is closed). A selection shows its detail in a sheet in place of the dock; "Rangliste"
  * goes back to the list, which is where it was.
  */
-const store = useTaxMapStore();
+const store = useMapStore();
 const drawer = ref<HTMLElement>();
 const detail = ref<HTMLElement>();
 

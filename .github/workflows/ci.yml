@@ -67,6 +67,7 @@ jobs:
           for _ in $(seq 1 30); do curl -fsS localhost:3000/api/health && break; sleep 1; done
           echo
           curl -fsS -o /dev/null -X POST -H 'content-type: application/json' -d '{"bfs":261}' localhost:3000/api/tax-map
+          curl -fsS -o /dev/null -X POST -H 'content-type: application/json' -d '{"bfs":261,"years":3}' localhost:3000/api/capital-map
           docker rm -f web
       - name: Push pr-${{ github.event.number }}-${{ github.event.pull_request.head.sha }}
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

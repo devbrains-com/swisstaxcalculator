@@ -151,7 +151,10 @@ const focusPop = () => {
 const toggle = async () => {
   if (open.value) return close(true);
   sheet.value = window.matchMedia('(max-width: 760px)').matches;
-  style.value = sheet.value ? {} : { visibility: 'hidden' };
+  // hidden until it is placed, but already as wide as it will be: its height decides the side
+  style.value = sheet.value
+    ? {}
+    : { visibility: 'hidden', width: `${Math.min(WIDTH, window.innerWidth - 2 * MARGIN)}px` };
   current.value = id;
   // rendered …
   await nextTick();

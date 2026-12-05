@@ -1,4 +1,5 @@
 import { getHeader, type H3Event } from 'h3';
+import type { CapitalMapResult } from '../../lib/taxes/capitalMap';
 import type { TaxMapResult } from '../../lib/taxes/taxMap';
 import { database } from '../lib/database';
 
@@ -7,21 +8,37 @@ const maxInFlight = 2;
 let inFlight = 0;
 let retryAt = 0;
 
-export function logCalculation(event: H3Event, result: TaxMapResult, responseMs: number) {
+/** A row of the usage log: what was calculated, never who calculated or the advanced inputs */
+interface CalculationLogEntry {
+  type: 'income' | 'capital';
+  year: number;
+  bfs: number | null;
+  /** Gross income, or the withdrawn capital of the capital map (stored rounded to CHF 1'000) */
+  amount: number;
+  relationship: 's' | 'm';
+  children: number;
+  /** "Mehr Angaben": only how many fields were adjusted, never their values */
+  adjusted: number;
+  /** Capital map: number of yearly withdrawals shown on the map */
+  years: number | null;
+}
+
+function log(event: H3Event, entry: CalculationLogEntry, responseMs: number) {
   if (!process.env.DATABASE_URL || inFlight >= maxInFlight || Date.now() < retryAt) return;
   const clientKind = /mobile|android|iphone|ipad|ipod/i.test(getHeader(event, 'user-agent') || '')
     ? 'mobile'
     : 'desktop';
   const values = [
-    result.year,
-    result.home,
-    Math.round(result.income / 1000) * 1000,
-    result.relationship,
-    result.children,
+    entry.year,
+    entry.bfs,
+    Math.round(entry.amount / 1000) * 1000,
+    entry.relationship,
+    entry.children,
     clientKind,
     responseMs,
-    // "Mehr Angaben": only how many fields were adjusted, never their values
-    Math.min(result.adjusted, 32767)
+    Math.min(entry.adjusted, 32767),
+    entry.type,
+    entry.years
   ];
   // Nitro can drain the background write on shutdown without delaying the HTTP response.
   inFlight++;
@@ -30,8 +47,8 @@ export function logCalculation(event: H3Event, result: TaxMapResult, responseMs:
       const db = await database();
       await db.query(
         `INSERT INTO calculation_log
-      (year, bfs, income, relationship, children, client_kind, response_ms, adjusted)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      (year, bfs, income, relationship, children, client_kind, response_ms, adjusted, type, years)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         values
       );
     })()
@@ -42,5 +59,44 @@ export function logCalculation(event: H3Event, result: TaxMapResult, responseMs:
       .finally(() => {
         inFlight--;
       })
+  );
+}
+
+export function logCalculation(event: H3Event, result: TaxMapResult, responseMs: number) {
+  log(
+    event,
+    {
+      type: 'income',
+      year: result.year,
+      bfs: result.home,
+      amount: result.income,
+      relationship: result.relationship,
+      children: result.children,
+      adjusted: result.adjusted,
+      years: null
+    },
+    responseMs
+  );
+}
+
+/** A calculation of the capital map: the capital instead of the income, and the staggering */
+export function logCapitalCalculation(
+  event: H3Event,
+  result: CapitalMapResult,
+  responseMs: number
+) {
+  log(
+    event,
+    {
+      type: 'capital',
+      year: result.year,
+      bfs: result.home,
+      amount: result.amount,
+      relationship: result.relationship,
+      children: result.children,
+      adjusted: result.adjusted,
+      years: result.years
+    },
+    responseMs
   );
 }

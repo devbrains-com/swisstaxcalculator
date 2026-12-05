@@ -23,6 +23,12 @@
         an den Server: Wohngemeinde, Bruttoeinkommen, Zivilstand, Anzahl Kinder und was du unter
         «Mehr Angaben» einträgst. Zurück kommen die Steuern aller Gemeinden.
       </p>
+      <p>
+        Beim <NuxtLink to="/kapitalbezug">Kapitalbezug</NuxtLink> ist es dasselbe: An den Server
+        gehen Wohngemeinde, Kapital, Zivilstand, auf wie viele Jahre du den Bezug verteilst und was
+        du unter «Mehr Angaben» einträgst (Alter, Geschlecht, Konfession, Kinder, Anteil des
+        Ehepartners).
+      </p>
 
       <h3>Was wir speichern</h3>
       <p>
@@ -38,12 +44,20 @@
         </thead>
         <tbody>
           <tr>
+            <td>Karte</td>
+            <td>Einkommen oder Kapitalbezug</td>
+          </tr>
+          <tr>
             <td>Gemeinde</td>
             <td>die gewählte Wohngemeinde (leer, solange du keine gewählt hast)</td>
           </tr>
           <tr>
-            <td>Bruttoeinkommen</td>
+            <td>Bruttoeinkommen oder Kapital</td>
             <td>gerundet auf CHF 1’000</td>
+          </tr>
+          <tr>
+            <td>Jahre</td>
+            <td>nur beim Kapitalbezug: auf wie viele Jahre er verteilt ist (1 bis 5)</td>
           </tr>
           <tr>
             <td>Zivilstand</td>
@@ -57,8 +71,8 @@
             <td>Mehr Angaben</td>
             <td>
               nur wie viele Angaben du angepasst hast (eine Zahl, zum Beispiel 3). Die Angaben
-              selbst, also Alter, Konfession, Vermögen, Pensionskasse, Säule 3a und alle anderen
-              Beträge, speichern wir nicht
+              selbst, also Alter, Geschlecht, Konfession, Vermögen, Pensionskasse, Säule 3a und alle
+              anderen Beträge, speichern wir nicht
             </td>
           </tr>
           <tr>
@@ -111,9 +125,11 @@
           <b>Deine Angaben:</b> Damit nach dem Neuladen alles noch da ist, merkt sich dein Browser
           deine Angaben im lokalen Speicher (localStorage, Eintrag «{{ STORAGE_KEY }}»): Wohnort,
           Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
-          Karte. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in diesem
+          Karte. Die Angaben zum Kapitalbezug (Kapital, Jahre, «Mehr Angaben», Vergleich) stehen in
+          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»); Wohnort und Zivilstand gelten für
+          beide Karten. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in diesem
           Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung, wie
-          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert den Eintrag, auch für
+          oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert beide Einträge, auch für
           andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
           <button class="btn sm" type="button" @click="clearStored">
             Gespeicherte Angaben löschen
@@ -276,6 +292,38 @@
         </p>
       </div>
 
+      <h3 id="kapitalbezug">Kapitalbezug</h3>
+      <p>
+        Die Karte <NuxtLink to="/kapitalbezug">Kapitalbezug</NuxtLink> rechnet die Steuer auf
+        Kapital aus Pensionskasse, Freizügigkeit und Säule 3a. Sie wird getrennt vom übrigen
+        Einkommen erhoben, einmal im Jahr des Bezugs und ohne Abzüge: beim Bund zu einem Fünftel des
+        normalen Tarifs, in den Kantonen nach 26 eigenen Regeln. Welche Regel dein Kanton anwendet,
+        steht auf der Karte beim Ort.
+      </p>
+      <ul>
+        <li>
+          Alle Bezüge eines Jahres zählen zusammen, ausser in Basel-Stadt und Basel-Landschaft auch
+          die deines Ehepartners. Wir rechnen mit einem Betrag für Pensionskasse und Säule 3a.
+        </li>
+        <li>
+          <b>Auf mehrere Jahre verteilt</b> heisst: gleich grosse Teile, jeder für sich besteuert
+          und zusammengezählt. Für jedes Jahr gelten die Tarife und Steuerfüsse des gezeigten
+          Steuerjahres (spätere kennt niemand), du wirst jedes Jahr ein Jahr älter (zählt nur im
+          Tessin und im Wallis), sonst bleibt alles gleich. Ob dein Steueramt die Staffelung
+          anerkennt und was deine Pensionskasse erlaubt, kann die Karte nicht wissen.
+        </li>
+        <li>
+          Ohne weitere Angaben: Alter 65, konfessionslos, keine Kinder im Haushalt; bei Ehepaaren
+          gehört das Kapital einer Person.
+        </li>
+        <li>
+          <b>Schwyz:</b> Das geltende Gesetz begrenzt die einfache Steuer seit 2026 auf 1,5 %.
+          Dagegen läuft eine Beschwerde am Bundesgericht; bis zum Entscheid veranlagt der Kanton
+          vorläufig nach dem alten Tarif (höchstens 2,5 %) und korrigiert danach. Die Karte zeigt
+          das geltende Gesetz und weist bei jeder Schwyzer Gemeinde darauf hin.
+        </li>
+      </ul>
+
       <h2 id="quellensteuer">Quellensteuer</h2>
       <p>
         Wenn du an der Quelle besteuert wirst (zum Beispiel mit Ausweis B oder L), zieht dir der
@@ -346,14 +394,14 @@
 </template>
 
 <script setup lang="ts">
-import { STORAGE_KEY, writeStored } from '~/lib/steuerkarte/storage';
+import { CAPITAL_STORAGE_KEY, clearAllStored, STORAGE_KEY } from '~/lib/steuerkarte/storage';
 
 definePageMeta({ layout: 'karte' });
 
-/** Empties what the map keeps in this browser (the next visit starts with the defaults) */
+/** Empties what the two maps keep in this browser (the next visit starts with the defaults) */
 const cleared = ref(false);
 const clearStored = () => {
-  writeStored(null);
+  clearAllStored();
   cleared.value = true;
 };
 
