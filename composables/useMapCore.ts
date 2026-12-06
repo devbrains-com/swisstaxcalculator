@@ -7,7 +7,8 @@ import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
 import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
-import { createInputRequest, failureText } from '~/lib/steuerkarte/request';
+import { createPageAlert } from '~/lib/steuerkarte/alert';
+import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 import type { Timing } from './useTaxMap';
@@ -81,8 +82,14 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const locations = shallowRef<PreparedLocations>();
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
-  /** The list of municipalities or the geometry could not be loaded */
-  const staticError = ref<string>();
+  /** The calculation of the inputs on screen failed (it goes with these inputs) */
+  const failure = ref<RequestFailure>();
+  /**
+   * The alert of the page: the failed calculation of the inputs on screen and what could not be
+   * loaded, each until its own cause is gone
+   */
+  const alert = createPageAlert(() => failure.value);
+  const error = alert.text;
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -252,9 +259,10 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const loadFirstLocations = async () => {
     const list = await fetchLocations();
     if (!locations.value) locations.value = list;
+    alert.loaded('locations');
   };
   const locationsFailed = (err: unknown) => {
-    staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.';
+    alert.failed('locations');
     console.error(err);
   };
 
@@ -267,14 +275,16 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
       const response = await fetch(geometryUrl(ofYear));
       if (!response.ok) throw new Error(`Geometrie ${ofYear}: ${response.status}`);
       const data = (await response.json()) as Topology;
-      if (geometryYear === ofYear) geometry.value = { year: ofYear, topology: data };
+      if (geometryYear !== ofYear) return;
+      geometry.value = { year: ofYear, topology: data };
+      alert.loaded('geometry');
     } catch (err) {
       if (geometryYear === ofYear) geometryYear = undefined;
       throw err;
     }
   };
   const geometryFailed = (err: unknown) => {
-    staticError.value = 'Die Karte konnte nicht geladen werden.';
+    alert.failed('geometry');
     console.error(err);
   };
 
@@ -307,10 +317,6 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const stale = ref(false);
   /** A calculation is under way */
   const loading = ref(false);
-  /** The calculation of the inputs on screen failed (it goes with these inputs) */
-  const failure = ref<RequestFailure>();
-  /** The alert of the page */
-  const error = computed(() => (failure.value ? failureText(failure.value) : staticError.value));
   const timing = shallowRef<Timing>();
   const timings: Timing[] = [];
   let pendingRecolor: { start: number; timing: Timing } | undefined;
@@ -372,7 +378,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
           // list and result are committed together: the model never sees one without the other
           if (shown !== locations.value) locations.value = shown;
           options.commit(response);
-          staticError.value = undefined;
+          alert.loaded('locations');
           timing.value = entry;
           timings.push(entry);
           if (timings.length > 50) timings.shift();
@@ -437,7 +443,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
   /** After an error: loads again what is missing (the page then calculates again) */
   const retryStatic = () => {
-    staticError.value = undefined;
+    alert.retry();
     if (!locations.value) loadFirstLocations().catch(locationsFailed);
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
   };

@@ -693,7 +693,9 @@ Tessin») and the info texts (detail, summary, legend) name the canton.
 
 The incomes of the two parents are the same in every municipality of a canton. The engine keeps
 nothing of its own; the marriage map hands the inputs of its request over (`keepParentIncomes`:
-frozen with everything in them, kept as long as the request lives).
+frozen with everything in them, also inside objects that are frozen already, and kept as long
+as the request lives). Only plain data is frozen: with reactive state of a page or any other
+object that is not plain data anywhere in the inputs, nothing is frozen and nothing is kept.
 
 Entries with an assumption carry an `open` note in the table of the code (BE, TI, GE, GR, VD); a
 test keeps the table complete.
@@ -828,7 +830,9 @@ the cantonal ones do not exist yet.
 - **The alert of a failed calculation** («Die Berechnung ist gerade nicht erreichbar. Karte und
   Zahlen zeigen die letzte Berechnung.») belongs to the inputs that were calculated (`failure` of
   the request): it goes when they change, also back to the ones of the result on screen, and
-  when they are calculated again. The mark of a previous result does not depend on it.
+  when they are calculated again. The mark of a previous result does not depend on it. What
+  could not be loaded (the geometry, the list of municipalities) is named beside it, each until
+  it is loaded: neither message hides the other (`lib/steuerkarte/alert.ts`).
 
 ### Page
 

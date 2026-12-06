@@ -468,15 +468,27 @@ type ParentIncomeCache = WeakMap<TaxInputPerson, Map<string, ParentIncomes>>;
 const requestCaches = new WeakMap<object, ParentIncomeCache>();
 
 /**
- * Freezes a value with everything in it. An object that is frozen already may still hold ones
- * that are not (a shallow freeze), so its content is walked all the same; `seen` ends the walk
- * at objects that are shared or contain themselves.
+ * Data of the request itself: a plain object or array. Not the reactive state of a page (a Vue
+ * proxy answers `__v_raw` with its target; freezing the proxy would freeze that state), and not
+ * an object with a behaviour of its own (a Date, a Map, an instance of a class).
  */
-const deepFreeze = (value: unknown, seen: WeakSet<object>) => {
-  if (typeof value !== 'object' || value === null || seen.has(value)) return;
-  seen.add(value);
-  Object.freeze(value);
-  for (const child of Object.values(value)) deepFreeze(child, seen);
+const isOwnData = (value: object) => {
+  if ((value as { __v_raw?: unknown }).__v_raw !== undefined) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === Array.prototype || prototype === null;
+};
+
+/**
+ * Collects a value with everything in it. An object that is frozen already may still hold ones
+ * that are not (a shallow freeze), so its content is walked all the same; `found` ends the walk
+ * at objects that are shared or contain themselves. false: something in it is not the request's
+ * own data.
+ */
+const collectOwnData = (value: unknown, found: Set<object>): boolean => {
+  if (typeof value !== 'object' || value === null || found.has(value)) return true;
+  if (!isOwnData(value)) return false;
+  found.add(value);
+  return Object.values(value).every((child) => collectOwnData(child, found));
 };
 
 /**
@@ -485,16 +497,22 @@ const deepFreeze = (value: unknown, seen: WeakSet<object>) => {
  * per canton. The inputs belong to the request: their persons and the partner are frozen here
  * with everything in them, so what is kept can not go out of date. The cache lives as long as the
  * inputs do.
+ *
+ * Nothing is frozen before all of it is known to be plain data. With anything else in the inputs
+ * (the reactive state of a page, at any depth) they are left as they are and nothing is kept:
+ * every call calculates. Returns whether the inputs are kept.
  */
 export const keepParentIncomes = (inputs: Pick<TaxInput, 'persons' | 'jointChildren'>[]) => {
+  const kept = inputs.filter((input) => input.jointChildren);
+  const found = new Set<object>();
+  const own = kept.every(
+    (input) => collectOwnData(input.persons, found) && collectOwnData(input.jointChildren, found)
+  );
+  if (!own) return false;
+  for (const object of found) Object.freeze(object);
   const cache: ParentIncomeCache = new WeakMap();
-  const seen = new WeakSet<object>();
-  for (const input of inputs) {
-    if (!input.jointChildren) continue;
-    deepFreeze(input.persons, seen);
-    deepFreeze(input.jointChildren, seen);
-    requestCaches.set(input.jointChildren, cache);
-  }
+  for (const input of kept) requestCaches.set(input.jointChildren!, cache);
+  return true;
 };
 
 const calculateParentIncomes = (taxInput: TaxInput, person: TaxInputPerson): ParentIncomes => {

@@ -60,7 +60,8 @@ import type {
 } from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
-import { createInputRequest, failureText } from '~/lib/steuerkarte/request';
+import { createPageAlert } from '~/lib/steuerkarte/alert';
+import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -297,8 +298,6 @@ const createTaxMap = () => {
   const result = shallowRef<TaxMapResult>();
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
-  /** The list of municipalities or the geometry could not be loaded */
-  const staticError = ref<string>();
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -643,6 +642,11 @@ const createTaxMap = () => {
   const loadFirstLocations = async () => {
     const list = await fetchLocations();
     if (!locations.value) locations.value = list;
+    alert.loaded('locations');
+  };
+  const locationsFailed = (err: unknown) => {
+    alert.failed('locations');
+    console.error(err);
   };
 
   /**
@@ -689,7 +693,7 @@ const createTaxMap = () => {
         // list and result are committed together: the model never sees one without the other
         if (shown !== locations.value) locations.value = shown;
         result.value = data;
-        staticError.value = undefined;
+        alert.loaded('locations');
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
@@ -700,11 +704,11 @@ const createTaxMap = () => {
   const { calculate } = request;
   /**
    * The alert of the page. A failed calculation is named while the inputs are the ones it was
-   * made for: with other inputs (also the ones of the result on screen) it is not about them
+   * made for: with other inputs (also the ones of the result on screen) it is not about them.
+   * What could not be loaded is named beside it, until it is loaded
    */
-  const error = computed(() =>
-    request.failure.value ? failureText(request.failure.value) : staticError.value
-  );
+  const alert = createPageAlert(() => request.failure.value);
+  const error = alert.text;
   /**
    * What is on screen is a previous result, not the one of the inputs: their calculation takes
    * longer than 300 ms or failed, or they are not valid (dimmed and named until a result of the
@@ -751,14 +755,16 @@ const createTaxMap = () => {
       const response = await fetch(geometryUrl(ofYear));
       if (!response.ok) throw new Error(`Geometrie ${ofYear}: ${response.status}`);
       const data = (await response.json()) as Topology;
-      if (geometryYear === ofYear) geometry.value = { year: ofYear, topology: data };
+      if (geometryYear !== ofYear) return;
+      geometry.value = { year: ofYear, topology: data };
+      alert.loaded('geometry');
     } catch (err) {
       if (geometryYear === ofYear) geometryYear = undefined;
       throw err;
     }
   };
   const geometryFailed = (err: unknown) => {
-    staticError.value = 'Die Karte konnte nicht geladen werden.';
+    alert.failed('geometry');
     console.error(err);
   };
 
@@ -1129,10 +1135,7 @@ const createTaxMap = () => {
       writeUrl();
     });
 
-    loadFirstLocations().catch((err) => {
-      staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.';
-      console.error(err);
-    });
+    loadFirstLocations().catch(locationsFailed);
     loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
     calculate();
 
@@ -1250,11 +1253,8 @@ const createTaxMap = () => {
   };
 
   const retry = () => {
-    staticError.value = undefined;
-    if (!locations.value)
-      loadFirstLocations().catch(
-        () => (staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.')
-      );
+    alert.retry();
+    if (!locations.value) loadFirstLocations().catch(locationsFailed);
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();
     if (ledgerError.value) loadLedger();

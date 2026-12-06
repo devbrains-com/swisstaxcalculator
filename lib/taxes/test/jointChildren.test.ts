@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { computed, isReactive, reactive, readonly, toRaw } from 'vue';
 import { calculateTaxes, TaxInputError } from '..';
 import { CANTON } from '../cantonRules';
 import { loadTaxDeductionTables } from '../deduction/provider';
@@ -788,6 +789,83 @@ describe('joint children of cohabiting parents', () => {
       // so what is kept for the request is what the inputs say
       expect(getChildAllocation(kept, 'canton').deduction).toBe(0.5);
       expect(getChildAllocation(kept, 'canton').deduction).toBe(0.5);
+    });
+
+    test('reactive state in the inputs is never frozen: such inputs are not kept', () => {
+      // the state of a page, inside a partner that is frozen at the surface
+      const state = reactive({ otherDeductions: 0 });
+      const shown = computed(() => state.otherDeductions);
+      const partner = Object.freeze({ ...person(20000, 'gross'), deductions: state });
+      const first = { ...person(80000, 'gross'), deductions: { otherDeductions: 0 } };
+      const ticino = {
+        ...input(CANTON.TI, 80000),
+        children: 1,
+        childrenAges: [10],
+        persons: [first],
+        jointChildren: { role: 'main' as const, partner }
+      } as TaxInput;
+      // plain inputs of the same request, listed before the reactive one
+      const plain = {
+        persons: [{ ...person(50000, 'gross'), deductions: { otherDeductions: 0 } }],
+        jointChildren: { role: 'other' as const, partner: first }
+      };
+      expect(keepParentIncomes([plain, ticino])).toBe(false);
+      // nothing of the request was frozen, at any depth: not the state, not the plain parts
+      expect(isReactive(state)).toBe(true);
+      for (const inside of [
+        toRaw(state),
+        first,
+        first.deductions,
+        ticino.persons,
+        ticino.jointChildren,
+        plain.persons,
+        plain.persons[0],
+        plain.persons[0].deductions,
+        plain.jointChildren
+      ]) {
+        expect(Object.isFrozen(inside)).toBe(false);
+      }
+      // the page still owns its state, and the engine follows it (nothing is kept)
+      expect(getChildAllocation(ticino, 'canton').deduction).toBe(0.5);
+      state.otherDeductions = 7000;
+      expect(shown.value).toBe(7000);
+      expect(getChildAllocation(ticino, 'canton').deduction).toBe(1);
+
+      // the same for state at the top, for a read-only view of it and for objects that are
+      // not plain data
+      const persons = reactive([person(80000, 'gross')]);
+      const others: unknown[] = [
+        { persons, jointChildren: { role: 'main', partner: person(20000, 'gross') } },
+        {
+          persons: [person(80000, 'gross')],
+          jointChildren: readonly(reactive({ role: 'main', partner: person(20000, 'gross') }))
+        },
+        {
+          persons: [person(80000, 'gross')],
+          jointChildren: {
+            role: 'main',
+            partner: { ...person(20000, 'gross'), since: new Date(0) }
+          }
+        }
+      ];
+      for (const other of others) {
+        const given = other as Pick<TaxInput, 'persons' | 'jointChildren'>;
+        expect(keepParentIncomes([given])).toBe(false);
+        expect(Object.isFrozen(toRaw(given.persons))).toBe(false);
+        expect(Object.isFrozen(toRaw(given.persons)[0])).toBe(false);
+        expect(Object.isFrozen(toRaw(given.jointChildren!).partner)).toBe(false);
+      }
+      persons[0].income = 90000;
+      expect(toRaw(persons)[0].income).toBe(90000);
+      // plain inputs are kept
+      const { partners } = marriageTaxpayers({
+        year: YEAR,
+        incomes: [95000, 5000],
+        children: 2,
+        wealth: 0,
+        confession: 'other'
+      });
+      expect(keepParentIncomes(partners)).toBe(true);
     });
   });
 });
