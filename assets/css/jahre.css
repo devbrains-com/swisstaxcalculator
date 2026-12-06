@@ -29,6 +29,8 @@
     font-size: 12.5px;
     line-height: 1.35;
     color: var(--ink-2);
+    /* two lines on a narrow screen: of even length, no single word left over */
+    text-wrap: balance;
   }
   /* small screens: the picker above the map (the hero is a sheet there) */
   .ybar {
@@ -371,6 +373,10 @@
       flex: 1 1 0;
       height: 38px;
       padding: 0;
+    }
+    /* the list holds a year and its arrow: wider than a year alone (360 px: «Jahr» was cut) */
+    .ybar .yp-more {
+      flex-grow: 1.45;
     }
     .ybar .yp-more select {
       width: 100%;

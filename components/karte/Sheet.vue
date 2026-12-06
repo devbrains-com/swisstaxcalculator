@@ -20,9 +20,8 @@
           <!-- a previous result says so in the place of the count -->
           <span class="bs-sub"
             ><b v-if="previous" class="prev">{{ previous }}</b
-            ><template v-else>{{ store.versus?.words.pair ?? countText }}</template
+            ><template v-else>{{ subText }}</template
             ><template v-if="store.versus">
-              <template v-if="!previous">· {{ unitText }}</template>
               <button class="lsort" type="button" @click="store.versus.toggleOrder()">
                 {{ first }} zuerst<KarteIcon name="swap" />
               </button> </template
@@ -110,6 +109,12 @@ const unitText = computed(() => {
   // after the pair of a comparison ("2026 gegenüber 2013 · Median in CHF/Jahr")
   if (versus.words.pair) return store.view.value === 'k' ? `Median in ${unit}` : unit;
   return `${store.view.value === 'k' ? 'Median · ' : ''}${unit}`;
+});
+/** Below the title: the count, in compare mode what is compared (if it has words) and the unit */
+const subText = computed(() => {
+  const versus = store.versus;
+  if (!versus) return countText.value;
+  return `${versus.words.pair ?? countText.value} · ${unitText.value}`;
 });
 /** What the ranking starts with (compare mode: the side of the difference, e.g. "Heiratsstrafe") */
 const first = computed(() => {
