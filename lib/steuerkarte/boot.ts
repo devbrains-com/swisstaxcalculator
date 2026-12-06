@@ -1,12 +1,41 @@
-import { CAPITAL_STATE_PARAMS } from './capital';
-import { MARRIAGE_STATE_PARAMS } from './marriage';
-import { CAPITAL_STORAGE_KEY, MARRIAGE_STORAGE_KEY, STATE_PARAMS, STORAGE_KEY } from './storage';
+import { CAPITAL_HISTORY_TAG, CAPITAL_STATE_PARAMS } from './capital';
+import { MARRIAGE_HISTORY_TAG, MARRIAGE_STATE_PARAMS } from './marriage';
+import {
+  CAPITAL_STORAGE_KEY,
+  HISTORY_TAG,
+  MARRIAGE_STORAGE_KEY,
+  STATE_PARAMS,
+  STORAGE_KEY,
+  SUMMARY_ATTR
+} from './storage';
 
 /*
  * Scripts that run before the first paint of a map page the server rendered (layouts/karte.vue),
  * so that the first frame already has the layout of the restored state. Each one must not
  * depend on anything else and fails silently. See docs/steuerkarte.md, «Reload».
  */
+
+/**
+ * The page the address names, as the scripts tell them apart: `c` the capital map, `h` the
+ * marriage map, else the income map. Each page has its own parameters, stored inputs and note in
+ * the session history; a parameter of another page is not a link here (`?sort=` on the income map).
+ */
+const pageOf = `c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname)`;
+const paramsOf = `(c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:h?${JSON.stringify(MARRIAGE_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)})`;
+const storageKeyOf = `(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'${STORAGE_KEY}')`;
+
+/**
+ * Runs in <head>, before the first paint (must not depend on anything else): tells the page what
+ * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>
+ * (summaryTokens). The skeleton of small screens reserves that height, so nothing below it moves
+ * while the page loads. Follows the rules of the restore of the page the address names: a link
+ * (an address with parameters of this page) wins over the stored inputs, an own address of
+ * deleted inputs restores nothing. The residence is the one of the income map's stored inputs on
+ * every page; compared municipalities are shown in the summary of the income map only. Only for
+ * a page the server rendered: a map that is mounted later (back from another page) sets the
+ * attribute itself, from the restored inputs.
+ */
+export const summaryBootScript = `(function(){try{var ${pageOf},q=new URLSearchParams(location.search),s=null,o=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'));if(c||h)o=JSON.parse(localStorage.getItem(${storageKeyOf}))}catch(e){ok=false}if(!s||s.v!==1)s=null;if(!c&&!h)o=s;var l=${paramsOf}.some(function(n){return q.has(n)});var t=(history.state||{})[c?'${CAPITAL_HISTORY_TAG}':h?'${MARRIAGE_HISTORY_TAG}':'${HISTORY_TAG}'];if(l&&ok&&typeof t==='string'&&t!==(o&&o.id))l=false;var m=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var v=!c&&!h&&(l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length));document.documentElement.setAttribute('${SUMMARY_ATTR}',(m?'home':'')+(v?' cmp':''))}catch(e){}})()`;
 
 /** Attribute of <html>: the map view the page will show (g, k) until the page is mounted */
 export const VIEW_ATTR = 'data-sk-view';
@@ -16,7 +45,7 @@ export const VIEW_ATTR = 'data-sk-view';
  * with inputs) names it or leaves the default, else the stored inputs; the default is the cantons
  * on small screens and the municipalities on wide ones.
  */
-export const viewBootScript = `(function(){try{var c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname),q=new URLSearchParams(location.search),p=c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:h?${JSON.stringify(MARRIAGE_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)},v=q.get('view');if(v!=='g'&&v!=='k'){v=null;if(!p.some(function(n){return q.has(n)})){var s=JSON.parse(localStorage.getItem(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'${STORAGE_KEY}'));if(h&&s)s=s.fields;if(s&&(s.view==='g'||s.view==='k'))v=s.view}}if(!v)v=matchMedia('(max-width: 760px)').matches?'k':'g';document.documentElement.setAttribute('${VIEW_ATTR}',v)}catch(e){}})()`;
+export const viewBootScript = `(function(){try{var ${pageOf},q=new URLSearchParams(location.search),p=${paramsOf},v=q.get('view');if(v!=='g'&&v!=='k'){v=null;if(!p.some(function(n){return q.has(n)})){var s=JSON.parse(localStorage.getItem(${storageKeyOf}));if(h&&s)s=s.fields;if(s&&(s.view==='g'||s.view==='k'))v=s.view}}if(!v)v=matchMedia('(max-width: 760px)').matches?'k':'g';document.documentElement.setAttribute('${VIEW_ATTR}',v)}catch(e){}})()`;
 
 /**
  * Height the calculation table had for the same inputs (last load), as `--sk-ledger-h` on <html>:

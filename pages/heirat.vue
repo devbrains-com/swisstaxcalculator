@@ -1,6 +1,7 @@
 <template>
   <!-- the page shares the frame of the capital map (hero, inputs, "Mehr Angaben": kapital.css) -->
-  <div class="kapital heirat" :class="{ noamount: store.amountMissing.value }">
+  <!-- .cmpscale: the map of a comparison has its own two colours (heirat.css) -->
+  <div class="kapital heirat cmpscale" :class="{ noamount: store.amountMissing.value }">
     <!-- small screens: the headline of the page for assistive technology (the visible one is in
          the inputs sheet, which is hidden while it is closed) -->
     <h1 class="mh1">{{ headline }}</h1>
@@ -54,20 +55,27 @@
             }}</span
           >
           <!-- the headline is the answer; it has the room of its longest form from the start -->
-          <component :is="headingTag" v-if="answer" class="kh1" :class="answer.size">
+          <!-- a result of other inputs (it is being calculated again, or that failed) is dimmed -->
+          <component
+            :is="headingTag"
+            v-if="answer"
+            class="kh1"
+            :class="[answer.size, { old: store.stale.value }]"
+          >
             {{ answer.word }} <span class="pl">in {{ answer.home }}:</span>&nbsp;<em
               :class="answer.tone"
-              >CHF {{ chfAbs(answer.diff) }}</em
+              >{{ answer.amount }}</em
             >
             pro Jahr<template v-if="answer.other"
               >, <span class="pl">in {{ answer.other.name }}</span
               >&nbsp;<template v-if="answer.other.word !== answer.word"
-                >{{ answer.other.word }}&nbsp;</template
-              ><em :class="answer.other.tone">CHF {{ chfAbs(answer.other.diff) }}</em></template
+                >{{ answer.other.word }}{{ answer.other.about ? ':' : '' }}&nbsp;</template
+              ><em :class="answer.other.tone">{{ answer.other.amount }}</em></template
             >.
           </component>
           <component :is="headingTag" v-else class="kh1 q" :class="{ wait: !store.ready.value }">
-            Heiratsstrafe oder <em>Heiratsbonus?</em>
+            <!-- two lines in any font: nothing wraps anew when the web font arrives -->
+            Heiratsstrafe oder<br /><em>Heiratsbonus?</em>
           </component>
           <!-- the one line about what comes: nothing is projected -->
           <p class="h1sub">
@@ -139,10 +147,26 @@
         <span>{{ store.error.value }}</span>
         <button type="button" @click="store.retry()">Nochmals versuchen</button>
       </div>
+      <!-- small screens, no residence yet: the household the map shows, and the way to change it
+           (with a residence the bar at the top names both). Before mounting the stored inputs
+           say whether it is there (data-sk-sum, see heirat.css), so nothing below it moves. -->
+      <button
+        v-if="!store.mounted.value || store.home.value === null"
+        class="hhold"
+        :class="{ boot: !store.mounted.value }"
+        type="button"
+        aria-haspopup="dialog"
+        :aria-expanded="store.inputsOpen.value"
+        @click="store.openInputs()"
+      >
+        <span class="micro">{{ example ? 'Beispielhaushalt' : 'Dein Haushalt' }}</span>
+        <span class="hh-edit">Angaben ändern</span>
+        <span class="hh-what num">{{ household }}</span>
+      </button>
       <section
         id="karte"
         class="work"
-        :class="{ stale: store.stale.value }"
+        :class="{ stale: store.stale.value, failed: store.stale.value && !!store.error.value }"
         :aria-busy="!store.ready.value || store.stale.value"
         :inert="store.amountMissing.value || undefined"
       >
@@ -175,8 +199,9 @@
               Steuererklärung.
             </li>
             <li>
-              Kinder zählen bei der Person mit dem höheren Lohn: Sie hat die Kinderabzüge und den
-              Elterntarif.
+              <b>Kinder:</b> gemeinsame elterliche Sorge, keine Unterhaltszahlungen, die Kinder
+              leben bei beiden. Bund und die meisten Kantone teilen die Kinderabzüge hälftig; den
+              Elterntarif hat die Person mit dem höheren Lohn. Einige Kantone regeln es anders.
             </li>
             <li>Vermögen je zur Hälfte, beide mit derselben Konfession.</li>
             <li>Lohn als einziges Einkommen, übliche Abzüge, keine Säule 3a.</li>
@@ -202,8 +227,14 @@
 </template>
 
 <script setup lang="ts">
+import { compareIsAbout, compareWord } from '~/lib/steuerkarte/compare';
 import { childrenText, chf, chfAbs } from '~/lib/steuerkarte/format';
-import { marriageConfessionText, splitText } from '~/lib/steuerkarte/marriage';
+import {
+  householdText,
+  isExampleHousehold,
+  marriageConfessionText,
+  splitShort
+} from '~/lib/steuerkarte/marriage';
 
 definePageMeta({ layout: 'karte' });
 
@@ -241,13 +272,26 @@ const message = ref('');
 
 /* ───── the headline: the answer ───── */
 const tone = (cls: number) => (cls < 4 ? 'cheap' : cls > 4 ? 'dear' : 'same');
-const wordOf = (diff: number) => {
-  const rounded = Math.round(diff);
-  return rounded > 0 ? versus.positive : rounded < 0 ? versus.negative : 'Kein Unterschied';
+const breaks = computed(() => store.model.value?.breaks ?? { band: 0 });
+/**
+ * A difference in the words of the page (compareWord): outside the neutral band the penalty or
+ * the bonus and its amount, inside it "etwa gleich" and which way the small amount goes ("CHF 13
+ * mehr"), "kein Unterschied" for exactly CHF 0 only
+ */
+const partOf = (diff: number, cls: number) => {
+  const about = compareIsAbout(diff, breaks.value);
+  return {
+    word: compareWord(diff, versus, breaks.value),
+    about,
+    amount: `CHF ${chfAbs(diff)}${about ? (Math.round(diff) > 0 ? ' mehr' : ' weniger') : ''}`,
+    tone: tone(cls)
+  };
 };
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 /**
  * "Heiratsstrafe in Zürich: CHF 2’672 pro Jahr, in Zug CHF 267." From the result on screen, so
- * the amounts and the words always belong together.
+ * the amounts and the words always belong together; while that result is not the one of the
+ * inputs (store.stale) the headline is dimmed with the map.
  */
 const answer = computed(() => {
   const home = store.homeDetail.value;
@@ -255,17 +299,12 @@ const answer = computed(() => {
   if (!home || !store.ready.value || store.amountMissing.value) return undefined;
   const other = store.selectedPlace.value;
   const longest = Math.max(home.item.name.length, other?.item.name.length ?? 0);
+  const own = partOf(home.item.value, home.item.cls);
   return {
-    word: wordOf(home.item.value),
+    ...own,
+    word: capitalized(own.word),
     home: home.item.name,
-    diff: home.item.value,
-    tone: tone(home.item.cls),
-    other: other && {
-      name: other.item.name,
-      word: wordOf(other.item.value),
-      diff: other.item.value,
-      tone: tone(other.item.cls)
-    },
+    other: other && { name: other.item.name, ...partOf(other.item.value, other.item.cls) },
     // long names get a smaller type: the headline keeps its three lines
     size: longest > 22 ? 'xlong' : longest > 13 ? 'long' : ''
   };
@@ -273,11 +312,12 @@ const answer = computed(() => {
 /** The headline as plain text */
 const headline = computed(() => {
   const a = answer.value;
-  if (!a) return 'Heiratsstrafe oder Heiratsbonus?';
+  // a result of other inputs is not the answer to these
+  if (!a || !store.resultCurrent.value) return 'Heiratsstrafe oder Heiratsbonus?';
   const other = a.other
-    ? `, in ${a.other.name} ${a.other.word !== a.word ? `${a.other.word} ` : ''}CHF ${chfAbs(a.other.diff)}`
+    ? `, in ${a.other.name} ${a.other.word !== a.word ? `${a.other.word}${a.other.about ? ':' : ''} ` : ''}${a.other.amount}`
     : '';
-  return `${a.word} in ${a.home}: CHF ${chfAbs(a.diff)} pro Jahr${other}.`;
+  return `${a.word} in ${a.home}: ${a.amount} pro Jahr${other}.`;
 });
 /**
  * Small screens: the page has its headline outside the sheet (.mh1), the one in the sheet is a
@@ -289,10 +329,13 @@ const headingTag = computed(() => (store.isMobile.value ? 'p' : 'h1'));
 const chipText = computed(() => {
   const { income, split } = store.inputs.value;
   const kids = store.children.value;
-  return `${income === null ? '–' : chf(income)} · ${splitText(split)}${
+  return `${income === null ? '–' : chf(income)} · ${splitShort(split)}${
     kids ? ` · ${childrenText(kids)}` : ''
   }`;
 });
+/** The household in a line, and whether it is still the example of a first visit */
+const household = computed(() => householdText(store.inputs.value, store.children.value, chf));
+const example = computed(() => isExampleHousehold(store.inputs.value, store.children.value));
 const moreText = computed(() => {
   const { wealth, confession } = store.inputs.value;
   return `${wealth ? `Vermögen ${chf(wealth)}` : 'Kein Vermögen'} · ${marriageConfessionText(confession)}`;

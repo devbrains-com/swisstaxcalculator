@@ -402,41 +402,8 @@ export const STATE_PARAMS: readonly string[] = [
   'view'
 ];
 
-/**
- * Parameters that carry inputs in the address of any map page (the income map, the capital map,
- * the marriage map): an address with one of them is a link, which wins over the stored inputs.
- * The script that runs before the first paint needs them in one list; a test keeps it complete.
- */
-export const ANY_STATE_PARAMS: readonly string[] = [
-  ...STATE_PARAMS,
-  // capital map
-  'k',
-  'n',
-  'age',
-  'sex',
-  'conf',
-  'pk',
-  'pa',
-  'ps',
-  'pc',
-  // marriage map
-  'split',
-  'wealth',
-  'sort'
-];
-
 /** Attribute of <html> that names what the summary shows (the skeleton reserves that height) */
 export const SUMMARY_ATTR = 'data-sk-sum';
 /** Its tokens: `home` (a home municipality), `cmp` (compared municipalities) */
 export const summaryTokens = (home: boolean, compared: boolean) =>
   (home ? 'home' : '') + (compared ? ' cmp' : '');
-
-/**
- * Runs in <head>, before the first paint (must not depend on anything else): tells the page what
- * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>
- * (summaryTokens). The skeleton of small screens reserves that height, so nothing below it moves
- * while the page loads. Follows the rules of the restore: a link wins over the stored inputs, an
- * own address of deleted inputs restores nothing. Only for a page the server rendered: a map that
- * is mounted later (back from another page) sets the attribute itself, from the restored inputs.
- */
-export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(ANY_STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('${SUMMARY_ATTR}',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;

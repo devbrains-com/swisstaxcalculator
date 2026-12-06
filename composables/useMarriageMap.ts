@@ -10,6 +10,7 @@ import {
   compareShares
 } from '~/lib/steuerkarte/compare';
 import type { CompareOrder } from '~/lib/steuerkarte/compare';
+import { chf } from '~/lib/steuerkarte/format';
 import {
   defaultMarriageInputs,
   MARRIAGE_HISTORY_TAG,
@@ -21,6 +22,7 @@ import {
   MAX_COUPLE_CHILDREN,
   MAX_SPLIT,
   partnerIncomes,
+  previousHouseholdText,
   readMarriageQuery,
   readStoredMarriage,
   SPLIT_STEP,
@@ -143,6 +145,10 @@ const createMarriageMap = () => {
   /** The difference of the federal tax: the same in every municipality */
   const bundDiff = computed(() =>
     compared.value ? compared.value.a.bund - compared.value.b.bund : 0
+  );
+  /** The household of the result on screen where it is not the one entered ("60/40") */
+  const previousText = computed(() =>
+    compared.value ? previousHouseholdText(compared.value, inputs.value, children.value, chf) : ''
   );
   /** Municipalities (or cantons) with a penalty, about no difference and a bonus */
   const counts = computed(() => compareCounts(core.viewModel.value));
@@ -360,6 +366,7 @@ const createMarriageMap = () => {
     compared,
     result,
     resultCurrent: request.resultCurrent,
+    previousText,
     partsOf,
     sharesOf,
     bundDiff,

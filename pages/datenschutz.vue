@@ -345,18 +345,47 @@
           Lohn, den Abzügen und dem Tarif einer unverheirateten Person, die nicht allein wohnt.
         </li>
         <li>
-          <b>Kinder</b> zählen bei der Person mit dem höheren Lohn: Sie hat die Kinderabzüge und den
-          Elterntarif, die andere Person wird ohne Kinder besteuert. So rechnet auch der Rechner der
-          ESTV. Das Gesetz teilt den Kinderabzug bei gemeinsamer Sorge und ohne Unterhaltszahlungen
-          hälftig; bei ungleichen Löhnen fällt die Heiratsstrafe darum hier leicht zu hoch aus.
+          <b>Kinder</b> sind gemeinsame Kinder: gemeinsame elterliche Sorge, keine
+          Unterhaltszahlungen, die Kinder leben bei beiden. Wie das Gesetz sie dann zuteilt, ist je
+          nach Steuer verschieden:
+          <ul>
+            <li>
+              <b>Bund und die meisten Kantone</b> (ZH, BE, LU, OW, NW, FR, SO, BS, SH, AR, AI, TI,
+              NE, GE): Kinderabzug und Versicherungsabzug für das Kind je zur Hälfte; den
+              Elterntarif hat die Person, die mehr zum Unterhalt beiträgt. Wir nehmen dafür die
+              Person mit dem höheren Lohn (Kreisschreiben Nr. 30 der ESTV). In BE, FR, OW, TI und GE
+              gehen die Abzüge ganz an eine Person, wenn die andere kein oder fast kein Einkommen
+              hat.
+            </li>
+            <li>
+              <b>SZ, GL, BL, SG, GR, AG, TG, ZG:</b> Kinderabzug und Elterntarif ganz bei der Person
+              mit dem höheren Lohn (in Zug wird der Versicherungsabzug für das Kind geteilt).
+            </li>
+            <li>
+              <b>UR, JU:</b> halbe Kinderabzüge, kein Elterntarif für Paare im Konkubinat.
+              <b>VD, VS:</b> halbe Kinderabzüge, dazu je die Hälfte des Familienquotienten für das
+              Kind (VD) und des Familienrabatts (VS).
+            </li>
+          </ul>
+          Der Rechner der ESTV kann ein Kind nur einer Person zuteilen. Wo das Gesetz teilt, weicht
+          die Karte darum bewusst von ihm ab. Beispiel Waadt, zwei Kinder: Der Rechner gibt einer
+          Person 2,0 Anteile am Familienquotienten und der anderen 1,0. Das Gesetz gibt beiden 1,5.
+          In Graubünden nehmen wir an, dass die Abzüge an die Person mit dem höheren Lohn übertragen
+          werden, wie es das Gesetz erlaubt.
         </li>
         <li>
           <b>Vermögen</b> gehört beiden je zur Hälfte, beide haben dieselbe Konfession. Der Lohn ist
-          das einzige Einkommen, ohne Einzahlungen in die Säule 3a.
+          das einzige Einkommen, ohne Einzahlungen in die Säule 3a. Wo ein Kanton die Miete abzieht
+          (VD, ZG), rechnen wir mit einer Haushaltsmiete: verheiratet und unverheiratet gleich hoch.
         </li>
         <li>
           Die <b>Bundessteuer</b> ist überall gleich: Ihr Teil der Differenz gilt in jeder Gemeinde.
-          Die Unterschiede auf der Karte kommen von Kanton, Gemeinde und Kirche.
+          Die Farbe der Karte zeigt die gesamte Differenz, einschliesslich Bund.
+        </li>
+        <li>
+          <b>Nicht berücksichtigt:</b> Unterhaltszahlungen, andere Regelungen der Obhut,
+          verschiedene Konfessionen und kantonale Abzüge für die Unterstützung der Partnerin oder
+          des Partners.
         </li>
         <li>
           <b>Ab 2032</b> gilt die Individualbesteuerung (angenommen am 8. März 2026): Jede Person

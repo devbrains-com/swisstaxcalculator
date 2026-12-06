@@ -297,7 +297,11 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
 
   /* ───── the request of all municipalities ───── */
-  /** A recalculation takes longer than 300 ms: dim the old state */
+  /**
+   * What is on screen is a previous result, not the one of the inputs: a recalculation that takes
+   * longer than 300 ms, or one that failed (the old state is dimmed until a result of the inputs
+   * is there)
+   */
   const stale = ref(false);
   const timing = shallowRef<Timing>();
   const timings: Timing[] = [];
@@ -342,6 +346,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
       const sent = JSON.stringify(body);
       const cached = options.cache ? cache.get(sent) : undefined;
       clearTimeout(staleTimer);
+      // back at the inputs of the result on screen (after a failure): it is theirs again
+      if (key === resultKey.value) stale.value = false;
       // the residence does not change the taxes: nothing to dim for it
       if (!cached && options.has() && key !== resultKey.value) {
         staleTimer = setTimeout(() => {
@@ -382,17 +388,19 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
+        clearTimeout(staleTimer);
+        stale.value = false;
       } catch (err) {
-        if ((err as Error).name === 'AbortError') return;
-        if (current === sequence) {
-          error.value = 'Die Berechnung ist gerade nicht erreichbar.';
-          console.error(err);
-        }
-      } finally {
-        if (current === sequence) {
-          clearTimeout(staleTimer);
-          stale.value = false;
-        }
+        if ((err as Error).name === 'AbortError' || current !== sequence) return;
+        clearTimeout(staleTimer);
+        // the result that stays on screen belongs to other inputs: it is marked as the previous
+        // one until a calculation of the inputs succeeds
+        const previous = options.has() && key !== resultKey.value;
+        stale.value = previous;
+        error.value = previous
+          ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
+          : 'Die Berechnung ist gerade nicht erreichbar.';
+        console.error(err);
       }
     };
     const dispose = () => {

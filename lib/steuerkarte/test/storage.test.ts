@@ -6,9 +6,9 @@ import {
   rememberedAmount,
   restoredRemembered,
   storageVerdict,
-  summaryBootScript,
   summaryTokens
 } from '../storage';
+import { summaryBootScript } from '../boot';
 import type { StoredState } from '../storage';
 
 const limits = {
@@ -137,7 +137,13 @@ describe('stored inputs of the browser', () => {
   });
 
   test('before the first paint: what the summary of the restored inputs will show', () => {
-    const boot = (search: string, stored: unknown, tag?: string, broken = false) => {
+    const boot = (
+      search: string,
+      stored: unknown,
+      tag?: string,
+      broken = false,
+      page: { pathname: string; stored?: unknown; tagName?: string } = { pathname: '/' }
+    ) => {
       let attribute: string | undefined;
       const run = new Function(
         'location',
@@ -147,14 +153,15 @@ describe('stored inputs of the browser', () => {
         summaryBootScript
       );
       run(
-        { search },
+        { search, pathname: page.pathname },
         {
-          getItem: () => {
+          getItem: (key: string) => {
             if (broken) throw new Error('storage disabled');
-            return stored === undefined ? null : JSON.stringify(stored);
+            const value = key === 'sk-angaben-v1' ? stored : page.stored;
+            return value === undefined ? null : JSON.stringify(value);
           }
         },
-        { state: tag === undefined ? null : { skAngaben: tag } },
+        { state: tag === undefined ? null : { [page.tagName ?? 'skAngaben']: tag } },
         {
           documentElement: {
             setAttribute: (_: string, value: string) => (attribute = value)
@@ -181,6 +188,25 @@ describe('stored inputs of the browser', () => {
     expect(boot('?bfs=66&vs=261', undefined, state.id, true)).toBe('home cmp');
     // another format in the storage is ignored
     expect(boot('', { ...state, v: 2 })).toBe('');
+    // a parameter of another page is not a link here: the stored inputs stay
+    expect(boot('?sort=bonus', state)).toBe('home cmp');
+    expect(boot('?split=30&wealth=5', state)).toBe('home cmp');
+    expect(boot('?utm_source=x', state)).toBe('home cmp');
+    // the marriage map: its own parameters, stored inputs and note in the history; the residence
+    // is the stored one of the income map, compared municipalities are not shown there
+    const heirat = { pathname: '/heirat', stored: { v: 1, id: 'h1' }, tagName: 'skHeirat' };
+    expect(boot('', state, undefined, false, heirat)).toBe('home');
+    expect(boot('?sort=bonus', state, undefined, false, heirat)).toBe('');
+    expect(boot('?bfs=261&split=30', undefined, undefined, false, heirat)).toBe('home');
+    expect(boot('?status=m', state, undefined, false, heirat)).toBe('home');
+    expect(boot('?bfs=261&split=30', state, 'h1', false, heirat)).toBe('home');
+    expect(boot('?bfs=261&split=30', state, 'gone', false, heirat)).toBe('home');
+    expect(boot('?bfs=261', { ...state, home: null }, 'gone', false, heirat)).toBe('');
+    // the capital map
+    const kapital = { pathname: '/kapitalbezug', stored: { v: 1, id: 'k1' }, tagName: 'skKapital' };
+    expect(boot('?k=500000', state, undefined, false, kapital)).toBe('');
+    expect(boot('?income=90000', state, undefined, false, kapital)).toBe('home');
+    expect(boot('?bfs=261&vs=66', undefined, undefined, false, kapital)).toBe('home');
     // a map that is mounted later sets the same tokens from its restored inputs
     expect(summaryTokens(false, false)).toBe(boot('', undefined));
     expect(summaryTokens(true, false)).toBe(boot('', { ...state, compare: [] }));

@@ -2,7 +2,7 @@
   <div class="precise kprecise hprecise">
     <div class="field f-income" :class="{ invalid }">
       <label class="micro" for="sk-couple-income"
-        ><KarteIcon name="wallet" />Bruttolohn zusammen</label
+        ><KarteIcon name="wallet" />Bruttojahreslohn zusammen</label
       >
       <KarteAmount
         id="sk-couple-income"
@@ -16,13 +16,13 @@
         {{
           invalid
             ? 'Bitte gib den Bruttolohn als Zahl ein.'
-            : 'Jahreslohn beider Personen zusammen, vor Abzügen, in Franken.'
+            : 'Bruttolohn beider Personen zusammen pro Jahr, vor Abzügen, in Franken.'
         }}
       </span>
     </div>
     <div class="field f-split">
       <label class="micro" for="sk-split"
-        ><KarteIcon name="pair" /><span>Aufteilung</span
+        ><KarteIcon name="pair" /><span>Lohnaufteilung</span
         ><output class="num" for="sk-split">{{ splitText(split) }}</output></label
       >
       <!-- the slider of the split: from one salary (100 / 0) to two equal ones (50 / 50) -->
@@ -37,9 +37,15 @@
           :aria-valuetext="valueText"
           @input="onSplit"
         />
-        <span class="split-ends num" aria-hidden="true">
-          <span>{{ chf(store.incomes.value[0]) }}</span>
-          <span>{{ chf(store.incomes.value[1]) }}</span>
+        <!-- what each of the two earns, named: not a scale of the slider -->
+        <span class="split-who num" aria-hidden="true">
+          <span
+            >Person 1: <b>{{ unit }}{{ chf(store.incomes.value[0]) }}</b></span
+          >
+          <i>·</i>
+          <span
+            >Person 2: <b>{{ unit }}{{ chf(store.incomes.value[1]) }}</b></span
+          >
         </span>
       </div>
     </div>
@@ -86,9 +92,11 @@ const store = useMarriageMapStore();
 
 const split = computed(() => store.inputs.value.split);
 const invalid = computed(() => store.amountMissing.value);
+/** Millions: the line has no room for the currency twice (the field beside it names it) */
+const unit = computed(() => ((store.inputs.value.income ?? 0) >= 1_000_000 ? '' : 'CHF '));
 const valueText = computed(
   () =>
-    `${100 - split.value} zu ${split.value} Prozent: ${chf(store.incomes.value[0])} und ${chf(store.incomes.value[1])} Franken`
+    `${100 - split.value} zu ${split.value} Prozent. Person 1: ${chf(store.incomes.value[0])} Franken, Person 2: ${chf(store.incomes.value[1])} Franken`
 );
 const onSplit = (event: Event) => store.setSplit(Number((event.target as HTMLInputElement).value));
 </script>

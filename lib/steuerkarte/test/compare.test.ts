@@ -6,7 +6,10 @@ import {
   buildCompareModel,
   compareAsTaxMapResult,
   compareCounts,
+  compareAmountText,
   compareDifference,
+  compareIsAbout,
+  compareNeutralText,
   compareParts,
   compareShares,
   compareSide,
@@ -15,24 +18,33 @@ import {
 } from '../compare';
 import {
   defaultMarriageInputs,
+  householdText,
+  isExampleHousehold,
   MARRIAGE_STATE_PARAMS,
   MARRIAGE_VERSUS,
   marriageConfessionText,
   marriageFields,
   marriageQuery,
+  MAX_COUPLE_INCOME,
   marriageRequest,
   parseStoredMarriage,
   partnerIncomes,
+  previousHouseholdText,
   readMarriageQuery,
   readStoredMarriage,
   sanitizeMarriageFields,
+  splitShort,
   splitText,
   writeStoredMarriage
 } from '../marriage';
 import type { StoredMarriage } from '../marriage';
+import { chf } from '../format';
 import { buildModel, prepareLocations } from '../model';
-import { ANY_STATE_PARAMS, clearAllStored, MARRIAGE_STORAGE_KEY, STATE_PARAMS } from '../storage';
-import { viewBootScript } from '../boot';
+import { TaxInputError } from '../../taxes';
+import { normalizeMarriageMapInput } from '../../taxes/marriageMap';
+import { marriageMapLimits } from '../../taxes/marriageMapInput';
+import { clearAllStored, MARRIAGE_STORAGE_KEY, STATE_PARAMS } from '../storage';
+import { summaryBootScript, viewBootScript } from '../boot';
 
 const locations = prepareLocations({
   year: 2026,
@@ -153,7 +165,19 @@ describe('compare mode: the difference of two scenarios', () => {
     expect(compareSide(-61, breaks)).toBe(-1);
     expect(compareWord(500, MARRIAGE_VERSUS, breaks)).toBe('Heiratsstrafe');
     expect(compareWord(-500, MARRIAGE_VERSUS, breaks)).toBe('Heiratsbonus');
-    expect(compareWord(12, MARRIAGE_VERSUS, breaks)).toBe('kein Unterschied');
+    // inside the band: about the same; "kein Unterschied" is exactly CHF 0 only
+    expect(compareWord(12, MARRIAGE_VERSUS, breaks)).toBe('etwa gleich');
+    expect(compareWord(-60, MARRIAGE_VERSUS, breaks)).toBe('etwa gleich');
+    expect(compareWord(0, MARRIAGE_VERSUS, breaks)).toBe('kein Unterschied');
+    expect(compareWord(0.4, MARRIAGE_VERSUS, breaks)).toBe('kein Unterschied');
+    expect(compareIsAbout(13, breaks)).toBe(true);
+    expect(compareIsAbout(0, breaks)).toBe(false);
+    expect(compareIsAbout(61, breaks)).toBe(false);
+    // the band is the one of the model: it depends on the amounts
+    expect(compareNeutralText(breaks)).toBe('etwa gleich (±CHF 60)');
+    expect(compareNeutralText({ band: 1500 })).toBe('etwa gleich (±CHF 1’500)');
+    expect(compareAmountText(13, MARRIAGE_VERSUS)).toBe('CHF 13 mehr pro Jahr');
+    expect(compareAmountText(-1234, MARRIAGE_VERSUS)).toBe('CHF 1’234 weniger pro Jahr');
     const model = buildCompareModel(compareAsTaxMapResult(compared, household), locations, null);
     expect(compareCounts(model.g)).toEqual({ negative: 2, same: 2, positive: 3 });
     expect(compareCounts(undefined)).toEqual({ negative: 0, same: 0, positive: 0 });
@@ -231,8 +255,19 @@ describe('marriage map: inputs, address and storage', () => {
     expect(
       marriageRequest({ home: 261, children: 0 }, { ...inputs, income: null })
     ).toBeUndefined();
-    expect(splitText(40)).toBe('60 / 40');
-    expect(splitText(0)).toBe('100 / 0');
+    expect(splitText(40)).toBe('60 % / 40 %');
+    expect(splitText(0)).toBe('100 % / 0 %');
+    expect(splitShort(40)).toBe('60/40');
+    // the household in a line, and whether it is still the example of a first visit
+    expect(householdText(inputs, 0, chf)).toBe('CHF 150’000 · 60/40 · keine Kinder');
+    expect(householdText({ income: 180000, split: 30 }, 2, chf)).toBe(
+      'CHF 180’000 · 70/30 · 2 Kinder'
+    );
+    expect(householdText({ income: null, split: 0 }, 1, chf)).toBe('CHF – · 100/0 · 1 Kind');
+    expect(isExampleHousehold(inputs, 0)).toBe(true);
+    expect(isExampleHousehold(inputs, 1)).toBe(false);
+    expect(isExampleHousehold({ ...inputs, split: 35 }, 0)).toBe(false);
+    expect(isExampleHousehold({ ...inputs, wealth: 1 }, 0)).toBe(false);
     expect(marriageConfessionText('roman')).toBe('katholisch');
   });
 
@@ -268,6 +303,34 @@ describe('marriage map: inputs, address and storage', () => {
     expect(readMarriageQuery(new URLSearchParams('split=32')).inputs.split).toBe(30);
     expect(readMarriageQuery(new URLSearchParams('split=0')).inputs.split).toBe(0);
     expect(readMarriageQuery(new URLSearchParams('income=0')).inputs.income).toBe(0);
+  });
+
+  test('one limit of the income: the field, the address, the storage and the API', () => {
+    expect(MAX_COUPLE_INCOME).toBe(marriageMapLimits.income);
+    const at = (income: number, split: number) =>
+      marriageRequest(
+        { home: null, children: 0 },
+        { ...readMarriageQuery(new URLSearchParams(`income=${income}&split=${split}`)).inputs }
+      )!;
+    // whatever the address and the slider allow, the API accepts: 75 Mio at 100 / 0, the limit
+    // itself at any split
+    for (const [income, split] of [
+      [75_000_000, 0],
+      [MAX_COUPLE_INCOME, 0],
+      [MAX_COUPLE_INCOME, 50],
+      [MAX_COUPLE_INCOME - 1, 35]
+    ]) {
+      const request = at(income, split);
+      expect(request.income1! + request.income2!).toBe(income);
+      expect(() => normalizeMarriageMapInput(request)).not.toThrow();
+    }
+    // above it: the address and the storage fall back to the default, the API rejects
+    expect(at(MAX_COUPLE_INCOME + 1, 0).income1).toBe(150000);
+    expect(sanitizeMarriageFields({ income: MAX_COUPLE_INCOME + 1 }).income).toBe(150000);
+    expect(sanitizeMarriageFields({ income: MAX_COUPLE_INCOME }).income).toBe(MAX_COUPLE_INCOME);
+    expect(() => normalizeMarriageMapInput({ income1: MAX_COUPLE_INCOME, income2: 1 })).toThrow(
+      TaxInputError
+    );
   });
 
   test('stored fields: an invalid field is its default', () => {
@@ -327,6 +390,34 @@ describe('marriage map: inputs, address and storage', () => {
     });
   });
 
+  test('a previous result is named by the inputs it was calculated for', () => {
+    const inputs = defaultMarriageInputs();
+    const shown = {
+      incomes: [90000, 60000] as const,
+      children: 0,
+      wealth: 0,
+      confession: 'other' as const
+    };
+    // the result of the inputs: nothing to name
+    expect(previousHouseholdText(shown, inputs, 0, chf)).toBe('');
+    // the split was moved after it: the result on screen is the one of 60/40
+    expect(previousHouseholdText(shown, { ...inputs, split: 0 }, 0, chf)).toBe('60/40');
+    expect(previousHouseholdText(shown, { ...inputs, income: 200000 }, 2, chf)).toBe(
+      'CHF 150’000 · keine Kinder'
+    );
+    expect(
+      previousHouseholdText(
+        { incomes: [130000, 70000], children: 1, wealth: 400000, confession: 'roman' },
+        { ...inputs, split: 35 },
+        1,
+        chf
+      )
+    ).toBe('CHF 200’000 · Vermögen CHF 400’000 · katholisch');
+    expect(previousHouseholdText(shown, { ...inputs, wealth: 100000, income: null }, 0, chf)).toBe(
+      'CHF 150’000 · kein Vermögen'
+    );
+  });
+
   describe('in the browser', () => {
     let store: Map<string, string>;
     beforeEach(() => {
@@ -366,10 +457,13 @@ describe('marriage map: inputs, address and storage', () => {
   });
 
   test('the boot scripts know the parameters of every map page', () => {
-    for (const name of [...STATE_PARAMS, ...CAPITAL_STATE_PARAMS, ...MARRIAGE_STATE_PARAMS])
-      expect(ANY_STATE_PARAMS).toContain(name);
-    expect(new Set(ANY_STATE_PARAMS).size).toBe(ANY_STATE_PARAMS.length);
-    expect(viewBootScript).toContain(MARRIAGE_STORAGE_KEY);
-    expect(viewBootScript).toContain('/heirat');
+    // each page has its own list: a parameter of another page is not a link (`?sort=` on `/`)
+    for (const script of [summaryBootScript, viewBootScript]) {
+      for (const params of [STATE_PARAMS, CAPITAL_STATE_PARAMS, MARRIAGE_STATE_PARAMS])
+        expect(script).toContain(JSON.stringify(params));
+      expect(script).toContain(MARRIAGE_STORAGE_KEY);
+      expect(script).toContain('heirat');
+    }
+    expect(STATE_PARAMS).not.toContain('sort');
   });
 });

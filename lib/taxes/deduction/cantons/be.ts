@@ -6,6 +6,7 @@ import { cantonIncomeRules } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
+  childCount,
   childRule,
   fixedRule,
   fortuneRules,
@@ -42,6 +43,9 @@ const lowIncomeBase: Record<number, { single: number; married: number } | undefi
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
   name: 'Sozialabzug bescheidene Einkommen',
+  // joint children of cohabiting parents: the amount per child by the share of the child
+  // deduction (Merkblatt 12 ch. 6), before the reduction
+  ownChildShare: true,
   apply: (ctx) => {
     const married = ctx.household.married;
     const lawBase = lawAmount(lowIncomeBase, ctx.year);
@@ -51,7 +55,7 @@ const lowIncome: DeductionRule = {
           ? lawBase.married
           : lawBase.single
         : tableValue(ctx, married ? 'SozBeschEKverheiratet_EK' : 'SozBeschEKledig_EK')) +
-      ctx.household.children * tableValue(ctx, 'SozBeschEKKind_EK');
+      childCount(ctx) * tableValue(ctx, 'SozBeschEKKind_EK');
     const limits = lawAmount(lowIncomeLimits, ctx.year);
     const countable = incomeAfterDeductions(ctx) + 0.1 * ctx.taxableFortune;
     const steps = fullSteps(countable, married ? limits.married : limits.single, 2000);

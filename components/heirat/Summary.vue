@@ -38,7 +38,7 @@
     <div v-else-if="!home" class="result-body">
       <div class="rhead">
         <span class="micro">So startest du</span>
-        <span class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <p class="cta">Wo wohnst du?</p>
       <p class="cta-text">{{ overview }}</p>
@@ -53,7 +53,7 @@
     <div v-else class="result-body">
       <div class="rhead">
         <span class="micro">Dein Wohnort</span>
-        <span class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <div class="rmain">
         <p class="place">
@@ -87,7 +87,7 @@
               chf(counts.same)
             }}</b
           >
-          <span :title="`±CHF ${chf(band)}`">etwa gleich</span>
+          <span :title="neutral" :aria-label="neutral">etwa gleich</span>
         </div>
         <div class="fact">
           <b class="num"><i style="background: var(--c2)" />{{ chf(counts.negative) }}</b>
@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import { compareNeutralText, compareWord } from '~/lib/steuerkarte/compare';
 import { chf, signed } from '~/lib/steuerkarte/format';
 
 /**
@@ -107,16 +108,16 @@ import { chf, signed } from '~/lib/steuerkarte/format';
  * country divide into penalty, about no difference and bonus.
  */
 const store = useMarriageMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const home = computed(() => store.partsOf(store.home.value));
 const counts = computed(() => store.municipalityCounts.value);
-const band = computed(() => store.model.value?.breaks.band ?? 100);
-const rounded = computed(() => Math.round(home.value?.total.diff ?? 0));
+const breaks = computed(() => store.model.value?.breaks ?? { band: 100 });
+/** "etwa gleich (±CHF 20)": the band depends on the amounts */
+const neutral = computed(() => compareNeutralText(breaks.value));
+/** The same rule as everywhere on the page: "kein Unterschied" is exactly CHF 0 only */
 const word = computed(() =>
-  rounded.value > 0
-    ? store.versus.words.positive
-    : rounded.value < 0
-      ? store.versus.words.negative
-      : 'kein Unterschied'
+  compareWord(home.value?.total.diff ?? 0, store.versus.words, breaks.value)
 );
 const tone = computed(() => {
   const cls = store.homeDetail.value?.item.cls ?? 4;

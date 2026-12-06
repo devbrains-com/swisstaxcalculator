@@ -16,6 +16,7 @@ import {
 import { TaxTarif, TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxType } from '../types';
 import { getTaxTarifGroup } from '../tarif';
+import { getChildAllocation } from '../jointChildren';
 import {
   ProgressionBracket,
   ProgressionResult,
@@ -510,13 +511,22 @@ export const calculateTaxProgression = (
     fortune: (taxableFortune: number) => number;
   }
 ): TaxProgressionResult => {
-  const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  const options = { children: taxInput.children, locationId: taxInput.locationId };
+  // the tariff of parents per jurisdiction (joint children of cohabiting parents, GE)
+  const tarifGroupOf = (jurisdiction: 'bund' | 'canton') =>
+    getTaxTarifGroup(
+      taxInput.relationship,
+      getChildAllocation(taxInput, jurisdiction).family ? 1 : 0
+    );
+  const tarifGroup = tarifGroupOf('canton');
+  const options = {
+    children: getChildAllocation(taxInput, 'canton').tariffChildren,
+    locationId: taxInput.locationId
+  };
 
   const bund = calculateProgressionForTarif(
     0,
     taxInput.year,
-    tarifGroup,
+    tarifGroupOf('bund'),
     'EINKOMMENSSTEUER',
     taxableIncomeBund,
     {},

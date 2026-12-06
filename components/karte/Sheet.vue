@@ -4,7 +4,7 @@
     <KarteBottomSheet
       tag="aside"
       class="listcard"
-      :class="{ drawer: mobile }"
+      :class="{ drawer: mobile, old: !!previous }"
       :open="store.drawer.value"
       :sheet="mobile"
       size="full"
@@ -17,10 +17,12 @@
       <template #title>
         <div>
           <h2>Rangliste</h2>
+          <!-- a previous result says so in the place of the count -->
           <span class="bs-sub"
-            >{{ countText
-            }}<template v-if="store.versus">
-              ·
+            ><b v-if="previous" class="prev">{{ previous }}</b
+            ><template v-else>{{ countText }}</template
+            ><template v-if="store.versus">
+              <template v-if="!previous">· {{ unitText }}</template>
               <button class="lsort" type="button" @click="store.versus.toggleOrder()">
                 {{ first }} zuerst<KarteIcon name="swap" />
               </button> </template
@@ -57,6 +59,7 @@
     <KarteBottomSheet
       ref="detail"
       class="msheet"
+      :class="{ old: !!previous }"
       :open="showDetail"
       :modal="false"
       :manage-focus="false"
@@ -85,6 +88,8 @@ import { chf } from '~/lib/steuerkarte/format';
  * goes back to the list, which is where it was.
  */
 const store = useMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const detail = ref<{ el?: HTMLElement }>();
 
 const mobile = computed(() => store.isMobile.value);
@@ -97,6 +102,12 @@ const countText = computed(() => {
   const unit = store.view.value === 'k' ? 'Kantone' : 'Gemeinden';
   return `${chf(model?.items.length ?? 0)} ${unit}`;
 });
+/** Compare mode: the unit of the amounts in the list (its column heads are hidden in the sheet) */
+const unitText = computed(() => {
+  const versus = store.versus;
+  if (!versus) return '';
+  return `${store.view.value === 'k' ? 'Median · ' : ''}${versus.words.unit.replace(' pro ', '/')}`;
+});
 /** What the ranking starts with (compare mode: the side of the difference, e.g. "Heiratsstrafe") */
 const first = computed(() => {
   const versus = store.versus;
@@ -105,6 +116,7 @@ const first = computed(() => {
 });
 const dockText = computed(() => {
   if (!store.ready.value) return 'wird berechnet …';
+  if (previous.value) return previous.value;
   const model = store.viewModel.value;
   return model?.home
     ? `${countText.value} · du: Rang ${chf(model.home.rank)}`

@@ -50,6 +50,40 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_36
 - Code: `lib/taxes/income/index.ts` (`withDependentChildren`)
 
+### [JOINT-CHILDREN] Joint children of unmarried parents who live together
+
+- Joint parental custody, no maintenance payments, the children live with both
+  (`TaxInput.jointChildren`, used by the marriage map). Federal tax: ESTV Kreisschreiben Nr. 30
+  ch. 14.8.1 (half child deduction and half insurance deduction of the child each), ch. 14.8.2
+  (the tariff of parents to the parent who bears most of the maintenance, in general the one with
+  the higher income); DBG Art. 35 Abs. 1 lit. a, Art. 36 Abs. 2bis.
+- Cantons: one entry per canton with the quoted source and what was assumed (`open`), in
+  `lib/taxes/jointChildren.ts` (`jointChildrenRules`); the table is in `docs/steuerkarte.md`
+  («The baseline: unmarried»). BE, FR, OW, TI and GE give the whole deduction to one parent
+  where the other one has not the income the canton asks for (`sole`, `parentIncome`).
+- Code: `lib/taxes/jointChildren.ts` (`getChildAllocation`), `lib/taxes/deduction/index.ts`
+  (blending of the deductions with and without the children; `ownChildShare` for rules that
+  count the children inside a ceiling or a threshold: VD, BE, OW)
+
+### [GE-LIPP-41] [GE-LCP-377] GE: cohabiting persons, personal tax
+
+- LIPP (D 3 08) art. 41 al. 3: the splitting also for single, widowed, divorced or separated
+  persons «qui font ménage commun avec leurs enfants mineurs … et dont ils assurent pour
+  l'essentiel l'entretien». A cohabiting person (`c`) with children of its own has it (as in the
+  ESTV calculator). Parents of joint children who live together: the parent who bears most of
+  the maintenance, «en règle générale, celui qui dispose du revenu net le plus élevé» (Guide de
+  la déclaration 2025 p. 45); the «charge de famille» (art. 39) is shared, or whole for the
+  parent who alone bears the maintenance (p. 46). See [JOINT-CHILDREN].
+- LIPP art. 58 (wealth allowance, see the GE deductions): the double amount needs a household
+  kept alone (ATA/560/2021): a cohabiting parent has the single amount plus the amount per child.
+- LCP (D 3 05) art. 377 let. c: no personal tax for persons without wealth whose taxable income
+  does not exceed 3'400 (5'000 with the splitting). The text in force from 1.1.2024; the
+  version of 2010–2023 was not found, the same amounts are applied to the earlier years.
+- https://silgeneve.ch/legis/data/rsg_d3_08.htm, https://silgeneve.ch/legis/data/rsg_d3_05.htm,
+  https://www.ge.ch/document/41995/annexe/file/573038 (guide, p. 45–46)
+- Code: `lib/taxes/jointChildren.ts` (`jointChildrenRules`), `lib/taxes/deduction/cantons/ge.ts`,
+  `lib/taxes/cantonRules.ts` (`isPersonalTaxExempt`)
+
 ### [DBG-21-1b] [DBG-32-4] [DBG-33-1a] [StHG-9-2a] Own home (Wohneigentum)
 
 - Imputed rental value as income: DBG Art. 21 Abs. 1 lit. b, StHG Art. 7 Abs. 1. Debt interest

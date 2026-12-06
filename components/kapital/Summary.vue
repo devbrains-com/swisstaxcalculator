@@ -38,7 +38,7 @@
     <div v-else-if="!summary" class="result-body">
       <div class="rhead">
         <span class="micro">So startest du</span>
-        <span class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <p class="cta">Wo wohnst du beim Bezug?</p>
       <p class="cta-text">
@@ -61,7 +61,7 @@
           <KapitalMethod :canton="PROVISIONAL_CANTON" label="Hinweis zum Kanton Schwyz" />
           <span>vorläufig höher veranlagt</span>
         </span>
-        <span v-else class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span v-else class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <div class="rmain">
         <p class="place">
@@ -117,6 +117,8 @@ import { chf } from '~/lib/steuerkarte/format';
 
 /** The residence at the withdrawal: the tax once, in percent of the capital, and its rank */
 const store = useCapitalMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const summary = computed(() => store.model.value?.summary);
 /** Schwyz still assesses with the former, higher tariff: said wherever its taxes are shown */
 const provisional = computed(() => store.homeCanton.value === PROVISIONAL_CANTON);

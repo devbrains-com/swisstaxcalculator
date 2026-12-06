@@ -32,8 +32,11 @@ export const marriageMapDefaults = {
 } as const;
 
 export const marriageMapLimits = {
-  /** Per partner */
-  income: 50_000_000,
+  /**
+   * Both partners together: the limit of a household on the other maps. One partner may earn all
+   * of it (100 / 0). The field of the page, its address and its storage use the same limit.
+   */
+  income: 100_000_000,
   children: 9,
   wealth: 1_000_000_000
 } as const;

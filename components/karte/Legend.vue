@@ -1,6 +1,11 @@
 <template>
   <div class="legend">
-    <div class="lg-words">
+    <!-- small screens (the lines beside the legend are hidden there): the class that was tapped,
+         in the place of the caption (compare mode: what the numbers of the scale are) or of the
+         words of the scale, so nothing moves -->
+    <p v-if="versus" class="lg-cap">{{ picked ?? title }}</p>
+    <div class="lg-words" :class="{ picked: !versus && picked }">
+      <span v-if="!versus && picked" class="lg-pick">{{ picked }}</span>
       <span>← {{ versus ? versus.negative : 'günstiger' }}</span>
       <span class="lg-du">{{
         versus ? '0' : model && !model.referenceIsMedian ? 'Du' : 'Median'
@@ -13,12 +18,14 @@
         :key="cls"
         type="button"
         :class="[`c${cls}`, { on: store.highlightClass.value === cls }]"
-        :aria-label="`${counts[cls]} ${unit}: ${classText(cls)}`"
+        :aria-label="`${counts[cls]} ${unitOf(counts[cls])}: ${classText(cls)}`"
         :aria-pressed="store.highlightClass.value === cls"
+        @pointerdown="onTouch"
+        @pointerup="onTouch"
         @pointerenter="onEnter($event, cls)"
         @pointerleave="onLeave($event)"
-        @focus="store.highlightClass.value = cls"
-        @blur="store.highlightClass.value = 0"
+        @focus="onFocus(cls)"
+        @blur="onBlur"
         @click="onClick($event, cls)"
       >
         <em>{{ model ? chf(counts[cls]) : '' }}</em>
@@ -43,8 +50,12 @@
           Kantone zeigen den Median ihrer Gemeinden. Jede Gemeinde zählt gleich.
         </p>
         <p v-if="versus && store.result.value">
-          Null ist die Mitte: {{ versus.a }} und {{ versus.b }} kosten gleich viel. Der Anteil des
-          Bundes ({{ signed(store.result.value.bund) }}) ist überall gleich.
+          Null ist die Mitte: {{ versus.a }} und {{ versus.b }} kosten gleich viel.
+          {{ neutralText }}: höchstens CHF {{ chf(breaks.band) }} Unterschied.
+        </p>
+        <p v-if="versus && store.result.value">
+          Der Bundesanteil ({{ signed(store.result.value.bund) }}) ist für diesen Haushalt in jeder
+          Gemeinde gleich. Die Kartenfarbe enthält ihn.
         </p>
         <p v-else-if="store.result.value">
           Die Bundessteuer (CHF {{ chf(store.result.value.bund) }}) ist überall gleich und färbt die
@@ -55,7 +66,10 @@
     </span>
     <!-- always one line: nothing moves when a class is highlighted -->
     <p v-if="store.highlightClass.value && model">
-      <b>{{ chf(counts[store.highlightClass.value]) }} {{ unit }}:</b>
+      <b
+        >{{ chf(counts[store.highlightClass.value]) }}
+        {{ unitOf(counts[store.highlightClass.value]) }}:</b
+      >
       {{ classText(store.highlightClass.value) }}
     </p>
     <p v-else>Balkenhöhe = Anzahl {{ unit }}</p>
@@ -63,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { compareNeutralText } from '~/lib/steuerkarte/compare';
 import { chf, signed } from '~/lib/steuerkarte/format';
 
 const store = useMapStore();
@@ -73,6 +88,9 @@ const classes = [1, 2, 3, 4, 5, 6, 7];
 const model = computed(() => store.model.value);
 const counts = computed(() => store.viewModel.value?.counts ?? [0, 0, 0, 0, 0, 0, 0, 0]);
 const unit = computed(() => (store.view.value === 'k' ? 'Kantone' : 'Gemeinden'));
+/** "1 Kanton", "8 Kantone" */
+const unitOf = (count: number) =>
+  count === 1 ? (store.view.value === 'k' ? 'Kanton' : 'Gemeinde') : unit.value;
 const breaks = computed(() => model.value?.breaks ?? { band: 100, mid: 2500, outer: 5000 });
 
 const ticks = computed(() => {
@@ -98,7 +116,7 @@ const classText = (cls: number) => {
       `CHF ${chf(mid)} bis ${chf(outer)}`,
       `CHF ${chf(band)} bis ${chf(mid)}`
     ][cls < 4 ? cls : 8 - cls];
-    return cls === 4 ? `kein Unterschied (±CHF ${chf(band)})` : `${side} ${range}`;
+    return cls === 4 ? compareNeutralText(breaks.value) : `${side} ${range}`;
   }
   return [
     '',
@@ -111,22 +129,61 @@ const classText = (cls: number) => {
     `mehr als CHF ${chf(outer)} teurer`
   ][cls];
 };
+const neutralText = computed(() => {
+  const text = compareNeutralText(breaks.value);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+});
 const title = computed(() => {
-  if (versus.value) return `${versus.value.a} − ${versus.value.b}, ${versus.value.unit}`;
+  // compare mode: what the difference is; a canton is the median of its municipalities
+  if (versus.value)
+    return `${versus.value.caption}${store.view.value === 'k' ? ' · Median je Kanton' : ''}`;
   const reference = store.homeName.value ?? 'zum Schweizer Median';
   return `Differenz ${store.homeName.value ? `zu ${reference}` : reference}, ${capital ? 'CHF einmalig' : 'CHF pro Jahr'}`;
 });
 
+/** Small screens: the highlighted class in words ("8 Kantone: etwa gleich (±CHF 20)") */
+const picked = computed(() => {
+  const cls = store.highlightClass.value;
+  return cls && model.value
+    ? `${chf(counts.value[cls])} ${unitOf(counts.value[cls])}: ${classText(cls)}`
+    : undefined;
+});
+
+/*
+ * Who highlights a class: the mouse while it is over it, the keyboard while the focus is on it,
+ * a tap until the next tap. A tap also focuses the button (before its click): that focus is not
+ * the keyboard's, or the click that follows would switch the class off again.
+ */
+/** Time of the last touch on a class (pointerdown, pointerup) */
+let touchedAt = -Infinity;
+/** The highlight is the one of the keyboard focus: it goes with the focus */
+let byFocus = false;
+const isTouch = (event: PointerEvent) => !!event.pointerType && event.pointerType !== 'mouse';
+const onTouch = (event: PointerEvent) => {
+  if (isTouch(event)) touchedAt = performance.now();
+};
 const onEnter = (event: PointerEvent, cls: number) => {
   if (event.pointerType === 'mouse') store.highlightClass.value = cls;
 };
 const onLeave = (event: PointerEvent) => {
   if (event.pointerType === 'mouse') store.highlightClass.value = 0;
 };
-// touch: tap toggles the highlight
+const onFocus = (cls: number) => {
+  // the focus of a tap: the click decides
+  if (performance.now() - touchedAt < 1000) return;
+  byFocus = true;
+  store.highlightClass.value = cls;
+};
+const onBlur = () => {
+  if (!byFocus) return;
+  byFocus = false;
+  store.highlightClass.value = 0;
+};
+// touch: a tap toggles the highlight, and it stays when the focus moves on
 const onClick = (event: MouseEvent, cls: number) => {
-  const touch =
-    (event as PointerEvent).pointerType && (event as PointerEvent).pointerType !== 'mouse';
-  if (touch) store.highlightClass.value = store.highlightClass.value === cls ? 0 : cls;
+  if (!isTouch(event as PointerEvent) && performance.now() - touchedAt >= 1000) return;
+  touchedAt = -Infinity;
+  byFocus = false;
+  store.highlightClass.value = store.highlightClass.value === cls ? 0 : cls;
 };
 </script>

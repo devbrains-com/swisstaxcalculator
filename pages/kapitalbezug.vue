@@ -160,7 +160,7 @@
       <section
         id="karte"
         class="work"
-        :class="{ stale: store.stale.value }"
+        :class="{ stale: store.stale.value, failed: store.stale.value && !!store.error.value }"
         :aria-busy="!store.ready.value || store.stale.value"
         :inert="store.amountMissing.value || undefined"
       >

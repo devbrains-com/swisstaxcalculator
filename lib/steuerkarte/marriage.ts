@@ -21,11 +21,13 @@ export const MARRIAGE_VERSUS: MapVersus = {
   b: 'unverheiratet',
   positive: 'Heiratsstrafe',
   negative: 'Heiratsbonus',
-  unit: 'CHF pro Jahr'
+  unit: 'CHF pro Jahr',
+  period: 'pro Jahr',
+  caption: 'Steuerdifferenz pro Jahr in CHF'
 };
 
-/** Household income of both partners together: twice the limit of one partner */
-export const MAX_COUPLE_INCOME = marriageMapLimits.income * 2;
+/** Household income of both partners together: the limit of the API (any split of it is valid) */
+export const MAX_COUPLE_INCOME = marriageMapLimits.income;
 export const MAX_COUPLE_WEALTH = marriageMapLimits.wealth;
 export const MAX_COUPLE_CHILDREN = marriageMapLimits.children;
 /** The slider of the split: partner 2 earns 0 to 50 percent of the income, in steps of 5 */
@@ -235,8 +237,75 @@ export const writeStoredMarriage = (state: StoredMarriage | null) => {
 
 /* ───── words ───── */
 
-/** "60 / 40": the shares of the two partners in percent */
-export const splitText = (split: number) => `${100 - split} / ${split}`;
+/** "60 % / 40 %": the shares of the two partners (the label of the slider) */
+export const splitText = (split: number) => `${100 - split} % / ${split} %`;
+/** "60/40": the same in a summary of the inputs */
+export const splitShort = (split: number) => `${100 - split}/${split}`;
+
+/**
+ * The household in a line: "CHF 150’000 · 60/40 · keine Kinder" (no valid income: a dash). The
+ * map is calculated for it from the first visit on, so it is shown where the inputs are closed.
+ */
+export const householdText = (
+  inputs: Pick<MarriageInputs, 'income' | 'split'>,
+  children: number,
+  format: (value: number) => string
+) =>
+  `CHF ${inputs.income === null ? '–' : format(inputs.income)} · ${splitShort(inputs.split)} · ${
+    children === 0 ? 'keine Kinder' : children === 1 ? '1 Kind' : `${children} Kinder`
+  }`;
+
+/**
+ * What a result on screen was calculated for, in the inputs that differ from the ones entered
+ * now ("60/40", "CHF 150’000 · 2 Kinder"): it names a previous result while the one of the
+ * inputs is missing. Empty if nothing differs.
+ */
+export const previousHouseholdText = (
+  shown: {
+    incomes: readonly [number, number];
+    children: number;
+    wealth: number;
+    confession: MarriageMapConfession;
+  },
+  inputs: MarriageInputs,
+  children: number,
+  format: (value: number) => string
+) => {
+  const income = shown.incomes[0] + shown.incomes[1];
+  const share = income > 0 ? (100 * Math.min(...shown.incomes)) / income : 0;
+  const split = Math.round(share / SPLIT_STEP) * SPLIT_STEP;
+  const parts: string[] = [];
+  if (income !== inputs.income) parts.push(`CHF ${format(income)}`);
+  if (split !== inputs.split) parts.push(splitShort(split));
+  if (shown.children !== children) {
+    parts.push(
+      shown.children === 0
+        ? 'keine Kinder'
+        : shown.children === 1
+          ? '1 Kind'
+          : `${shown.children} Kinder`
+    );
+  }
+  if (shown.wealth !== inputs.wealth) {
+    parts.push(shown.wealth ? `Vermögen CHF ${format(shown.wealth)}` : 'kein Vermögen');
+  }
+  if (shown.confession !== inputs.confession) {
+    parts.push(marriageConfessionText(shown.confession));
+  }
+  return parts.join(' · ');
+};
+
+/** The inputs are the ones of a first visit: the household on screen is an example */
+export const isExampleHousehold = (inputs: MarriageInputs, children: number) => {
+  const defaults = defaultMarriageInputs();
+  return (
+    children === 0 &&
+    inputs.income === defaults.income &&
+    inputs.split === defaults.split &&
+    inputs.wealth === defaults.wealth &&
+    inputs.confession === defaults.confession
+  );
+};
 
 export const marriageConfessions: { value: MarriageMapConfession; label: string; text: string }[] =
   [

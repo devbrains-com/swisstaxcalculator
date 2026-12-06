@@ -7,6 +7,7 @@ import { cantonIncomeRules } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
+  childCount,
   fullSteps,
   insuranceRule,
   lawAmount,
@@ -52,11 +53,16 @@ export const rentSource = (ctx: Parameters<DeductionRule['apply']>[0]) =>
  * (11'100) francs for single persons, (13'700) for married persons and single parents (art. 43
  * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK).
  * An owner (ownHome) deducts with the imputed rental value (the "valeur locative" of the law;
- * the ESTV calculator only uses its rent field, enter the rental value there to compare)
+ * the ESTV calculator only uses its rent field, enter the rental value there to compare).
+ * Joint children of cohabiting parents (jointChildren.ts): the supplement per child raises the
+ * ceiling of the rent by the share of the children (instructions 2025, code 660: "Le loyer …
+ * est plafonné" by the family situation before the 20 % are taken off), it is not a share of the
+ * finished deduction
  */
 const rent: DeductionRule = {
   id: 'AbzMiete_EK',
   name: 'Déduction pour frais de logement',
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
     const maximumRent =
@@ -64,7 +70,7 @@ const rent: DeductionRule = {
         ctx,
         h.married || h.singleParent ? 'AbzMietePauschalVerheiratet_EK' : 'AbzMietePauschalLedig_EK'
       ) +
-      h.children * tableValue(ctx, 'AbzMietePauschalKind_EK');
+      childCount(ctx) * tableValue(ctx, 'AbzMietePauschalKind_EK');
     const excess = Math.min(rentExpenses(ctx), maximumRent) - 0.2 * reineinkommen(ctx);
     // no rounding of the deduction itself: an instruction to round it to the franc (ESTV) was
     // NOT FOUND (law audit 2026); the taxable income is rounded by the tarif
@@ -84,11 +90,14 @@ const rent: DeductionRule = {
  * 100 francs pour chaque tranche de revenu de 200 francs dépassant les limites". Law applied: the
  * income after the rent deduction of art. 39, the single parent amount only for single persons
  * living alone with children (ESTV: income before the rent deduction, also cohabiting persons).
- * Amounts: ESTV items SozBeschEK*_EK (SozBeschEKAlleinerzMitK_EK: single parent with one child)
+ * Amounts: ESTV items SozBeschEK*_EK (SozBeschEKAlleinerzMitK_EK: single parent with one child).
+ * Joint children: the amount per child by the share of the children, inside the limit and the
+ * reduction
  */
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
   name: 'Déduction pour contribuable modeste',
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
     const single = tableValue(ctx, 'SozBeschEKledig_EK');
@@ -97,7 +106,7 @@ const lowIncome: DeductionRule = {
       single +
       (h.married ? tableValue(ctx, 'SozBeschEKverheiratet_EK') - single : 0) +
       (h.singleParent ? tableValue(ctx, 'SozBeschEKAlleinerzMitK_EK') - single - perChild : 0) +
-      h.children * perChild;
+      childCount(ctx) * perChild;
     const steps = startedSteps(reineinkommen(ctx), amount + 99, 200);
     return { amount: Math.max(0, amount - 100 * steps) };
   }
@@ -131,13 +140,16 @@ const familyStep: Record<number, number> = { 2022: 2000, 2023: 2100 };
 const family: DeductionRule = {
   id: 'SozFamAbzug_EK',
   name: 'Déduction pour couples mariés et familles monoparentales',
+  // joint children: the 1'000 per child by the share of the quotient, before the reduction
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
-    if (!h.married && !h.singleParent && !(h.cohabiting && h.children > 0)) return undefined;
+    const children = childCount(ctx);
+    if (!h.married && !h.singleParent && !(h.cohabiting && children > 0)) return undefined;
     const amount =
       (h.married ? tableValue(ctx, 'SozVerheiratet_EK') : 0) +
       (h.singleParent ? tableValue(ctx, 'SozKindAlleinerzieher_EK') : 0) +
-      h.children * tableValue(ctx, 'SozminderjKinder_EK');
+      children * tableValue(ctx, 'SozminderjKinder_EK');
     const income = reineinkommen(ctx) + previousAmount(ctx, 'AbzMiete_EK');
     const limit1 = tableValue(ctx, 'SozFamAbzugSchwellwertAus1_EK');
     const limit2 = tableValue(ctx, 'SozFamAbzugSchwellwertAus2_EK');

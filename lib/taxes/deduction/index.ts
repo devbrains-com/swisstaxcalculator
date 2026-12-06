@@ -6,9 +6,15 @@ import { getTaxDecutionTable } from './provider';
 import { createHousehold, Household } from './household';
 import { federalIncomeRules } from './common';
 import { getCantonDeductionRules } from './cantons';
-import { DeductionAmount, DeductionContext, DeductionRule } from './rules';
+import { DeductionAmount, DeductionContext, DeductionRule, RuleResult } from './rules';
 import { TaxDeductionTableExtended } from './types';
 import { netFortuneOf, rentalValueOf } from '../ownHome';
+import {
+  ChildAllocation,
+  getChildAllocation,
+  hasJointChildren,
+  withoutChildren
+} from '../jointChildren';
 
 export { calculateDeductionByFormat } from './rules';
 
@@ -50,18 +56,83 @@ export const calculateGrossNetDetails = (taxInput: TaxInput): TaxGrossNetDetail[
   });
 };
 
+/**
+ * Joint children of two cohabiting parents (jointChildren.ts): a rule is evaluated with the
+ * children and without them, and the taxpayer gets the share of the difference the law of the
+ * jurisdiction gives it.
+ */
+interface SharedChildren {
+  /** the context of the same taxpayer without the children */
+  without: Omit<DeductionContext, 'previous' | 'table'>;
+  /** what the taxpayer gets for the children in the jurisdiction */
+  allocation: ChildAllocation;
+  /** share of the amount with the children (the rest: the amount without them) */
+  weight: (ruleId: string) => number;
+}
+
+/**
+ * Deductions of an unmarried person living with children (the deduction of single parents or
+ * the personal deduction in its place, the wealth allowance): they follow the tariff of parents,
+ * not the child deduction
+ */
+const statusRules = ['SozAlleinerzieher_EK', 'SozLedig_EK', 'SozLedig_VM', 'SozVermoegen_VM'];
+
+/** Deductions for low incomes with a higher amount or limit for families */
+const lowIncomeRules = ['SozBeschEK_EK', 'SozEntlastung_EK'];
+
+/** Shares of the rules for the allocation of joint children in a jurisdiction */
+const sharedChildrenWeight = (allocation: ChildAllocation) => (ruleId: string) =>
+  statusRules.includes(ruleId)
+    ? allocation.status
+    : lowIncomeRules.includes(ruleId)
+      ? allocation.lowIncome
+      : ruleId === 'KKSpar_EK'
+        ? allocation.insurance
+        : allocation.deduction;
+
+const resultsOf = (rule: DeductionRule, ctx: DeductionContext): RuleResult[] => {
+  const output = rule.apply(ctx);
+  if (!output) return [];
+  return Array.isArray(output) ? output : [output];
+};
+
 /** Applies the rules in order (each rule sees the deductions calculated before) */
 const applyRules = (
   rules: DeductionRule[],
   base: Omit<DeductionContext, 'previous' | 'table'>,
-  table: TaxDeductionTableExtended | undefined
+  table: TaxDeductionTableExtended | undefined,
+  shared?: SharedChildren
 ): DeductionAmount[] => {
   const previous: DeductionAmount[] = [];
-  const ctx: DeductionContext = { ...base, table, previous };
+  const ctx: DeductionContext = { ...base, table, previous, joint: shared?.allocation };
+  const ctxWithout: DeductionContext | undefined = shared && {
+    ...shared.without,
+    table,
+    previous
+  };
   for (const rule of rules) {
-    const output = rule.apply(ctx);
-    if (!output) continue;
-    const results = Array.isArray(output) ? output : [output];
+    const weight = shared ? shared.weight(rule.id) : 1;
+    let results: RuleResult[];
+    if (shared && rule.ownChildShare) {
+      // the rule counts the share of the children inside its formula
+      results = resultsOf(rule, { ...ctx, childShare: weight });
+    } else {
+      results = resultsOf(rule, ctx);
+      if (ctxWithout && weight < 1) {
+        // per target: the share of the amount with the children plus the rest of the amount
+        // without them (a deduction per child: its share; a deduction that only changes with
+        // the children, e.g. the maximum of the insurance premiums: the share of the change)
+        const without = resultsOf(rule, ctxWithout);
+        const targets = new Set([...results, ...without].map((r) => r.target ?? ''));
+        const withChildren = results;
+        results = [...targets].map((target) => {
+          const a = withChildren.find((r) => (r.target ?? '') === target);
+          const b = without.find((r) => (r.target ?? '') === target);
+          const amount = weight * (a?.amount ?? 0) + (1 - weight) * (b?.amount ?? 0);
+          return { ...(a && a.amount > 0 ? a : (b ?? a)), target, amount } as RuleResult;
+        });
+      }
+    }
     for (const result of results) {
       // amounts in Rappen, deductions are not negative
       const amount = chf(result.amount);
@@ -133,10 +204,33 @@ export const calculateDeductions = (
     gross: grossNetDetails,
     taxableFortune: 0
   };
+  // joint children of cohabiting parents: every rule with and without the children
+  const joint = hasJointChildren(taxInput);
+  const inputWithout = joint ? withoutChildren(taxInput) : taxInput;
+  const householdWithout = joint ? createHousehold(inputWithout, grossNetDetails) : household;
+  const sharedIn = (
+    jurisdiction: 'canton' | 'bund',
+    context: Omit<DeductionContext, 'previous' | 'table'>
+  ): SharedChildren | undefined => {
+    if (!joint) return undefined;
+    const allocation = getChildAllocation(taxInput, jurisdiction);
+    return {
+      without: {
+        ...context,
+        input: inputWithout,
+        household: { ...householdWithout, netIncome: context.household.netIncome }
+      },
+      allocation,
+      weight: sharedChildrenWeight(allocation)
+    };
+  };
+
+  const fortuneContext = { ...base, jurisdiction: 'canton' as const };
   const cantonFortune = applyRules(
     rules.fortune,
-    { ...base, jurisdiction: 'canton' },
-    getTaxDecutionTable(taxInput.cantonId, taxInput.year, 'VERMOEGENSSTEUER')
+    fortuneContext,
+    getTaxDecutionTable(taxInput.cantonId, taxInput.year, 'VERMOEGENSSTEUER'),
+    sharedIn('canton', fortuneContext)
   );
   let fortuneDeductions = 0;
   for (const d of cantonFortune) fortuneDeductions += d.amount;
@@ -150,15 +244,29 @@ export const calculateDeductions = (
       ? { ...household, netIncome: household.netIncome + chf(rentalValue) }
       : household;
   };
+  const cantonContext = {
+    ...base,
+    household: withRentalValue('canton'),
+    jurisdiction: 'canton' as const,
+    taxableFortune
+  };
   const cantonIncome = applyRules(
     rules.income,
-    { ...base, household: withRentalValue('canton'), jurisdiction: 'canton', taxableFortune },
-    getTaxDecutionTable(taxInput.cantonId, taxInput.year, 'EINKOMMENSSTEUER')
+    cantonContext,
+    getTaxDecutionTable(taxInput.cantonId, taxInput.year, 'EINKOMMENSSTEUER'),
+    sharedIn('canton', cantonContext)
   );
+  const bundContext = {
+    ...base,
+    household: withRentalValue('bund'),
+    jurisdiction: 'bund' as const,
+    taxableFortune
+  };
   const bundIncome = applyRules(
     federalIncomeRules,
-    { ...base, household: withRentalValue('bund'), jurisdiction: 'bund', taxableFortune },
-    getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER')
+    bundContext,
+    getTaxDecutionTable(0, taxInput.year, 'EINKOMMENSSTEUER'),
+    sharedIn('bund', bundContext)
   );
 
   return {

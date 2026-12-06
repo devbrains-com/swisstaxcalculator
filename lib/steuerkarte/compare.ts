@@ -1,5 +1,6 @@
 import type { CompareMapResult, TaxColumns } from '../taxes/compareMap';
 import type { TaxMapLocations, TaxMapResult } from '../taxes/taxMap';
+import { chfAbs } from './format';
 import { BASEL_BFS, buildModel } from './model';
 import type { Breaks, PreparedLocations, TaxMapModel, ViewModel } from './model';
 
@@ -22,7 +23,18 @@ export interface MapVersus {
   negative: string;
   /** Unit of the difference: "CHF pro Jahr" */
   unit: string;
+  /** The period of the unit, after an amount in words: "pro Jahr" (CHF 13 mehr pro Jahr) */
+  period: string;
+  /** What the difference is, as a caption of the legend: "Steuerdifferenz pro Jahr in CHF" */
+  caption: string;
 }
+
+/**
+ * The colours of a comparison in words (the key of the map, its description for assistive
+ * technology). The scale itself is in heirat.css (.cmpscale): moss green where scenario b costs
+ * more, plum where a costs more; not the blue and orange of the income map.
+ */
+export const COMPARE_COLOURS = { negative: 'Grün', positive: 'Violett' } as const;
 
 /** Order of the ranking: from the largest value of a − b ('desc') or from the smallest */
 export type CompareOrder = 'desc' | 'asc';
@@ -71,11 +83,29 @@ export const buildCompareModel = (
 export const compareSide = (value: number, breaks: Pick<Breaks, 'band'>) =>
   value > breaks.band ? 1 : value < -breaks.band ? -1 : 0;
 
-/** The word for a difference: "Heiratsstrafe", "Heiratsbonus" or "kein Unterschied" */
+/**
+ * The word for a difference: the noun of its side outside the neutral band ("Heiratsstrafe",
+ * "Heiratsbonus"), "etwa gleich" inside the band, and "kein Unterschied" only for exactly CHF 0
+ * (in whole francs). The same rule in the headline, the summary, the detail, the tooltip and the
+ * ranking.
+ */
 export const compareWord = (value: number, versus: MapVersus, breaks: Pick<Breaks, 'band'>) => {
+  if (Math.round(value) === 0) return 'kein Unterschied';
   const side = compareSide(value, breaks);
-  return side > 0 ? versus.positive : side < 0 ? versus.negative : 'kein Unterschied';
+  return side > 0 ? versus.positive : side < 0 ? versus.negative : 'etwa gleich';
 };
+
+/** A difference is not 0 and inside the neutral band: "etwa gleich", shown with its amount */
+export const compareIsAbout = (value: number, breaks: Pick<Breaks, 'band'>) =>
+  Math.round(value) !== 0 && compareSide(value, breaks) === 0;
+
+/** The neutral class with its band (it depends on the amounts): "etwa gleich (±CHF 20)" */
+export const compareNeutralText = (breaks: Pick<Breaks, 'band'>) =>
+  `etwa gleich (±CHF ${chfAbs(breaks.band)})`;
+
+/** A small difference in words, what scenario a costs more or less: "CHF 13 mehr pro Jahr" */
+export const compareAmountText = (value: number, versus: Pick<MapVersus, 'period'>) =>
+  `CHF ${chfAbs(value)} ${Math.round(value) > 0 ? 'mehr' : 'weniger'} ${versus.period}`;
 
 /** How many municipalities (or cantons) of a view fall on each side of 0 */
 export const compareCounts = (view: Pick<ViewModel, 'counts'> | undefined) => {

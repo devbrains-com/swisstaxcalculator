@@ -14,6 +14,7 @@ import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
 import { assertTaxLocation } from '../location';
 import { netFortuneOf, rentalValueOf } from '../ownHome';
+import { getChildAllocation } from '../jointChildren';
 import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
 /** Income and fortune taxes, loads the required data first */
@@ -96,7 +97,14 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     basis
   } = calculateTaxesCantonAndCity(taxInput, taxesBase);
 
-  const taxesPersonnel = calculateTaxesPersonnel(taxInput);
+  const taxesPersonnel = calculateTaxesPersonnel(taxInput, {
+    taxableIncome: taxableIncomeCanton,
+    fortune: netFortuneOf(taxInput),
+    splitting:
+      taxInput.relationship === 'm' ||
+      taxInput.relationship === 'rp' ||
+      getChildAllocation(taxInput, 'canton').family
+  });
 
   const progression = taxInput.includeProgression
     ? calculateTaxProgression(
@@ -166,7 +174,10 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
         taxInput.childrenAges?.filter((age) => age < 18).length ??
         taxInput.children)
       : taxInput.children;
-    taxesCredit = childCredit.amount * eligibleChildren;
+    // the credit follows the child deduction (half each for joint children in SH, with the
+    // parent who has the deduction in TG: jointChildren.ts)
+    taxesCredit =
+      childCredit.amount * eligibleChildren * getChildAllocation(taxInput, 'canton').deduction;
     if (!childCredit.refundable) taxesCredit = Math.min(taxesCredit, cantonalTaxes);
   }
 
@@ -308,14 +319,17 @@ const calculateTaxesBase = (
   incomeBeforeSocialDeductions: number | undefined,
   wealthYield?: number
 ): TaxesBase => {
-  const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
+  // the tariff of parents and its children: all the children of the taxpayer, or what the
+  // canton gives a cohabiting parent of joint children (jointChildren.ts)
+  const allocation = getChildAllocation(taxInput, 'canton');
+  const tarifGroup = getTaxTarifGroup(taxInput.relationship, allocation.family ? 1 : 0);
   const calculate = (
     taxType: 'EINKOMMENSSTEUER' | 'VERMOEGENSSTEUER',
     amount: Chf,
     target: 'KANTON' | 'GEMEINDE'
   ) =>
     calculateTaxesForTarif(taxInput.cantonId, taxInput.year, tarifGroup, taxType, amount, {
-      children: taxInput.children,
+      children: allocation.tariffChildren,
       target,
       locationId: taxInput.locationId,
       incomeBeforeSocialDeductions
@@ -376,7 +390,10 @@ const calculateTaxesBund = (
   taxableIncomeBund: Chf,
   includeChildrenDeduction: boolean
 ) => {
-  const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
+  // the parent tariff (art. 36 al. 2bis) and its reduction per child: all the children of the
+  // taxpayer, or of the cohabiting parent who bears most of their maintenance (jointChildren.ts)
+  const allocation = getChildAllocation(taxInput, 'bund');
+  const tarifGroup = getTaxTarifGroup(taxInput.relationship, allocation.family ? 1 : 0);
   // the tarif amount in francs and cents (rounded to the franc only at the end)
   let taxesIncomeBund = calculateTaxesForTarif(
     0,
@@ -386,14 +403,14 @@ const calculateTaxesBund = (
     taxableIncomeBund
   );
 
-  if (includeChildrenDeduction && taxInput.children > 0) {
+  if (includeChildrenDeduction && allocation.tariffChildren > 0) {
     // Elterntarif: reduction of the tax amount per child (art. 36 para. 2bis DBG),
     // the tax cannot become negative
     taxesIncomeBund = chf(
       Math.max(
         subtract(
           taxesIncomeBund,
-          chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children)
+          chf(getBundTaxReductionPerChild(taxInput.year) * allocation.tariffChildren)
         ),
         0
       )

@@ -1,4 +1,4 @@
-import type { InjectionKey, Ref } from 'vue';
+import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import type { CompareOrder, MapVersus } from '~/lib/steuerkarte/compare';
 import type { TaxMapStore } from './useTaxMap';
 
@@ -26,6 +26,7 @@ type SharedKey =
   | 'model'
   | 'viewModel'
   | 'ready'
+  | 'stale'
   | 'mounted'
   | 'error'
   | 'isMobile'
@@ -70,6 +71,11 @@ export type MapStore = Pick<TaxMapStore, SharedKey> & {
    * scenarios; map, legend and ranking word themselves from it.
    */
   versus?: MapVersusState;
+  /**
+   * What the result on screen was calculated for, where it differs from the inputs ("60/40"):
+   * shown with «Letzte Berechnung» while that result is a previous one (stale)
+   */
+  previousText?: ComputedRef<string>;
 };
 
 /** The compare mode of a page: its words, and the order of the ranking */
@@ -92,4 +98,19 @@ export const useMapStore = () => {
   if (!store)
     throw new Error('useMapStore() needs a map page (provideTaxMap, provideCapitalMap, …)');
   return store;
+};
+
+/**
+ * The label of a previous result: while what is on screen was calculated for other inputs (a
+ * new calculation is running, or it failed) the ranking, the summary and the detail say so in
+ * their head, «Letzte Berechnung · 60/40», and are dimmed like the map. Gone with the result of
+ * the inputs.
+ */
+export const usePreviousResult = () => {
+  const store = useMapStore();
+  return computed(() => {
+    if (!store.stale.value || !store.ready.value) return undefined;
+    const what = store.previousText?.value;
+    return what ? `Letzte Berechnung · ${what}` : 'Letzte Berechnung';
+  });
 };

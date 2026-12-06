@@ -11,7 +11,7 @@
         decoding="async"
       />
       <div class="d-title">
-        <span class="micro">{{ eyebrow }}</span>
+        <span class="micro">{{ previous ?? eyebrow }}</span>
         <h3 class="d-name">{{ detail.item.name }}</h3>
       </div>
       <button class="d-close" type="button" aria-label="Schliessen" @click="store.closeDetail()">
@@ -25,9 +25,11 @@
         <strong class="num"><small>CHF</small>{{ signed(detail.item.value) }}</strong>
         <span class="pill" :class="tone"
           ><i aria-hidden="true">{{ sign }}</i
-          >{{ word }}</span
+          >{{ pill }}</span
         >
       </div>
+      <!-- inside the neutral band: the small difference in words -->
+      <p v-if="about" class="d-what">{{ aboutText }}</p>
 
       <table v-if="places" class="htable num">
         <caption class="sr-only">
@@ -52,10 +54,9 @@
                 >überall gleich
                 <KarteInfo label="Erklärung: Bundessteuer" title="Bundessteuer">
                   <p>
-                    Die direkte Bundessteuer ist in jeder Gemeinde gleich. Dieser Teil der Differenz
-                    gilt darum <b>überall</b>.
+                    Der Bundesanteil ist für diesen Haushalt in jeder Gemeinde gleich. Die
+                    Kartenfarbe enthält ihn.
                   </p>
-                  <p>Die Farben der Karte kommen von Kanton, Gemeinde und Kirche.</p>
                 </KarteInfo>
               </small>
             </th>
@@ -85,10 +86,14 @@
         <strong class="num"><small>CHF</small>{{ signed(detail.item.value) }}</strong>
         <span class="pill" :class="tone"
           ><i aria-hidden="true">{{ sign }}</i
-          >{{ word }}</span
+          >{{ pill }}</span
         >
       </div>
-      <p class="d-what">Median der {{ detail.aggregate.count }} Gemeinden, pro Jahr</p>
+      <p class="d-what">
+        Median der {{ detail.aggregate.count }} Gemeinden, pro Jahr<template v-if="about"
+          >: {{ aboutText }}</template
+        >
+      </p>
       <div class="parts kparts" role="group" aria-label="Woraus die Differenz besteht">
         <div>
           <b>Bund</b><span>überall gleich</span
@@ -134,6 +139,12 @@
 <script setup lang="ts">
 import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
+import {
+  compareAmountText,
+  compareIsAbout,
+  compareNeutralText,
+  compareWord
+} from '~/lib/steuerkarte/compare';
 import { chf, signed } from '~/lib/steuerkarte/format';
 
 /**
@@ -143,6 +154,8 @@ import { chf, signed } from '~/lib/steuerkarte/format';
  */
 const props = defineProps<{ detail: Detail }>();
 const store = useMarriageMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const versus = store.versus.words;
 
 const eyebrow = computed(() => {
@@ -156,11 +169,27 @@ const places = computed(() =>
   props.detail.kind === 'g' ? store.partsOf(props.detail.item.id) : undefined
 );
 
-const rounded = computed(() => Math.round(props.detail.item.value));
-const word = computed(() =>
-  rounded.value > 0 ? versus.positive : rounded.value < 0 ? versus.negative : 'kein Unterschied'
+/**
+ * The side of the difference in a word, by the rule of the whole page (compareWord): outside the
+ * neutral band the penalty or the bonus, inside it "etwa gleich" with the band and the small
+ * amount in words, "kein Unterschied" for exactly CHF 0 only
+ */
+const breaks = computed(() => store.model.value?.breaks ?? { band: 0 });
+const value = computed(() => props.detail.item.value);
+const about = computed(() => compareIsAbout(value.value, breaks.value));
+const pill = computed(() =>
+  about.value ? compareNeutralText(breaks.value) : compareWord(value.value, versus, breaks.value)
 );
-const sign = computed(() => (rounded.value > 0 ? '+' : rounded.value < 0 ? '−' : '='));
+/** "Verheiratet CHF 13 mehr pro Jahr" */
+const aboutText = computed(
+  () =>
+    `${versus.a.charAt(0).toUpperCase()}${versus.a.slice(1)} ${compareAmountText(value.value, versus)}`
+);
+const sign = computed(() => {
+  if (about.value) return '≈';
+  const rounded = Math.round(value.value);
+  return rounded > 0 ? '+' : rounded < 0 ? '−' : '=';
+});
 /** The colour of the class on the map (class 4: about no difference) */
 const tone = computed(() => {
   const { cls } = props.detail.item;
@@ -187,7 +216,9 @@ const named = computed(() =>
   props.detail.kind === 'k'
     ? [
         { label: 'Tiefste', place: props.detail.low },
-        { label: 'Median', place: props.detail.mid },
+        // the headline is the median of all municipalities (between two of them if their number
+        // is even); this is the municipality next to it
+        { label: 'Nahe am Median', place: props.detail.mid },
         { label: 'Höchste', place: props.detail.high }
       ]
     : []

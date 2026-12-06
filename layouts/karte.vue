@@ -20,11 +20,11 @@ import '~/assets/css/heirat.css';
 import '~/assets/css/karte-sheet.css';
 import '~/assets/css/karte-mobile.css';
 import { themeBootScript } from '~/composables/useKarteTheme';
-import { summaryBootScript } from '~/lib/steuerkarte/storage';
 import {
   ledgerBootScript,
   noteLayout,
   scrollBootScript,
+  summaryBootScript,
   viewBootScript
 } from '~/lib/steuerkarte/boot';
 
