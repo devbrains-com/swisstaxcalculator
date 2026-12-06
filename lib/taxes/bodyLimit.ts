@@ -40,11 +40,18 @@ export const uploadDeadlineMs = 10_000;
  */
 export const largeUploadsAtOnce = 2;
 
+/** What a refusal that is worth another try names as the time to wait, in seconds */
+export const refusedRetryAfter = 1;
+
 /**
- * Of these, one per client (its address): a client with two slow uploads does not hold both
- * places, a second client still gets one. Checked before the shared budget.
+ * Retry-After of the 429 of the rate limiter (nuxt-security names none): the seconds until its
+ * interval ends, from the `x-ratelimit-reset` it sets (a time in ms). At least one second; one
+ * if the header is missing or not a time.
  */
-export const largeUploadsPerClient = 1;
+export const retryAfterOfReset = (reset: unknown, now: number) => {
+  const seconds = Math.ceil((Number(reset) - now) / 1000);
+  return Number.isFinite(seconds) && seconds > 1 ? seconds : 1;
+};
 
 export interface BodyLimit {
   /** The largest body that is read */
@@ -84,19 +91,18 @@ export interface UploadPlace {
 
 /**
  * A budget of places for work that holds memory (large request bodies from their first byte to
- * the end of their response and of the work on them). `enter` takes a place, or says why there
- * is none: 'client' (this client has its share, checked first) or 'full' (all are taken).
- * Nothing waits, the caller refuses.
+ * the end of their response and of the work on them). `enter` takes a place, or undefined if all
+ * are taken: nothing waits, the caller refuses.
+ *
+ * The places are not shared out per client: the address the app sees is not the client's (on
+ * venus every request arrives with an address of the cluster, docs/deploy.md), so a share per
+ * address would be one share for everyone.
  */
-export const createUploadBudget = (places: number, perClient = places) => {
+export const createUploadBudget = (places: number) => {
   let taken = 0;
-  const byClient = new Map<string, number>();
-  const enter = (client: string): UploadPlace | 'client' | 'full' => {
-    const own = byClient.get(client) ?? 0;
-    if (own >= perClient) return 'client';
-    if (taken >= places) return 'full';
+  const enter = (): UploadPlace | undefined => {
+    if (taken >= places) return undefined;
     taken++;
-    byClient.set(client, own + 1);
     const gone = new AbortController();
     let held = true;
     let closed = false;
@@ -105,9 +111,6 @@ export const createUploadBudget = (places: number, perClient = places) => {
       if (!held || !closed || working > 0) return;
       held = false;
       taken--;
-      const left = (byClient.get(client) ?? 1) - 1;
-      if (left > 0) byClient.set(client, left);
-      else byClient.delete(client);
     };
     return {
       signal: gone.signal,
@@ -128,5 +131,5 @@ export const createUploadBudget = (places: number, perClient = places) => {
       }
     };
   };
-  return { enter, taken: () => taken, clients: () => byClient.size };
+  return { enter, taken: () => taken };
 };

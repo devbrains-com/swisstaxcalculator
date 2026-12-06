@@ -11,8 +11,9 @@ export default defineNuxtConfig({
     '/api/admin/login': { security: { xssValidator: false } },
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
-    // Retry-After of a 503 (the admission of the calculations, the budget of large bodies) can
-    // be read from another origin. The 429 of the rate limiter carries no Retry-After.
+    // Retry-After of a 503 (the admission of the calculations, the budget of large bodies), of a
+    // 408 (a body that arrived too slowly) and of the 429 of the rate limiter (derived from its
+    // reset time, server/plugins/retryAfter.ts) can be read from another origin.
     '/api/**': {
       security: { corsHandler: { origin: '*', exposeHeaders: ['Retry-After'] } }
     },
@@ -101,7 +102,9 @@ export default defineNuxtConfig({
     headers: {
       // "Standort verwenden" on the Steuerkarte (the position never leaves the browser)
       permissionsPolicy: { geolocation: ['self'] }
-    }
+    },
+    // x-ratelimit-*: the 429 gets its Retry-After from the reset time (server/plugins/retryAfter.ts)
+    rateLimiter: { headers: true }
   },
   typescript: {
     shim: false

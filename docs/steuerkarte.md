@@ -185,11 +185,11 @@ Marginal rate: the table and the curve vary the household income with the same f
     of which about 775 fit. 6 MB (every valid batch) was tried and dropped: bodies are buffered,
     parsed and scanned before the admission, and eight of them at once took the process to
     637 MiB (pod limit 768 Mi);
-  - at most two large bodies per process at once (more than 16 KB, or of unknown size), and one
-    per client. A body that finds no place is refused unread with `Retry-After: 1`: `429` if its
-    client has a large body in flight already (asked first), `503` if others hold the places.
-    The client is the address the rate limit counts by (`X-Forwarded-For` as Traefik sets it):
-    two slow uploads of one client no longer keep the batches of everyone else out. A place is
+  - at most two large bodies per process at once (more than 16 KB, or of unknown size). A body
+    that finds no place is refused unread with `503` and `Retry-After: 1`. The places are not
+    shared out per client: on venus the app does not see the client's address
+    ([`deploy.md`](deploy.md), "Ingress"), a share per address would be one share for everyone.
+    Slow uploads are kept away by Traefik instead, which hands a body over complete. A place is
     held from the first byte until the response is over **and** the work on the body has settled
     (`createUploadBudget`: `close`, `hold`): when the client disconnects, a job that waits for
     admission leaves the queue and frees the place, a job that runs keeps it until it ends (the
@@ -207,14 +207,17 @@ Marginal rate: the table and the curve vary the household income with the same f
     | 10 bursts of 16, back to back | 49 to 62 of 160  | 543 MiB           | 457 MiB          | 389 MiB                            |
 
     (four places served 4 to 7 of 8 and of 16.) Refused bodies cost 2 to 3 ms when nothing else
-    runs. Again with the share per client and the heap limit of the pod (512 MB), every request
-    from its own address: 10 and 26 bursts of 16 back to back, also with every second client
-    leaving after 20 to 200 ms, peak 387 MiB; all 160 from one address: 14 served one after the
-    other, 146 refused with `429`;
+    runs. Again with the heap limit of the pod (512 MB): 10 and 26 bursts of 16 back to back,
+    also with every second client leaving after 20 to 200 ms, peak 387 MiB;
 
-  - the whole body within 10 s, else `408` (all routes read here). On venus Traefik reads the
-    body first and hands it over complete, and takes two requests at once per address on
-    `/api/taxes` ([`deploy.md`](deploy.md), "Ingress"): a slow upload does not get this far.
+  - the whole body within 10 s, else `408` with `Retry-After: 1` (all routes read here). On
+    venus Traefik reads the body first and hands it over complete ([`deploy.md`](deploy.md),
+    "Ingress"): a slow upload does not get this far;
+  - every refusal worth another try names the time: the `503` of the budget and of the
+    admission and the `408` with `Retry-After: 1`, the `429` of the rate limit with the seconds
+    until its interval ends (`server/plugins/retryAfter.ts`, from the `x-ratelimit-reset` the
+    security module sets). All of them carry the CORS headers of `/api/**`
+    (`Access-Control-Expose-Headers: Retry-After`).
 
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and

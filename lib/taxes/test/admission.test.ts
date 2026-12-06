@@ -288,18 +288,18 @@ describe('admission of work that blocks the thread', () => {
       place: UploadPlace,
       work: () => Promise<string> | string
     ) => place.hold(() => admission.run(work, place.signal)).catch((err) => err);
-    const entered = (budget: ReturnType<typeof createUploadBudget>, client: string) => {
-      const place = budget.enter(client);
-      if (typeof place === 'string') throw new Error(`no place: ${place}`);
+    const entered = (budget: ReturnType<typeof createUploadBudget>) => {
+      const place = budget.enter();
+      if (!place) throw new Error('no place');
       return place;
     };
 
     test('while it is queued: the job is removed, never runs, and its place is free', async () => {
       const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
-      const budget = createUploadBudget(2, 1);
+      const budget = createUploadBudget(2);
       const first = job();
       const running = admission.run(first.work);
-      const place = entered(budget, 'a');
+      const place = entered(budget);
       const work = vi.fn(() => 'for nobody');
       const outcome = batch(admission, place, work);
       await tick();
@@ -310,8 +310,7 @@ describe('admission of work that blocks the thread', () => {
       expect(await outcome).toBeInstanceOf(AdmissionAborted);
       expect(admission.stats()).toMatchObject({ running: 1, waiting: 0, aborted: 1 });
       expect(budget.taken()).toBe(0);
-      // the same client is taken again at once
-      expect(budget.enter('a')).toBeTypeOf('object');
+      expect(budget.enter()).toBeTypeOf('object');
       first.finish('a');
       await running;
       await vi.advanceTimersByTimeAsync(5000);
@@ -320,9 +319,9 @@ describe('admission of work that blocks the thread', () => {
 
     test('while it runs: the place is held until the calculation has settled', async () => {
       const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
-      const budget = createUploadBudget(1, 1);
+      const budget = createUploadBudget(1);
       const calculation = job();
-      const place = entered(budget, 'a');
+      const place = entered(budget);
       const outcome = batch(admission, place, calculation.work);
       await tick();
       expect(admission.stats()).toMatchObject({ running: 1, waiting: 0 });
@@ -330,19 +329,18 @@ describe('admission of work that blocks the thread', () => {
       await tick();
       // the inputs and the results are still in memory: no other body is taken meanwhile
       expect(budget.taken()).toBe(1);
-      expect(budget.enter('b')).toBe('full');
-      expect(budget.enter('a')).toBe('client');
+      expect(budget.enter()).toBeUndefined();
       calculation.finish('done');
       expect(await outcome).toBe('done');
       expect(budget.taken()).toBe(0);
-      expect(budget.enter('b')).toBeTypeOf('object');
+      expect(budget.enter()).toBeTypeOf('object');
     });
 
     test('a calculation that fails after the disconnect frees the place too', async () => {
       const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
-      const budget = createUploadBudget(1, 1);
+      const budget = createUploadBudget(1);
       const calculation = job();
-      const place = entered(budget, 'a');
+      const place = entered(budget);
       const outcome = batch(admission, place, calculation.work);
       await tick();
       place.close(false);
@@ -354,8 +352,8 @@ describe('admission of work that blocks the thread', () => {
 
     test('an answered batch holds its place until the response is out', async () => {
       const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
-      const budget = createUploadBudget(1, 1);
-      const place = entered(budget, 'a');
+      const budget = createUploadBudget(1);
+      const place = entered(budget);
       expect(await batch(admission, place, () => 'done')).toBe('done');
       // the results are being written
       expect(budget.taken()).toBe(1);

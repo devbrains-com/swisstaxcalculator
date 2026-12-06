@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   bodyLimitOf,
   createUploadBudget,
+  retryAfterOfReset,
   taxMapMaxBodyBytes,
   taxesMaxBodyBytes,
   taxesSmallBodyBytes
@@ -135,50 +136,28 @@ describe('size caps of the request bodies', () => {
 
   test('the budget of large bodies: a few places, none waits, each given back once', () => {
     const budget = createUploadBudget(2);
-    const first = budget.enter('a');
-    const second = budget.enter('b');
-    expect(first).toBeTypeOf('object');
-    expect(second).toBeTypeOf('object');
-    if (typeof first === 'string' || typeof second === 'string') throw new Error('no place');
-    expect(budget.enter('c')).toBe('full');
+    const first = budget.enter();
+    const second = budget.enter();
+    if (!first || !second) throw new Error('no place');
+    expect(budget.enter()).toBeUndefined();
     expect(budget.taken()).toBe(2);
     first.close(true);
     // closing twice (the response closes after an error) frees one place only
     first.close(false);
     expect(first.signal.aborted).toBe(false);
     expect(budget.taken()).toBe(1);
-    const third = budget.enter('c');
-    if (typeof third === 'string') throw new Error('no place');
-    expect(budget.enter('d')).toBe('full');
+    const third = budget.enter();
+    if (!third) throw new Error('no place');
+    expect(budget.enter()).toBeUndefined();
     second.close(true);
     third.close(true);
     expect(budget.taken()).toBe(0);
-    expect(budget.clients()).toBe(0);
-  });
-
-  test('one place per client, asked before the shared budget', () => {
-    const budget = createUploadBudget(2, 1);
-    const first = budget.enter('10.0.0.1');
-    if (typeof first === 'string') throw new Error('no place');
-    // the second upload of the same client does not take the place left for the others
-    expect(budget.enter('10.0.0.1')).toBe('client');
-    expect(budget.taken()).toBe(1);
-    const other = budget.enter('10.0.0.2');
-    if (typeof other === 'string') throw new Error('no place');
-    // its own share comes first: the client learns that it is its own upload that is in the way
-    expect(budget.enter('10.0.0.1')).toBe('client');
-    expect(budget.enter('10.0.0.3')).toBe('full');
-    first.close(true);
-    expect(budget.enter('10.0.0.1')).toBeTypeOf('object');
-    expect(budget.enter('10.0.0.3')).toBe('full');
-    other.close(true);
-    expect(budget.clients()).toBe(1);
   });
 
   test('a place is held while work on the body is under way, whatever the connection does', async () => {
-    const budget = createUploadBudget(1, 1);
-    const place = budget.enter('a');
-    if (typeof place === 'string') throw new Error('no place');
+    const budget = createUploadBudget(1);
+    const place = budget.enter();
+    if (!place) throw new Error('no place');
     let finish!: (value: string) => void;
     const work = place.hold(() => new Promise<string>((resolve) => (finish = resolve)));
     const second = place.hold(() => {
@@ -189,10 +168,20 @@ describe('size caps of the request bodies', () => {
     place.close(false);
     expect(place.signal.aborted).toBe(true);
     expect(budget.taken()).toBe(1);
-    expect(budget.enter('b')).toBe('full');
+    expect(budget.enter()).toBeUndefined();
     finish('done');
     expect(await work).toBe('done');
     expect(budget.taken()).toBe(0);
-    expect(budget.clients()).toBe(0);
+  });
+
+  test('Retry-After of the rate limit: the seconds until its interval ends, at least one', () => {
+    const now = 1_800_000_000_000;
+    expect(retryAfterOfReset(now + 300_000, now)).toBe(300);
+    expect(retryAfterOfReset(String(now + 12_001), now)).toBe(13);
+    expect(retryAfterOfReset(now + 400, now)).toBe(1);
+    // already over, or no usable header: try again in a second
+    expect(retryAfterOfReset(now - 5000, now)).toBe(1);
+    expect(retryAfterOfReset(undefined, now)).toBe(1);
+    expect(retryAfterOfReset('soon', now)).toBe(1);
   });
 });
