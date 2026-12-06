@@ -706,7 +706,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     list: locations,
     home,
     setHome: (bfs) => setHome(bfs),
-    refresh: () => locationList.refresh(),
+    refresh: (again) => locationList.refresh(again),
     replaced: () => persistOwn()
   });
   /** A residence from the storage or another tab, as this map takes it */
@@ -1058,7 +1058,9 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   /** Taking over what another tab changed is not an edit: nothing is written for it */
   let adopting = false;
   const sharedNow = (): SharedInputs => ({
-    home: storedHome(),
+    // the year comparison: the stored number behind its alias. The other maps: a number the
+    // page replaced by the municipality continuing it is not an edit until it is stored
+    home: variant ? storedHome() : residence.shared(syncedShared.home),
     relationship: relationship.value,
     children: children.value
   });
@@ -1106,7 +1108,12 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     }
     storageId = stored.id;
     storageKnown = true;
-    syncedShared = sharedNow();
+    // what the storage holds (not the residence on the page: it may have replaced the number)
+    syncedShared = {
+      home: stored.home,
+      relationship: stored.relationship,
+      children: stored.children
+    };
   };
   /**
    * Looks at the storage before anything is written, and whenever another tab changes it: inputs
@@ -1137,7 +1144,11 @@ const createTaxMap = (variant?: TaxMapVariant) => {
       return;
     }
     storageKnown = writeStored({ ...state, id: ensureStorageId() });
-    if (storageKnown) syncedShared = sharedNow();
+    if (storageKnown) {
+      // the residence on the page is stored (also one the page replaced itself)
+      residence.stored();
+      syncedShared = sharedNow();
+    }
   };
   /**
    * Stores a change the page made itself, also while it takes over from another tab: the
@@ -1390,11 +1401,15 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     };
   };
 
-  const retry = () => {
+  /** "Nochmals versuchen": what is missing is loaded again, then the page calculates */
+  const retry = async () => {
     alert.retry();
     locationList.retry();
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
-    calculate();
+    // a list that could not say what the residence is: asked again first, so the server is not
+    // asked for a number it rejects
+    // (a residence that changed starts the calculation itself)
+    if (variant || !(await residence.retry())) calculate();
     if (ledgerError.value) loadLedger();
   };
 

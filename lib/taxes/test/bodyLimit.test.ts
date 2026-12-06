@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { bodyLimitOf, taxMapMaxBodyBytes, taxesMaxBodyBytes } from '../bodyLimit';
+import {
+  bodyLimitOf,
+  createUploadBudget,
+  taxMapMaxBodyBytes,
+  taxesMaxBodyBytes,
+  taxesSmallBodyBytes
+} from '../bodyLimit';
 import { validateTaxInput } from '../helpers';
 import type { TaxInput, TaxInputPerson } from '../typesClient';
 
@@ -15,11 +21,15 @@ describe('size caps of the request bodies', () => {
       '/api/year-map',
       '/api/year-map/detail?x=1'
     ]) {
-      expect(bodyLimitOf('POST', path)).toBe(taxMapMaxBodyBytes);
+      expect(bodyLimitOf('POST', path)).toEqual({ bytes: taxMapMaxBodyBytes });
       expect(bodyLimitOf('GET', path)).toBeUndefined();
     }
     for (const path of ['/api/taxes', '/api/taxes/', '/api/taxes?x=1', '/api/taxes/?x=1']) {
-      expect(bodyLimitOf('POST', path)).toBe(taxesMaxBodyBytes);
+      expect(bodyLimitOf('POST', path)).toEqual({
+        bytes: taxesMaxBodyBytes,
+        budgetAbove: taxesSmallBodyBytes
+      });
+      expect(bodyLimitOf('GET', path)).toBeUndefined();
     }
     for (const path of [
       '/api/tax-map/locations',
@@ -33,7 +43,7 @@ describe('size caps of the request bodies', () => {
     }
   });
 
-  test('a batch of 2000 of the largest inputs the calculator can describe fits', () => {
+  test('what fits below 2 MB: 2000 usual inputs, and fewer of the largest ones', () => {
     const big = 999_999_999;
     const person = (): TaxInputPerson => ({
       age: 100,
@@ -99,8 +109,47 @@ describe('size caps of the request bodies', () => {
     const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
     expect(bytes(largest)).toBeLessThan(2600);
     expect(bytes(widest)).toBeLessThan(2600);
-    expect(bytes(Array(2000).fill(widest))).toBeLessThanOrEqual(taxesMaxBodyBytes);
-    // and it is not a limit that lets much more through: below 1.2 times the largest batch
-    expect(taxesMaxBodyBytes).toBeLessThan(1.2 * bytes(Array(2000).fill(widest)));
+    // the security module refuses a Content-Length of 2'000'000 and more: the same size here
+    expect(taxesMaxBodyBytes).toBe(1_999_999);
+    // a usual input (a single person with a gross salary), 2000 of them: far below
+    const usual: TaxInput = {
+      calculationType: 'incomeAndWealth',
+      year: 2026,
+      cantonId: 26,
+      locationId: 261,
+      relationship: 's',
+      children: 0,
+      fortune: 0,
+      persons: [{ age: 40, confession: 'other', incomeType: 'gross', income: 100000 }]
+    };
+    expect(() => validateTaxInput(usual)).not.toThrow();
+    expect(bytes(Array(2000).fill(usual))).toBeLessThan(450_000);
+    // inputs of up to 990 bytes each still make a batch of 2000
+    expect(2000 * (990 + 1) + 2).toBeLessThanOrEqual(taxesMaxBodyBytes);
+    // of the largest ones about 775 fit, not 2000 (documented in the README)
+    expect(bytes(Array(775).fill(widest))).toBeLessThanOrEqual(taxesMaxBodyBytes);
+    expect(bytes(Array(800).fill(widest))).toBeGreaterThan(taxesMaxBodyBytes);
+    // one input is never counted as a large body
+    expect(bytes(widest)).toBeLessThan(taxesSmallBodyBytes);
+  });
+
+  test('the budget of large bodies: a few places, none waits, each given back once', () => {
+    const budget = createUploadBudget(2);
+    const first = budget.enter();
+    const second = budget.enter();
+    expect(first).toBeTypeOf('function');
+    expect(second).toBeTypeOf('function');
+    expect(budget.enter()).toBeUndefined();
+    expect(budget.taken()).toBe(2);
+    first?.();
+    // giving a place back twice (the response closes after an error) frees one place only
+    first?.();
+    expect(budget.taken()).toBe(1);
+    const third = budget.enter();
+    expect(third).toBeTypeOf('function');
+    expect(budget.enter()).toBeUndefined();
+    second?.();
+    third?.();
+    expect(budget.taken()).toBe(0);
   });
 });

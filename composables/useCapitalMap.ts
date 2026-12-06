@@ -188,6 +188,7 @@ const createCapitalMap = () => {
     stateParams: CAPITAL_STATE_PARAMS,
     historyTag: CAPITAL_HISTORY_TAG,
     shared: () => shared.value,
+    residence,
     setShared: (stored) => {
       home.value = residence.incoming(stored.home);
       relationship.value = stored.relationship;
@@ -318,9 +319,13 @@ const createCapitalMap = () => {
     };
   };
 
-  const retry = () => {
+  /** "Nochmals versuchen": what is missing is loaded again, then the page calculates */
+  const retry = async () => {
     core.retryStatic();
-    calculate();
+    // a list that could not say what the residence is: asked again first, so the server is not
+    // asked for a number it rejects
+    // (a residence that changed starts the calculation itself)
+    if (!(await residence.retry())) calculate();
   };
 
   /** The detailed calculator with the same year, municipality and civil status */

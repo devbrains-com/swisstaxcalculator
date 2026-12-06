@@ -177,12 +177,34 @@ Marginal rate: the table and the curve vary the household income with the same f
   (and of `/api/capital-map`)
   itself, up to 4096 bytes (a body with every advanced input of a couple with nine children has
   about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
-  are cut off after the limit. The same middleware reads the body of `POST /api/taxes` up to
-  6 MB (`lib/taxes/bodyLimit.ts`): a usual input has about 200 bytes, the largest one the
-  calculator can describe 2'569, so a batch of 2'000 has 0.4 MB to 5.14 MB. The general limit
-  of the security module (2 MB, by `Content-Length` only) is raised to the same for that route
-  (`nuxt.config.ts`): before, a chunked body had no limit and the largest valid batches with a
-  `Content-Length` were refused.
+  are cut off after the limit. The same middleware reads the body of `POST /api/taxes`
+  (`lib/taxes/bodyLimit.ts`):
+  - below 2 MB, the limit of the security module for every route (it only looks at
+    `Content-Length`; a chunked body had no limit before). A usual input has about 200 bytes, so
+    a batch of 2'000 has 0.4 MB; the largest input the calculator can describe has 2'569 bytes,
+    of which about 775 fit. 6 MB (every valid batch) was tried and dropped: bodies are buffered,
+    parsed and scanned before the admission, and eight of them at once took the process to
+    637 MiB (pod limit 768 Mi);
+  - at most two large bodies per process at once (more than 16 KB, or of unknown size): a place
+    is held from the first byte until the response is finished, a body that finds none is
+    refused unread with `503` and `Retry-After: 1`. Single inputs are not counted. Two, as many
+    as the admission lets calculate at once: the calculation runs on one thread, more of them in
+    the process add memory and no throughput. Measured with valid batches just below 2 MB (1'845
+    couples with children; their results are 10.7 MB of JSON each, which is where the memory
+    goes), resident memory of the process, 74 MiB idle:
+
+    | at once                       | served / refused | peak, four places | peak, two places | two places, heap limited to 384 MB |
+    | ----------------------------- | ---------------- | ----------------- | ---------------- | ---------------------------------- |
+    | 1                             | 1 / 0            | 154 MiB           | 162 MiB          | 161 MiB                            |
+    | 8                             | 2 / 6            | 409 MiB           | 302 MiB          | 285 MiB                            |
+    | 16                            | 3 to 9 / 7 to 13 | 480 MiB           | 401 MiB          | 389 MiB                            |
+    | 10 bursts of 16, back to back | 49 to 62 of 160  | 543 MiB           | 457 MiB          | 389 MiB                            |
+
+    (four places served 4 to 7 of 8 and of 16.) Refused bodies cost 2 to 3 ms when nothing else
+    runs;
+
+  - the whole body within 10 s, else `408` (all routes read here).
+
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
   the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
@@ -1030,6 +1052,15 @@ year and a decision which one; it is left out rather than approximated.
     cache, once (`locationList.refresh`). Only a list that names the earlier numbers drops a
     number. If that list cannot be fetched the residence stays stored and the calculation
     reports its failure.
+  - Replacing a number is not an edit of the user. Until it is stored (the write is debounced)
+    the page counts as holding the number it replaced (`residence.shared`), so a residence
+    another tab stores meanwhile is the newer choice and is taken over; the replacement is
+    written only while the storage still holds that very number (`residence.migrated`), in the
+    stored inputs it was read from (other inputs with the same number are taken anew first).
+    Before, 700 followed by Bern 75 ms later ended as 6831 over Bern.
+  - «Nochmals versuchen» asks again for a list that could not say what the residence is, also
+    after a failed attempt or a list as old, settles the residence and only then calculates
+    (`residence.retry`): the server is not asked again for a number it rejects.
   - The first list is asked for with the build of the page in its address
     (`locationsUrl(year, buildId)`: `?v=`), so the browser never answers it with a list of an
     earlier build.

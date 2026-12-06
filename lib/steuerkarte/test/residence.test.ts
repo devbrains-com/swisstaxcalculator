@@ -5,6 +5,8 @@ import { createLocationList } from '../locationList';
 import { pinnedIn, prepareLocations, PreparedLocations, residenceIn } from '../model';
 import { createInputRequest } from '../request';
 import { createResidence } from '../residence';
+import { editedShared, mergeShared } from '../storage';
+import type { SharedInputs } from '../storage';
 import { aliasAfterStored, HomeAlias, residenceAfter, storedHomeOf } from '../years';
 
 const MOUTIER_BE = 700;
@@ -78,13 +80,30 @@ describe('a stored number in the list of a map', () => {
  * - 'map': the other maps. The server rejects a number it does not know, the rule of the page
  *   (lib/steuerkarte/residence.ts, the one the stores use) resolves it in the list.
  * The storage of the browser is one number here (`storage`): what the other tabs read. A tab
- * writes what was changed in it, not what it took over from another tab.
+ * looks at it and writes to it as the stores do (mergeShared, editedShared of
+ * lib/steuerkarte/storage.ts): it writes what was changed in it, not what it took over from
+ * another tab, and what it replaced itself only over the number it replaced. `holds`: what the
+ * storage holds when the page opens, if not the residence (the residence came with a link).
  */
-const page = (kind: 'years' | 'map', stored: number, serverList: PreparedLocations) => {
+const page = (
+  kind: 'years' | 'map',
+  stored: number,
+  serverList: PreparedLocations,
+  holds: number | null = stored
+) => {
   const home = ref<number | null>(stored);
   const alias = shallowRef<HomeAlias>();
   const locations = shallowRef<PreparedLocations>();
-  let storage: number | null = stored;
+  let storage: number | null = holds;
+  /** What the storage held when this tab last looked */
+  let synced: number | null = holds;
+  /** The debounced write of the stores is due */
+  let writeDue = false;
+  const inputs = (residenceOf: number | null): SharedInputs => ({
+    home: residenceOf,
+    relationship: 's',
+    children: 0
+  });
   /** The lists the page fetches again (a list that cannot say), answered by the test */
   const refetched: {
     reload: boolean;
@@ -103,8 +122,26 @@ const page = (kind: 'years' | 'map', stored: number, serverList: PreparedLocatio
     setHome: (bfs) => (home.value = bfs),
     refresh: locationList.refresh,
     // stored after the change (the stores debounce it)
-    replaced: () => queueMicrotask(() => (storage = home.value))
+    replaced: () => (writeDue = true)
   });
+  /** The tab looks at the storage: a storage event, and before it writes (syncShared) */
+  const look = () => {
+    const merged = mergeShared(inputs(residence.shared(synced)), inputs(synced), inputs(storage));
+    synced = merged.synced.home;
+    if (merged.adopt.home !== undefined) home.value = residence.incoming(merged.adopt.home);
+  };
+  /** The write of the stores (persist of usePageState and useTaxMap) */
+  const write = () => {
+    writeDue = false;
+    look();
+    const edited = editedShared(inputs(residence.shared(synced)), inputs(synced));
+    const migrated = residence.migrated(synced);
+    if (migrated) edited.home = migrated.home;
+    if (edited.home === undefined) return;
+    storage = edited.home;
+    synced = storage;
+    residence.stored();
+  };
   const shown = ref<{ home: number | null }>();
   const sent: (number | null)[] = [];
   const failures: unknown[] = [];
@@ -149,25 +186,43 @@ const page = (kind: 'years' | 'map', stored: number, serverList: PreparedLocatio
     });
     return created;
   })!;
-  const settle = async () => {
+  /** The page comes to rest. `writes`: the write that is due happens (false: still debounced) */
+  const settle = async (writes = true) => {
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
+    if (writes && writeDue) write();
   };
   /** The first list of the page arrives (never replaces the list of a result) */
-  const firstList = async (list: PreparedLocations) => {
+  const firstList = async (list: PreparedLocations, writes = true) => {
     if (!locations.value) locations.value = list;
-    await settle();
+    await settle(writes);
   };
   /** The response of request i arrives */
   const respond = async (i: number) => {
     responses[i]();
     await settle();
   };
-  /** Another tab stored a residence: taken over, which is not an edit (nothing is written) */
-  const fromTab = async (bfs: number | null) => {
+  /**
+   * Another tab stored a residence: taken over, which is not an edit (nothing is written for
+   * it). `writes`: false while the write of this tab is still debounced. `seen`: false if this
+   * tab gets no storage event for it (it only sees the storage before it writes).
+   */
+  const fromTab = async (bfs: number | null, writes = true, seen = true) => {
     storage = bfs;
-    home.value = kind === 'years' ? bfs : residence.incoming(bfs);
+    if (kind === 'years') home.value = bfs;
+    else if (seen) look();
+    await settle(writes);
+  };
+  /** The user picks a municipality on this page */
+  const pick = async (bfs: number) => {
+    home.value = bfs;
+    writeDue = true;
+    await settle();
+  };
+  /** "Nochmals versuchen" of the stores: the list first if it could not say, then the request */
+  const retry = async () => {
+    if (!(await residence.retry())) request.calculate();
     await settle();
   };
   request.calculate();
@@ -179,7 +234,7 @@ const page = (kind: 'years' | 'map', stored: number, serverList: PreparedLocatio
     sent: [...sent],
     failed: request.failure.value !== undefined
   });
-  return { firstList, respond, fromTab, refetched, settle, state, scope, failures };
+  return { firstList, respond, fromTab, pick, retry, refetched, settle, state, scope, failures };
 };
 
 describe('a residence of an earlier year, whichever arrives first: the list or the answer', () => {
@@ -419,6 +474,159 @@ describe('a list the browser kept from before the earlier numbers were named', (
     p.refetched[0].resolve(list2026);
     await p.settle();
     expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    p.scope.stop();
+  });
+});
+
+describe('a replaced residence is not an edit: a newer choice of another tab wins', () => {
+  /** Zürich on screen, with its list and its result */
+  const open = async () => {
+    const p = page('map', 261, list2026);
+    await p.firstList(list2026);
+    await p.respond(0);
+    return p;
+  };
+
+  test('700 stored, then Bern 75 ms later, before this tab wrote: Bern stays stored', async () => {
+    const p = await open();
+    await p.fromTab(MOUTIER_BE, false);
+    // 700 is shown as 6831, the write of that is still debounced
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER_BE });
+    await p.fromTab(703, false);
+    expect(p.state()).toMatchObject({ home: 703, stored: 703 });
+    // the write that was due finds nothing to store: 6831 is not written over the newer choice
+    await p.settle();
+    expect(p.state()).toMatchObject({ home: 703, stored: 703 });
+    expect(p.state().sent.at(-1)).toBe(703);
+    p.scope.stop();
+  });
+
+  test('the same without a storage event: seen when the tab is about to write', async () => {
+    const p = await open();
+    await p.fromTab(MOUTIER_BE, false);
+    await p.fromTab(703, false, false);
+    // this tab has not looked yet
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: 703 });
+    await p.settle();
+    expect(p.state()).toMatchObject({ home: 703, stored: 703 });
+    p.scope.stop();
+  });
+
+  test('the other tab drops the residence meanwhile: no residence, nothing written back', async () => {
+    const p = await open();
+    await p.fromTab(MOUTIER_BE, false);
+    await p.fromTab(null, false);
+    await p.settle();
+    expect(p.state()).toMatchObject({ home: null, stored: null });
+    p.scope.stop();
+  });
+
+  test('the storage still holds the number: the municipality that continues it is stored', async () => {
+    const p = await open();
+    await p.fromTab(MOUTIER_BE, false);
+    await p.settle();
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    // stored: a later look at the storage finds this tab in step with it
+    await p.fromTab(703);
+    expect(p.state()).toMatchObject({ home: 703, stored: 703 });
+    p.scope.stop();
+  });
+
+  test('a choice made here after the replacement is an edit and is stored', async () => {
+    const p = await open();
+    await p.fromTab(MOUTIER_BE, false);
+    await p.pick(707);
+    expect(p.state()).toMatchObject({ home: 707, stored: 707 });
+    p.scope.stop();
+  });
+
+  test('a number that came with a link is an edit: stored as what continues it', async () => {
+    // the storage holds Zürich, the address names Moutier 700
+    const p = page('map', MOUTIER_BE, list2026, 261);
+    await p.firstList(list2026);
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    p.scope.stop();
+  });
+
+  test('replaced when the list arrives, and a newer choice before the write', async () => {
+    const p = page('map', MOUTIER_BE, list2026);
+    await p.firstList(list2026, false);
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER_BE });
+    await p.fromTab(703, false);
+    await p.settle();
+    expect(p.state()).toMatchObject({ home: 703, stored: 703 });
+    p.scope.stop();
+  });
+});
+
+describe('«Nochmals versuchen» after a list that could not say', () => {
+  /** A stored 700, a first list without the earlier numbers, and its refetch failed */
+  const stuck = async () => {
+    const p = page('map', MOUTIER_BE, list2026);
+    await p.firstList(listBefore);
+    p.refetched[0].reject(new Error('Gemeinden: 503'));
+    await p.settle();
+    await p.respond(0);
+    expect(p.state()).toMatchObject({ home: MOUTIER_BE, stored: MOUTIER_BE, failed: true });
+    expect(p.state().sent).toEqual([MOUTIER_BE]);
+    return p;
+  };
+
+  test('the list is asked for again, the residence settled, then the page calculates', async () => {
+    const p = await stuck();
+    const retried = p.retry();
+    await p.settle(false);
+    // the list first: the server is not asked for the number it rejects
+    expect(p.refetched).toHaveLength(2);
+    expect(p.refetched[1]).toMatchObject({ reload: true });
+    expect(p.state().sent).toEqual([MOUTIER_BE]);
+    p.refetched[1].resolve(list2026);
+    await retried;
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    expect(p.state().sent).toEqual([MOUTIER_BE, MOUTIER]);
+    await p.respond(1);
+    expect(p.state()).toMatchObject({ shown: MOUTIER, current: true, failed: false });
+    p.scope.stop();
+  });
+
+  test('the list fails again: the residence stays stored, and the next try asks again', async () => {
+    const p = await stuck();
+    const retried = p.retry();
+    await p.settle(false);
+    p.refetched[1].reject(new Error('Gemeinden: 503'));
+    await retried;
+    expect(p.state()).toMatchObject({ home: MOUTIER_BE, stored: MOUTIER_BE });
+    expect(p.state().sent).toEqual([MOUTIER_BE, MOUTIER_BE]);
+    const again = p.retry();
+    await p.settle(false);
+    expect(p.refetched).toHaveLength(3);
+    p.refetched[2].resolve(list2026);
+    await again;
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    p.scope.stop();
+  });
+
+  test('a list as old came back: a retry asks once more', async () => {
+    const p = page('map', MOUTIER_BE, list2026);
+    await p.firstList(listBefore);
+    p.refetched[0].resolve(listOf(2026, [261, 703, 707, MOUTIER]));
+    await p.settle();
+    expect(p.refetched).toHaveLength(1);
+    const retried = p.retry();
+    await p.settle(false);
+    expect(p.refetched).toHaveLength(2);
+    p.refetched[1].resolve(list2026);
+    await retried;
+    expect(p.state()).toMatchObject({ home: MOUTIER, stored: MOUTIER });
+    p.scope.stop();
+  });
+
+  test('a list that can say is not fetched again by a retry', async () => {
+    const p = page('map', 261, list2026);
+    await p.firstList(list2026);
+    await p.retry();
+    expect(p.refetched).toHaveLength(0);
+    expect(p.state()).toMatchObject({ home: 261, stored: 261 });
     p.scope.stop();
   });
 });

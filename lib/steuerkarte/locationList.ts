@@ -112,11 +112,12 @@ export const createLocationList = <List extends Versioned>(options: LocationList
    * The list on screen cannot say what it is asked (it does not name the numbers of earlier
    * years: a list of an earlier build): fetched again past the cache of the browser, once. The
    * new one is shown unless a result brought its own list meanwhile. A failure changes nothing:
-   * the page keeps the list it has.
+   * the page keeps the list it has. `again`: also if it was tried before (the user asked to try
+   * again: a failed attempt, or a server that answered with a list as old).
    */
-  const refresh = async () => {
+  const refresh = async (again = false) => {
     const old = options.list.value;
-    if (!old || refreshed) return;
+    if (!old || (refreshed && !again)) return;
     refreshed = old;
     try {
       const list = await options.fetch(old.year, true);

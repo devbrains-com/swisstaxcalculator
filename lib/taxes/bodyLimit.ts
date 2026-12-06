@@ -1,6 +1,6 @@
 /**
  * Size caps of the request bodies that are read before anything else looks at them
- * (server/middleware/0.tax-map-body.ts).
+ * (server/middleware/0.tax-map-body.ts), and the budget of the large ones.
  */
 
 /**
@@ -12,21 +12,69 @@
 export const taxMapMaxBodyBytes = 4096;
 
 /**
- * POST /api/taxes: one input or a batch of up to 2'000. Measured: a usual input has about 200
- * bytes (a batch of 2'000: 0.4 MB); the largest one the calculator can describe (a couple, every
- * optional field and deduction, 10 children with every list per child, amounts of nine digits)
- * 2'569 bytes, 2'000 of them 5.14 MB. Every valid batch fits; what is larger is not read.
+ * POST /api/taxes: one input or a batch. Below 2 MB, the limit of the security module for every
+ * route (it refuses a Content-Length of 2'000'000 and more; a body without one is cut off here at
+ * the same size). Measured: a usual input has about 200 bytes, so a batch of 2'000 has 0.4 MB;
+ * the largest input the calculator can describe has 2'569 bytes, of which about 775 fit. A
+ * larger limit was tried and dropped: the bodies are buffered, parsed and scanned before the
+ * admission, and eight batches of 6 MB at once took the process to 637 MiB.
  */
-export const taxesMaxBodyBytes = 6_000_000;
+export const taxesMaxBodyBytes = 2_000_000 - 1;
+
+/**
+ * A body of /api/taxes up to this size is not counted in the budget of the large bodies (one
+ * input has at most 2.6 KB): the calculator is not refused because batches are being read. A
+ * body without Content-Length is counted: its size is not known before it is read.
+ */
+export const taxesSmallBodyBytes = 16 * 1024;
+
+/** The whole body has to arrive within this time (a slow upload holds memory and a slot) */
+export const uploadDeadlineMs = 10_000;
+
+/**
+ * Large bodies that are being read, parsed, calculated or answered at the same time, per
+ * process. Two, as many as the admission lets calculate at once: the calculation runs on one
+ * thread, so more of them in the process add memory and no throughput. Measured with batches
+ * just below 2 MB (1'845 inputs of a couple with children, 10.7 MB of results each), bursts of
+ * 16 one after the other: see docs/steuerkarte.md.
+ */
+export const largeUploadsAtOnce = 2;
+
+export interface BodyLimit {
+  /** The largest body that is read */
+  bytes: number;
+  /** Bodies above this size (or of unknown size) take a place in the budget of large bodies */
+  budgetAbove?: number;
+}
 
 const mapRoutes =
   /^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map|year-map(\/detail)?)\/?(\?|$)/;
 const taxesRoute = /^\/api\/taxes\/?(\?|$)/;
 
 /** The cap of a request by method and path (with its query); undefined: not capped here */
-export const bodyLimitOf = (method: string, path: string) => {
+export const bodyLimitOf = (method: string, path: string): BodyLimit | undefined => {
   if (method !== 'POST') return undefined;
-  if (mapRoutes.test(path)) return taxMapMaxBodyBytes;
-  if (taxesRoute.test(path)) return taxesMaxBodyBytes;
+  if (mapRoutes.test(path)) return { bytes: taxMapMaxBodyBytes };
+  if (taxesRoute.test(path)) return { bytes: taxesMaxBodyBytes, budgetAbove: taxesSmallBodyBytes };
   return undefined;
+};
+
+/**
+ * A budget of places for work that holds memory (large request bodies from their first byte to
+ * the end of their response). `enter` takes a place and returns what gives it back (once), or
+ * undefined if all are taken: nothing waits, the caller refuses.
+ */
+export const createUploadBudget = (places: number) => {
+  let taken = 0;
+  const enter = () => {
+    if (taken >= places) return undefined;
+    taken++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      taken--;
+    };
+  };
+  return { enter, taken: () => taken };
 };

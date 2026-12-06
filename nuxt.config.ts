@@ -1,5 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import { taxesMaxBodyBytes } from './lib/taxes/bodyLimit';
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -12,17 +11,10 @@ export default defineNuxtConfig({
     '/api/admin/login': { security: { xssValidator: false } },
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
-    // Retry-After (503 of the admission, 429 of the rate limit) can be read from another origin
+    // Retry-After of a 503 (the admission of the calculations, the budget of large bodies) can
+    // be read from another origin. The 429 of the rate limiter carries no Retry-After.
     '/api/**': {
       security: { corsHandler: { origin: '*', exposeHeaders: ['Retry-After'] } }
-    },
-    // a batch of 2'000 inputs: read with a limit of its own (server/middleware/0.tax-map-body.ts,
-    // also without Content-Length); the general limit of 2 MB would refuse the largest valid ones
-    '/api/taxes': {
-      security: { requestSizeLimiter: { maxRequestSizeInBytes: taxesMaxBodyBytes + 1 } }
-    },
-    '/api/taxes/': {
-      security: { requestSizeLimiter: { maxRequestSizeInBytes: taxesMaxBodyBytes + 1 } }
     },
     // tax map: one batch per input change (2 per second sustained); the tax rate curves are only
     // fetched when a panel opens (at most 200 calculations per request)
