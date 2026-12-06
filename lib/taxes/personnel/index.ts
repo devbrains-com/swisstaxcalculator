@@ -19,12 +19,12 @@ const getChurchPart = (item: PersonnelTaxItem, confession: TaxConfession, canton
 };
 
 /**
- * Personal taxes of the taxpayer. assessed: the taxable income, the net wealth and the tariff of
- * the assessment, for the exemptions that depend on them (GE)
+ * Personal taxes of the taxpayer. assessed: the yearly income before deductions (undefined: not
+ * known), whether there is any wealth, and the tariff of the assessment, for the exemptions that depend on them (GE)
  */
 export const calculateTaxesPersonnel = (
   taxInput: TaxInput,
-  assessed?: { taxableIncome: number; fortune: number; splitting: boolean }
+  assessed?: { income: number | undefined; wealth: boolean; splitting: boolean }
 ) => {
   // [TI-LT-290] statutory amounts override the personal taxes probed from the ESTV calculator
   const statutory = getStatutoryPersonalTax(taxInput.cantonId, taxInput.year);

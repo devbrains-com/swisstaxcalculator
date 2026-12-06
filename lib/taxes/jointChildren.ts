@@ -11,8 +11,9 @@ import { TaxInput, TaxInputPerson } from './typesClient';
  * - tariff: who is taxed at the tariff of parents / of married persons (and gets what the law
  *   ties to it: the reduction of the tax per child, the deduction of a person living with
  *   children, the higher wealth allowance). 'main': the parent who bears most of the maintenance,
- *   which the practice takes to be the one with the higher income; 'none': no cohabiting person
- *   gets it; 'shared': the canton splits its own instrument between the parents.
+ *   which the practice takes to be the one with the higher net income of the jurisdiction (see
+ *   isMainParent); 'none': no cohabiting person gets it; 'shared': the canton splits its own
+ *   instrument between the parents.
  * - deduction: the child deduction and everything granted per child (insurance premiums of the
  *   child, own care, childcare costs, the child amount of the wealth tax): 'half' each, or all
  *   with the 'main' parent.
@@ -23,8 +24,17 @@ import { TaxInput, TaxInputPerson } from './typesClient';
  * - lowIncome: the family amount of the deduction for low incomes follows the tariff (default) or
  *   the share of the child deduction.
  *
+ * Scope: minor children and the tax years of jointChildrenYears. Other years and adult children
+ * in education have other rules (the federal tax of 2010: ESTV Kreisschreiben Nr. 7 gave the
+ * deduction to one parent, KS 30 applies from 2011; adult children: the deduction goes to the
+ * parent with the higher financial contribution, KS 30 ch. 14.10 ff., FR "Imposition de la
+ * famille" p. 8, VD RIFam art. 13) and are rejected by validateTaxInput.
+ *
  * Sources (read 12.2026; the laws in force in 2026, the documents of the tax year 2025 / 2026):
  */
+
+export { jointChildrenYears } from './cantonRules';
+
 export interface JointChildrenRule {
   tariff: 'main' | 'none' | 'shared';
   deduction: 'half' | 'main';
@@ -306,14 +316,22 @@ export const jointChildrenRules: Record<number | 'bund', JointChildrenRule> = {
       'Instructions générales 2025 p. 51: no part of 1.3 for cohabiting persons, the part of ' +
       '0.5 per child is shared by halves between "les parents non mariés vivant en ménage ' +
       "commun avec leur enfant mineur sur lequel ils exercent conjointement l'autorité " +
-      "parentale, en l'absence de contributions d'entretien déductibles\". https://www.vd.ch/" +
-      'fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2025.pdf',
+      "parentale, en l'absence de contributions d'entretien déductibles\". RIFam (BLV " +
+      '642.11.3) art. 11: "la part de quotient de 0,5 est partagée entre les parents par ' +
+      'moitié. Aucune part de quotient de 1,3 n\'est accordée"; art. 12: the same "par analogie ' +
+      "pour la répartition de la déduction d'assurances et d'intérêts de capitaux d'épargne " +
+      'pour enfant (art. 37, al. 1, let. g LI), la déduction pour contribuable modeste ' +
+      "concernant l'enfant (art. 42, al. 2 LI), la déduction supplémentaire pour enfant " +
+      '(art. 42a, al. 2 LI)"; art. 4 al. 3: childcare costs up to half of the maximum each. ' +
+      'https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/' +
+      '21001_2025.pdf ; https://www.lexfind.ch/tolv/93699/fr',
     // the children of the tariff are a fraction here (half a child per joint child): the parts of
     // the quotient and the cap of its reduction (art. 43 al. 3, getQuotientChildCapThreshold) are
     // linear in the number of children, so two joint children count like one child for each parent
     open:
-      'the deductions per child are halved like the part of the quotient (not stated there); ' +
-      'the cap of art. 43 al. 3 is continued linearly for a quarter part'
+      'the cap of art. 43 al. 3 is continued linearly for a quarter part; the supplement per ' +
+      'child of the rent ceiling (art. 39 al. 2: "dont le contribuable assume l\'entretien ' +
+      'complet") is not in the list of RIFam art. 12 and is given to neither parent'
   },
   [CANTON.VS]: {
     tariff: 'shared',
@@ -365,6 +383,28 @@ export const jointChildrenRules: Record<number | 'bund', JointChildrenRule> = {
   }
 };
 
+/**
+ * The federal tax where the practice of a canton departs from Kreisschreiben Nr. 30 (the cantons
+ * assess the federal tax): rules that replace the ones of jointChildrenRules.bund in that canton.
+ */
+export const jointChildrenFederalPractice: Partial<
+  Record<number, Pick<JointChildrenRule, 'sole' | 'source'>>
+> = {
+  [CANTON.TI]: {
+    sole: 'halfDeduction',
+    source:
+      'Circolare 18/2020 ch. 8.4.3 names both laws: "Tuttavia, se un genitore non percepisce ' +
+      'alcun reddito, nonostante il tenore letterale degli artt. 35 cpv. 1 lett. a seconda frase ' +
+      "LIFD e 34 cpv. 1 lett. a seconda frase LT, la deduzione è attribuita interamente all'altro " +
+      'genitore"; half each from a "reddito netto intermedio (prima delle deduzioni sociali), ' +
+      'superiore o uguale alla metà della deduzione sociale". CDT 80.2016.37/38 of 23.1.2018 ' +
+      '(both deductions to the father for the cantonal and the federal tax), CDT 80.2015.267/268 ' +
+      'of 14.12.2020. The federal net income and the federal deduction are compared. https://' +
+      'm4.ti.ch/fileadmin/DFE/DC/DOC-CIRC/circ_2020_18_Allegato.pdf ; https://entscheidsuche.ch/' +
+      'docs/TI_Gerichte/TI_CATI_001_80-2016-37_2018-01-23.html'
+  }
+};
+
 /** What a taxpayer gets for the children in the input, in one jurisdiction */
 export interface ChildAllocation {
   /** taxed at the tariff of parents (tariff group with children) */
@@ -397,76 +437,126 @@ export const hasJointChildren = (taxInput: TaxInput) =>
   taxInput.relationship === 'c' && taxInput.jointChildren !== undefined && taxInput.children > 0;
 
 /**
- * The income of one parent the cantons look at before they give it a half of the child
- * deduction (JointChildrenRule.sole), from its salary alone: both parents are judged by the same
- * figures, whoever of them is calculated (other income and deductions of the partner are not an
- * input).
+ * The income of one parent the law looks at (who bears most of the maintenance:
+ * isMainParent; who keeps its half of the child deduction: JointChildrenRule.sole), from its
+ * salary alone: both parents are judged by the same figures, whoever of them is calculated (other
+ * income and deductions of the partner are not an input).
  */
 interface ParentIncome {
   /** net income after the general deductions, before the social deductions (Reineinkommen) */
   net: number;
   /** taxable income without the children */
   taxable: number;
-  /** the child deduction of the canton for all the children */
+  /** the child deduction of the jurisdiction for all the children */
   childDeduction: number;
 }
 
-const parentIncomes = new WeakMap<TaxInputPerson, Map<string, ParentIncome>>();
+type Jurisdiction = 'bund' | 'canton';
+type ParentIncomes = Record<Jurisdiction, ParentIncome>;
 
-const parentIncome = (taxInput: TaxInput, person: TaxInputPerson): ParentIncome => {
+/**
+ * Results per person object, only for frozen persons (the marriage map freezes the two partners
+ * of a request): a person that can still change is calculated again every time. The key holds
+ * everything else the result depends on.
+ */
+const parentIncomes = new WeakMap<TaxInputPerson, Map<string, ParentIncomes>>();
+
+const calculateParentIncomes = (taxInput: TaxInput, person: TaxInputPerson): ParentIncomes => {
+  // the parent alone with its salary: no wealth, no entered deductions, no home
+  const withChildren: TaxInput = {
+    ...taxInput,
+    persons: [person],
+    fortune: 0,
+    deductions: undefined,
+    ownHome: undefined,
+    housing: undefined,
+    jointChildren: undefined
+  };
+  const alone = withoutChildren(withChildren);
+  const grossNet = calculateGrossNetDetails(alone);
+  let salary = 0;
+  for (const detail of grossNet) salary += detail.netIncome;
+  const net = { canton: salary, bund: salary };
+  const taxable = { canton: salary, bund: salary };
+  // an entered taxable income is after all deductions
+  if (person.incomeType !== 'taxable') {
+    for (const d of calculateDeductions(alone, grossNet).deductionsIncome) {
+      taxable.canton -= d.amountCanton;
+      taxable.bund -= d.amountBund;
+      // the ESTV ids of the social deductions start with Soz
+      if (!d.id.startsWith('Soz')) {
+        net.canton -= d.amountCanton;
+        net.bund -= d.amountBund;
+      }
+    }
+  }
+  const childDeduction = { canton: 0, bund: 0 };
+  for (const d of calculateDeductions(withChildren, grossNet).deductionsIncome) {
+    if (d.id === 'SozKind_EK') {
+      childDeduction.canton += d.amountCanton;
+      childDeduction.bund += d.amountBund;
+    }
+  }
+  const of = (jurisdiction: Jurisdiction): ParentIncome => ({
+    net: Math.max(0, net[jurisdiction]),
+    taxable: Math.max(0, taxable[jurisdiction]),
+    childDeduction: childDeduction[jurisdiction]
+  });
+  return { canton: of('canton'), bund: of('bund') };
+};
+
+const parentIncome = (
+  taxInput: TaxInput,
+  person: TaxInputPerson,
+  jurisdiction: Jurisdiction
+): ParentIncome => {
+  if (!Object.isFrozen(person)) return calculateParentIncomes(taxInput, person)[jurisdiction];
+  // what calculateParentIncomes reads of the input besides the person (the canton, not the
+  // municipality: no deduction depends on it)
   const key = [
+    taxInput.calculationType,
     taxInput.cantonId,
     taxInput.year,
     taxInput.children,
     taxInput.childrenUnder18,
     taxInput.childrenAges,
-    taxInput.childrenInEducation
+    taxInput.childrenInEducation,
+    taxInput.childrenSchoolStage,
+    taxInput.childrenChildcareCosts
   ].join('|');
-  let byCanton = parentIncomes.get(person);
-  if (!byCanton) parentIncomes.set(person, (byCanton = new Map()));
-  let income = byCanton.get(key);
-  if (!income) {
-    // the parent alone with its salary: no wealth, no entered deductions, no home
-    const withChildren: TaxInput = {
-      ...taxInput,
-      persons: [person],
-      fortune: 0,
-      deductions: undefined,
-      ownHome: undefined,
-      housing: undefined,
-      jointChildren: undefined
-    };
-    const alone = withoutChildren(withChildren);
-    const grossNet = calculateGrossNetDetails(alone);
-    let net = 0;
-    for (const detail of grossNet) net += detail.netIncome;
-    let taxable = net;
-    // an entered taxable income is after all deductions
-    if (person.incomeType !== 'taxable') {
-      for (const d of calculateDeductions(alone, grossNet).deductionsIncome) {
-        taxable -= d.amountCanton;
-        // the ESTV ids of the social deductions start with Soz
-        if (!d.id.startsWith('Soz')) net -= d.amountCanton;
-      }
-    }
-    let childDeduction = 0;
-    for (const d of calculateDeductions(withChildren, grossNet).deductionsIncome) {
-      if (d.id === 'SozKind_EK') childDeduction += d.amountCanton;
-    }
-    income = { net: Math.max(0, net), taxable: Math.max(0, taxable), childDeduction };
-    byCanton.set(key, income);
-  }
-  return income;
+  let byInput = parentIncomes.get(person);
+  if (!byInput) parentIncomes.set(person, (byInput = new Map()));
+  let incomes = byInput.get(key);
+  if (!incomes) byInput.set(key, (incomes = calculateParentIncomes(taxInput, person)));
+  return incomes[jurisdiction];
 };
 
-/** The parent has the income the canton asks for to keep its half of the child deduction */
+/**
+ * The parent who bears most of the maintenance of the joint children: the practice takes the one
+ * with the higher net income (Reineinkommen) of the jurisdiction: ESTV Kreisschreiben Nr. 30
+ * ch. 14.8.2 ("Elternteil mit dem höheren Einkommen"; ch. 13.4.2: "mit dem höheren
+ * Reineinkommen"), BE Merkblatt 12 and SO Steuerbuch ("höheres Reineinkommen"), FR "Imposition
+ * de la famille" p. 8 and GE Guide 2025 p. 45 ("revenu net le plus élevé"). The net incomes are
+ * the ones of the two salaries (ParentIncome), so the parent can differ between the federal tax
+ * and a canton, and from the order of the gross salaries (the pension fund contributions depend
+ * on the age and are rounded). On a tie: the parent the input names (jointChildren.role).
+ */
+export const isMainParent = (taxInput: TaxInput, jurisdiction: Jurisdiction) => {
+  const { role, partner } = taxInput.jointChildren!;
+  const own = parentIncome(taxInput, taxInput.persons[0], jurisdiction).net;
+  const other = parentIncome(taxInput, partner, jurisdiction).net;
+  return own === other ? role === 'main' : own > other;
+};
+
+/** The parent has the income the jurisdiction asks for to keep its half of the child deduction */
 const bearsHalf = (
   kind: NonNullable<JointChildrenRule['sole']>,
   taxInput: TaxInput,
-  person: TaxInputPerson
+  person: TaxInputPerson,
+  jurisdiction: Jurisdiction
 ) => {
   if (kind === 'income') return person.income > 0;
-  const income = parentIncome(taxInput, person);
+  const income = parentIncome(taxInput, person, jurisdiction);
   return kind === 'netIncome'
     ? income.net > 0
     : kind === 'taxableIncome'
@@ -477,7 +567,7 @@ const bearsHalf = (
 /** The allocation of the children of the input for the federal or the cantonal taxes */
 export const getChildAllocation = (
   taxInput: TaxInput,
-  jurisdiction: 'bund' | 'canton'
+  jurisdiction: Jurisdiction
 ): ChildAllocation => {
   const children = taxInput.children;
   const cantonal = jurisdiction === 'canton';
@@ -491,12 +581,14 @@ export const getChildAllocation = (
       lowIncome: 1
     };
   }
-  const { role, partner } = taxInput.jointChildren!;
-  const rule = jointChildrenRules[cantonal ? taxInput.cantonId : 'bund'];
-  const main = role === 'main';
+  const { partner } = taxInput.jointChildren!;
+  const rule = cantonal
+    ? jointChildrenRules[taxInput.cantonId]
+    : { ...jointChildrenRules.bund, ...jointChildrenFederalPractice[taxInput.cantonId] };
+  const main = isMainParent(taxInput, jurisdiction);
   // one parent alone has the income to bear its half: it gets the whole deduction
-  const own = !rule.sole || bearsHalf(rule.sole, taxInput, taxInput.persons[0]);
-  const other = !rule.sole || bearsHalf(rule.sole, taxInput, partner);
+  const own = !rule.sole || bearsHalf(rule.sole, taxInput, taxInput.persons[0], jurisdiction);
+  const other = !rule.sole || bearsHalf(rule.sole, taxInput, partner, jurisdiction);
   const share = (kind: 'half' | 'main') =>
     own !== other ? (own ? 1 : 0) : kind === 'half' ? 0.5 : main ? 1 : 0;
   const deduction = share(rule.deduction);

@@ -50,12 +50,18 @@
           <tr v-for="part in places.parts" :key="part.key">
             <th scope="row">
               {{ part.label }}
-              <small v-if="part.everywhere"
-                >überall gleich
+              <small v-if="part.key === 'bund'"
+                >{{ federalLabel(part.except) }}
                 <KarteInfo label="Erklärung: Bundessteuer" title="Bundessteuer">
-                  <p>
+                  <p v-if="part.everywhere">
                     Der Bundesanteil ist für diesen Haushalt in jeder Gemeinde gleich. Die
                     Kartenfarbe enthält ihn.
+                  </p>
+                  <!-- a canton with a practice of its own for the federal tax (TI) -->
+                  <p v-else>
+                    Der Bundesanteil ist für diesen Haushalt überall gleich, ausser
+                    {{ store.federalExcept.value }}: Dort gehen die Kinderabzüge auch beim Bund ganz
+                    an die Person mit Einkommen. Die Kartenfarbe enthält ihn.
                   </p>
                 </KarteInfo>
               </small>
@@ -96,8 +102,8 @@
       </p>
       <div class="parts kparts" role="group" aria-label="Woraus die Differenz besteht">
         <div>
-          <b>Bund</b><span>überall gleich</span
-          ><b class="num">{{ signed(store.bundDiff.value) }}</b>
+          <b>Bund</b><span>{{ federalLabel(cantonFederal) }}</span
+          ><b class="num">{{ signed(cantonBund) }}</b>
         </div>
         <div>
           <b>Kanton, Gemeinde</b><span />
@@ -143,7 +149,8 @@ import {
   compareAmountText,
   compareIsAbout,
   compareNeutralText,
-  compareWord
+  compareWord,
+  federalLabel
 } from '~/lib/steuerkarte/compare';
 import { chf, signed } from '~/lib/steuerkarte/format';
 
@@ -201,8 +208,21 @@ const side = (diff: number) => {
 };
 
 /* ───── canton ───── */
+/**
+ * The federal share in the canton: the one of its municipalities (the same everywhere, unless a
+ * canton has a practice of its own for the federal tax)
+ */
+const cantonBund = computed(() =>
+  props.detail.kind === 'k'
+    ? (store.sharesOf(props.detail.low.id)?.bund ?? store.bundDiff.value)
+    : store.bundDiff.value
+);
+const cantonFederal = computed(() => {
+  const cantons = store.federalCantons.value;
+  return cantons.length ? { cantons, here: cantons.includes(props.detail.item.canton) } : undefined;
+});
 /** The part of a difference that is not federal tax */
-const local = (total: number) => total - store.bundDiff.value;
+const local = (total: number) => total - cantonBund.value;
 const range = (low: number, high: number) =>
   Math.round(low) === Math.round(high) ? signed(low) : `${signed(low)} bis ${signed(high)}`;
 /** The canton is framed in the municipality view ("Gemeinden anzeigen") */

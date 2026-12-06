@@ -34,9 +34,11 @@ import { TaxInputError } from '.';
  *   deduction to that parent alone (AG, SG, TG, SZ, GR, GL, BL, ZG), UR and JU have no tariff of
  *   parents for cohabiting persons, VD and VS split their own instruments (parts of the
  *   quotient, family rebate). The parent who bears most of the maintenance: the one with the
- *   higher salary (ESTV Kreisschreiben Nr. 30, ch. 14.8.2), partner 1 if both earn the same.
+ *   higher net income of the jurisdiction (ESTV Kreisschreiben Nr. 30, ch. 14.8.2), partner 1
+ *   if both earn the same.
  *   BE, FR, OW, TI and GE give the whole deduction to one parent where the other one has not
- *   the income the canton asks for (each parent is judged from its own salary).
+ *   the income the canton asks for (each parent is judged from its own salary); TI does so for
+ *   the federal tax too.
  *   The ESTV calculator cannot do this: there a child belongs to one taxpayer with all its
  *   deductions. Its results are only the same where the law does so too.
  * - VD, ZG (rent deductions, no rent is asked for): one household rent, 25 % of the net salaries
@@ -149,8 +151,9 @@ export const marriageTaxpayers = (
       ...(wealth > 0 ? { wealth } : {})
     }
   }).input;
-  // joint children: the parent who bears most of their maintenance is the one who earns more
-  // (the first one if both earn the same)
+  // joint children: the parent who bears most of their maintenance is the one with the higher net
+  // income of the jurisdiction (jointChildren.ts, isMainParent). Where both have the same: the
+  // one with the higher salary, the first one if both earn the same
   const main = incomes[1] > incomes[0] ? 1 : 0;
   // half of the wealth each; an odd franc goes to the first partner
   const shares = [Math.ceil(wealth / 2), Math.floor(wealth / 2)];
@@ -164,6 +167,9 @@ export const marriageTaxpayers = (
         more: { persons: [{ confession }], ...(shares[index] > 0 ? { wealth: shares[index] } : {}) }
       }).input
   );
+  // the two persons do not change any more: the engine keeps what it derives from them
+  // (jointChildren.ts, parentIncome) for the municipalities of the request
+  for (const input of alone) Object.freeze(input.persons[0]);
   const partner = (index: number): Household['input'] => ({
     ...alone[index],
     // unmarried and not living alone

@@ -201,7 +201,7 @@
             <li>
               <b>Kinder:</b> gemeinsame elterliche Sorge, keine Unterhaltszahlungen, die Kinder
               leben bei beiden. Bund und die meisten Kantone teilen die Kinderabzüge hälftig; den
-              Elterntarif hat die Person mit dem höheren Lohn. Einige Kantone regeln es anders.
+              Elterntarif hat die Person mit dem höheren Einkommen. Einige Kantone regeln es anders.
             </li>
             <li>Vermögen je zur Hälfte, beide mit derselben Konfession.</li>
             <li>Lohn als einziges Einkommen, übliche Abzüge, keine Säule 3a.</li>

@@ -65,15 +65,8 @@ const documented: Record<string, string[]> = {
   // [FR-OPAMA-1] insurance: statutory flat amounts 4'810 / 9'620 / 1'140 per minor (ESTV: assumed
   // premiums 4'560 / 1'200 up to the flat amounts)
   FR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
-  // [GE-LIPP-58] no double wealth allowance for a cohabiting parent; [GE-LCP-377] no personal
-  // tax without wealth and with an income up to 3'400 / 5'000
-  GE: [
-    'taxableFortuneCanton',
-    'taxesFortuneCanton',
-    'taxesFortuneChurch',
-    'taxesFortuneCity',
-    'taxesPersonnel'
-  ],
+  // [GE-LIPP-58] no double wealth allowance for a cohabiting parent
+  GE: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
   // [GL-StG-45] fortune deduction of single parents not for cohabiting persons
   GL: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
   // [JU-LI-34] no deduction for single persons without children (ESTV: 1'800)

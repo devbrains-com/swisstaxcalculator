@@ -7,9 +7,12 @@ import {
   compareAsTaxMapResult,
   compareCounts,
   compareParts,
-  compareShares
+  compareShares,
+  federalExceptions,
+  inCantonsText
 } from '~/lib/steuerkarte/compare';
 import type { CompareOrder } from '~/lib/steuerkarte/compare';
+import { cantonName } from '~/lib/steuerkarte/cantons';
 import { chf } from '~/lib/steuerkarte/format';
 import {
   defaultMarriageInputs,
@@ -116,6 +119,7 @@ const createMarriageMap = () => {
   const versus: MapVersusState = {
     words: MARRIAGE_VERSUS,
     order,
+    federalExcept: computed(() => federalExcept.value),
     toggleOrder: () => {
       order.value = order.value === 'desc' ? 'asc' : 'desc';
     }
@@ -142,9 +146,22 @@ const createMarriageMap = () => {
       ? undefined
       : compareShares(compared.value, index);
   };
-  /** The difference of the federal tax: the same in every municipality */
+  /** The difference of the federal tax: the same in every municipality but those of federalExcept */
   const bundDiff = computed(() =>
     compared.value ? compared.value.a.bund - compared.value.b.bund : 0
+  );
+  /**
+   * Where the federal tax is not the one of the other municipalities, in words ("im Kanton
+   * Tessin": the canton gives the child deductions of the federal tax to one parent where the
+   * other has hardly an income); undefined: the same everywhere
+   */
+  const federalCantons = computed(() => {
+    const data = compared.value;
+    const list = locations.value;
+    return !data || !list || data.version !== list.version ? [] : federalExceptions(data, list);
+  });
+  const federalExcept = computed(() =>
+    federalCantons.value.length ? inCantonsText(federalCantons.value.map(cantonName)) : undefined
   );
   /** The household of the result on screen where it is not the one entered ("60/40") */
   const previousText = computed(() =>
@@ -370,6 +387,8 @@ const createMarriageMap = () => {
     partsOf,
     sharesOf,
     bundDiff,
+    federalCantons,
+    federalExcept,
     counts,
     municipalityCounts,
     // comparison of municipalities (none here)

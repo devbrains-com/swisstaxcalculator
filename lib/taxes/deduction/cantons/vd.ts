@@ -54,11 +54,18 @@ export const rentSource = (ctx: Parameters<DeductionRule['apply']>[0]) =>
  * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK).
  * An owner (ownHome) deducts with the imputed rental value (the "valeur locative" of the law;
  * the ESTV calculator only uses its rent field, enter the rental value there to compare).
- * Joint children of cohabiting parents (jointChildren.ts): the supplement per child raises the
- * ceiling of the rent by the share of the children (instructions 2025, code 660: "Le loyer …
- * est plafonné" by the family situation before the 20 % are taken off), it is not a share of the
- * finished deduction
+ * Joint children of cohabiting parents (jointChildren.ts): no supplement per child. The law
+ * gives it "pour chaque enfant mineur, en apprentissage ou aux études, dont le contribuable
+ * assume l'entretien complet" (art. 39 al. 2; instructions 2025, code 660: "par enfant dont
+ * l'entretien complet est assuré par la personne contribuable"), and the regulation that shares
+ * the part of the quotient between the parents extends the sharing to the insurance deduction,
+ * the deduction of art. 42 and the one of art. 42a only (RIFam art. 1 let. c, art. 12): a parent
+ * who shares the maintenance does not bear it completely, the ceiling is the one of a single
+ * person for both
  */
+/** The children are joint children the taxpayer has a part of (not all of) */
+const sharesChildren = (ctx: Parameters<DeductionRule['apply']>[0]) => (ctx.childShare ?? 1) < 1;
+
 const rent: DeductionRule = {
   id: 'AbzMiete_EK',
   name: 'Déduction pour frais de logement',
@@ -70,7 +77,7 @@ const rent: DeductionRule = {
         ctx,
         h.married || h.singleParent ? 'AbzMietePauschalVerheiratet_EK' : 'AbzMietePauschalLedig_EK'
       ) +
-      childCount(ctx) * tableValue(ctx, 'AbzMietePauschalKind_EK');
+      (sharesChildren(ctx) ? 0 : h.children) * tableValue(ctx, 'AbzMietePauschalKind_EK');
     const excess = Math.min(rentExpenses(ctx), maximumRent) - 0.2 * reineinkommen(ctx);
     // no rounding of the deduction itself: an instruction to round it to the franc (ESTV) was
     // NOT FOUND (law audit 2026); the taxable income is rounded by the tarif
@@ -92,7 +99,8 @@ const rent: DeductionRule = {
  * living alone with children (ESTV: income before the rent deduction, also cohabiting persons).
  * Amounts: ESTV items SozBeschEK*_EK (SozBeschEKAlleinerzMitK_EK: single parent with one child).
  * Joint children: the amount per child by the share of the children, inside the limit and the
- * reduction
+ * reduction (RIFam art. 12: "la déduction pour contribuable modeste concernant l'enfant (art. 42,
+ * al. 2 LI)" is shared like the part of the quotient)
  */
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
@@ -141,6 +149,7 @@ const family: DeductionRule = {
   id: 'SozFamAbzug_EK',
   name: 'Déduction pour couples mariés et familles monoparentales',
   // joint children: the 1'000 per child by the share of the quotient, before the reduction
+  // (RIFam art. 12: "la déduction supplémentaire pour enfant (art. 42a, al. 2 LI)")
   ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;

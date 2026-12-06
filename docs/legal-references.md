@@ -76,9 +76,15 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   parent who alone bears the maintenance (p. 46). See [JOINT-CHILDREN].
 - LIPP art. 58 (wealth allowance, see the GE deductions): the double amount needs a household
   kept alone (ATA/560/2021): a cohabiting parent has the single amount plus the amount per child.
-- LCP (D 3 05) art. 377 let. c: no personal tax for persons without wealth whose taxable income
-  does not exceed 3'400 (5'000 with the splitting). The text in force from 1.1.2024; the
-  version of 2010–2023 was not found, the same amounts are applied to the earlier years.
+- LCP (D 3 05) art. 377 let. c: no personal tax for «les personnes sans fortune dont le
+  revenu annuel n'excède pas» 3'400, or 5'000 with the splitting of LIPP art. 41 al. 2 and 3
+  (4'500 with the partial splitting of art. 41 al. 4, added on 1.1.2024 by the law of 1.9.2023,
+  L 13254; not an input here). The basis is the income of the year before the deductions, not
+  the taxable income (ge.ch, «Taxe personnelle»: «vos revenus annuels»; legislative report
+  PL 10199-A p. 230, cited second-hand, the PDF was not opened). In
+  force since 1.1.2010 (law of 27.9.2009, L 10199; history table of the RSG), the same amounts
+  in every year of the engine. Applied where every income is entered gross: gross salaries plus
+  the rental value; «sans fortune»: no wealth and no own home.
 - https://silgeneve.ch/legis/data/rsg_d3_08.htm, https://silgeneve.ch/legis/data/rsg_d3_05.htm,
   https://www.ge.ch/document/41995/annexe/file/573038 (guide, p. 45–46)
 - Code: `lib/taxes/jointChildren.ts` (`jointChildrenRules`), `lib/taxes/deduction/cantons/ge.ts`,

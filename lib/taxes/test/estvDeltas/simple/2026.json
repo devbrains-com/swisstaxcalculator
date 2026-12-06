@@ -53,54 +53,6 @@
   "taxesIncomeCanton": -380,
   "taxesIncomeCity": -170
  },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Aire-la-Ville (GE 6601 128800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
  "2026 Alpthal (SZ 1361 884900000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":12000000,\"income\":1200000,\"relationship\":\"m\"}": {
   "taxesIncomeCity": 1
  },
@@ -1956,54 +1908,6 @@
  },
  "2026 La Punt Chamues-ch (GR 3785 752200000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":1500000,\"income\":250000,\"relationship\":\"m\"}": {
   "taxesFortuneCity": 1
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":0,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -35
- },
- "2026 Le Grand-Saconnex (GE 6623 121800000) {\"children\":2,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
  },
  "2026 Manno (TI 5194 692800000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
   "taxesPersonnel": 40

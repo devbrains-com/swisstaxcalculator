@@ -61,18 +61,6 @@ const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number)
 
 const deviations: KnownDeviation[] = [
   {
-    // LCP art. 377 let. c: no personal tax without wealth and with an income up to 3'400 (5'000
-    // with the splitting); the reference cases: no income, no wealth
-    id: 'GE-LCP-377 (exempt from the personal tax)',
-    years: allYears,
-    canton: 'GE',
-    components: ['taxesPersonnel'],
-    applies: (f) => f.scenario.fortune === 0 && f.scenario.income <= 3400,
-    min: -35,
-    max: -25,
-    validate: (_, ours) => ours.taxesPersonnel === 0
-  },
-  {
     // 40 per person from 2016 (until 2015 20, as ESTV)
     id: 'TI-LT-290 (single: 40 instead of 20)',
     years: allYears.filter((year) => year >= 2016),

@@ -3,6 +3,7 @@ import path from 'path';
 import { dataParsedBasePath } from './constants';
 import { dataFileExists } from './data/loader';
 import { isPensionCapitalSupported, pensionCapitalFirstYear } from './pensionCapital/provider';
+import { jointChildrenYears } from './cantonRules';
 import { TaxInput, TaxInputPerson } from './typesClient';
 
 export const isMarried = (taxInput: TaxInput) =>
@@ -138,6 +139,16 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     if (taxInput.relationship !== 'c') fail('jointChildren requires the relationship c');
     if (taxInput.calculationType !== 'incomeAndWealth') {
       fail('jointChildren requires the calculation type incomeAndWealth');
+    }
+    // the rules of jointChildren.ts: read for these tax years and for minor children
+    if (!jointChildrenYears.includes(taxInput.year)) {
+      fail(`jointChildren is not supported for the tax year ${taxInput.year}`);
+    }
+    if (
+      taxInput.childrenAges?.some((age) => age >= 18) ||
+      (taxInput.childrenUnder18 !== undefined && taxInput.childrenUnder18 < taxInput.children)
+    ) {
+      fail('jointChildren requires minor children');
     }
   }
   if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {

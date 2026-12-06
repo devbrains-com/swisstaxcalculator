@@ -30,7 +30,7 @@ import type {
   Detail,
   MunicipalityDetail
 } from '~/lib/steuerkarte/detailOf';
-import { chf, parseIncome } from '~/lib/steuerkarte/format';
+import { chf, childrenText, parseIncome, relationshipText } from '~/lib/steuerkarte/format';
 import {
   activeAmounts,
   clearAllStored,
@@ -298,7 +298,11 @@ const createTaxMap = () => {
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
   const error = ref<string>();
-  /** A recalculation takes longer than 300 ms: dim the old state */
+  /**
+   * What is on screen is a previous result, not the one of the inputs: a recalculation that takes
+   * longer than 300 ms, or one that failed (the old state is dimmed until a result of the inputs
+   * is there; the same as createRequest of useMapCore)
+   */
   const stale = ref(false);
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
@@ -666,6 +670,8 @@ const createTaxMap = () => {
     lastRequestStart = start;
     const key = taxKey();
     clearTimeout(staleTimer);
+    // back at the inputs of the result on screen (after a failure): it is theirs again
+    if (key === resultKey.value) stale.value = false;
     // the home municipality does not change the taxes: nothing to dim for it
     if (result.value && key !== resultKey.value) {
       staleTimer = setTimeout(() => {
@@ -706,19 +712,36 @@ const createTaxMap = () => {
       timing.value = entry;
       timings.push(entry);
       if (timings.length > 50) timings.shift();
+      clearTimeout(staleTimer);
+      stale.value = false;
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      if (current === sequence) {
-        error.value = 'Die Berechnung ist gerade nicht erreichbar.';
-        console.error(err);
-      }
-    } finally {
-      if (current === sequence) {
-        clearTimeout(staleTimer);
-        stale.value = false;
-      }
+      if ((err as Error).name === 'AbortError' || current !== sequence) return;
+      clearTimeout(staleTimer);
+      // the result that stays on screen belongs to other inputs: it is marked as the previous
+      // one until a calculation of the inputs succeeds
+      const previous = result.value !== undefined && key !== resultKey.value;
+      stale.value = previous;
+      error.value = previous
+        ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
+        : 'Die Berechnung ist gerade nicht erreichbar.';
+      console.error(err);
     }
   };
+
+  /**
+   * What the result on screen was calculated for, in the inputs that differ from the ones entered
+   * now ("CHF 100’000 · verheiratet"): it names a previous result (usePreviousResult)
+   */
+  const previousText = computed(() => {
+    const shown = result.value;
+    if (!shown) return '';
+    const parts: string[] = [];
+    // the amount stays in one piece where the label wraps (the detail card)
+    if (shown.income !== income.value) parts.push(`CHF\u00a0${chf(shown.income)}`);
+    if (shown.relationship !== relationship.value) parts.push(relationshipText(shown.relationship));
+    if (shown.children !== children.value) parts.push(childrenText(shown.children));
+    return parts.join(' · ');
+  });
 
   /** Called by the map after the first frame with the new colors was drawn */
   const noteRecolored = () => {
@@ -1335,6 +1358,7 @@ const createTaxMap = () => {
     viewModel,
     ready,
     stale,
+    previousText,
     resultCurrent,
     error,
     isMobile,

@@ -602,23 +602,43 @@ export const getStatutoryPersonalTax = (cantonId: number, year: number) => {
 };
 
 /**
+ * The tax years the rules for joint children of cohabiting parents (jointChildren.ts) were read
+ * and verified for. Here, in a module the validation can import without a cycle.
+ */
+export const jointChildrenYears: readonly number[] = [2026];
+
+/**
  * [GE-LCP-377] GE LCP (D 3 05) art. 377 let. c: "Sont exemptés du paiement de la taxe
  * personnelle: … le contribuable sans fortune auquel s'applique le barème de l'article 41,
  * alinéa 1, de la loi sur l'imposition des personnes physiques … et dont le revenu ne dépasse pas
  * 3 400 francs, et celui auquel s'appliquent les dispositions de l'article 41, alinéas 2 ou 3
- * [splitting] … et dont le revenu ne dépasse pas 5 000 francs"
- * (https://silgeneve.ch/legis/data/rsg_d3_05.htm). The income: the taxable income. The other
- * exemptions (social assistance, unemployed persons) are not inputs. (The ESTV calculator charges
- * the tax to everyone.) The text is the one in force from 1.1.2024 (amendment of 1.9.2023); the
- * version of 2010-2023 was NOT FOUND: the same amounts are applied to the earlier years.
+ * [splitting] … et dont le revenu ne dépasse pas 5 000 francs, ainsi que celui auquel s'applique
+ * l'article 41, alinéa 4, de la loi précitée et dont le revenu ne dépasse pas 4 500 francs"
+ * (https://silgeneve.ch/legis/data/rsg_d3_05.htm).
+ * - The income: the yearly income before deductions, not the taxable income. The canton: "vous
+ *   n'avez aucune fortune (pas de compte bancaire créditeur, pas de véhicule personnel, etc.) et
+ *   vos revenus annuels ne dépassent pas: 3'400 francs pour une personne seule; 5'000 francs pour
+ *   un couple marié; 4'500 francs par contribuable en cas de splitting partiel"
+ *   (https://www.ge.ch/taxe-personnelle/qui-est-soumis-taxe-personnelle, state 21.4.2026); the
+ *   report on the law of 27.9.2009 (PL 10199-A p. 230: the gross income subject to the tax;
+ *   https://ge.ch/grandconseil/data/texte/PL10199A.pdf, cited second-hand: the PDF was not
+ *   opened). Known for gross salaries only: an entered net or taxable income does not show the
+ *   income before deductions, the tax is charged then (as the ESTV calculator, which charges it
+ *   to everyone).
+ * - Years (history table of the RSG): let. c in this form from 1.1.2010 (law of 27.9.2009, L
+ *   10199: 3'400 / 5'000), the 4'500 of art. 41 al. 4 (partial splitting of a parent who shares
+ *   the custody with a parent living apart) added from 1.1.2024 (law of 1.9.2023, L 13254). The
+ *   engine has no input for art. 41 al. 4: such a parent is entered as a single parent (5'000).
+ * - The other exemptions (social assistance, unemployed persons) are not inputs.
  */
 export const isPersonalTaxExempt = (
   cantonId: number,
-  assessed: { taxableIncome: number; fortune: number; splitting: boolean }
+  assessed: { income: number | undefined; wealth: boolean; splitting: boolean }
 ) =>
   cantonId === CANTON.GE &&
-  assessed.fortune <= 0 &&
-  assessed.taxableIncome <= (assessed.splitting ? 5000 : 3400);
+  !assessed.wealth &&
+  assessed.income !== undefined &&
+  assessed.income <= (assessed.splitting ? 5000 : 3400);
 
 /**
  * The personal tax is due by adults only (TI Art. 290 cpv. 1 from 2016: "hanno compiuto il 18.mo

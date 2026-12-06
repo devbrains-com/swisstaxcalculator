@@ -98,8 +98,13 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
   } = calculateTaxesCantonAndCity(taxInput, taxesBase);
 
   const taxesPersonnel = calculateTaxesPersonnel(taxInput, {
-    taxableIncome: taxableIncomeCanton,
-    fortune: netFortuneOf(taxInput),
+    // the yearly income before any deduction, where it is known: gross salaries (an entered net
+    // or taxable income does not show it) and the rental value of the own home
+    income: taxInput.persons.every((person) => person.incomeType === 'gross')
+      ? taxInput.persons.reduce((total, person) => total + person.income, 0) + rentalValueCanton
+      : undefined,
+    // any wealth counts, before debts and allowances
+    wealth: taxInput.fortune > 0 || taxInput.ownHome !== undefined,
     splitting:
       taxInput.relationship === 'm' ||
       taxInput.relationship === 'rp' ||

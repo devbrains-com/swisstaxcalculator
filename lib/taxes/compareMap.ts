@@ -18,8 +18,14 @@ import { calculateTaxesBatch } from '.';
 
 /** Taxes of every municipality by recipient (index i: municipality i of TaxMapLocations) */
 export interface TaxColumns {
-  /** Federal tax: the same in every municipality */
+  /** Federal tax: the same in every municipality, except those of bundOther */
   bund: number;
+  /**
+   * Federal tax of the municipalities (column index) where it is not `bund`: a canton that
+   * assesses the federal tax by a practice of its own (joint children in TI,
+   * jointChildrenFederalPractice). Absent where the federal tax is the same everywhere.
+   */
+  bundOther?: Record<number, number>;
   canton: number[];
   city: number[];
   church: number[];
@@ -42,10 +48,34 @@ export interface CompareMapResult {
   calcMs: number;
 }
 
+/** The federal tax of a municipality (column index) */
+export const bundAt = (columns: Pick<TaxColumns, 'bund' | 'bundOther'>, index: number) =>
+  columns.bundOther?.[index] ?? columns.bund;
+
+/** The municipalities with another federal tax than `bund`, of several columns */
+const bundOtherOf = (
+  n: number,
+  bund: number,
+  at: (index: number) => number
+): Pick<TaxColumns, 'bundOther'> => {
+  const other: Record<number, number> = {};
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const value = at(i);
+    if (value !== bund) {
+      other[i] = value;
+      any = true;
+    }
+  }
+  return any ? { bundOther: other } : {};
+};
+
 const columnsOf = (results: TaxResult[]): TaxColumns => {
   const n = results.length;
+  const bund = results[0]?.taxesIncomeBund ?? 0;
   const columns: TaxColumns = {
-    bund: results[0]?.taxesIncomeBund ?? 0,
+    bund,
+    ...bundOtherOf(n, bund, (i) => results[i].taxesIncomeBund),
     canton: new Array(n),
     city: new Array(n),
     church: new Array(n),
@@ -77,6 +107,10 @@ export const addTaxColumns = (parts: TaxColumns[]): TaxColumns => {
       for (let i = 0; i < n; i++) target[i] += source[i];
     }
   }
+  if (parts.some((part) => part.bundOther)) {
+    const at = (i: number) => parts.reduce((total, part) => total + bundAt(part, i), 0);
+    Object.assign(sum, bundOtherOf(n, sum.bund, at));
+  }
   return sum;
 };
 
@@ -91,6 +125,10 @@ export const subtractTaxColumns = (a: TaxColumns, b: TaxColumns): TaxColumns => 
     total: []
   };
   for (const key of arrays) difference[key] = a[key].map((value, i) => value - b[key][i]);
+  if (a.bundOther || b.bundOther) {
+    const at = (i: number) => bundAt(a, i) - bundAt(b, i);
+    Object.assign(difference, bundOtherOf(a.total.length, difference.bund, at));
+  }
   return difference;
 };
 

@@ -39,9 +39,62 @@ export const COMPARE_COLOURS = { negative: 'Grün', positive: 'Violett' } as con
 /** Order of the ranking: from the largest value of a − b ('desc') or from the smallest */
 export type CompareOrder = 'desc' | 'asc';
 
+/**
+ * The federal tax of a municipality (column index). It is the same everywhere unless a canton
+ * assesses it by a practice of its own (TaxColumns.bundOther: joint children in TI)
+ */
+export const federalAt = (columns: Pick<TaxColumns, 'bund' | 'bundOther'>, index: number) =>
+  columns.bundOther?.[index] ?? columns.bund;
+
+/**
+ * The cantons whose municipalities have another federal tax than the rest in a scenario, as
+ * abbreviations in the order of the municipalities ([]: the same everywhere)
+ */
+export const federalExceptions = (
+  result: Pick<CompareMapResult, 'a' | 'b'>,
+  locations: Pick<TaxMapLocations, 'canton'>
+): string[] => {
+  const cantons = new Set<string>();
+  for (const columns of [result.a, result.b]) {
+    for (const index of Object.keys(columns.bundOther ?? {})) {
+      cantons.add(locations.canton[Number(index)]);
+    }
+  }
+  return [...cantons];
+};
+
+/** The federal line in a few words: "überall gleich", "ausser TI gleich", "nur TI" */
+export const federalLabel = (except?: { cantons: string[]; here: boolean }) =>
+  !except
+    ? 'überall gleich'
+    : except.here
+      ? `nur ${except.cantons.join(', ')}`
+      : `ausser ${except.cantons.join(', ')} gleich`;
+
+/** "im Kanton Tessin", "in den Kantonen Tessin und Genf" */
+export const inCantonsText = (names: string[]) =>
+  names.length === 1
+    ? `im Kanton ${names[0]}`
+    : `in den Kantonen ${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+
+/** The federal tax of a − b where it is not the one of the other municipalities */
+const federalDifference = (a: TaxColumns, b: TaxColumns): Pick<TaxColumns, 'bundOther'> => {
+  const other: Record<number, number> = {};
+  for (const key of new Set([
+    ...Object.keys(a.bundOther ?? {}),
+    ...Object.keys(b.bundOther ?? {})
+  ])) {
+    const index = Number(key);
+    const value = federalAt(a, index) - federalAt(b, index);
+    if (value !== a.bund - b.bund) other[index] = value;
+  }
+  return Object.keys(other).length ? { bundOther: other } : {};
+};
+
 /** a − b per recipient and municipality */
 export const compareDifference = (a: TaxColumns, b: TaxColumns): TaxColumns => ({
   bund: a.bund - b.bund,
+  ...federalDifference(a, b),
   canton: a.canton.map((value, i) => value - b.canton[i]),
   city: a.city.map((value, i) => value - b.city[i]),
   church: a.church.map((value, i) => value - b.church[i]),
@@ -124,6 +177,11 @@ export interface ComparePart {
   diff: number;
   /** The same amounts in every municipality (the federal tax) */
   everywhere?: boolean;
+  /**
+   * The federal tax where it is not the same everywhere: the cantons with amounts of their own
+   * (abbreviations), and whether this municipality is in one of them
+   */
+  except?: { cantons: string[]; here: boolean };
 }
 
 /**
@@ -134,7 +192,7 @@ export interface ComparePart {
  */
 export const compareParts = (
   result: Pick<CompareMapResult, 'a' | 'b'>,
-  locations: Pick<TaxMapLocations, 'bfs'>,
+  locations: Pick<TaxMapLocations, 'bfs' | 'canton'>,
   index: number
 ): { parts: ComparePart[]; total: Omit<ComparePart, 'key' | 'label'> } => {
   const { a, b } = result;
@@ -143,8 +201,14 @@ export const compareParts = (
     const values = { a: of(a), b: of(b) };
     return { key, label, ...values, diff: values.a - values.b };
   };
+  const cantons = federalExceptions(result, locations);
   const parts: ComparePart[] = [
-    { ...part('bund', 'Bund', (c) => c.bund), everywhere: true },
+    {
+      ...part('bund', 'Bund', (c) => federalAt(c, index)),
+      ...(cantons.length
+        ? { except: { cantons, here: cantons.includes(locations.canton[index]) } }
+        : { everywhere: true })
+    },
     ...(basel
       ? [part('canton', 'Kanton (inkl. Stadt Basel)', (c) => c.canton[index] + c.city[index])]
       : [
@@ -171,12 +235,12 @@ export const compareParts = (
 };
 
 /**
- * How much of the difference is federal tax (the same in every municipality) and how much comes
- * from the canton, the municipality and the church of the place
+ * How much of the difference is federal tax (the same in every municipality, see federalAt) and
+ * how much comes from the canton, the municipality and the church of the place
  */
 export const compareShares = (result: Pick<CompareMapResult, 'a' | 'b'>, index: number) => {
   const total = result.a.total[index] - result.b.total[index];
-  const bund = result.a.bund - result.b.bund;
+  const bund = federalAt(result.a, index) - federalAt(result.b, index);
   return { total, bund, local: total - bund };
 };
 

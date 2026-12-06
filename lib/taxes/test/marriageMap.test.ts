@@ -1,7 +1,14 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
-import { addTaxColumns, calculateCompareMap, subtractTaxColumns, TaxColumns } from '../compareMap';
+import {
+  addTaxColumns,
+  bundAt,
+  calculateCompareMap,
+  subtractTaxColumns,
+  TaxColumns
+} from '../compareMap';
 import { loadTaxDeductionTables } from '../deduction/provider';
+import { isMainParent } from '../jointChildren';
 import { loadLocations } from '../location';
 import {
   calculateMarriageMap,
@@ -18,6 +25,9 @@ const BERN = 351;
 const BASEL = 2701;
 const GENEVE = 6621;
 const ZUG = 1711;
+const FRIBOURG = 2196;
+const LAUSANNE = 5586;
+const BELLINZONA = 5002;
 
 describe('marriage map', () => {
   let locations: TaxMapLocations;
@@ -117,14 +127,15 @@ describe('marriage map', () => {
         for (const person of household.persons) expect(person.deductions?.pillar3a ?? 0).toBe(0);
     });
 
-    test('joint children: both partners have them, the one who earns more bears most of the maintenance', () => {
+    test('joint children: both partners have them and the salary of the other one', () => {
       const roles = (incomes: [number, number], children: number) =>
         taxpayers(incomes, children).partners.map((p) => [
           p.children,
           p.jointChildren?.role,
           p.jointChildren?.partner.income
         ]);
-      // each partner carries the salary of the other one (BE, TI, OW, GE look at it)
+      // each partner carries the salary of the other one: who bears most of the maintenance is
+      // the one with the higher net income (below), the role decides where both have the same
       expect(roles([90000, 60000], 2)).toEqual([
         [2, 'main', 60000],
         [2, 'other', 90000]
@@ -133,7 +144,7 @@ describe('marriage map', () => {
         [2, 'other', 90000],
         [2, 'main', 60000]
       ]);
-      // the first one on a tie
+      // the first one if both earn the same
       expect(roles([75000, 75000], 3)).toEqual([
         [3, 'main', 75000],
         [3, 'other', 75000]
@@ -147,6 +158,65 @@ describe('marriage map', () => {
         undefined,
         undefined
       ]);
+    });
+
+    test('the main parent: the higher net income of the jurisdiction, not the higher salary', async () => {
+      // 60’500 and 60’499: AHV/IV/EO and ALV are rounded to francs (3’207 + 666 / 3’206 + 665),
+      // so the net salary of the first one is lower (54’683 / 54’684) and with it its net income
+      const list = (await loadLocations(2026)).list;
+      const mainOf = (incomes: [number, number], bfs: number, jurisdiction: 'bund' | 'canton') => {
+        const location = list.find((entry) => entry.BfsID === bfs)!;
+        return taxpayers(incomes, 2).partners.map((input) =>
+          isMainParent(toTaxInput({ input, persons: [] }, location), jurisdiction)
+        );
+      };
+      for (const bfs of [GENEVE, FRIBOURG, ZURICH]) {
+        await loadTaxDeductionTables(list.find((entry) => entry.BfsID === bfs)!.CantonID, 2026);
+        for (const jurisdiction of ['bund', 'canton'] as const) {
+          expect(mainOf([60500, 60499], bfs, jurisdiction)).toEqual([false, true]);
+          expect(mainOf([60499, 60500], bfs, jurisdiction)).toEqual([true, false]);
+          expect(mainOf([90000, 60000], bfs, jurisdiction)).toEqual([true, false]);
+          // the same net income: the role, i.e. the first one
+          expect(mainOf([75000, 75000], bfs, jurisdiction)).toEqual([true, false]);
+        }
+      }
+      // GE: the splitting, FR: the tariff of parents go to the second partner
+      const taxes = async (incomes: [number, number], bfs: number) => {
+        const location = list.find((entry) => entry.BfsID === bfs)!;
+        const results = [];
+        for (const input of taxpayers(incomes, 2).partners)
+          results.push(await calculateTaxes(toTaxInput({ input, persons: [] }, location)));
+        return results.map((result) => Math.round(result.taxesIncomeCanton));
+      };
+      for (const bfs of [GENEVE, FRIBOURG]) {
+        const [first, second] = await taxes([60500, 60499], bfs);
+        expect(second).toBeLessThan(first - 500);
+        expect(await taxes([60499, 60500], bfs)).toEqual([second, first]);
+      }
+    });
+
+    test('joint children outside of what is modelled are rejected', async () => {
+      const list = (await loadLocations(2026)).list;
+      const location = list.find((entry) => entry.BfsID === ZURICH)!;
+      const input = toTaxInput(
+        { input: taxpayers([90000, 60000], 2).partners[0], persons: [] },
+        location
+      );
+      await expect(calculateTaxes(input)).resolves.toBeDefined();
+      // 2010: Kreisschreiben Nr. 7 gave the deductions to one parent, Nr. 30 applies from 2011;
+      // the rules of the cantons are those of 2026
+      for (const year of [2010, 2011, 2025, 2027])
+        await expect(calculateTaxes({ ...input, year }), `${year}`).rejects.toThrow(
+          /jointChildren is not supported for the tax year/
+        );
+      // children of age in education: other rules (KS 30 ch. 14.10 ff., FR: the parent with
+      // the higher net income)
+      await expect(calculateTaxes({ ...input, childrenAges: [12, 19] })).rejects.toThrow(
+        /jointChildren requires minor children/
+      );
+      await expect(calculateTaxes({ ...input, childrenUnder18: 1 })).rejects.toThrow(
+        /jointChildren requires minor children/
+      );
     });
 
     test('VD, ZG: one household rent, borne in proportion to the net salaries', async () => {
@@ -278,12 +348,14 @@ describe('marriage map', () => {
       // by the law of the canton, not expressible in the calculator: Fribourg (half
       // deductions, LICD art. 36 al. 3), Sarnen (Einelternabzug for one parent, half
       // Sonderabzug each, Dienstanleitung 21/2025), Lausanne (quarter parts of the quotient,
-      // the child supplement inside the rent ceiling)
-      expect(totals(result, 2196)).toEqual([16182, 11795]);
+      // the rent ceiling without the supplement per child: 10’911 + 4’245)
+      expect(totals(result, FRIBOURG)).toEqual([16182, 11795]);
       expect(totals(result, 1407)).toEqual([12553, 10495]);
-      expect(totals(result, 5586)).toEqual([17273, 14525]);
+      expect(totals(result, LAUSANNE)).toEqual([17273, 15156]);
       // the federal tax: the same everywhere (married 1’035; 97 + 224)
       expect([Math.round(result.a.bund), Math.round(result.b.bund)]).toEqual([1035, 321]);
+      expect(result.a.bundOther).toBeUndefined();
+      expect(result.b.bundOther).toBeUndefined();
       expect(result.batches).toBe(3);
     });
 
@@ -314,12 +386,43 @@ describe('marriage map', () => {
       // BE (taxable income), TI (net income under half of the deduction): 5’000 is not enough
       const little = await calculateMarriageMap({ income1: 95000, income2: 5000, children: 2 });
       expect(totals(little, BERN)).toEqual([7411, 8826]);
-      expect(totals(little, 5002)).toEqual([2332, 3232]);
+      expect(totals(little, BELLINZONA)).toEqual([2332, 3000]);
       // GE (no salary), FR (taxable income), OW (Reineinkommen)
       const none = await calculateMarriageMap({ income1: 100000, income2: 0, children: 2 });
       expect(totals(none, GENEVE)).toEqual([1617, 2710]);
-      expect(totals(none, 2196)).toEqual([6105, 7519]);
+      expect(totals(none, FRIBOURG)).toEqual([6105, 7519]);
       expect(totals(none, 1407)).toEqual([6194, 6792]);
+    });
+
+    test('TI: the whole deductions also for the federal tax, so it is not the same everywhere', async () => {
+      // Circolare 18/2020 ch. 8.4.3 (LIFD art. 35, LT art. 34), CDT 80.2016.37/38: the partner
+      // without income cannot bear half of the maintenance, the other one deducts the children
+      // and their insurance premiums in full. Federal tax of the earner at a taxable income of
+      // 70’488 with the tariff of parents and 2 × 263: 142 (elsewhere 367 at 85’388)
+      const none = await calculateMarriageMap({ income1: 100000, income2: 0, children: 2 });
+      const i = at(BELLINZONA);
+      expect(Math.round(none.b.bund)).toBe(367);
+      expect(Math.round(bundAt(none.b, i))).toBe(142);
+      expect(Math.round(bundAt(none.b, at(ZURICH)))).toBe(367);
+      expect(totals(none, BELLINZONA)).toEqual([3016, 3854]);
+      // the married couple pays the same federal tax everywhere
+      expect(none.a.bundOther).toBeUndefined();
+      // every municipality of TI and no other one
+      const other = Object.keys(none.b.bundOther ?? {}).map(Number);
+      expect(other.length).toBeGreaterThan(0);
+      expect(other).toEqual(
+        locations.canton.flatMap((canton, index) => (canton === 'TI' ? [index] : []))
+      );
+      const difference = subtractTaxColumns(none.a, none.b);
+      expect(Math.round(difference.bund)).toBe(-367);
+      expect(Math.round(bundAt(difference, i))).toBe(-142);
+      expect(Math.round(difference.total[i])).toBe(-838);
+      // 5’000 of salary are under half of the federal deductions as well (net income < 6’800)
+      const little = await calculateMarriageMap({ income1: 95000, income2: 5000, children: 2 });
+      expect([Math.round(little.b.bund), Math.round(bundAt(little.b, i))]).toEqual([232, 0]);
+      // enough income: halves as everywhere
+      const both = await calculateMarriageMap({ income1: 90000, income2: 60000, children: 2 });
+      expect(both.b.bundOther).toBeUndefined();
     });
 
     test('two similar salaries: a penalty in most municipalities', async () => {
@@ -382,6 +485,26 @@ describe('compare map (two scenarios per municipality)', () => {
       personal: [],
       total: []
     });
+  });
+
+  test('a federal tax that is not the same everywhere', () => {
+    const ticino = { ...columns(40, [500, 700]), bundOther: { 1: 15 } };
+    expect(bundAt(ticino, 0)).toBe(40);
+    expect(bundAt(ticino, 1)).toBe(15);
+    const sum = addTaxColumns([columns(100, [1000, 2000]), ticino]);
+    expect(sum.bund).toBe(140);
+    expect(sum.bundOther).toEqual({ 1: 115 });
+    // the same sum again: no exception is left
+    const back = addTaxColumns([{ ...columns(100, [1000, 2000]), bundOther: { 1: 125 } }, ticino]);
+    expect(back.bund).toBe(140);
+    expect(back.bundOther).toBeUndefined();
+    const difference = subtractTaxColumns(columns(100, [1000, 2000]), ticino);
+    expect(difference.bund).toBe(60);
+    expect(difference.bundOther).toEqual({ 1: 85 });
+    expect(subtractTaxColumns(ticino, ticino).bundOther).toBeUndefined();
+    expect(
+      subtractTaxColumns(columns(100, [1000, 2000]), columns(40, [500, 700]))
+    ).not.toHaveProperty('bundOther');
   });
 
   test('a − b per recipient and municipality', () => {

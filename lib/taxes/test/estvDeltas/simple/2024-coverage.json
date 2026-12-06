@@ -87,18 +87,6 @@
   "taxesIncomeChurch": -1,
   "taxesFortuneCity": -1
  },
- "2024 Anières (GE 6602 124700000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -35
- },
- "2024 Anières (GE 6602 124700000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2024 Anières (GE 6602 124700000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2024 Anières (GE 6602 124700000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
- },
  "2024 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
   "taxesPersonnel": 40
  },
@@ -664,18 +652,6 @@
  },
  "2024 Verzasca (TI 5399 663100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
   "taxesPersonnel": 40
- },
- "2024 Veyrier (GE 6645 122700001) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": -35
- },
- "2024 Veyrier (GE 6645 122700001) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": -25
- },
- "2024 Veyrier (GE 6645 122700001) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": -35
- },
- "2024 Veyrier (GE 6645 122700001) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": -35
  },
  "2024 Waldkirch (SG 3444 920500000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 6,

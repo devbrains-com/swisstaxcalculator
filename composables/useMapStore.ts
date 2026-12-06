@@ -84,6 +84,11 @@ export interface MapVersusState {
   /** The ranking starts with the largest a − b ('desc') or with the smallest */
   order: Ref<CompareOrder>;
   toggleOrder: () => void;
+  /**
+   * Where the federal share is not the one of the other municipalities, in words ("im Kanton
+   * Tessin"); undefined or absent: the same everywhere
+   */
+  federalExcept?: ComputedRef<string | undefined>;
 }
 
 const storeKey: InjectionKey<MapStore> = Symbol('mapStore');

@@ -27,10 +27,6 @@
   .heirat .kh1.old {
     opacity: 0.42;
   }
-  /* a failed calculation: the previous result stays dimmed, nothing is in progress */
-  .work.stale.failed .progress {
-    opacity: 0;
-  }
 
   /* ───────── The scale of a comparison: its own two colours ─────────
      Moss green (scenario b costs more: the bonus) and plum (a costs more: the penalty) around

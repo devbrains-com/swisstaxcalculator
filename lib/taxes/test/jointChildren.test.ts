@@ -114,10 +114,13 @@ describe('joint children of cohabiting parents', () => {
       persons: [{ age: 40, confession: 'other', incomeType: 'taxable', income }],
       ...(joint ? { jointChildren: joint } : {})
     });
-  /** the other parent: also with an income */
+  /**
+   * The other parent: also with an income. The one with the higher net income bears most of the
+   * maintenance; the role of the input only decides between equal incomes
+   */
   const partner = { age: 40, confession: 'other', incomeType: 'taxable', income: 50000 } as const;
-  const asMain = { role: 'main', partner } as const;
-  const asOther = { role: 'other', partner } as const;
+  const asMain = { role: 'other', partner } as const;
+  const asOther = { role: 'main', partner: { ...partner, income: 90000 } } as const;
 
   test('every jurisdiction has a rule with its source', () => {
     for (const key of ['bund', ...Object.values(CANTON)] as const) {
@@ -336,16 +339,54 @@ describe('joint children of cohabiting parents', () => {
       expect((await own('s')).details.taxableFortuneCanton).toBe(300000 - 175743 - 43936);
     });
 
-    test('GE: no personal tax without wealth and with an income up to CHF 3’400 (LCP art. 377)', async () => {
+    test('GE: no personal tax without wealth and with a yearly income up to CHF 3’400 (LCP art. 377)', async () => {
+      /** A taxpayer in Genève with gross salaries (the income before deductions is known) */
+      const gross = (
+        incomes: number[],
+        relationship: TaxInput['relationship'],
+        children = 0,
+        fortune = 0
+      ) =>
+        calculateTaxes({
+          calculationType: 'incomeAndWealth',
+          relationship,
+          locationId: BFS.geneve,
+          cantonId: cantonOf(BFS.geneve),
+          year: YEAR,
+          children,
+          fortune,
+          persons: incomes.map((income) => ({
+            age: 40,
+            confession: 'other' as const,
+            incomeType: 'gross' as const,
+            income
+          }))
+        });
+      const tax = async (...args: Parameters<typeof gross>) =>
+        (await gross(...args)).taxesPersonnel;
+      // the income is the one before deductions ("vos revenus annuels"), not the taxable income:
+      // a salary of 5'000 leaves no taxable income, the tax is due
+      expect(await tax([3400], 's')).toBe(0);
+      expect(await tax([3401], 's')).toBe(25);
+      expect(await tax([5000], 'c')).toBe(25);
+      expect((await gross([5000], 'c')).details.taxableIncomeCanton).toBe(0);
+      // with the splitting (art. 41 al. 2, 3: a couple, a parent living with a child): 5'000
+      expect(await tax([5000], 's', 1)).toBe(0);
+      expect(await tax([5001], 's', 1)).toBe(25);
+      const couple = await tax([40000, 0], 'm');
+      expect(couple).toBeGreaterThan(0);
+      expect(await tax([3000, 2000], 'm')).toBe(0);
+      expect(await tax([3000, 2001], 'm')).toBe(couple);
+      // any wealth: due
+      expect(await tax([0], 's', 0, 1)).toBe(25);
+      // an entered net or taxable income does not show the income before deductions: due, as in
+      // the ESTV calculator
+      expect((await taxable(BFS.geneve, 0, 0, undefined, 's')).taxesPersonnel).toBe(25);
+      // the partner without a salary and without wealth
       const { married, main, other } = await partners(BFS.geneve, [100000, 0], 0);
       expect([married.taxesPersonnel, main.taxesPersonnel, other.taxesPersonnel]).toEqual([
         25, 25, 0
       ]);
-      expect((await taxable(BFS.geneve, 3400, 0)).taxesPersonnel).toBe(0);
-      expect((await taxable(BFS.geneve, 3500, 0)).taxesPersonnel).toBe(25);
-      // with the splitting (a parent living alone with a child): up to 5'000
-      expect((await taxable(BFS.geneve, 5000, 1, undefined, 's')).taxesPersonnel).toBe(0);
-      expect((await taxable(BFS.geneve, 5100, 1, undefined, 's')).taxesPersonnel).toBe(25);
     });
 
     test('VD: a quarter part of the quotient per child for each parent', async () => {
@@ -358,14 +399,13 @@ describe('joint children of cohabiting parents', () => {
       }
     });
 
-    test('VD: the share of the children inside the rent ceiling and the income limits', async () => {
-      // LI art. 39: the rent up to 11'100 + 3'700 per child, less 20 % of the net income, at most
-      // 6'800. 90'000 + 60'000, two children (one child each): the higher earner 295.60
+    test('VD: no child supplement of the rent ceiling, the deductions per child by halves', async () => {
+      // LI art. 39 al. 2: the rent up to 11'100, + 3'700 only "pour chaque enfant … dont le
+      // contribuable assume l'entretien complet"; RIFam art. 12 shares the insurance deduction
+      // and the deductions of art. 42 and 42a between the parents, not this supplement
       const { main, other } = await partners(BFS.lausanne, [90000, 60000], 2);
-      expect(deduction(main, 'AbzMiete_EK')[0]).toBeCloseTo(295.6, 2);
-      expect(deduction(other, 'AbzMiete_EK')[0]).toBeCloseTo(4264.15, 2);
-      // two children shared by halves count like one child of its own: rent (art. 39), modest
-      // income (art. 42) and family deduction (art. 42a), across their ceilings and reductions
+      expect(deduction(main, 'AbzMiete_EK')[0]).toBe(0);
+      expect(deduction(other, 'AbzMiete_EK')[0]).toBeCloseTo(1803.4, 2);
       for (const incomes of [
         [90000, 60000],
         [60000, 45000],
@@ -376,14 +416,38 @@ describe('joint children of cohabiting parents', () => {
       ] as [number, number][]) {
         const joint = await partners(BFS.lausanne, incomes, 2);
         for (const [index, partner] of [joint.main, joint.other].entries()) {
+          const name = `${incomes} ${index}`;
+          const rent = deduction(partner, 'AbzMiete_EK')[0];
+          // net income before the social deductions (code 650)
+          const net =
+            partner.details.netIncomeCanton -
+            partner.details.deductionsIncome
+              .filter((item) => !item.id.startsWith('Soz') && item.id !== 'AbzMiete_EK')
+              .reduce((total, item) => total + item.amountCanton, 0);
+          // art. 39: the rent (25 % of the net salaries of both, by the salary) up to the ceiling
+          // of a single person, less 20 % of the net income, at most 6'800
+          const share =
+            (0.25 *
+              (joint.main.details.netIncomeCanton + joint.other.details.netIncomeCanton) *
+              partner.details.netIncomeCanton) /
+            (joint.main.details.netIncomeCanton + joint.other.details.netIncomeCanton);
+          expect(rent, name).toBeCloseTo(
+            Math.min(6800, Math.max(0, Math.min(share, 11100) - 0.2 * net)),
+            2
+          );
+          // art. 42: 17'000 + 3'500 per child (two halves), less 100 per started 200 above the
+          // limit, the income after the rent deduction
+          const modest = 17000 + 3500;
+          const steps = Math.max(0, Math.ceil((net - rent - (modest + 99)) / 200));
+          expect(deduction(partner, 'SozBeschEK_EK')[0], name).toBe(
+            Math.max(0, modest - 100 * steps)
+          );
+          // art. 42a (the net income before the rent deduction): as with one child of its own
           const own = await withOwnChildren(BFS.lausanne, incomes, index as 0 | 1, 1);
-          for (const id of ['AbzMiete_EK', 'SozBeschEK_EK', 'SozFamAbzug_EK']) {
-            expect(deduction(partner, id)[0], `${incomes} ${index} ${id}`).toBeCloseTo(
-              deduction(own, id)[0],
-              2
-            );
-          }
-          expect(partner.details.taxableIncomeCanton).toBe(own.details.taxableIncomeCanton);
+          expect(deduction(partner, 'SozFamAbzug_EK')[0], name).toBe(
+            deduction(own, 'SozFamAbzug_EK')[0]
+          );
+          expect(deduction(partner, 'KKSpar_EK')[0], name).toBe(deduction(own, 'KKSpar_EK')[0]);
         }
       }
     });
@@ -507,62 +571,162 @@ describe('joint children of cohabiting parents', () => {
     });
   });
 
-  test('the shares of a jurisdiction', () => {
-    const input = (cantonId: number, role: 'main' | 'other', income = 50000, partner = 40000) =>
-      ({
-        relationship: 'c',
-        cantonId,
-        children: 2,
-        persons: [{ income }],
-        jointChildren: { role, partner: { income: partner } }
-      }) as unknown as TaxInput;
-    expect(getChildAllocation(input(CANTON.ZH, 'main'), 'bund')).toMatchObject({
-      family: true,
-      tariffChildren: 2,
-      deduction: 0.5,
-      insurance: 0.5
+  describe('the shares of a jurisdiction', () => {
+    const cantons = [
+      CANTON.ZH,
+      CANTON.BE,
+      CANTON.SG,
+      CANTON.ZG,
+      CANTON.NW,
+      CANTON.GE,
+      CANTON.UR,
+      CANTON.JU,
+      CANTON.VD,
+      CANTON.TI,
+      CANTON.FR
+    ];
+    beforeAll(async () => {
+      await Promise.all(cantons.map((canton) => loadTaxDeductionTables(canton, YEAR)));
     });
-    expect(getChildAllocation(input(CANTON.ZH, 'other'), 'bund')).toMatchObject({
-      family: false,
-      tariffChildren: 0,
-      deduction: 0.5
+
+    const person = (income: number, incomeType: 'taxable' | 'gross' = 'taxable') => ({
+      age: 40,
+      confession: 'other' as const,
+      incomeType,
+      income
     });
-    expect(getChildAllocation(input(CANTON.SG, 'other'), 'canton')).toMatchObject({
-      family: false,
-      deduction: 0,
-      insurance: 0
+    /** A parent with a taxable income and the other parent: the first of the two on a tie */
+    const input = (
+      cantonId: number,
+      income = 50000,
+      partner = 40000,
+      role: 'main' | 'other' = 'main'
+    ): TaxInput => ({
+      calculationType: 'incomeAndWealth',
+      relationship: 'c',
+      locationId: 0,
+      cantonId,
+      year: YEAR,
+      children: 2,
+      fortune: 0,
+      persons: [person(income)],
+      jointChildren: { role, partner: person(partner) }
     });
-    expect(getChildAllocation(input(CANTON.ZG, 'other'), 'canton')).toMatchObject({
-      deduction: 0,
-      insurance: 0.5
-    });
-    expect(getChildAllocation(input(CANTON.NW, 'other'), 'canton')).toMatchObject({
-      family: false,
-      deduction: 0.5,
-      insurance: 0.5
-    });
-    expect(getChildAllocation(input(CANTON.GE, 'main'), 'canton')).toMatchObject({
-      family: true,
-      tariffChildren: 2,
-      deduction: 0.5
-    });
-    // no cohabiting parent has the family instrument in UR and JU
-    for (const canton of [CANTON.UR, CANTON.JU]) {
-      expect(getChildAllocation(input(canton, 'main'), 'canton')).toMatchObject({
+    const main = (cantonId: number) => input(cantonId, 50000, 40000);
+    const other = (cantonId: number) => input(cantonId, 40000, 50000);
+
+    test('tariff and deductions by the rule of the jurisdiction', () => {
+      expect(getChildAllocation(main(CANTON.ZH), 'bund')).toMatchObject({
+        family: true,
+        tariffChildren: 2,
+        deduction: 0.5,
+        insurance: 0.5
+      });
+      expect(getChildAllocation(other(CANTON.ZH), 'bund')).toMatchObject({
         family: false,
         tariffChildren: 0,
         deduction: 0.5
       });
-    }
-    expect(getChildAllocation(input(CANTON.VD, 'other'), 'canton')).toMatchObject({
-      family: true,
-      tariffChildren: 1,
-      deduction: 0.5
+      expect(getChildAllocation(other(CANTON.SG), 'canton')).toMatchObject({
+        family: false,
+        deduction: 0,
+        insurance: 0
+      });
+      expect(getChildAllocation(other(CANTON.ZG), 'canton')).toMatchObject({
+        deduction: 0,
+        insurance: 0.5
+      });
+      expect(getChildAllocation(other(CANTON.NW), 'canton')).toMatchObject({
+        family: false,
+        deduction: 0.5,
+        insurance: 0.5
+      });
+      expect(getChildAllocation(main(CANTON.GE), 'canton')).toMatchObject({
+        family: true,
+        tariffChildren: 2,
+        deduction: 0.5
+      });
+      // no cohabiting parent has the family instrument in UR and JU
+      for (const canton of [CANTON.UR, CANTON.JU]) {
+        expect(getChildAllocation(main(canton), 'canton')).toMatchObject({
+          family: false,
+          tariffChildren: 0,
+          deduction: 0.5
+        });
+      }
+      expect(getChildAllocation(other(CANTON.VD), 'canton')).toMatchObject({
+        family: true,
+        tariffChildren: 1,
+        deduction: 0.5
+      });
     });
-    // GE: the only parent with a salary; the federal tax keeps the halves
-    expect(getChildAllocation(input(CANTON.GE, 'main', 50000, 0), 'canton').deduction).toBe(1);
-    expect(getChildAllocation(input(CANTON.GE, 'other', 0, 50000), 'canton').deduction).toBe(0);
-    expect(getChildAllocation(input(CANTON.GE, 'main', 0, 0), 'canton').deduction).toBe(0.5);
-    expect(getChildAllocation(input(CANTON.GE, 'main', 50000, 0), 'bund').deduction).toBe(0.5);
+
+    test('the parent with the higher net income bears most of the maintenance', () => {
+      // whatever the input names
+      expect(getChildAllocation(input(CANTON.ZH, 50000, 40000, 'other'), 'bund').family).toBe(true);
+      expect(getChildAllocation(input(CANTON.ZH, 40000, 50000, 'main'), 'canton').family).toBe(
+        false
+      );
+      // the same net income: the parent the input names
+      expect(getChildAllocation(input(CANTON.ZH, 50000, 50000, 'main'), 'bund').family).toBe(true);
+      expect(getChildAllocation(input(CANTON.ZH, 50000, 50000, 'other'), 'bund').family).toBe(
+        false
+      );
+    });
+
+    test('GE: the only parent with a salary; the federal tax keeps the halves', () => {
+      expect(getChildAllocation(input(CANTON.GE, 50000, 0), 'canton').deduction).toBe(1);
+      expect(getChildAllocation(input(CANTON.GE, 0, 50000), 'canton').deduction).toBe(0);
+      expect(getChildAllocation(input(CANTON.GE, 0, 0), 'canton').deduction).toBe(0.5);
+      expect(getChildAllocation(input(CANTON.GE, 50000, 0), 'bund').deduction).toBe(0.5);
+    });
+
+    test('TI: the practice of the canton for the cantonal and the federal tax', () => {
+      // Circolare 18/2020 ch. 8.4.3: a parent without an income, or with a net income under
+      // half of the deductions (federal 2 × 6'800 / 2, cantonal 2 × 11'500 / 2)
+      for (const jurisdiction of ['canton', 'bund'] as const) {
+        expect(getChildAllocation(input(CANTON.TI, 50000, 0), jurisdiction)).toMatchObject({
+          family: true,
+          deduction: 1,
+          insurance: 1
+        });
+        expect(getChildAllocation(input(CANTON.TI, 0, 50000), jurisdiction).deduction).toBe(0);
+        expect(getChildAllocation(input(CANTON.TI, 50000, 6799), jurisdiction).deduction).toBe(1);
+        expect(getChildAllocation(input(CANTON.TI, 50000, 11500), jurisdiction).deduction).toBe(
+          0.5
+        );
+      }
+      // between the two halves: enough for the federal deduction, not for the cantonal one
+      expect(getChildAllocation(input(CANTON.TI, 50000, 6800), 'bund').deduction).toBe(0.5);
+      expect(getChildAllocation(input(CANTON.TI, 50000, 6800), 'canton').deduction).toBe(1);
+      expect(getChildAllocation(input(CANTON.TI, 50000, 11499), 'canton').deduction).toBe(1);
+      // the practice of TI is not the one of the other cantons
+      expect(getChildAllocation(input(CANTON.ZH, 50000, 0), 'bund').deduction).toBe(0.5);
+    });
+
+    test('a partner whose income changes is judged again; a frozen one is kept', () => {
+      // BE: the whole deduction beside a parent without a taxable income
+      const partner = person(5000, 'gross');
+      const bern = {
+        ...input(CANTON.BE, 80000),
+        jointChildren: { role: 'main' as const, partner }
+      };
+      expect(getChildAllocation(bern, 'canton').deduction).toBe(1);
+      partner.income = 40000;
+      expect(getChildAllocation(bern, 'canton').deduction).toBe(0.5);
+      // the two partners of a request are frozen (marriageTaxpayers)
+      const { partners } = marriageTaxpayers({
+        year: YEAR,
+        incomes: [95000, 5000],
+        children: 2,
+        wealth: 0,
+        confession: 'other'
+      });
+      expect(Object.isFrozen(partners[0].persons[0])).toBe(true);
+      expect(Object.isFrozen(partners[0].jointChildren!.partner)).toBe(true);
+      const first = { ...partners[0], locationId: 0, cantonId: CANTON.BE } as TaxInput;
+      expect(getChildAllocation(first, 'canton').deduction).toBe(1);
+      expect(getChildAllocation(first, 'canton').deduction).toBe(1);
+    });
   });
 });

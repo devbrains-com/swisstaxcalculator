@@ -55,7 +55,9 @@
         </p>
         <p v-if="versus && store.result.value">
           Der Bundesanteil ({{ signed(store.result.value.bund) }}) ist für diesen Haushalt in jeder
-          Gemeinde gleich. Die Kartenfarbe enthält ihn.
+          Gemeinde gleich<template v-if="store.versus?.federalExcept?.value"
+            >, ausser {{ store.versus.federalExcept.value }}</template
+          >. Die Kartenfarbe enthält ihn.
         </p>
         <p v-else-if="store.result.value">
           Die Bundessteuer (CHF {{ chf(store.result.value.bund) }}) ist überall gleich und färbt die

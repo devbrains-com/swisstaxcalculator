@@ -881,6 +881,10 @@ body.sk-body {
   .work.stale .progress::after {
     animation: sk-prog 1.4s cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
   }
+  /* a failed calculation: the previous result stays dimmed, nothing is in progress */
+  .work.stale.failed .progress {
+    opacity: 0;
+  }
   .work.stale .stage canvas {
     opacity: 0.42;
     filter: saturate(0.55);
@@ -921,9 +925,20 @@ body.sk-body {
   .bs-sub .prev {
     display: block;
   }
+  /* the icon alone is a button of 24 px (the line keeps its height) */
   .lhead.old .lsort {
     flex: none;
-    margin-left: 6px;
+    align-self: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px 4px;
+    border-radius: 6px;
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+  .lhead.old .lsort:hover {
+    background: var(--sunken);
   }
   .lhead.old .lsort-t {
     display: none;

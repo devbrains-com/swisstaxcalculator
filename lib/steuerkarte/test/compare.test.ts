@@ -14,6 +14,10 @@ import {
   compareShares,
   compareSide,
   compareWord,
+  federalAt,
+  federalExceptions,
+  federalLabel,
+  inCantonsText,
   splitIncome
 } from '../compare';
 import {
@@ -220,6 +224,71 @@ describe('compare mode: the difference of two scenarios', () => {
   test('the federal share of a difference is the same everywhere', () => {
     expect(compareShares(compared, 0)).toEqual({ total: 2000, bund: 600, local: 1400 });
     expect(compareShares(compared, 4)).toEqual({ total: -1500, bund: 600, local: -2100 });
+  });
+
+  test('a federal tax of its own in a canton (joint children in TI)', () => {
+    // scenario b pays 150 of federal tax instead of 400 in Baar and Buchs (SG), as if these were
+    // in Ticino
+    const totals = [10000, 5750, 10000, 7750, 9000, 9000, 10000];
+    const usual = columns(400, totals);
+    const ticino = columns(150, totals);
+    const pick = (key: 'canton' | 'city') =>
+      usual[key].map((value, index) => (index === 1 || index === 3 ? ticino[key][index] : value));
+    const own: CompareMapResult = {
+      ...compared,
+      b: { ...usual, canton: pick('canton'), city: pick('city'), bundOther: { 1: 150, 3: 150 } }
+    };
+    const canton = (index: number) => (index === 1 || index === 3 ? 'TI' : locations.canton[index]);
+    const places = {
+      bfs: locations.bfs,
+      canton: locations.canton.map((_, index) => canton(index))
+    };
+    expect(federalAt(own.b, 0)).toBe(400);
+    expect(federalAt(own.b, 1)).toBe(150);
+    expect(federalAt(own.a, 1)).toBe(1000);
+    expect(federalExceptions(own, places)).toEqual(['TI']);
+    expect(federalExceptions(compared, places)).toEqual([]);
+
+    const difference = compareDifference(own.a, own.b);
+    expect(difference.bund).toBe(600);
+    expect(difference.bundOther).toEqual({ 1: 850, 3: 850 });
+    for (let i = 0; i < difference.total.length; i++)
+      expect(
+        federalAt(difference, i) + difference.canton[i] + difference.city[i] + difference.church[i]
+      ).toBe(difference.total[i]);
+    // both scenarios with the same exception: the difference has none
+    expect(compareDifference(own.b, own.b)).not.toHaveProperty('bundOther');
+    expect(compareDifference(compared.a, compared.b)).not.toHaveProperty('bundOther');
+
+    // the federal line of a municipality: its own amounts, and where they are not the usual ones
+    const there = compareParts(own, places, 1);
+    expect(there.parts[0]).toMatchObject({
+      key: 'bund',
+      a: 1000,
+      b: 150,
+      diff: 850,
+      except: { cantons: ['TI'], here: true }
+    });
+    expect(there.parts[0].everywhere).toBeUndefined();
+    expect(there.parts.reduce((sum, part) => sum + part.diff, 0)).toBe(there.total.diff);
+    expect(there.parts.some((part) => part.key === 'credit')).toBe(false);
+    const elsewhere = compareParts(own, places, 0);
+    expect(elsewhere.parts[0]).toMatchObject({
+      a: 1000,
+      b: 400,
+      diff: 600,
+      except: { cantons: ['TI'], here: false }
+    });
+    expect(compareShares(own, 1)).toEqual({ total: 1150, bund: 850, local: 300 });
+    expect(compareShares(own, 0)).toEqual({ total: 2000, bund: 600, local: 1400 });
+
+    // in a few words
+    expect(federalLabel()).toBe('überall gleich');
+    expect(federalLabel({ cantons: ['TI'], here: true })).toBe('nur TI');
+    expect(federalLabel({ cantons: ['TI'], here: false })).toBe('ausser TI gleich');
+    expect(inCantonsText(['Tessin'])).toBe('im Kanton Tessin');
+    expect(inCantonsText(['Tessin', 'Genf'])).toBe('in den Kantonen Tessin und Genf');
+    expect(inCantonsText(['Tessin', 'Genf', 'Bern'])).toBe('in den Kantonen Tessin, Genf und Bern');
   });
 
   test('the split of a household income', () => {

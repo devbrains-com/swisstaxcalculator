@@ -610,21 +610,35 @@ children (`TaxInput.jointChildren`: the own `role`, `main` or `other`, and the o
 (`getChildAllocation`): who is taxed at the tariff of parents, and how the child deductions
 (child deduction, the child's insurance premiums, own care, childcare, the child amount of the
 wealth tax, tax credits per child) are shared. The «main» parent is the one who bears most of
-the maintenance, which the practice takes to be the one with the higher income (ESTV
-Kreisschreiben Nr. 30 ch. 14.8.2); partner 1 on a tie.
+the maintenance, which the practice takes to be the one with the higher net income (ESTV
+Kreisschreiben Nr. 30 ch. 14.8.2 «höheres Reineinkommen»; FR and GE «revenu net le plus élevé»).
+`isMainParent` compares the net incomes before the social deductions per jurisdiction (the
+federal one for the federal tax, the cantonal one for the canton), each from the own salary
+alone; `role` only decides where both are the same. 60'500 + 60'499: the net salaries are
+54'683 / 54'684, so the second partner is the main parent (GE splitting, FR tariff).
+
+Scope: minor children and the tax years of `jointChildrenYears` (2026, the year of the map).
+Other inputs are rejected (`validateTaxInput`): in 2010 the Kreisschreiben Nr. 7 gave the
+deductions to one parent (Nr. 30 applies from 2011) and the cantonal rules are those of 2026;
+children of age in education follow other rules (KS 30 ch. 14.10 ff.; FR: the parent with the
+higher net income; VD RIFam art. 13), which are not modelled.
 
 How a share is applied (`deduction/index.ts`): a rule is evaluated with and without the children
 and blended by the share, so a half deduction is half of what the law of the canton grants for
 the child. A rule that counts the children inside a ceiling, a threshold or a reduction gets the
 share inside its formula instead (`ownChildShare`, `childCount`): two children shared by halves
-count like one child there. That is the VD rent deduction (the supplement per child belongs to
-the ceiling before the excess over 20 % of the net income is taken, Instructions générales code
-660), the VD deduction for modest incomes and family deduction, the BE deduction for low incomes
-and the OW Sonderabzug (calculated from the own Reineinkommen, then halved).
+count like one child there. That is the VD deduction for modest incomes and family deduction
+(codes 695 and 725: RIFam art. 12 shares the deductions of LI art. 37 al. 1 let. g, art. 42 and
+art. 42a by halves between parents with a quarter part each), the BE deduction for low incomes
+and the OW Sonderabzug (calculated from the own Reineinkommen, then halved). Not the VD rent
+deduction: the supplement per child of its ceiling is for a child «dont le contribuable assume
+l'entretien complet» (LI art. 39 al. 2, Instructions générales code 660) and RIFam art. 12 does
+not share it, so neither of two parents who share the maintenance has it (ceiling 11'100 each;
+90'000 + 60'000 in Lausanne: rent deduction 0 / 1'803.40).
 
 | Jurisdiction | Tariff of parents                                        | Child deductions                                                            | Source (the full quotes and links are in `jointChildren.ts`)                 |
 | ------------ | -------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Bund         | main parent                                              | half each                                                                   | ESTV KS 30 ch. 14.8.1 / 14.8.2; DBG art. 35 al. 1 let. a, art. 36 al. 2bis   |
+| Bund         | main parent                                              | half each; in TI as the canton ³                                            | ESTV KS 30 ch. 14.8.1 / 14.8.2; DBG art. 35 al. 1 let. a, art. 36 al. 2bis   |
 | ZH           | main                                                     | half                                                                        | Weisung Sozialabzüge und Steuertarife (ZStB 34.1) Rz 4, 19, 53, 61           |
 | BE           | main                                                     | half; all beside a parent without a taxable income ¹                        | Merkblatt 12 Familienbesteuerung ch. 3, 4, 6, 13.1 b                         |
 | LU           | main                                                     | half                                                                        | Luzerner Steuerbuch, Familienbesteuerung 2024, case 11                       |
@@ -648,7 +662,7 @@ and the OW Sonderabzug (calculated from the own Reineinkommen, then halved).
 | GL           | main                                                     | main                                                                        | StG art. 33 al. 1, art. 34 al. 2                                             |
 | BL           | main                                                     | main                                                                        | StG § 34 al. 2, 4                                                            |
 | ZG           | main                                                     | main; the child's insurance deduction half each                             | Wegleitung 2025, GVP 2018                                                    |
-| VD           | 0.25 part of the quotient per child each, no part of 1.3 | half                                                                        | Instructions générales 2025 p. 51; RIFam art. 11                             |
+| VD           | 0.25 part of the quotient per child each, no part of 1.3 | half; no child supplement of the rent ceiling                               | Instructions générales 2025 p. 51, code 660; RIFam art. 11, 12               |
 | VS           | half of the 35 % rebate each                             | half (also the CHF 300 per child)                                           | LF art. 31, 31a al. 2, 32 al. 3 let. a; SCC «Tabelle explicative» case 14.8  |
 | JU           | none                                                     | half                                                                        | Guide général 2025 p. 10–11                                                  |
 
@@ -658,9 +672,18 @@ and FR a taxable income, OW a Reineinkommen (net income before the social deduct
 income before the social deductions of at least half of the child deductions, GE a salary (the
 guide says «un seul des parents assure l'entretien»). 95'000 + 5'000 in Bern: a salary of 5'000
 leaves no taxable income, so the first parent has the whole deduction. The federal tax keeps the
-halves (KS 30 has no such rule). ² The law gives half each and lets cohabiting parents transfer
-their half («Die Übertragung auf den Konkubinatspartner ist möglich»): the map takes the
-transfer to the parent with the higher income.
+halves (KS 30 has no such rule), except in TI ³. ² The law gives half each and lets cohabiting
+parents transfer their half («Die Übertragung auf den Konkubinatspartner ist möglich»): the map
+takes the transfer to the parent with the higher net income. ³ TI applies its rule to the
+federal tax as well: Circolare 18/2020 ch. 8.4.3 names LIFD art. 35 and LT art. 34, and the
+Camera di diritto tributario gave both full deductions to the parent with the income (CDT
+80.2016.37/38; 80.2015.267/268 with a small net income of the other parent). The federal tax of
+a taxpayer in TI is judged with the federal net income and the federal amounts (the other
+parent under 6'800 with two children; cantonal 11'500): `jointChildrenFederalPractice`.
+100'000 + 0 in Bellinzona: federal tax of the earner 142 (taxable income 70'488, tariff of
+parents, 2 × 263) instead of 367. So the federal tax of the unmarried scenario is not the same
+in every municipality: `TaxColumns.bundOther` holds it where it differs, the detail says
+«ausser TI gleich» (in Ticino «nur TI») and the two info texts name the canton.
 
 Entries with an assumption carry an `open` note in the table of the code (BE, TI, GE, GR, VD); a
 test keeps the table complete.
@@ -700,8 +723,8 @@ cohabiting parent has 2.0 parts of the quotient (1.0 + 2 × 0.5) and all child d
 other 1.0 part and none. The law shares the half part per child between parents who live
 together with joint custody and without maintenance payments (Instructions générales 2025
 p. 51; RIFam art. 11): 1.5 parts for each (1.0 + 2 × 0.25) and half of the deductions. The gap
-to the ESTV in Vaud is this rule, together with the child supplement inside the rent ceiling.
-The methodology page says so in one sentence.
+to the ESTV in Vaud is this rule, together with the rent ceiling without the supplement per
+child (above). The methodology page says so in one sentence.
 
 | Case                          | Municipality | Married | Unmarried (sum)    | Difference |
 | ----------------------------- | ------------ | ------- | ------------------ | ---------- |
@@ -714,10 +737,12 @@ The methodology page says so in one sentence.
 |                               | Aarau        | 11'122  | 8'019              | +3'103     |
 |                               | Fribourg     | 16'182  | 11'795             | +4'387     |
 |                               | Sarnen       | 12'553  | 10'495             | +2'058     |
-|                               | Lausanne     | 17'273  | 14'525             | +2'748     |
+|                               | Lausanne     | 17'273  | 10'911 + 4'245     | +2'117     |
 | 95'000 + 5'000, two children  | Bern         | 7'411   | 8'826 + 0          | −1'415     |
+|                               | Bellinzona   | 2'332   | 3'000 (federal 0)  | −668       |
 | 75'000 + 75'000, two children | federal tax  | 1'050   | 0 + 562            | +488       |
-| 100'000 + 0, two children     | federal tax  | 0 ⁴     | 367 + 0            | −367       |
+| 100'000 + 0, two children     | federal tax  | 0 ⁴     | 367 + 0, TI: 142   | −367, −142 |
+|                               | Bellinzona   | 3'016   | 3'854              | −838       |
 | 75'000 + 75'000, no children  | Zürich       | 15'758  | 2 × 7'080 = 14'160 | +1'598     |
 |                               | Bern         | 22'351  | 22'306             | +45        |
 |                               | Basel        | 18'931  | 18'148             | +783       |
@@ -739,8 +764,11 @@ that offers `c`; the income map and the capital map reject it):
   amount per child (43'936, half for joint children), not the 175'743 of a person who keeps a
   household alone with children (LIPP art. 58, ATA/560/2021). The ESTV calculator gives the
   higher amount; a law-based test pins ours.
-- GE personal tax: none for a person without wealth and with a taxable income up to 3'400
-  (5'000 with the splitting), LCP art. 377 let. c. Applies to every relationship.
+- GE personal tax: none for a person without wealth whose yearly income (the gross salaries
+  and the rental value, before any deduction) is at most 3'400, or 5'000 with the splitting
+  (LCP art. 377 let. c; in force since 1.1.2010). Applies to every relationship, so `s` and `m`
+  change too, but only there: gross incomes up to the limit and no wealth (ESTV charges 25).
+  An income entered net or taxable has no such basis and is charged as in the ESTV calculator.
 - Thresholds apply per taxpayer: each partner is calculated on its own before the amounts are
   added, so a tax that is not levied (the GE personal tax above; the federal tax under CHF 25 of
   DBG art. 36 al. 3) is not levied for that partner.

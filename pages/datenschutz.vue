@@ -353,13 +353,15 @@
               <b>Bund und die meisten Kantone</b> (ZH, BE, LU, OW, NW, FR, SO, BS, SH, AR, AI, TI,
               NE, GE): Kinderabzug und Versicherungsabzug für das Kind je zur Hälfte; den
               Elterntarif hat die Person, die mehr zum Unterhalt beiträgt. Wir nehmen dafür die
-              Person mit dem höheren Lohn (Kreisschreiben Nr. 30 der ESTV). In BE, FR, OW, TI und GE
-              gehen die Abzüge ganz an eine Person, wenn die andere kein oder fast kein Einkommen
-              hat.
+              Person mit dem höheren Reineinkommen, also dem Lohn nach den Abzügen (Kreisschreiben
+              Nr. 30 der ESTV). In BE, FR, OW, TI und GE gehen die Abzüge ganz an eine Person, wenn
+              die andere kein oder fast kein Einkommen hat. Das Tessin wendet das auch bei der
+              Bundessteuer an.
             </li>
             <li>
               <b>SZ, GL, BL, SG, GR, AG, TG, ZG:</b> Kinderabzug und Elterntarif ganz bei der Person
-              mit dem höheren Lohn (in Zug wird der Versicherungsabzug für das Kind geteilt).
+              mit dem höheren Reineinkommen (in Zug wird der Versicherungsabzug für das Kind
+              geteilt).
             </li>
             <li>
               <b>UR, JU:</b> halbe Kinderabzüge, kein Elterntarif für Paare im Konkubinat.
@@ -370,8 +372,8 @@
           Der Rechner der ESTV kann ein Kind nur einer Person zuteilen. Wo das Gesetz teilt, weicht
           die Karte darum bewusst von ihm ab. Beispiel Waadt, zwei Kinder: Der Rechner gibt einer
           Person 2,0 Anteile am Familienquotienten und der anderen 1,0. Das Gesetz gibt beiden 1,5.
-          In Graubünden nehmen wir an, dass die Abzüge an die Person mit dem höheren Lohn übertragen
-          werden, wie es das Gesetz erlaubt.
+          In Graubünden nehmen wir an, dass die Abzüge an die Person mit dem höheren Reineinkommen
+          übertragen werden, wie es das Gesetz erlaubt.
         </li>
         <li>
           <b>Vermögen</b> gehört beiden je zur Hälfte, beide haben dieselbe Konfession. Der Lohn ist
@@ -380,7 +382,8 @@
         </li>
         <li>
           Die <b>Bundessteuer</b> ist überall gleich: Ihr Teil der Differenz gilt in jeder Gemeinde.
-          Die Farbe der Karte zeigt die gesamte Differenz, einschliesslich Bund.
+          Einzige Ausnahme ist das Tessin, wenn bei gemeinsamen Kindern nur eine Person Einkommen
+          hat. Die Farbe der Karte zeigt die gesamte Differenz, einschliesslich Bund.
         </li>
         <li>
           <b>Nicht berücksichtigt:</b> Unterhaltszahlungen, andere Regelungen der Obhut,
