@@ -46,7 +46,7 @@ describe('tax map: advanced inputs', () => {
     expect(simple.adjusted).toBe(0);
     // what the page shows next to the inputs: the estimate and the pillar 3a maximum
     expect(simple.persons).toEqual([
-      { gross: 95000, pension: 3213, pensionSource: 'estimate', pillar3aMax: 7258 },
+      { gross: 95000, pension: 3363, pensionSource: 'estimate', pillar3aMax: 7258 },
       { gross: 0, pension: 0, pensionSource: 'none', pillar3aMax: 0 }
     ]);
     expect(same.adjusted).toBe(0);
@@ -81,8 +81,8 @@ describe('tax map: advanced inputs', () => {
           incomeType: 'gross',
           income: 120000,
           pensionFund: true,
-          // estimated legal minimum at 52: (90'720 - 26'460) x 15 % / 2
-          pkDeduction: 4819.5,
+          // estimate at 52: (90'720 - 26'460) x 15 % / 2 + 3.5 % x (120'000 - 90'720) = 5'844.3
+          pkDeduction: 5844,
           deductions: {
             pillar3a: 5000,
             travelExpenses: 4200,
@@ -736,8 +736,8 @@ describe('tax map: advanced inputs', () => {
           ahvIvEo: 5300,
           alv: 1100,
           nbu: 400,
-          pension: 3213,
-          net: 89987,
+          pension: 3538,
+          net: 89662,
           pensionSource: 'estimate',
           pillar3aMax: 7258
         }
@@ -868,8 +868,8 @@ describe('tax map: advanced inputs', () => {
       const student = await zurich({ kids: [{ age: 24 }] });
       // [FED-DEPENDENT-CHILD] the federal tax of a single person without children, not the parent
       // tariff less 263 per child
-      expect(none.bund).toBe(1721);
-      expect(working.bund).toBe(1721);
+      expect(none.bund).toBe(1701);
+      expect(working.bund).toBe(1701);
       expect(student.bund).toBeLessThan(1000);
       expect(working.columns[0].total).toBe(none.columns[0].total);
       expect(row(working, 'taxableIncome')).toEqual(row(none, 'taxableIncome'));

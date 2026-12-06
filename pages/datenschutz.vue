@@ -186,13 +186,15 @@
         <li>Vom Bruttolohn gehen die Beiträge an AHV/IV/EO, ALV und Nichtberufsunfall ab.</li>
         <li>
           Dazu kommen die Beiträge an die Pensionskasse. Wie hoch deine sind, wissen wir nicht; wir
-          schätzen sie nach dem gesetzlichen Minimum (BVG) für das Alter 40: Versichert ist ab einem
-          Jahreslohn über CHF 22’680 der Lohnteil zwischen CHF 26’460 (Koordinationsabzug) und CHF
-          90’720, mindestens CHF 3’780. Darauf fallen 10 % Altersgutschrift an, die Hälfte davon
-          zahlst du. Bei CHF 100’000 Lohn sind das CHF 3’213 im Jahr. Viele Pensionskassen
-          versichern mehr als das Minimum: Dann sind deine Beiträge höher und deine Steuern etwas
-          tiefer als hier. Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse.
-          Einzahlungen in die Säule 3a rechnen wir erst ein, wenn du sie angibst.
+          schätzen sie für das Alter 40 so wie der Steuerrechner der ESTV (Werte 2026): Versichert
+          ist ab einem Jahreslohn über CHF 22’680. Auf den Lohnteil zwischen CHF 26’460
+          (Koordinationsabzug) und CHF 90’720, mindestens CHF 3’780, fallen 10 % Altersgutschrift
+          an, das gesetzliche Minimum (BVG). Auf den Lohn darüber rechnen wir 7 %, denn viele
+          Pensionskassen versichern auch ihn. Die Hälfte davon zahlst du. Bei CHF 100’000 Lohn sind
+          das CHF 3’538 im Jahr, bei CHF 150’000 CHF 5’288. Deine Kasse kann mehr oder weniger
+          abziehen: Mit dem Betrag aus deinem Lohnausweis (Ziffer 10.1) wird die Rechnung genauer.
+          Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse. Einzahlungen in die
+          Säule 3a rechnen wir erst ein, wenn du sie angibst.
         </li>
         <li>
           Abzüge von Bund und Kanton: die Pauschale für Berufskosten, geschätzte

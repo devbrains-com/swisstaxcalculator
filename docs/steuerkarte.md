@@ -38,15 +38,28 @@ A new year: add the tax data, build the two files of the year (below) and add th
 
 `toTaxInput` in `lib/taxes/taxMap.ts`: an employee aged 40 with the gross salary as the only
 income, no wealth, no church tax, married = single earner. The employee contributions to the
-pension fund are estimated with the legal minimum of the BVG
-(`estimateBvgEmployeeContribution` in `lib/taxes/socialSecurity.ts`, tests in
-`lib/taxes/test/bvgEstimate.test.ts`): above the entry threshold the coordinated salary (salary
-up to the upper limit minus the coordination deduction, at least the minimum) times the
-retirement credit of the age (7 / 10 / 15 / 18 %), half of it paid by the employee. Limits per
-year in `bvgLimits` (2025/2026: 22'680, 26'460, 90'720, 3'780). CHF 100'000 at age 40: 3'213.
+pension fund are estimated as in the ESTV calculator (`estimateBvgEmployeeContribution` in
+`lib/taxes/socialSecurity.ts`, tests in `lib/taxes/test/bvgEstimate.test.ts`): above the entry
+threshold the coordinated salary (salary up to the upper limit minus the coordination deduction,
+at least the minimum) times the retirement credit of the age (7 / 10 / 15 / 18 %, the BVG
+minimum), plus 7 % of the salary above the upper limit (up to ten times the upper limit, BVG
+Art. 79c) at any age, half of it paid by the employee, rounded once to the franc. Limits per year
+in `lib/taxes/bvgLimits.ts` (2025/2026: 22'680, 26'460, 90'720, 3'780; 2027: 23'040, 26'880,
+92'160, 3'840). Age 40: CHF 100'000 → 3'538, 150'000 → 5'288 (ESTV: the same).
+
 Up to the entry threshold the person is not insured (`isBvgInsured`): `pensionFund: false` and no
 contribution, for the result, every sample of the curve and the hand-over to `/rechner`. Zürich,
 CHF 22'000, single: CHF 378 (as a member of a pension fund it would be 482).
+
+Why the ESTV convention and not the BVG minimum alone: users compare the map with the ESTV
+calculator, and this estimate reproduces ESTV's results for gross salaries (checked against
+3'538 ESTV cases and every person of the detailed ESTV sets 2010-2026, see
+[estv-differences.md](estv-differences.md#pension-fund-estimate-of-the-tax-map)). The estimate
+before December 2026 stopped at the BVG maximum, as if no pension fund insured the salary above
+it, while many do: at 150'000 the taxes were 2.5 to 4 % higher than ESTV's (Zürich, married,
+2 children: 12'991 vs 12'506; now 12'506). It remains an estimate: plans with higher credits,
+risk and administration premiums or buy-ins change the amount, so the input «Eigener Betrag»
+(salary statement, item 10.1) replaces it.
 
 ### Advanced inputs («Mehr Angaben»)
 
@@ -787,9 +800,9 @@ that offers `c`; the income map and the capital map reject it):
 
 Not modelled: maintenance payments, other custody arrangements, different confessions, the BS
 deduction for the support of a partner without income (StG § 35 al. 1 let. h), another
-allocation of the wealth. The pension fund contribution is an estimate (at 150'000 for one
-person 3'213, the ESTV proposes 5'288): it is the same in both scenarios, so it moves the
-difference only through the progression.
+allocation of the wealth. The pension fund contribution is an estimate (as ESTV: at 150'000 for
+one person 5'288): it is the same in both scenarios, so it moves the difference only through the
+progression.
 
 2032: voters accepted individual taxation on 8.3.2026, it enters into force on 1.1.2032 and
 the cantons adapt their laws until then. The page says so in one line (with an explanation

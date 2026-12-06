@@ -184,10 +184,10 @@ describe('joint children of cohabiting parents', () => {
       ]);
     });
 
-    test('100’000 and nothing, two children: a federal bonus of CHF 367', async () => {
+    test('100’000 and nothing, two children: a federal bonus of CHF 358', async () => {
       const { married, main, other } = await partners(BFS.zurich, [100000, 0], 2);
       // the half deduction of the partner without income is lost
-      expect([main.taxesIncomeBund, other.taxesIncomeBund]).toEqual([367, 0]);
+      expect([main.taxesIncomeBund, other.taxesIncomeBund]).toEqual([358, 0]);
       // married: CHF 1 after the reduction per child, which is not levied (DBG art. 36 al. 3:
       // amounts under CHF 25; that rule is added to the engine with the tax years of PR #32)
       expect(married.taxesIncomeBund).toBeLessThan(25);

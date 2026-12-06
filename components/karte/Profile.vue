@@ -60,8 +60,8 @@
                 <span :id="`sk-m-age-${index}`">Alter</span>
                 <span v-if="person(index).age === undefined" class="src est tag">Annahme</span>
                 <KarteInfo label="Erklärung: Alter">
-                  Bestimmt die angenommene Pensionskasse: Das gesetzliche Minimum steigt mit dem
-                  Alter. Sobald du das Alter änderst, gilt es als eingegeben.
+                  Bestimmt die angenommene Pensionskasse: Die Altersgutschrift steigt mit dem Alter.
+                  Sobald du das Alter änderst, gilt es als eingegeben.
                 </KarteInfo>
               </div>
               <div class="stepper sm" role="group" :aria-labelledby="`sk-m-age-${index}`">
@@ -175,8 +175,9 @@
             Beitrag im Jahr
             <KarteInfo label="Erklärung: Pensionskasse" title="Pensionskasse">
               <p>
-                Annahme: das gesetzliche Minimum (BVG) für deinen Lohn und dein Alter. Viele Kassen
-                ziehen mehr ab.
+                Annahme wie im Steuerrechner der ESTV: das gesetzliche Minimum (BVG) für deinen Lohn
+                und dein Alter, dazu 3,5 % vom Lohn über dem BVG-Maximum. Deine Kasse kann mehr oder
+                weniger abziehen.
               </p>
               <p>Deinen Beitrag findest du im Lohnausweis, Ziffer 10.1.</p>
               <p>Ohne Pensionskasse steigt das Maximum der Säule 3a auf 20 % vom Lohn.</p>
@@ -194,7 +195,7 @@
                 @click="store.setPensionMode(index, 'estimate')"
               >
                 <i aria-hidden="true" />
-                <span><b>Annahme</b><span>BVG-Minimum</span></span>
+                <span><b>Annahme</b><span>Schätzung wie ESTV</span></span>
                 <strong>{{ estimateText(index) }}</strong>
               </button>
               <button
@@ -995,7 +996,7 @@ const groups = computed<Group[]>(() => {
     if (mode === 'own') return `${prefix}CHF ${chf(ownPension(index) ?? 0)}`;
     const estimate = estimateOf(index);
     if (facts(index)?.pensionSource === 'none') return `${prefix}keine (Lohn unter der Schwelle)`;
-    return `${prefix}${estimate === undefined ? 'BVG-Minimum' : `CHF ${chf(estimate)}`}`;
+    return `${prefix}${estimate === undefined ? 'Schätzung' : `CHF ${chf(estimate)}`}`;
   });
   list.push({
     id: 'pk',

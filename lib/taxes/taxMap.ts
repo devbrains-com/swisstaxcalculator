@@ -100,7 +100,7 @@ export interface TaxMapResult {
 /** A person of the household as calculated (the same in every municipality) */
 export interface TaxMapPersonSummary {
   gross: number;
-  /** Pension fund contribution of the year: entered, estimated (legal minimum) or none */
+  /** Pension fund contribution of the year: entered, estimated (as ESTV) or none */
   pension: number;
   pensionSource: 'input' | 'estimate' | 'none';
   /** Highest deductible pillar 3a contribution (0: no earned income or too old) */
@@ -264,7 +264,7 @@ export const taxMapAge = taxMapDefaults.age;
 /** What was assumed or applied for a person (for the calculation table) */
 export interface TaxMapPersonFacts {
   age: number;
-  /** Pension fund: an entered contribution, the estimated legal minimum, or no pension fund */
+  /** Pension fund: an entered contribution, the estimate (as ESTV), or no pension fund */
   pension: 'input' | 'estimate' | 'none';
   /** Entered pillar 3a contribution and the deductible part of it */
   pillar3a: { entered: number; applied: number; maximum: number };
@@ -281,7 +281,7 @@ const federalDeductionItem = (year: number, id: string) =>
 
 /**
  * The engine input of the household: without advanced inputs the simple case (an employee aged 40
- * with a gross salary and the minimal pension fund contributions of the BVG, no church, no wealth;
+ * with a gross salary and the estimated pension fund contributions (as ESTV), no church, no wealth;
  * married = single earner), with them what the user entered. Amounts that depend on the salary
  * are capped here instead of being rejected: the pension fund contribution at the salary less the
  * social security contributions, pillar 3a at its legal maximum (the engine rejects more).
@@ -582,7 +582,7 @@ export interface TaxMapLedgerPerson {
   nbu: number;
   pension: number;
   net: number;
-  /** Pension fund: entered, estimated (legal minimum) or none */
+  /** Pension fund: entered, estimated (as ESTV) or none */
   pensionSource: 'input' | 'estimate' | 'none';
   /** Highest deductible pillar 3a contribution */
   pillar3aMax: number;

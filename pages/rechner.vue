@@ -7,8 +7,8 @@
           <p v-if="fromMap" class="mb-4 p-3 text-sm bg-normal-100 rounded-md">
             Übernommen von der <NuxtLink class="underline" to="/">Steuerkarte</NuxtLink>: Jahr,
             Gemeinde, Lohn, Zivilstand und Kinder. Gerechnet ist der einfache Fall der Karte: ohne
-            Kirchensteuer, ohne Vermögen, ohne Verpflegungs- und Fahrkosten, Pensionskasse nach
-            gesetzlichem Minimum. Pass die Angaben an deine Situation an.
+            Kirchensteuer, ohne Vermögen, ohne Verpflegungs- und Fahrkosten, Pensionskasse geschätzt
+            wie im Rechner der ESTV. Pass die Angaben an deine Situation an.
           </p>
           <FormKit
             :value="defaultInput"
@@ -641,7 +641,7 @@ const detailsDeductionsFortune = computed(() => {
 /**
  * Coming from the tax map (/rechner?year=&bfs=&income=&status=&kids=): the same year,
  * municipality and household, with the simple case the map calculates (age 40, no church tax, no
- * wealth, no meal and travel costs, minimal pension fund contribution), so the result is the
+ * wealth, no meal and travel costs, estimated pension fund contribution), so the result is the
  * number of the map. Applied
  * after mounting: the page is prerendered with the defaults.
  */
