@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<unknown>(event).catch(() => undefined);
   const start = performance.now();
   try {
-    const result = await calculateMarriageMap(body);
+    const result = await admitMapWork(() => calculateMarriageMap(body), clientGone(event));
     const totalMs = performance.now() - start;
     setResponseHeader(
       event,
@@ -25,6 +25,9 @@ export default defineEventHandler(async (event) => {
     logMarriageCalculation(event, result, totalMs);
     return result;
   } catch (err) {
+    // more map calculations than the server takes at once: 503 with Retry-After
+    const busy = busyError(event, err);
+    if (busy) throw busy;
     if (err instanceof TaxInputError) {
       throw createError({ statusCode: 400, statusMessage: err.message });
     }

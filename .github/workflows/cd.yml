@@ -101,6 +101,13 @@ jobs:
           echo
           curl -fsS -o /dev/null -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
             "https://$SWISSTAX_HOST/api/tax-map"
+          # A batch whose answer is above 1 MiB: Traefik's buffering (deploy/k8s/ingress.yaml.tpl) keeps
+          # the rest of it in a file. 500 here: Traefik cannot write its /tmp (docs/deploy.md).
+          python3 -c "import json; print(json.dumps([dict(calculationType='incomeAndWealth', year=2026, cantonId=26, locationId=261, relationship='s', children=0, fortune=0, persons=[dict(age=40, confession='other', incomeType='gross', income=80000 + i)]) for i in range(1000)]))" > "$RUNNER_TEMP/batch.json"
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null \
+            -w 'batch of 1000: %{http_code}, %{size_download} bytes\n' \
+            -X POST -H 'content-type: application/json' --data-binary "@$RUNNER_TEMP/batch.json" \
+            "https://$SWISSTAX_HOST/api/taxes"
 
       - name: Why the rollout did not finish
         if: failure()

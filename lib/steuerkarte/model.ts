@@ -11,6 +11,12 @@ export interface PreparedLocations extends TaxMapLocations {
   /** Position of the municipality in the alphabetical order (tie breaker of the ranking) */
   nameRank: Uint16Array;
   indexByBfs: Map<number, number>;
+  /**
+   * Numbers of earlier years -> the municipality of the list that continues them. Undefined: the
+   * list does not say (a list of before the field, e.g. from the cache of the browser): it
+   * cannot tell a number of an earlier year from an unknown one.
+   */
+  continuedBy?: Map<number, number>;
   /** Column indices of the municipalities per canton number (1..26) */
   byCanton: number[][];
   /** Canton number (1..26) per column index */
@@ -37,9 +43,48 @@ export const prepareLocations = (locations: TaxMapLocations): PreparedLocations 
     display,
     nameRank,
     indexByBfs: new Map(locations.bfs.map((bfs, index) => [bfs, index])),
+    continuedBy: locations.continues ? new Map(locations.continues) : undefined,
     byCanton,
     cantonNo
   };
+};
+
+/**
+ * The municipality of the list a stored number stands for: itself, the municipality that
+ * continues a number of an earlier year (Moutier 700 -> 6831 from 2026: a residence stored
+ * before the change, an old link), or null (a typo, a number of a later year). Undefined: the
+ * list cannot say (it does not name the earlier numbers): the number is neither kept as a
+ * municipality nor dropped until a current list answers.
+ */
+export const residenceIn = (
+  list: Pick<PreparedLocations, 'indexByBfs' | 'continuedBy'>,
+  bfs: number | null
+): number | null | undefined => {
+  if (bfs === null || list.indexByBfs.has(bfs)) return bfs;
+  if (!list.continuedBy) return undefined;
+  const now = list.continuedBy.get(bfs);
+  return now !== undefined && list.indexByBfs.has(now) ? now : null;
+};
+
+/**
+ * Pinned municipalities in a list: each as `residenceIn`, without the unknown ones, the residence
+ * and repetitions (two numbers that merged); a number the list cannot judge stays. The same
+ * array if nothing changes.
+ */
+export const pinnedIn = (
+  list: Pick<PreparedLocations, 'indexByBfs' | 'continuedBy'>,
+  pinned: readonly number[],
+  home: number | null
+): readonly number[] => {
+  const known: number[] = [];
+  for (const bfs of pinned) {
+    const judged = residenceIn(list, bfs);
+    const now = judged === undefined ? bfs : judged;
+    if (now !== null && now !== home && !known.includes(now)) known.push(now);
+  }
+  return known.length === pinned.length && known.every((bfs, i) => bfs === pinned[i])
+    ? pinned
+    : known;
 };
 
 /** Symmetric class breaks in CHF: |diff| <= band is "about the same" */

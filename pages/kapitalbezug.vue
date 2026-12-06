@@ -62,7 +62,12 @@
               >&nbsp;<em :class="answer.other.tone">CHF {{ chf(answer.other.total) }}</em></template
             >.
           </component>
-          <component :is="headingTag" v-else class="kh1 q" :class="{ wait: !store.ready.value }">
+          <component
+            :is="headingTag"
+            v-else
+            class="kh1 q"
+            :class="{ wait: !store.ready.value && !store.unavailable.value }"
+          >
             Wo kostet dein Kapitalbezug <em>am wenigsten?</em>
           </component>
           <p class="h1sub">
@@ -160,8 +165,12 @@
       <section
         id="karte"
         class="work"
-        :class="{ stale: store.stale.value, idle: !store.loading.value }"
-        :aria-busy="!store.ready.value || store.loading.value"
+        :class="{
+          stale: store.stale.value,
+          idle: !store.loading.value,
+          unavailable: store.unavailable.value
+        }"
+        :aria-busy="!store.unavailable.value && (!store.ready.value || store.loading.value)"
         :inert="store.amountMissing.value || undefined"
       >
         <KarteMapView>
@@ -245,7 +254,8 @@ const store = provideCapitalMap();
 const chip = computed(() => {
   if (store.homeName.value !== undefined) return 'home';
   if (!store.mounted.value) return 'boot';
-  return store.home.value === null ? 'ask' : 'wait';
+  // no result and none on its way: the field to enter the residence, not an empty one
+  return store.home.value === null || store.unavailable.value ? 'ask' : 'wait';
 });
 const more = ref<HTMLElement>();
 const moreButton = ref<HTMLElement>();

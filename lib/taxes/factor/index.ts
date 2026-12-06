@@ -106,9 +106,17 @@ const subtractMin0 = (amount: Chf, reduction: number) =>
 // Keeps the full precision, results are rounded to the franc at the end
 const percentOf = (amount: Chf, percent: number) => multiplyPercent(amount, percent, 6);
 
-export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase) => {
+/**
+ * `factors`: multipliers instead of those of the municipality and year of the input (the year
+ * comparison: what the multipliers of another year alone change, lib/taxes/yearMap.ts)
+ */
+export const calculateTaxesCantonAndCity = (
+  taxInput: TaxInput,
+  base: TaxesBase,
+  factors?: TaxFactors
+) => {
   const { cantonId, year } = taxInput;
-  const factor = getTaxFactors(taxInput);
+  const factor = factors ?? getTaxFactors(taxInput);
   const childReduction = getChildTaxReduction(cantonId, year);
   // what the taxpayer gets for the children: everything, or the share of a cohabiting parent of
   // joint children (jointChildren.ts)

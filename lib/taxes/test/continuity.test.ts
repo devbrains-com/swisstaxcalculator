@@ -4,10 +4,12 @@ import {
   ContinuityFile,
   createMunicipalityContinuity,
   getContinuityTargets,
+  listsTargetMunicipalities,
   loadContinuityFile,
   loadMunicipalityContinuity
 } from '../continuity';
 import { getParsedTaxYears } from '../helpers';
+import { loadLocations } from '../location';
 import { taxMapGeometryYears } from '../taxMapYears';
 
 const synthetic: ContinuityFile = {
@@ -119,6 +121,43 @@ describe('continuity data (data/parsed/continuity/)', () => {
         }
       }
     );
+  });
+
+  test('the tax data of a year list exactly the municipalities of its map, or not', async () => {
+    const none = { moved: {}, representative: {} };
+    // a list of a year in preparation: records the BFS has ended, numbers that moved
+    expect(listsTargetMunicipalities(undefined, [1, 2], [1, 2])).toBe(false);
+    expect(listsTargetMunicipalities({ ...none, moved: { 2: 3 } }, [1, 2], [1, 3])).toBe(false);
+    expect(listsTargetMunicipalities({ ...none, stale: { 2: '2027-01-01' } }, [1, 2], [1, 2])).toBe(
+      false
+    );
+    // a merged municipality is missing and its predecessors are gone: no stale record, nothing
+    // moved, and still not the list of the map
+    expect(listsTargetMunicipalities(none, [1, 2], [1, 2, 3])).toBe(false);
+    // one too many, the same number twice
+    expect(listsTargetMunicipalities(none, [1, 2, 3], [1, 2])).toBe(false);
+    expect(listsTargetMunicipalities(none, [1, 2, 2], [1, 2, 3])).toBe(false);
+    expect(listsTargetMunicipalities(none, [2, 1, 3], [1, 2, 3])).toBe(true);
+
+    // the data: 2026 is the list of its map, 2027 is not yet (23 ended records)
+    const check = async (target: number, drop?: number) => {
+      const file = await loadContinuityFile(target);
+      const own = (await loadLocations(target)).list.map((location) => location.BfsID);
+      const before = await loadMunicipalityContinuity(target - 1, target);
+      // what the earlier year continues in is the taxable part of the geometry
+      expect(before.targetIds()).toEqual(
+        [...geometryIds(target)].filter((id) => !withoutTaxes.includes(id)).sort((a, b) => a - b)
+      );
+      return listsTargetMunicipalities(
+        file.years[String(target)],
+        own.filter((id) => id !== drop),
+        before.targetIds()
+      );
+    };
+    expect(await check(2026)).toBe(true);
+    expect(await check(2027)).toBe(false);
+    // Fétigny-Ménières (2056, merged 2026) missing from the list of 2026: not the list of the map
+    expect(await check(2026, 2056)).toBe(false);
   });
 
   test('mergers and the change of canton of Moutier', async () => {

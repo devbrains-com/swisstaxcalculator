@@ -39,7 +39,9 @@ const paths = {
   pair: 'M11 8.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM2.5 19a5.5 5.5 0 0 1 11 0M19 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM16 14.6a4.5 4.5 0 0 1 5.5 4.4',
   split: 'M4 12h16M12 5v14M7 8.5 4 12l3 3.5M17 8.5l3 3.5-3 3.5',
   swap: 'M8 5v14M4.5 15.5 8 19l3.5-3.5M16 19V5M12.5 8.5 16 5l3.5 3.5',
-  kids: 'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 20a5.5 5.5 0 0 1 11 0'
+  kids: 'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 20a5.5 5.5 0 0 1 11 0',
+  // the year comparison (masthead): a clock
+  years: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3.2 2'
 } as const;
 
 defineProps<{ name: keyof typeof paths }>();

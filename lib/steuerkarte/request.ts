@@ -17,6 +17,33 @@ export const failureText = (failure: Pick<RequestFailure, 'previous'>) =>
     ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
     : 'Die Berechnung ist gerade nicht erreichbar.';
 
+/** The longest the page waits before it asks a busy server again */
+export const BUSY_RETRY_MAX_MS = 3000;
+/** Added to that wait, at random: the pages refused together do not all come back together */
+export const BUSY_RETRY_JITTER_MS = 500;
+
+/**
+ * A map calculation the server did not admit (503 with Retry-After: it takes a few at a time,
+ * server/utils/mapAdmission.ts) is asked for once more after the time the server names plus a
+ * random part; the second answer is the answer, whatever it is. An aborted request does not wait.
+ */
+export const fetchWhenBusy = async (
+  request: () => Promise<Response>,
+  signal?: AbortSignal,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  random: () => number = Math.random
+): Promise<Response> => {
+  const response = await request();
+  if (response.status !== 503) return response;
+  const seconds = Number(response.headers.get('retry-after'));
+  if (!Number.isFinite(seconds) || seconds <= 0) return response;
+  await wait(
+    Math.min(seconds * 1000, BUSY_RETRY_MAX_MS) + Math.round(random() * BUSY_RETRY_JITTER_MS)
+  );
+  if (signal?.aborted) return response;
+  return request();
+};
+
 export interface InputRequestOptions<Body> {
   /** What the result depends on, as a text. Reactive: it follows the inputs on screen */
   key: () => string;
@@ -162,4 +189,33 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
   };
 
   return { calculate, resultKey, resultCurrent, stale, loading, failure, dispose };
+};
+
+/**
+ * The last responses of a page by request body (the oldest is dropped first): going back to
+ * inputs that were calculated before costs no request.
+ *
+ * A response that can not be shown (the list of municipalities of its version failed to load) is
+ * not kept, so the next try asks the server again. Only that response: a request that was
+ * superseded reports its failure late, when the same body may already hold a newer response of a
+ * later request, which stays.
+ */
+export const createResponseCache = <Data>(size: number) => {
+  const entries = new Map<string, Data>();
+  return {
+    get: (body: string) => entries.get(body),
+    set: (body: string, data: Data) => {
+      // written again: the most recent, not the next to go
+      entries.delete(body);
+      entries.set(body, data);
+      if (entries.size > size) entries.delete(entries.keys().next().value as string);
+    },
+    /** Drops `data` if it is (still) the response kept for the body */
+    drop: (body: string, data: Data) => {
+      if (entries.get(body) === data) entries.delete(body);
+    },
+    get size() {
+      return entries.size;
+    }
+  };
 };

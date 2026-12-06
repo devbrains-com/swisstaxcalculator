@@ -21,12 +21,20 @@ export interface MapVersus {
   /** a − b above 0 and below 0, as nouns: "Heiratsstrafe", "Heiratsbonus" */
   positive: string;
   negative: string;
+  /** `positive` and `negative` are adjectives ("höher", "tiefer"): they follow an amount */
+  adjective?: boolean;
   /** Unit of the difference: "CHF pro Jahr" */
   unit: string;
   /** The period of the unit, after an amount in words: "pro Jahr" (CHF 13 mehr pro Jahr) */
   period: string;
   /** What the difference is, as a caption of the legend: "Steuerdifferenz pro Jahr in CHF" */
   caption: string;
+  /**
+   * What the two scenarios are where they change with an input and the list has no room for the
+   * caption (the ranking sheet of small screens): "2026 gegenüber 2013". It takes the place of
+   * the count there
+   */
+  pair?: string;
 }
 
 /**

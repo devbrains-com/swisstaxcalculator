@@ -19,6 +19,8 @@ import {
 } from '~/lib/steuerkarte/capital';
 import type { CapitalFields, CapitalInputs } from '~/lib/steuerkarte/capital';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
+import { pinnedIn } from '~/lib/steuerkarte/model';
+import { createResidence } from '~/lib/steuerkarte/residence';
 import type { MunicipalityDetail } from '~/lib/steuerkarte/detailOf';
 import {
   CAPITAL_STORAGE_KEY,
@@ -168,19 +170,32 @@ const createCapitalMap = () => {
   /** The inputs of this page as they are stored, field by field */
   const fieldsNow = (): CapitalFields =>
     capitalFields({ inputs: inputs.value, compare: compare.value, view: core.pinnedView() });
+  /**
+   * The residence in the list of the map (lib/steuerkarte/residence.ts): a number of an earlier
+   * year, stored or taken over from another tab, is the municipality that continues it before
+   * the server is asked
+   */
+  const residence = createResidence({
+    list: locations,
+    home,
+    setHome: (bfs) => setHome(bfs),
+    refresh: core.refreshLocations,
+    replaced: () => page.persistOwn()
+  });
   const page = createPageState<CapitalFields>({
     router,
     storageKey: CAPITAL_STORAGE_KEY,
     stateParams: CAPITAL_STATE_PARAMS,
     historyTag: CAPITAL_HISTORY_TAG,
     shared: () => shared.value,
+    residence,
     setShared: (stored) => {
-      home.value = stored.home;
+      home.value = residence.incoming(stored.home);
       relationship.value = stored.relationship;
       children.value = stored.children;
     },
     applyShared: (change) => {
-      if (change.home !== undefined) setHome(change.home);
+      if (change.home !== undefined) setHome(residence.incoming(change.home));
       if (change.relationship !== undefined) relationship.value = change.relationship;
       if (change.children !== undefined) children.value = change.children;
     },
@@ -287,12 +302,13 @@ const createCapitalMap = () => {
     watch([home, relationship, children, inputs, view, compare], page.schedulePersist);
     // a state that came with a link is kept too
     page.schedulePersist();
-    // an unknown municipality in the address (other year, typo) is not a residence
+    // a residence or a pinned municipality of an earlier year goes on as the municipality that
+    // continues it; an unknown one in the address (later year, typo) is dropped
     watch(locations, (list) => {
       if (!list) return;
-      if (home.value !== null && !list.indexByBfs.has(home.value)) home.value = null;
-      const known = compare.value.filter((bfs) => list.indexByBfs.has(bfs));
-      if (known.length !== compare.value.length) compare.value = known;
+      residence.settle();
+      const pinned = pinnedIn(list, compare.value, home.value);
+      if (pinned !== compare.value) compare.value = [...pinned];
     });
 
     return () => {
@@ -303,9 +319,13 @@ const createCapitalMap = () => {
     };
   };
 
-  const retry = () => {
+  /** "Nochmals versuchen": what is missing is loaded again, then the page calculates */
+  const retry = async () => {
     core.retryStatic();
-    calculate();
+    // a list that could not say what the residence is: asked again first, so the server is not
+    // asked for a number it rejects
+    // (a residence that changed starts the calculation itself)
+    if (!(await residence.retry())) calculate();
   };
 
   /** The detailed calculator with the same year, municipality and civil status */
@@ -329,7 +349,8 @@ const createCapitalMap = () => {
     return {
       income: { path: '/', query },
       capital: { path: '/kapitalbezug', query: {} },
-      marriage: { path: '/heirat', query: couple }
+      marriage: { path: '/heirat', query: couple },
+      years: { path: '/jahresvergleich', query }
     };
   });
 

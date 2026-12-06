@@ -1321,6 +1321,10 @@ body.sk-body {
     background-size: 300% 100%;
     animation: sk-shimmer 1.6s linear infinite;
   }
+  /* no result and none on its way (the alert says so): the placeholders rest */
+  .work.unavailable .sk-line {
+    animation: none;
+  }
 
   /* legend = histogram: bar height is the number of municipalities in the class */
   .legendbar {
@@ -2826,11 +2830,37 @@ body.sk-body {
   .hero {
     padding-top: 20px;
   }
+  /* four maps in the bar: on narrower screens the links to the text pages give way first (they
+     are in the footer too), then the icons of the maps, then the calculator */
+  @media (max-width: 1280px) and (min-width: 761px) {
+    .top nav.pages a:not(:last-of-type) {
+      display: none;
+    }
+  }
+  @media (max-width: 1080px) and (min-width: 761px) {
+    .top {
+      gap: 14px;
+    }
+    .top nav.modes a svg {
+      display: none;
+    }
+  }
+  @media (max-width: 960px) and (min-width: 761px) {
+    .top nav.pages a {
+      display: none;
+    }
+    .top nav.modes {
+      margin-left: 0;
+    }
+    .top nav.modes a {
+      padding: 0 9px;
+    }
+  }
   @media (max-width: 760px) {
     /* a strip above the sticky bar: it scrolls away, the bar stays */
     .mtabs {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       border-bottom: 1px solid var(--line);
       background: var(--paper);
     }

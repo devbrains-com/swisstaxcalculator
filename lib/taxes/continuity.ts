@@ -140,6 +140,31 @@ export const createMunicipalityContinuity = (
   };
 };
 
+/**
+ * The tax data of a target year list exactly the municipalities of its map: nothing that moved
+ * to another number, no record the BFS has ended, and the same set of numbers as the map has
+ * taxable municipalities. `ownIds`: the BFS numbers of the tax data of the target year.
+ * `expectedIds`: the municipalities of the target an earlier tax year continues in (`targetIds`
+ * of its continuity: every municipality of the geometry except the areas without taxes, which
+ * continuity.test.ts compares with the geometry file for every year). A list that misses a
+ * municipality has no stale record to show for it (the generator only notes it), so the sets
+ * are compared.
+ */
+export const listsTargetMunicipalities = (
+  own: ContinuityYear | undefined,
+  ownIds: readonly number[],
+  expectedIds: readonly number[]
+) => {
+  if (!own) return false;
+  if (Object.keys(own.moved).length > 0 || Object.keys(own.stale ?? {}).length > 0) return false;
+  const listed = new Set(ownIds);
+  return (
+    listed.size === ownIds.length &&
+    listed.size === expectedIds.length &&
+    expectedIds.every((id) => listed.has(id))
+  );
+};
+
 /** Target years with a continuity file (data/parsed/continuity/<G>.json), ascending */
 export const getContinuityTargets = () =>
   readdirSync(dataPath('continuity'))
@@ -160,3 +185,30 @@ export const loadMunicipalityContinuity = async (year: number, target: number) =
     locations.map((location) => location.BfsID)
   );
 };
+
+/**
+ * The numbers of earlier tax years that are no municipality of the target year any more, each
+ * with the municipality of the target that continues it (merged, incorporated, another canton:
+ * Moutier 700 -> 6831 in 2026). The latest year that knows a number decides. Empty without a
+ * continuity file of the target. For a residence stored in an earlier year or an old link.
+ */
+export const getFormerMunicipalities = (target: number) =>
+  memoize(`continuity/former/${target}`, async () => {
+    const former = new Map<number, number>();
+    if (!getContinuityTargets().includes(target)) return former;
+    const file = await loadContinuityFile(target);
+    const current = new Set((await getTaxLocations(target)).map((location) => location.BfsID));
+    const years = Object.keys(file.years)
+      .map(Number)
+      .filter((year) => year < target)
+      .sort((a, b) => b - a);
+    for (const year of years) {
+      const continuity = await loadMunicipalityContinuity(year, target);
+      for (const { BfsID } of await getTaxLocations(year)) {
+        if (current.has(BfsID) || former.has(BfsID)) continue;
+        const to = continuity.toTarget(BfsID);
+        if (to !== undefined && current.has(to)) former.set(BfsID, to);
+      }
+    }
+    return former;
+  });

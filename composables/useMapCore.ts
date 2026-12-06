@@ -8,8 +8,8 @@ import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
-import { createLocationList } from '~/lib/steuerkarte/locationList';
-import { createInputRequest } from '~/lib/steuerkarte/request';
+import { createLocationList, locationsUrl } from '~/lib/steuerkarte/locationList';
+import { createInputRequest, createResponseCache, fetchWhenBusy } from '~/lib/steuerkarte/request';
 import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 import type { Timing } from './useTaxMap';
@@ -113,6 +113,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     geometry.value && geometry.value.year === year.value ? geometry.value.topology : undefined
   );
   const ready = computed(() => model.value !== undefined);
+  /** No result to show and the calculation of the inputs failed (see useTaxMap) */
+  const unavailable = computed(() => !ready.value && failure.value !== undefined);
   const homeName = computed(() => {
     const index = model.value?.homeIndex ?? -1;
     return index < 0 ? undefined : locations.value?.display[index];
@@ -249,8 +251,10 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
 
   /* ───── static data: municipalities, geometry, postal codes ───── */
+  /** The build of the page: the first list of municipalities is never one of an earlier build */
+  const buildId = useRuntimeConfig().app.buildId;
   const fetchLocations = async (ofYear?: number, reload = false) => {
-    const response = await fetch(`/api/tax-map/locations${ofYear ? `?year=${ofYear}` : ''}`, {
+    const response = await fetch(locationsUrl(ofYear, buildId), {
       cache: reload ? 'reload' : 'default'
     });
     if (!response.ok) throw new Error(`Gemeinden: ${response.status}`);
@@ -339,8 +343,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const createRequest = <Body, Data extends VersionedResult>(
     options: MapRequestOptions<Body, Data>
   ) => {
-    /** The last responses by request body, the oldest first */
-    const cache = new Map<string, Data>();
+    /** The last responses by request body */
+    const cache = options.cache ? createResponseCache<Data>(options.cache) : undefined;
     const request = createInputRequest<Body>({
       key: options.key,
       body: options.body,
@@ -349,28 +353,30 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
         const start = performance.now();
         lastRequestStart = start;
         const sent = JSON.stringify(body);
-        let data = options.cache ? cache.get(sent) : undefined;
+        let data = cache?.get(sent);
         if (!data) {
-          const response = await fetch(options.url, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: sent,
+          const response = await fetchWhenBusy(
+            () =>
+              fetch(options.url, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: sent,
+                signal
+              }),
             signal
-          });
+          );
           if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
           data = (await response.json()) as Data;
-          if (options.cache) {
-            cache.set(sent, data);
-            if (cache.size > options.cache) cache.delete(cache.keys().next().value as string);
-          }
+          cache?.set(sent, data);
         }
+        const response = data;
         // the list of municipalities of the data version of the result
-        const shown = await locationList.forResult(data).catch((err) => {
-          // a response that can not be shown is not kept: the next try asks the server again
-          cache.delete(sent);
+        const shown = await locationList.forResult(response).catch((err) => {
+          // a response that can not be shown is not kept: the next try asks the server again.
+          // Only this one: a superseded request must not drop the response of a later one
+          cache?.drop(sent, response);
           throw err;
         });
-        const response = data;
         return () => {
           const entry: Timing = { roundTripMs: performance.now() - start, calcMs: response.calcMs };
           pendingRecolor = { start, timing: entry };
@@ -459,11 +465,13 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     // data
     year,
     locations,
+    refreshLocations: locationList.refresh,
     topology,
     plz,
     model,
     viewModel,
     ready,
+    unavailable,
     stale,
     loading,
     error,

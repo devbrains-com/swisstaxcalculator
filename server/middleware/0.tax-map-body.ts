@@ -1,21 +1,24 @@
 import type { IncomingMessage } from 'node:http';
 import { createError, defineEventHandler, getRequestHeader, setResponseHeader } from 'h3';
+import {
+  bodyLimitOf,
+  createUploadBudget,
+  largeUploadsAtOnce,
+  refusedRetryAfter,
+  uploadDeadlineMs
+} from '~~/lib/taxes/bodyLimit';
 
 /**
- * The largest valid body (a couple with every advanced input and 20 children with age, education
- * and childcare costs) has about 1'500 bytes; a usual one stays below 300.
+ * Reads the body up to the limit and within the deadline. 'large' / 'late' otherwise: reading
+ * stops there, the rest is never buffered (the request is left paused, not destroyed: the
+ * response still has to go out).
  */
-export const taxMapMaxBodyBytes = 4096;
-
-/**
- * Reads the body up to the limit. Undefined if it is larger: reading stops there, the rest is
- * never buffered (the request is left paused, not destroyed: the 413 still has to go out).
- */
-const readLimited = (req: IncomingMessage, limit: number) =>
-  new Promise<Buffer | undefined>((resolve, reject) => {
+const readLimited = (req: IncomingMessage, limit: number, deadlineMs: number) =>
+  new Promise<Buffer | 'large' | 'late'>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    const finish = (result: Buffer | undefined) => {
+    const finish = (result: Buffer | 'large' | 'late') => {
+      clearTimeout(timer);
       req.off('data', onData);
       req.off('end', onEnd);
       req.off('error', onError);
@@ -25,41 +28,79 @@ const readLimited = (req: IncomingMessage, limit: number) =>
       size += chunk.length;
       if (size > limit) {
         req.pause();
-        finish(undefined);
+        finish('large');
       } else chunks.push(chunk);
     };
     const onEnd = () => finish(Buffer.concat(chunks));
     const onError = (err: Error) => {
+      clearTimeout(timer);
       req.off('data', onData);
       req.off('end', onEnd);
       reject(err);
     };
+    const timer = setTimeout(() => {
+      req.pause();
+      finish('late');
+    }, deadlineMs);
     req.on('data', onData);
     req.on('end', onEnd);
     req.on('error', onError);
   });
 
+/** The large bodies of this process that are being read or worked on (/api/taxes batches) */
+const largeUploads = createUploadBudget(largeUploadsAtOnce);
+
 /**
- * Size cap of the bodies of POST /api/tax-map, /api/tax-map/detail, /api/tax-map/ledger,
- * /api/capital-map and /api/marriage-map (their largest valid bodies have about 250 and 150
- * bytes). The body is read here with
- * a limit (not trusting Content-Length: chunked bodies have none) before anything else reads it;
- * the handlers get it from h3 (readBody) afterwards.
+ * Size cap of the bodies of the map endpoints and of POST /api/taxes (the routes and their
+ * limits: lib/taxes/bodyLimit.ts). The body is read here with a limit (not trusting
+ * Content-Length: chunked bodies have none) and a deadline before anything else reads it; the
+ * handlers get it from h3 (readBody) afterwards.
+ *
+ * A large body holds memory from its first byte: it is buffered here, then parsed and scanned by
+ * the security module and the handler, all before the admission of the calculation
+ * (server/utils/mapAdmission.ts) is asked. So only a few are taken at once: a place is held from
+ * here until the response is over and the work on the body has settled (a lost connection alone
+ * does not free it: the handler holds it while its job waits or runs, server/api/taxes.post.ts).
+ * A body that finds none is refused unread with 503 and Retry-After.
  */
 export default defineEventHandler(async (event) => {
-  if (
-    event.method !== 'POST' ||
-    !/^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map)\/?(\?|$)/.test(event.path)
-  )
-    return;
+  const limit = bodyLimitOf(event.method, event.path);
+  if (limit === undefined) return;
   const req = event.node.req as IncomingMessage & { rawBody?: Buffer };
-  const tooLarge = () => {
+  /**
+   * The body is not read (to its end): the connection is not used again. This runs before the
+   * CORS handler of the security module, so a refusal names the headers of the route rule
+   * itself (nuxt.config.ts, '/api/**'): a script of another origin can read the status and
+   * Retry-After.
+   */
+  const refused = (statusCode: number, statusMessage: string) => {
     setResponseHeader(event, 'Connection', 'close');
-    return createError({ statusCode: 413, statusMessage: 'Request body too large' });
+    setResponseHeader(event, 'Access-Control-Allow-Origin', '*');
+    setResponseHeader(event, 'Access-Control-Expose-Headers', 'Retry-After');
+    return createError({ statusCode, statusMessage });
   };
-  if (Number(getRequestHeader(event, 'content-length')) > taxMapMaxBodyBytes) throw tooLarge();
+  /** A refusal that is worth another try: with the time to wait */
+  const retry = (statusCode: number, statusMessage: string) => {
+    setResponseHeader(event, 'Retry-After', refusedRetryAfter);
+    return refused(statusCode, statusMessage);
+  };
+  const tooLarge = () => refused(413, 'Request body too large');
+  const length = Number(getRequestHeader(event, 'content-length'));
+  if (length > limit.bytes) throw tooLarge();
   if (req.readableEnded || req.rawBody !== undefined) return;
-  const body = await readLimited(req, taxMapMaxBodyBytes);
-  if (body === undefined) throw tooLarge();
+  // unknown size (no or no valid Content-Length) counts as large
+  if (limit.budgetAbove !== undefined && !(length <= limit.budgetAbove)) {
+    const place = largeUploads.enter();
+    if (!place) throw retry(503, 'Busy, try again shortly');
+    const res = event.node.res;
+    res.once('close', () => place.close(res.writableFinished));
+    event.context.uploadPlace = place;
+  }
+  // the connection broke while the body arrived: nobody reads an answer, and it is no error of
+  // the server (not logged as one)
+  const body = await readLimited(req, limit.bytes, uploadDeadlineMs).catch(() => 'broken' as const);
+  if (body === 'broken') throw refused(400, 'Request body incomplete');
+  if (body === 'large') throw tooLarge();
+  if (body === 'late') throw retry(408, 'Request body not received in time');
   req.rawBody = body;
 });

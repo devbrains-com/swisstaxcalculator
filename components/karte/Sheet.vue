@@ -20,9 +20,8 @@
           <!-- a previous result says so in the place of the count -->
           <span class="bs-sub"
             ><b v-if="previous" class="prev">{{ previous }}</b
-            ><template v-else>{{ countText }}</template
-            ><template v-if="store.versus">
-              <template v-if="!previous">· {{ unitText }}</template>
+            ><template v-else>{{ subText }}</template
+            ><template v-if="store.versus && store.ready.value">
               <button class="lsort" type="button" @click="store.versus.toggleOrder()">
                 {{ first }} zuerst<KarteIcon name="swap" />
               </button> </template
@@ -106,7 +105,18 @@ const countText = computed(() => {
 const unitText = computed(() => {
   const versus = store.versus;
   if (!versus) return '';
-  return `${store.view.value === 'k' ? 'Median · ' : ''}${versus.words.unit.replace(' pro ', '/')}`;
+  const unit = versus.words.unit.replace(' pro ', '/');
+  // after the pair of a comparison ("2026 gegenüber 2013 · Median in CHF/Jahr")
+  if (versus.words.pair) return store.view.value === 'k' ? `Median in ${unit}` : unit;
+  return `${store.view.value === 'k' ? 'Median · ' : ''}${unit}`;
+});
+/** Below the title: the count, in compare mode what is compared (if it has words) and the unit */
+const subText = computed(() => {
+  if (store.unavailable.value) return 'derzeit nicht verfügbar';
+  if (!store.ready.value) return 'wird berechnet …';
+  const versus = store.versus;
+  if (!versus) return countText.value;
+  return `${versus.words.pair ?? countText.value} · ${unitText.value}`;
 });
 /** What the ranking starts with (compare mode: the side of the difference, e.g. "Heiratsstrafe") */
 const first = computed(() => {
@@ -115,6 +125,7 @@ const first = computed(() => {
   return versus.order.value === 'desc' ? versus.words.positive : versus.words.negative;
 });
 const dockText = computed(() => {
+  if (store.unavailable.value) return 'derzeit nicht verfügbar';
   if (!store.ready.value) return 'wird berechnet …';
   if (previous.value) return previous.value;
   const model = store.viewModel.value;

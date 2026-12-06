@@ -34,8 +34,9 @@
      means cheaper or dearer than a place. Lightness steps as on the other maps; every pair of
      classes stays apart for red-green and blue-yellow colour blindness (OKLab ΔE ≥ 10, see
      docs/steuerkarte.md). Only where the data is: the map with its legend, the summary, the
-     ranking, the sheets and the headline; the brand mark and the error colours keep theirs. */
-  .cmpscale :is(.work, .overlays, .kh1) {
+     ranking, the sheets, the headline and the reasons below the map of the year comparison; the
+     brand mark and the error colours keep theirs. */
+  .cmpscale :is(.work, .overlays, .kh1, .ycalc) {
     --c1: #2a5419;
     --c2: #59923f;
     --c3: #a1cd8c;
@@ -47,7 +48,7 @@
     --dear-ink: #722c6e;
     --dear-bg: #fbe8f8;
   }
-  :root[data-theme='dark'] & .cmpscale :is(.work, .overlays, .kh1) {
+  :root[data-theme='dark'] & .cmpscale :is(.work, .overlays, .kh1, .ycalc) {
     --c1: #b5e9a1;
     --c2: #6aa451;
     --c3: #446d32;

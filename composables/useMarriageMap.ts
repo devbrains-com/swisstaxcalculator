@@ -14,6 +14,7 @@ import {
 import type { CompareOrder } from '~/lib/steuerkarte/compare';
 import { cantonName } from '~/lib/steuerkarte/cantons';
 import { chf } from '~/lib/steuerkarte/format';
+import { createResidence } from '~/lib/steuerkarte/residence';
 import {
   defaultMarriageInputs,
   MARRIAGE_HISTORY_TAG,
@@ -210,19 +211,32 @@ const createMarriageMap = () => {
       core.pinView(true);
     }
   };
+  /**
+   * The residence in the list of the map (lib/steuerkarte/residence.ts): a number of an earlier
+   * year, stored or taken over from another tab, is the municipality that continues it before
+   * the server is asked
+   */
+  const residence = createResidence({
+    list: locations,
+    home,
+    setHome: (bfs) => setHome(bfs),
+    refresh: core.refreshLocations,
+    replaced: () => page.persistOwn()
+  });
   const page = createPageState<MarriageFields>({
     router,
     storageKey: MARRIAGE_STORAGE_KEY,
     stateParams: MARRIAGE_STATE_PARAMS,
     historyTag: MARRIAGE_HISTORY_TAG,
     shared: () => shared.value,
+    residence,
     setShared: (stored) => {
-      home.value = stored.home;
+      home.value = residence.incoming(stored.home);
       relationship.value = stored.relationship;
       children.value = stored.children;
     },
     applyShared: (change) => {
-      if (change.home !== undefined) setHome(change.home);
+      if (change.home !== undefined) setHome(residence.incoming(change.home));
       if (change.relationship !== undefined) relationship.value = change.relationship;
       if (change.children !== undefined) children.value = change.children;
     },
@@ -315,9 +329,10 @@ const createMarriageMap = () => {
     watch([home, children, inputs, view, order], page.schedulePersist);
     // a state that came with a link is kept too
     page.schedulePersist();
-    // an unknown municipality in the address (other year, typo) is not a residence
+    // a residence of an earlier year goes on as the municipality that continues it; an unknown
+    // one in the address (later year, typo) is not a residence
     watch(locations, (list) => {
-      if (list && home.value !== null && !list.indexByBfs.has(home.value)) home.value = null;
+      if (list) residence.settle();
     });
 
     return () => {
@@ -328,9 +343,13 @@ const createMarriageMap = () => {
     };
   };
 
-  const retry = () => {
+  /** "Nochmals versuchen": what is missing is loaded again, then the page calculates */
+  const retry = async () => {
     core.retryStatic();
-    calculate();
+    // a list that could not say what the residence is: asked again first, so the server is not
+    // asked for a number it rejects
+    // (a residence that changed starts the calculation itself)
+    if (!(await residence.retry())) calculate();
   };
 
   /** The detailed calculator with the same year and municipality, as a married couple */
@@ -352,7 +371,8 @@ const createMarriageMap = () => {
     return {
       income: { path: '/', query },
       capital: { path: '/kapitalbezug', query },
-      marriage: { path: '/heirat', query: {} }
+      marriage: { path: '/heirat', query: {} },
+      years: { path: '/jahresvergleich', query }
     };
   });
 

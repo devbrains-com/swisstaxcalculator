@@ -1,4 +1,5 @@
 import { taxMapGeometryYears } from './taxMapYears';
+import { getFormerMunicipalities } from './continuity';
 import { dataFileExists } from './data/loader';
 import { calculateDeductionByFormat } from './deduction';
 import { debtInterestAllowance, flatMaintenanceRate, pillar3aDeduction } from './deduction/common';
@@ -68,6 +69,13 @@ export interface TaxMapLocations {
    */
   rateCanton: number[];
   rateCity: number[];
+  /**
+   * Numbers of earlier years that are no municipality of this year any more, each with the
+   * municipality that continues it: [earlier number, number of this year]. A residence stored in
+   * an earlier year is shown as that municipality. Empty for a year without continuity data
+   * (absent: a list of a server before this field).
+   */
+  continues?: [former: number, now: number][];
 }
 
 /**
@@ -126,7 +134,7 @@ const baselBfs = 2701;
  * personal taxes, tarifs and deductions of the confederation (0) and every canton, tax factors of
  * every canton. Years in preparation (e.g. tarifs without the deduction tables) are not complete.
  */
-const isCompleteTaxYear = (year: number) =>
+export const isCompleteTaxYear = (year: number) =>
   dataFileExists(`${year}/locations.json`) &&
   dataFileExists(`${year}/personalTaxes.json`) &&
   [0, ...cantonIds].every(
@@ -246,15 +254,18 @@ export const getTaxMapLocations = async (yearInput?: unknown): Promise<TaxMapLoc
       // the city of Basel levies no municipal tax: the data splits the cantonal tax in two halves
       return location.BfsID === baselBfs ? [canton + city, 0] : [canton, city];
     });
+    const continues = [...(await getFormerMunicipalities(year))].sort(([a], [b]) => a - b);
     locations = {
       year,
-      // "r": the list carries the multipliers (a cached list without them is fetched again)
-      version: `${year}-${hash(`r${bfs.join(',')}`)}`,
+      // "rc": the list carries the multipliers and the earlier numbers (a cached list without
+      // them is fetched again)
+      version: `${year}-${hash(`rc${bfs.join(',')}|${continues.join(',')}`)}`,
       bfs,
       name: list.map((location) => location.BfsName),
       canton: list.map((location) => location.Canton),
       rateCanton: rates.map(([canton]) => canton),
-      rateCity: rates.map(([, city]) => city)
+      rateCity: rates.map(([, city]) => city),
+      continues
     };
     locationsByYear.set(year, locations);
   }
@@ -409,7 +420,7 @@ export const buildHousehold = ({
   return { input, persons: facts };
 };
 
-const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
+export const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
   household.input.persons.map((person, index) => ({
     gross: person.income ?? 0,
     pension: Math.round(person.pkDeduction ?? 0),
@@ -728,6 +739,10 @@ const ledgerDeductions: [id: string, label: string, edit?: TaxMapEditGroup][] = 
   ['AbzMiete_EK', 'Mietzinsabzug', 'miete']
 ];
 const ledgerDeductionIndex = new Map(ledgerDeductions.map(([id], index) => [id, index]));
+
+/** The name of a deduction as the calculation table has it (else the name of the tax data) */
+export const deductionLabel = (id: string, name: string) =>
+  ledgerDeductions[ledgerDeductionIndex.get(id) ?? -1]?.[1] ?? name;
 
 /** estimate before input before flat before law: what the user can replace is shown first */
 const sourceRank: Record<TaxDeductionSource, number> = { estimate: 3, input: 2, flat: 1, law: 0 };

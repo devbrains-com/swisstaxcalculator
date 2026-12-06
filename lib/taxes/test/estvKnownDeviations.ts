@@ -80,6 +80,19 @@ const deviations: KnownDeviation[] = [
     max: 40
   },
   {
+    // the ESTV export has the municipal multiplier of Hundwil 2013 as 43 instead of 430
+    // (taxFactorCorrections in factor/provider.ts): our municipal tax is ten times the ESTV one
+    id: 'AR-HUNDWIL-2013',
+    years: [2013],
+    canton: 'AR',
+    components: ['taxesIncomeCity'],
+    applies: (f) => f.location.BfsID === 3002,
+    min: 0,
+    max: Infinity,
+    // the ESTV amount is rounded to the franc: ten times it is within CHF 5 of ours
+    validate: (f, ours, component) => Math.abs(ours[component] - 10 * f.estv.taxesIncomeCity) <= 5
+  },
+  {
     id: 'TI-LT-35',
     years: [2026, 2027],
     canton: 'TI',

@@ -76,8 +76,12 @@
       <section
         id="karte"
         class="work"
-        :class="{ stale: store.stale.value, idle: !store.loading.value }"
-        :aria-busy="!store.ready.value || store.loading.value"
+        :class="{
+          stale: store.stale.value,
+          idle: !store.loading.value,
+          unavailable: store.unavailable.value
+        }"
+        :aria-busy="!store.unavailable.value && (!store.ready.value || store.loading.value)"
       >
         <KarteMapView />
         <div class="side">
@@ -143,7 +147,8 @@ const store = provideTaxMap();
 const chip = computed(() => {
   if (store.homeName.value !== undefined) return 'home';
   if (!store.mounted.value) return 'boot';
-  return store.home.value === null ? 'ask' : 'wait';
+  // no result and none on its way: the field to enter the residence, not an empty one
+  return store.home.value === null || store.unavailable.value ? 'ask' : 'wait';
 });
 const message = ref('');
 

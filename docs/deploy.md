@@ -22,8 +22,9 @@ Vercel still builds the same code with its own preset until it is retired (below
 ## Architecture
 
 ```
-browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, compression middleware)
-                     │  Ingress swisstax-web, host $SWISSTAX_HOST
+browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod)
+                     │  host $SWISSTAX_HOST, two Ingresses (below): /  and  /api
+                     │  compression; the API buffered
                      ▼
                    Service swisstax-web :80 ──▶ Deployment swisstax-web (1 pod, image@sha256:…, PSS restricted)
                                                   initContainer migrate: node migrate.cjs
@@ -63,6 +64,89 @@ browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, comp
   in the pod.
 - **Resources:** request 50m CPU / 256 MiB, limit 768 MiB, heap ceiling 512 MB. Measured 2026-12-04:
   ~95 MiB at start, ~230 MiB with three years of data loaded.
+
+## Ingress: two routers, the API buffered
+
+[`ingress.yaml.tpl`](../deploy/k8s/ingress.yaml.tpl) holds one Traefik middleware and two Ingresses for
+the one host and Service. An Ingress carries its middlewares as one annotation, so each set is its own
+Ingress; Traefik takes the longer matching path. `compression` is in `swisstax.yaml.tpl`.
+
+| Ingress | Path | Middlewares, in this order |
+| --- | --- | --- |
+| `swisstax-web` (asks cert-manager for the certificate) | `/` | `compression` |
+| `swisstax-api` | `/api` | `compression`, `api-buffering` |
+
+**`api-buffering`** (Traefik `buffering`): Traefik reads the whole request body before it opens the
+request to the app, and the whole answer before it answers. A body above 2'000'000 bytes gets 413 from
+Traefik (the app's own limit). Up to 1 MiB of a body or an answer is kept in memory (Traefik's default),
+the rest in a file under Traefik's `/tmp`: an `emptyDir` on venus (root filesystem read-only, `/tmp` and
+`/data` mounted; checked 2026-12-06). Without a writable `/tmp` a body or an answer above 1 MiB would
+get 500 (`open /tmp/temp-multibuf-…` in Traefik's log), so CD's smoke test sends a batch whose answer
+is above 1 MiB.
+
+**Why:** the app takes two large bodies at once (`/api/taxes` batches; one process, 768 Mi). Without
+the buffering a client that sends its body slowly holds a place for up to 10 s, and two such uploads
+kept everyone else's batches out. Now a slow upload waits at Traefik and reaches the app complete, and
+a slow reader of a result waits there too. The limits of the app stay as they are (they also hold for a
+request that does not come through Traefik): [`steuerkarte.md`](steuerkarte.md), "Body size".
+
+**If requests share one forwarded address, every limit is global; the design assumes that.** Traefik's
+Service (`kube-system/traefik`) is a `LoadBalancer` with `externalTrafficPolicy: Cluster` (k3s
+ServiceLB; checked 2026-12-06), which makes it likely: with that policy the source address of a
+connection can be rewritten on its way to Traefik, and requests then reach Traefik, and through its
+`X-Forwarded-For` the app, with an address of the cluster instead of the client's. It was not measured
+from the app: which address the app sees on venus is not known. Nothing here relies on telling clients
+apart:
+
+- No limit per address at Traefik (an `inFlightReq` by source address would be one limit for all
+  visitors), and none per client in the app for large bodies. What bounds the load holds for everyone
+  together: two calculations at once and sixteen waiting, two large bodies at once, 2 MB per body, 10 s
+  per upload.
+- **The rate limits of the security module would then count all visitors as one.** They are kept
+  per address (the first entry of `X-Forwarded-For`, which Traefik sets to the address it sees) and
+  per rule of `routeRules` in `nuxt.config.ts`: a request counts in the most specific rule that
+  matches it, and the routes of one rule share its count. If requests share one forwarded address,
+  each row below is one count for all visitors together, and a refused visitor waits until the
+  interval ends (up to 5 minutes); if the app sees the client's address, each row is a count per
+  visitor:
+
+  | Rule (one count each) | Tokens per 5 minutes (configured) | Routes |
+  | --- | --- | --- |
+  | `/api/taxes` | 150 | the calculator and batches |
+  | `/api/tax-map` | 600 | income map |
+  | `/api/tax-map/detail` | 120 | its curves |
+  | `/api/tax-map/ledger` | 600 | its calculation table |
+  | `/api/capital-map` | 600 | capital map |
+  | `/api/marriage-map` | 900 | marriage map |
+  | `/api/year-map` | 600 | year comparison |
+  | `/api/year-map/detail` | 600 | its detail |
+  | `/api/**` | 150 together | every other API route: `/api/locations`, `/api/inputdata`, `/api/tax-map/locations`, the admin routes without a rule of their own |
+  | `/api/admin/login`, `/api/admin/comments` | 150 each | (the login also takes 10 attempts per minute per process, whatever the address) |
+  | `/**` | 150 | pages that are not prerendered (an unknown path: 404) |
+  | `/api/health` | not limited | the probes of the pod and the uptime monitor |
+
+  The numbers are the configured token counts (`tokensPerInterval`), not exact request counts. The
+  security module (nuxt-security 2.4) only stores the count on the first request of an interval:
+  that request takes no token, and its answer carries no `x-ratelimit-*` even where the headers are
+  on. Every later request takes one token, and a request is refused when none is left. So on a
+  fresh count (the first request from an address, or after the process restarted) one request
+  more than the number passes: on `/api/taxes` 151 pass and the 152nd is refused (tried on the
+  build). When an existing count runs out its interval, the next request already takes a token,
+  and exactly the number passes (150, the 151st is refused).
+
+  Prerendered pages and static files are served before the rate limiter and are not counted. The
+  numbers were chosen per visitor (the maps recalculate while typing); as counts for everyone they
+  would be low: about 150 calculations in 5 minutes on `/api/taxes` for all visitors of the
+  calculator. This is a question of the cluster (the client's address at Traefik:
+  `externalTrafficPolicy`, the infrastructure repo's), not of these numbers; they are left as they
+  are. To see it: two visitors on different networks who exhaust one count together share an
+  address.
+
+Tried on a laptop with the Traefik binaries 3.3.6 and 2.11.24 and the same middleware options in front
+of the build (2026-12-06): a stalled upload never reaches the app; a 2 MB batch with its 11 MB answer
+comes back byte for byte, also gzipped; when the client leaves, the app's connection closes and its
+waiting job leaves the queue. Not tried: the Ingress objects themselves on a cluster (rendered and
+checked against the schemas of the Ingress and of Traefik's Middleware CRD only).
 
 ## Access model
 
@@ -137,6 +221,11 @@ package's page on GitHub. Then revert the commit on `master`, or the next CD run
 curl -s https://taxes.miguvida.com/api/health
 curl -s -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
   https://taxes.miguvida.com/api/tax-map | head -c 300
+# a batch whose answer is above 1 MiB (Traefik's buffering writes a file): 200 and about 1.4 MB
+python3 -c "import json; print(json.dumps([dict(calculationType='incomeAndWealth', year=2026, cantonId=26, locationId=261, relationship='s', children=0, fortune=0, persons=[dict(age=40, confession='other', incomeType='gross', income=80000 + i)]) for i in range(1000)]))" \
+  | curl -s -o /dev/null -w '%{http_code} %{size_download}\n' -X POST -H 'content-type: application/json' \
+      --data-binary @- https://taxes.miguvida.com/api/taxes
+kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax get ingress,middlewares.traefik.io
 kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax logs deploy/swisstax-web --tail=50
 ```
 
@@ -211,10 +300,12 @@ certificate follows within about a minute.
 
 1. **Days before:** lower the TTL of its record at Namecheap to 300 s (wait out the old TTL).
 2. **Rehearse on a throwaway subdomain**, e.g. `next.<domain>`: `A next → 178.104.3.94`, add it as a
-   second host to `ingress.yaml.tpl` (a second `tls.hosts` and `rules` entry, its own `secretName`),
+   second host to `ingress.yaml.tpl` (in both Ingresses a second `tls.hosts` and `rules` entry with
+   the path of that Ingress, its own `secretName`, the same in both),
    apply, and check `kubectl -n swisstax get certificate` → `READY True`, `/api/health`, `/api/tax-map`
    and the page. This proves the path (DNS, port 80 challenge, certificate, Ingress) end to end.
-3. **Prepare the real host:** add the final name as a further host in `ingress.yaml.tpl` and apply. Its
+3. **Prepare the real host:** add the final name as a further host in `ingress.yaml.tpl` (both
+   Ingresses again) and apply. Its
    certificate stays pending (the name still points at Vercel); nothing else changes, Vercel keeps serving.
 4. **Switch:** at Namecheap point the record at venus:
 

@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { createInputRequest, failureText, STALE_AFTER_MS } from '../request';
+import {
+  BUSY_RETRY_JITTER_MS,
+  BUSY_RETRY_MAX_MS,
+  createInputRequest,
+  createResponseCache,
+  failureText,
+  fetchWhenBusy,
+  STALE_AFTER_MS
+} from '../request';
 
 /** A page with one input (an income, undefined: not valid) and the result it shows */
 const page = () => {
@@ -316,5 +324,98 @@ describe('the request of the inputs on screen', () => {
     // no watcher is left
     income.value = 150000;
     scope.stop();
+  });
+});
+
+describe('response cache', () => {
+  test('keeps the last responses, the oldest goes first', () => {
+    const cache = createResponseCache<{ n: number }>(2);
+    cache.set('a', { n: 1 });
+    cache.set('b', { n: 2 });
+    cache.set('a', { n: 3 });
+    cache.set('c', { n: 4 });
+    // `a` was written again after `b`: `b` is the oldest
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('a')).toEqual({ n: 3 });
+    expect(cache.get('c')).toEqual({ n: 4 });
+    expect(cache.size).toBe(2);
+  });
+
+  test('a response that can not be shown is dropped, not a newer one of the same body', () => {
+    const cache = createResponseCache<{ n: number }>(4);
+    // request 1 got its response; its list of municipalities is still loading
+    const first = { n: 1 };
+    cache.set('body', first);
+    // the list failed once before: request 2 for the same body got a new response
+    cache.drop('body', first);
+    const second = { n: 2 };
+    cache.set('body', second);
+    // the superseded request 1 reports its failure late: the response of request 2 stays
+    cache.drop('body', first);
+    expect(cache.get('body')).toBe(second);
+    // the failure of request 2 itself drops it
+    cache.drop('body', second);
+    expect(cache.get('body')).toBeUndefined();
+    // nothing kept for a body: nothing happens
+    cache.drop('other', second);
+    expect(cache.size).toBe(0);
+  });
+});
+
+describe('a busy server', () => {
+  const response = (status: number, retryAfter?: string) =>
+    new Response(status === 200 ? '{}' : null, {
+      status,
+      headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter }
+    });
+  const requests = (...answers: Response[]) => {
+    const waits: number[] = [];
+    const request = vi.fn(async () => answers.shift()!);
+    const wait = async (ms: number) => void waits.push(ms);
+    return { request, wait, waits };
+  };
+
+  test('a calculation that was not admitted is asked for once more, after the named time', async () => {
+    const { request, wait, waits } = requests(response(503, '1'), response(200));
+    expect((await fetchWhenBusy(request, undefined, wait, () => 0)).status).toBe(200);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(waits).toEqual([1000]);
+  });
+
+  test('the wait has a random part: pages refused together come back apart', async () => {
+    const waits: number[] = [];
+    for (const random of [0, 0.25, 0.999]) {
+      const one = requests(response(503, '1'), response(200));
+      await fetchWhenBusy(one.request, undefined, one.wait, () => random);
+      waits.push(...one.waits);
+    }
+    expect(waits).toEqual([1000, 1125, 1000 + Math.round(0.999 * BUSY_RETRY_JITTER_MS)]);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(1000 + BUSY_RETRY_JITTER_MS);
+  });
+
+  test('once: the second answer is the answer', async () => {
+    const { request, wait } = requests(response(503, '1'), response(503, '1'), response(200));
+    expect((await fetchWhenBusy(request, undefined, wait)).status).toBe(503);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  test('other answers are not repeated, and the wait is short', async () => {
+    for (const first of [response(200), response(400), response(500), response(503)]) {
+      const { request, wait, waits } = requests(first, response(200));
+      expect((await fetchWhenBusy(request, undefined, wait)).status).toBe(first.status);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(waits).toEqual([]);
+    }
+    const long = requests(response(503, '120'), response(200));
+    await fetchWhenBusy(long.request, undefined, long.wait, () => 0);
+    expect(long.waits).toEqual([BUSY_RETRY_MAX_MS]);
+  });
+
+  test('inputs that changed while waiting: nothing is asked again', async () => {
+    const controller = new AbortController();
+    const { request } = requests(response(503, '1'), response(200));
+    const wait = async () => controller.abort();
+    expect((await fetchWhenBusy(request, controller.signal, wait)).status).toBe(503);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });

@@ -49,6 +49,17 @@ export interface PageStateOptions<F extends object> {
   historyTag: string;
   /** Residence, civil status and children as they are on the page */
   shared: () => SharedInputs;
+  /**
+   * The residence rule of the page (lib/steuerkarte/residence.ts). A number of an earlier year
+   * that the page replaced by the municipality continuing it is not an edit: until it is stored
+   * the page counts as holding the number, so a residence another tab stores meanwhile wins,
+   * and the replacement is written only over the number it replaces.
+   */
+  residence?: {
+    shared: (synced: number | null) => number | null;
+    migrated: (synced: number | null) => { home: number | null } | undefined;
+    stored: () => void;
+  };
   /** Sets the shared inputs as a whole (restored from the storage) */
   setShared: (inputs: SharedInputs) => void;
   /** Takes over single shared inputs another tab changed */
@@ -167,8 +178,17 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
    * Looks at the shared inputs in the storage: what another tab changed is taken over, what was
    * edited here and is not stored yet stays. True: something was taken over.
    */
+  /** The shared inputs of the page as this tab edited them (a replaced residence is no edit) */
+  const sharedNow = (): SharedInputs => {
+    const current = options.shared();
+    return options.residence
+      ? { ...current, home: options.residence.shared(syncedShared.home) }
+      : current;
+  };
+  /** The stored inputs (their id) in which the page replaced a residence that is still to store */
+  let replacedIn: string | undefined;
   const syncShared = () => {
-    const merged = mergeShared(options.shared(), syncedShared, readShared() ?? defaultShared());
+    const merged = mergeShared(sharedNow(), syncedShared, readShared() ?? defaultShared());
     syncedShared = merged.synced;
     sharedId = readSharedId();
     if (!Object.keys(merged.adopt).length) return false;
@@ -248,10 +268,23 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
     // first what another tab changed meanwhile, then only what was edited here: a tab that was
     // left open never writes back the residence it once read
     syncShared();
-    const edited = editedShared(options.shared(), syncedShared);
+    // a residence the page replaced itself: stored only over the number it replaces, in the
+    // stored inputs it was read from. A residence stored meanwhile was taken over just now
+    // (nothing is left to store); other stored inputs with the same number are the newer state:
+    // the number is taken from them anew, which replaces it again and stores it next time
+    const migrated = options.residence?.migrated(syncedShared.home);
+    if (migrated && readSharedId() !== replacedIn) {
+      options.residence?.stored();
+      adopt(() => options.applyShared({ home: syncedShared.home }));
+      persistOwn();
+      return;
+    }
+    const edited = editedShared(sharedNow(), syncedShared);
+    if (migrated) edited.home = migrated.home;
     if (Object.keys(edited).length && writeShared(edited)) {
       syncedShared = { ...syncedShared, ...edited };
       sharedId = readSharedId();
+      options.residence?.stored();
     }
     // ... nor its own inputs: the stored inputs of this page with what was edited here
     syncFields();
@@ -269,10 +302,18 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
     });
     if (storageKnown) syncedFields = options.fields();
   };
-  const schedulePersist = () => {
-    if (adopting) return;
+  /**
+   * Stores a change the page made itself, also while it takes over from another tab: the
+   * residence taken over was a number of an earlier year and the page replaced it by the
+   * municipality that continues it (lib/steuerkarte/residence.ts)
+   */
+  const persistOwn = () => {
+    replacedIn = readSharedId();
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
+  };
+  const schedulePersist = () => {
+    if (!adopting) persistOwn();
   };
   /**
    * Restores the inputs. A link wins: an address with parameters of this page is a whole state
@@ -356,5 +397,5 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
     };
   };
 
-  return { restore, start, writeUrl, schedulePersist, clearAll, stateSearch };
+  return { restore, start, writeUrl, schedulePersist, persistOwn, clearAll, stateSearch };
 };
