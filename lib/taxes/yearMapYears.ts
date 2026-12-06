@@ -11,6 +11,12 @@
  *   municipalities of B (data/parsed/continuity/<B>.json). The default is the latest one, the
  *   year before B.
  */
+/**
+ * The first tax year with data: what the page offers until the first response names the years
+ * (lib/steuerkarte/years.ts). Not a rule: the data decide (yearMap.test.ts compares the two).
+ */
+export const YEAR_MAP_FIRST_YEAR = 2010;
+
 export interface YearMapYearSource {
   /** Years with map geometry (taxMapGeometryYears) */
   geometry: readonly number[];

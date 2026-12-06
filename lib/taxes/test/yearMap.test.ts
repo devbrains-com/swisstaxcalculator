@@ -19,7 +19,7 @@ import {
   YearMapResult,
   yearShares
 } from '../yearMap';
-import { yearMapPresets, yearMapYearsOf } from '../yearMapYears';
+import { YEAR_MAP_FIRST_YEAR, yearMapPresets, yearMapYearsOf } from '../yearMapYears';
 
 /** BFS numbers used below */
 const ZURICH = 261;
@@ -106,6 +106,8 @@ describe('years of the year comparison', () => {
     expect(result.latest).toBe(2026);
     expect(result.defaultFromOf(2026)).toBe(2025);
     expect(result.fromOf(2026)).toEqual(range(2010, 2025));
+    // what the page offers before the first response
+    expect(result.fromOf(2026)[0]).toBe(YEAR_MAP_FIRST_YEAR);
   });
 });
 
@@ -176,6 +178,10 @@ describe('year A on the municipalities of year B', () => {
     expect(mapping.merged).toEqual({ 1: 2, 4: 2 });
     expect(mapping.partial).toEqual([2]);
     expect(mapping.stale).toEqual([3]);
+    expect(mapping.suspect).toEqual([]);
+    // a suspect record of a predecessor marks the municipality that continues it
+    const flagged = createYearMapping(continuity, fromIds, toIds, (id) => id === fromIds[2]);
+    expect(flagged.suspect).toEqual([1]);
   });
 
   test('a municipality without predecessor or without taxes is an error, not a gap', () => {
@@ -500,6 +506,11 @@ describe('year map', () => {
     expect(detail.suspect).not.toMatch(/ß/);
     const other = await calculateYearMapDetail({ income: 100000, from: 2014, bfs: HUNDWIL });
     expect(other.suspect).toBeUndefined();
+    // the map marks its column: the ranking names it where it stands out
+    const map = await calculateYearMap({ income: 100000, from: 2013 });
+    const locations = await getTaxMapLocations(map.year);
+    expect(map.suspect.map((index) => locations.bfs[index])).toEqual([HUNDWIL]);
+    expect((await calculateYearMap({ income: 100000, from: 2014 })).suspect).toEqual([]);
   });
 
   test('a home built after year A counts as new in it', async () => {

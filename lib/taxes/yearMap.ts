@@ -72,6 +72,8 @@ export interface YearMapResult extends CompareMapResult {
   partial: number[];
   /** Columns whose tax record of year A is one the BFS had ended before (a stale ESTV list) */
   stale: number[];
+  /** Columns whose tax record of year A is most likely an error of the source (suspectRecordOf) */
+  suspect: number[];
 }
 
 const fail = (message: string): never => {
@@ -219,11 +221,13 @@ export interface YearMapping {
   merged: Record<number, number>;
   partial: number[];
   stale: number[];
+  suspect: number[];
 }
 
 /**
  * The mapping of the municipalities `fromIds` of year A (in the order of their columns) onto the
- * municipalities `toIds` of year B. Every municipality of B needs a predecessor.
+ * municipalities `toIds` of year B. Every municipality of B needs a predecessor. `isSuspect`: the
+ * tax record of a municipality of year A is most likely wrong.
  */
 export const createYearMapping = (
   continuity: Pick<
@@ -231,10 +235,11 @@ export const createYearMapping = (
     'predecessors' | 'weights' | 'partialTerritory' | 'staleSince'
   >,
   fromIds: readonly number[],
-  toIds: readonly number[]
+  toIds: readonly number[],
+  isSuspect: (id: number) => boolean = () => false
 ): YearMapping => {
   const columnOf = new Map(fromIds.map((id, index) => [id, index]));
-  const mapping: YearMapping = { sources: [], merged: {}, partial: [], stale: [] };
+  const mapping: YearMapping = { sources: [], merged: {}, partial: [], stale: [], suspect: [] };
   toIds.forEach((target, index) => {
     const shares = yearShares(continuity, target);
     if (!shares.length) throw new Error(`Municipality ${target} has no predecessor`);
@@ -248,6 +253,7 @@ export const createYearMapping = (
     if (shares.length > 1) mapping.merged[index] = shares.length;
     if (continuity.partialTerritory(target).length) mapping.partial.push(index);
     if (shares.some(([id]) => continuity.staleSince(id) !== undefined)) mapping.stale.push(index);
+    if (shares.some(([id]) => isSuspect(id))) mapping.suspect.push(index);
   });
   return mapping;
 };
@@ -310,7 +316,8 @@ const yearMappingOf = (from: number, to: number) => {
       return createYearMapping(
         continuity,
         sources.list.map((location) => location.BfsID),
-        targets.bfs
+        targets.bfs,
+        (id) => suspectRecordOf(from, id) !== undefined
       );
     })();
     mappings.set(key, mapping);
@@ -399,6 +406,7 @@ export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult
     merged: mapping.merged,
     partial: mapping.partial,
     stale: mapping.stale,
+    suspect: mapping.suspect,
     batches: stats.batches,
     calcMs: Math.round(stats.calcMs * 10) / 10
   };
