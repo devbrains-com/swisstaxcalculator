@@ -105,6 +105,12 @@ const EXTRA_FIELDS: readonly string[] = [
 
 export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
 
+/** The map pages of the product (the tabs of the masthead) */
+export type MapKind = 'income' | 'capital' | 'marriage';
+export type PageLink = { path: string; query?: Record<string, string> };
+/** Where the tabs lead from a page: the shared inputs go along where the browser stores nothing */
+export type PageLinks = Record<MapKind, PageLink>;
+
 export interface Timing {
   /** Input change (request start) -> response parsed */
   roundTripMs: number;
@@ -1258,24 +1264,30 @@ const createTaxMap = () => {
   };
 
   /**
-   * The two map pages (the tabs of the masthead). Residence, civil status and children go along in the
+   * The map pages (the tabs of the masthead). Residence, civil status and children go along in the
    * stored inputs; only where the browser keeps nothing they go in the address (a link with
    * inputs is a whole state of its own there: it would replace what the other page has stored).
    */
   const canStore = ref(true);
-  const pageLinks = computed(() => {
+  const pageLinks = computed((): PageLinks => {
     const query: Record<string, string> = {};
     if (!canStore.value) {
       if (home.value !== null) query.bfs = String(home.value);
       if (relationship.value === 'm') query.status = 'm';
       if (children.value) query.kids = String(children.value);
     }
-    return { income: { path: '/' }, capital: { path: '/kapitalbezug', query } };
+    // the marriage map compares both civil statuses: it takes the residence and the children
+    const { status: _status, ...couple } = query;
+    return {
+      income: { path: '/' },
+      capital: { path: '/kapitalbezug', query },
+      marriage: { path: '/heirat', query: couple }
+    };
   });
 
   return {
     /** Which map page this is: the shared components word a few things differently */
-    kind: 'income' as 'income' | 'capital',
+    kind: 'income' as MapKind,
     pageLinks,
     // input
     home,

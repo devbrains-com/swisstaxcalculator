@@ -1,5 +1,6 @@
 import { CAPITAL_STATE_PARAMS } from './capital';
-import { CAPITAL_STORAGE_KEY, STATE_PARAMS, STORAGE_KEY } from './storage';
+import { MARRIAGE_STATE_PARAMS } from './marriage';
+import { CAPITAL_STORAGE_KEY, MARRIAGE_STORAGE_KEY, STATE_PARAMS, STORAGE_KEY } from './storage';
 
 /*
  * Scripts that run before the first paint of a map page the server rendered (layouts/karte.vue),
@@ -15,7 +16,7 @@ export const VIEW_ATTR = 'data-sk-view';
  * with inputs) names it or leaves the default, else the stored inputs; the default is the cantons
  * on small screens and the municipalities on wide ones.
  */
-export const viewBootScript = `(function(){try{var c=/^\\/kapitalbezug/.test(location.pathname),q=new URLSearchParams(location.search),p=c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)},v=q.get('view');if(v!=='g'&&v!=='k'){v=null;if(!p.some(function(n){return q.has(n)})){var s=JSON.parse(localStorage.getItem(c?'${CAPITAL_STORAGE_KEY}':'${STORAGE_KEY}'));if(s&&(s.view==='g'||s.view==='k'))v=s.view}}if(!v)v=matchMedia('(max-width: 760px)').matches?'k':'g';document.documentElement.setAttribute('${VIEW_ATTR}',v)}catch(e){}})()`;
+export const viewBootScript = `(function(){try{var c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname),q=new URLSearchParams(location.search),p=c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:h?${JSON.stringify(MARRIAGE_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)},v=q.get('view');if(v!=='g'&&v!=='k'){v=null;if(!p.some(function(n){return q.has(n)})){var s=JSON.parse(localStorage.getItem(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'${STORAGE_KEY}'));if(h&&s)s=s.fields;if(s&&(s.view==='g'||s.view==='k'))v=s.view}}if(!v)v=matchMedia('(max-width: 760px)').matches?'k':'g';document.documentElement.setAttribute('${VIEW_ATTR}',v)}catch(e){}})()`;
 
 /**
  * Height the calculation table had for the same inputs (last load), as `--sk-ledger-h` on <html>:

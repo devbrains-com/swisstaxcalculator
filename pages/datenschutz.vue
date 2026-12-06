@@ -29,6 +29,10 @@
         du unter «Mehr Angaben» einträgst (Alter, Geschlecht, Konfession, Kinder, Anteil des
         Ehepartners).
       </p>
+      <p>
+        Bei der <NuxtLink to="/heirat">Heiratsstrafe</NuxtLink> gehen Wohngemeinde, die beiden
+        Löhne, Anzahl Kinder, Vermögen und Konfession an den Server.
+      </p>
 
       <h3>Was wir speichern</h3>
       <p>
@@ -45,7 +49,7 @@
         <tbody>
           <tr>
             <td>Karte</td>
-            <td>Einkommen oder Kapitalbezug</td>
+            <td>Einkommen, Kapitalbezug oder Heiratsstrafe</td>
           </tr>
           <tr>
             <td>Gemeinde</td>
@@ -53,7 +57,9 @@
           </tr>
           <tr>
             <td>Bruttoeinkommen oder Kapital</td>
-            <td>gerundet auf CHF 1’000</td>
+            <td>
+              gerundet auf CHF 1’000 (Heiratsstrafe: beide Löhne zusammen, ohne ihre Aufteilung)
+            </td>
           </tr>
           <tr>
             <td>Jahre</td>
@@ -61,7 +67,7 @@
           </tr>
           <tr>
             <td>Zivilstand</td>
-            <td>ledig oder verheiratet</td>
+            <td>ledig oder verheiratet (Heiratsstrafe: immer verheiratet)</td>
           </tr>
           <tr>
             <td>Kinder</td>
@@ -126,11 +132,13 @@
           deine Angaben im lokalen Speicher (localStorage, Eintrag «{{ STORAGE_KEY }}»): Wohnort,
           Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
           Karte. Die Angaben zum Kapitalbezug (Kapital, Jahre, «Mehr Angaben», Vergleich) stehen in
-          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»); Wohnort, Zivilstand und Kinder gelten
-          für beide Karten. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in
-          diesem Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung,
-          wie oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert beide Einträge, auch
-          für andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
+          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»), die zur Heiratsstrafe (Lohn,
+          Aufteilung, Vermögen, Konfession) ebenfalls («{{ MARRIAGE_STORAGE_KEY }}»); Wohnort,
+          Zivilstand und Kinder gelten für alle Karten. Das ist kein Cookie und wird nicht
+          übertragen: Der Speicher bleibt in diesem Browser auf diesem Gerät. An den Server gehen
+          deine Angaben nur für die Berechnung, wie oben beschrieben. «Angaben löschen» unter «Mehr
+          Angaben» leert alle Einträge, auch für andere offene Tabs und fürs Zurückblättern. Oder
+          gleich hier:
           <button class="btn sm" type="button" @click="clearStored">
             Gespeicherte Angaben löschen
           </button>
@@ -324,6 +332,39 @@
         </li>
       </ul>
 
+      <h3 id="heirat">Heiratsstrafe</h3>
+      <p>
+        Die Karte <NuxtLink to="/heirat">Heiratsstrafe</NuxtLink> rechnet für dasselbe Paar zweimal:
+        verheiratet (eine gemeinsame Steuererklärung, wie heute) und unverheiratet (zwei
+        Steuererklärungen). Sie zeigt die Differenz: über null die Heiratsstrafe, unter null den
+        Heiratsbonus. Beide Rechnungen gelten nach dem Recht des gezeigten Steuerjahres.
+      </p>
+      <ul>
+        <li>
+          <b>Unverheiratet</b> heisst hier: dieselben zwei Personen im Konkubinat, jede mit ihrem
+          Lohn, den Abzügen und dem Tarif einer unverheirateten Person, die nicht allein wohnt.
+        </li>
+        <li>
+          <b>Kinder</b> zählen bei der Person mit dem höheren Lohn: Sie hat die Kinderabzüge und den
+          Elterntarif, die andere Person wird ohne Kinder besteuert. So rechnet auch der Rechner der
+          ESTV. Das Gesetz teilt den Kinderabzug bei gemeinsamer Sorge und ohne Unterhaltszahlungen
+          hälftig; bei ungleichen Löhnen fällt die Heiratsstrafe darum hier leicht zu hoch aus.
+        </li>
+        <li>
+          <b>Vermögen</b> gehört beiden je zur Hälfte, beide haben dieselbe Konfession. Der Lohn ist
+          das einzige Einkommen, ohne Einzahlungen in die Säule 3a.
+        </li>
+        <li>
+          Die <b>Bundessteuer</b> ist überall gleich: Ihr Teil der Differenz gilt in jeder Gemeinde.
+          Die Unterschiede auf der Karte kommen von Kanton, Gemeinde und Kirche.
+        </li>
+        <li>
+          <b>Ab 2032</b> gilt die Individualbesteuerung (angenommen am 8. März 2026): Jede Person
+          wird einzeln besteuert. Die Kantone legen ihre neuen Tarife noch fest; die Karte rechnet
+          dazu nichts voraus.
+        </li>
+      </ul>
+
       <h2 id="quellensteuer">Quellensteuer</h2>
       <p>
         Wenn du an der Quelle besteuert wirst (zum Beispiel mit Ausweis B oder L), zieht dir der
@@ -394,7 +435,12 @@
 </template>
 
 <script setup lang="ts">
-import { CAPITAL_STORAGE_KEY, clearAllStored, STORAGE_KEY } from '~/lib/steuerkarte/storage';
+import {
+  CAPITAL_STORAGE_KEY,
+  clearAllStored,
+  MARRIAGE_STORAGE_KEY,
+  STORAGE_KEY
+} from '~/lib/steuerkarte/storage';
 
 definePageMeta({ layout: 'karte' });
 

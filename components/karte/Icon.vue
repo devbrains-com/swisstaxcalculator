@@ -32,7 +32,14 @@ const paths = {
   wallet:
     'M4 7.5h14a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7.5V6a2 2 0 0 1 2-2h10v3.5M16 13.8h.01',
   user: 'M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 20a7 7 0 0 1 14 0',
-  calendar: 'M5 6h14v14H5zM5 10h14M9 3.5V8M15 3.5V8'
+  calendar: 'M5 6h14v14H5zM5 10h14M9 3.5V8M15 3.5V8',
+  // the marriage map: two rings (masthead), two people, the order of its ranking
+  rings:
+    'M14 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM20 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM7.5 5.5 9 8M10.5 5.5 9 8',
+  pair: 'M11 8.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM2.5 19a5.5 5.5 0 0 1 11 0M19 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM16 14.6a4.5 4.5 0 0 1 5.5 4.4',
+  split: 'M4 12h16M12 5v14M7 8.5 4 12l3 3.5M17 8.5l3 3.5-3 3.5',
+  swap: 'M8 5v14M4.5 15.5 8 19l3.5-3.5M16 19V5M12.5 8.5 16 5l3.5 3.5',
+  kids: 'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 20a5.5 5.5 0 0 1 11 0'
 } as const;
 
 defineProps<{ name: keyof typeof paths }>();

@@ -40,6 +40,15 @@ export default defineNuxtConfig({
         rateLimiter: { tokensPerInterval: 600, interval: 300000 }
       }
     },
+    // marriage map: one request per input change (three batches, about 60 ms); the slider of the
+    // split sends at most one request per 70 ms while it is dragged, and none for a position it
+    // had before
+    '/api/marriage-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 900, interval: 300000 }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
     '/geo/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
@@ -58,7 +67,15 @@ export default defineNuxtConfig({
     prerender: {
       // every page is prerendered (the server has no Vue renderer, see copyDataModule);
       // the pages only call the API on the client
-      routes: ['/', '/kapitalbezug', '/rechner', '/datenschutz', '/poc/tax-map', '/admin']
+      routes: [
+        '/',
+        '/kapitalbezug',
+        '/heirat',
+        '/rechner',
+        '/datenschutz',
+        '/poc/tax-map',
+        '/admin'
+      ]
     }
   },
   security: {

@@ -8,7 +8,7 @@
 </template>
 
 <script setup lang="ts">
-// Map pages (/, /kapitalbezug and /datenschutz): own design tokens, self-hosted fonts, light and dark theme
+// Map pages (/, /kapitalbezug, /heirat and /datenschutz): own design tokens, self-hosted fonts, light and dark theme
 import '@fontsource-variable/fraunces/opsz.css';
 import '@fontsource-variable/fraunces/opsz-italic.css';
 import '@fontsource-variable/geist/wght.css';
@@ -16,6 +16,7 @@ import '@fontsource-variable/geist-mono/wght.css';
 import '~/assets/css/karte.css';
 import '~/assets/css/karte-berechnung.css';
 import '~/assets/css/kapital.css';
+import '~/assets/css/heirat.css';
 import '~/assets/css/karte-sheet.css';
 import '~/assets/css/karte-mobile.css';
 import { themeBootScript } from '~/composables/useKarteTheme';

@@ -1,5 +1,6 @@
 import { getHeader, type H3Event } from 'h3';
 import type { CapitalMapResult } from '../../lib/taxes/capitalMap';
+import type { MarriageMapResult } from '../../lib/taxes/marriageMap';
 import type { TaxMapResult } from '../../lib/taxes/taxMap';
 import { database } from '../lib/database';
 
@@ -10,10 +11,13 @@ let retryAt = 0;
 
 /** A row of the usage log: what was calculated, never who calculated or the advanced inputs */
 interface CalculationLogEntry {
-  type: 'income' | 'capital';
+  type: 'income' | 'capital' | 'marriage';
   year: number;
   bfs: number | null;
-  /** Gross income, or the withdrawn capital of the capital map (stored rounded to CHF 1'000) */
+  /**
+   * Gross income (marriage map: of both partners together), or the withdrawn capital of the
+   * capital map (stored rounded to CHF 1'000)
+   */
   amount: number;
   relationship: 's' | 'm';
   children: number;
@@ -96,6 +100,31 @@ export function logCapitalCalculation(
       children: result.children,
       adjusted: result.adjusted,
       years: result.years
+    },
+    responseMs
+  );
+}
+
+/**
+ * A calculation of the marriage map (/heirat): the income of both partners together, as a
+ * married couple. How it is split between them, the wealth and the confession are never stored.
+ */
+export function logMarriageCalculation(
+  event: H3Event,
+  result: MarriageMapResult,
+  responseMs: number
+) {
+  log(
+    event,
+    {
+      type: 'marriage',
+      year: result.year,
+      bfs: result.home,
+      amount: result.incomes[0] + result.incomes[1],
+      relationship: 'm',
+      children: result.children,
+      adjusted: result.adjusted,
+      years: null
     },
     responseMs
   );

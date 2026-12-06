@@ -1,9 +1,11 @@
 <template>
   <div class="legend">
     <div class="lg-words">
-      <span>← günstiger</span>
-      <span class="lg-du">{{ model && !model.referenceIsMedian ? 'Du' : 'Median' }}</span>
-      <span>teurer →</span>
+      <span>← {{ versus ? versus.negative : 'günstiger' }}</span>
+      <span class="lg-du">{{
+        versus ? '0' : model && !model.referenceIsMedian ? 'Du' : 'Median'
+      }}</span>
+      <span>{{ versus ? versus.positive : 'teurer' }} →</span>
     </div>
     <div class="lg-bar" role="group" aria-label="Klassen der Karte">
       <button
@@ -40,7 +42,11 @@
         <p v-if="store.view.value === 'k'">
           Kantone zeigen den Median ihrer Gemeinden. Jede Gemeinde zählt gleich.
         </p>
-        <p v-if="store.result.value">
+        <p v-if="versus && store.result.value">
+          Null ist die Mitte: {{ versus.a }} und {{ versus.b }} kosten gleich viel. Der Anteil des
+          Bundes ({{ signed(store.result.value.bund) }}) ist überall gleich.
+        </p>
+        <p v-else-if="store.result.value">
           Die Bundessteuer (CHF {{ chf(store.result.value.bund) }}) ist überall gleich und färbt die
           Karte nie.
         </p>
@@ -79,8 +85,21 @@ const barHeight = (cls: number) => {
   const max = Math.max(1, ...counts.value);
   return `${(model.value ? 10 + (20 * counts.value[cls]) / max : 10).toFixed(1)}px`;
 };
+/** Compare mode: the map shows a − b of two scenarios, centred on 0 */
+const versus = computed(() => store.versus?.words);
 const classText = (cls: number) => {
   const { band, mid, outer } = breaks.value;
+  const v = versus.value;
+  if (v) {
+    const side = cls < 4 ? v.negative : v.positive;
+    const range = [
+      '',
+      `über CHF ${chf(outer)}`,
+      `CHF ${chf(mid)} bis ${chf(outer)}`,
+      `CHF ${chf(band)} bis ${chf(mid)}`
+    ][cls < 4 ? cls : 8 - cls];
+    return cls === 4 ? `kein Unterschied (±CHF ${chf(band)})` : `${side} ${range}`;
+  }
   return [
     '',
     `mehr als CHF ${chf(outer)} günstiger`,
@@ -93,6 +112,7 @@ const classText = (cls: number) => {
   ][cls];
 };
 const title = computed(() => {
+  if (versus.value) return `${versus.value.a} − ${versus.value.b}, ${versus.value.unit}`;
   const reference = store.homeName.value ?? 'zum Schweizer Median';
   return `Differenz ${store.homeName.value ? `zu ${reference}` : reference}, ${capital ? 'CHF einmalig' : 'CHF pro Jahr'}`;
 });

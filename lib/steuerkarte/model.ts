@@ -165,10 +165,11 @@ const buildView = (
   order: (item: { index: number }) => number,
   reference: number,
   breaks: Breaks,
-  homeId: number | undefined
+  homeId: number | undefined,
+  descending: boolean
 ): ViewModel => {
   const items = rows as MapItem[];
-  items.sort((a, b) => a.value - b.value || order(a) - order(b));
+  items.sort((a, b) => (descending ? b.value - a.value : a.value - b.value) || order(a) - order(b));
   const counts = [0, 0, 0, 0, 0, 0, 0, 0];
   let maxAbs = 1;
   items.forEach((item, position) => {
@@ -192,6 +193,18 @@ const buildView = (
   };
 };
 
+export interface ModelOptions {
+  /**
+   * What the scale is centred on. 'home' (default): the taxes of the home municipality, or the
+   * median of all municipalities without one. 'zero': the compare mode, where the values are
+   * differences of two scenarios already (lib/steuerkarte/compare.ts): the classes say which
+   * scenario costs more here, wherever the user lives.
+   */
+  centre?: 'home' | 'zero';
+  /** Ranking from the highest value to the lowest (default: from the lowest) */
+  descending?: boolean;
+}
+
 /**
  * Everything the page shows, derived from one server result: differences to the home
  * municipality, ranks, class breaks, counts and the canton aggregates.
@@ -202,13 +215,16 @@ const buildView = (
 export const buildModel = (
   result: TaxMapResult,
   locations: PreparedLocations,
-  homeBfs: number | null
+  homeBfs: number | null,
+  { centre = 'home', descending = false }: ModelOptions = {}
 ): TaxMapModel => {
   const total = result.total;
   const homeIndex = homeBfs === null ? -1 : (locations.indexByBfs.get(homeBfs) ?? -1);
-  const referenceIsMedian = homeIndex < 0;
-  const reference = referenceIsMedian ? median(total) : total[homeIndex];
+  const zero = centre === 'zero';
+  const referenceIsMedian = !zero && homeIndex < 0;
+  const reference = zero ? 0 : referenceIsMedian ? median(total) : total[homeIndex];
   const breaks = classBreaks(total.map((value) => value - reference));
+  const hasHome = homeIndex >= 0;
 
   const g = buildView(
     'g',
@@ -222,7 +238,8 @@ export const buildModel = (
     (item) => locations.nameRank[item.index],
     reference,
     breaks,
-    referenceIsMedian ? undefined : locations.bfs[homeIndex]
+    hasHome ? locations.bfs[homeIndex] : undefined,
+    descending
   );
 
   const aggregates: CantonAggregate[] = [];
@@ -257,11 +274,13 @@ export const buildModel = (
     (item) => item.index,
     reference,
     breaks,
-    referenceIsMedian ? undefined : locations.cantonNo[homeIndex]
+    hasHome ? locations.cantonNo[homeIndex] : undefined,
+    descending
   );
 
+  // the position of the home among all municipalities: not where the scale is centred on zero
   let summary: TaxMapSummary | undefined;
-  if (!referenceIsMedian) {
+  if (!zero && hasHome) {
     let cheaper = 0;
     let dearer = 0;
     let rank = 1;

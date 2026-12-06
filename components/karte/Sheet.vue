@@ -17,7 +17,14 @@
       <template #title>
         <div>
           <h2>Rangliste</h2>
-          <span class="bs-sub">{{ countText }}</span>
+          <span class="bs-sub"
+            >{{ countText
+            }}<template v-if="store.versus">
+              ·
+              <button class="lsort" type="button" @click="store.versus.toggleOrder()">
+                {{ first }} zuerst<KarteIcon name="swap" />
+              </button> </template
+          ></span>
         </div>
       </template>
       <KarteRanking />
@@ -90,12 +97,18 @@ const countText = computed(() => {
   const unit = store.view.value === 'k' ? 'Kantone' : 'Gemeinden';
   return `${chf(model?.items.length ?? 0)} ${unit}`;
 });
+/** What the ranking starts with (compare mode: the side of the difference, e.g. "Heiratsstrafe") */
+const first = computed(() => {
+  const versus = store.versus;
+  if (!versus) return 'günstigste';
+  return versus.order.value === 'desc' ? versus.words.positive : versus.words.negative;
+});
 const dockText = computed(() => {
   if (!store.ready.value) return 'wird berechnet …';
   const model = store.viewModel.value;
   return model?.home
     ? `${countText.value} · du: Rang ${chf(model.home.rank)}`
-    : `${countText.value} · günstigste zuerst`;
+    : `${countText.value} · ${first.value} zuerst`;
 });
 
 const closeDrawer = () => {

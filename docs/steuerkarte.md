@@ -409,7 +409,8 @@ measured as the height of the page from the first frame to the final one: before
 
 The second map of the product: the one-off tax on a withdrawal of pension capital (pillar 2,
 vested benefits, pillar 3a) in every municipality. Same layout, map, legend, ranking and sheets
-as the income map; the masthead has the two maps as tabs («Einkommen | Kapitalbezug»).
+as the income map; the masthead has the maps as tabs («Einkommen | Kapitalbezug |
+Heiratsstrafe»).
 
 ### Data flow
 
@@ -509,17 +510,154 @@ is kept. The admin statistics count income rows only.
 
 ### Code
 
-| File                             | Content                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `lib/taxes/capitalMap.ts`        | validation, the batches per staggering, the column result                                                                            |
-| `server/api/capital-map.post.ts` | the route (Server-Timing, usage log)                                                                                                 |
-| `composables/useCapitalMap.ts`   | the store of the page; `composables/useMapStore.ts` is the part both maps share with the map, the legend, the ranking and the search |
-| `lib/steuerkarte/capital.ts`     | inputs, address and storage codec, the result as the shared map model reads it, the method of each canton in one sentence            |
-| `components/kapital/*.vue`       | inputs, «Mehr Angaben», summary, detail card, «Staffeln oder umziehen?»                                                              |
+| File                             | Content                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/taxes/capitalMap.ts`        | validation, the batches per staggering, the column result                                                                                                                      |
+| `server/api/capital-map.post.ts` | the route (Server-Timing, usage log)                                                                                                                                           |
+| `composables/useCapitalMap.ts`   | the store of the page (on `useMapCore.ts` and `usePageState.ts`); `composables/useMapStore.ts` is the part all maps share with the map, the legend, the ranking and the search |
+| `lib/steuerkarte/capital.ts`     | inputs, address and storage codec, the result as the shared map model reads it, the method of each canton in one sentence                                                      |
+| `components/kapital/*.vue`       | inputs, «Mehr Angaben», summary, detail card, «Staffeln oder umziehen?»                                                                                                        |
 
 Schwyz: the engine applies the law in force (cap of 1.5 % from 2026); the canton assesses
 provisionally with the former cap until the Federal Supreme Court has decided. Every Schwyz
 municipality and the canton card carry a note with the explanation (`PROVISIONAL_CANTON`).
+
+## Compare mode and the Heiratsstrafe (`/heirat`)
+
+The third map, and the first use of the compare mode: a map of the difference of two scenarios
+per municipality, a − b, on the diverging scale centred on 0 (class 4: about no difference,
+blue: b costs more, orange: a costs more). `/heirat` compares the taxes of a couple married (a)
+with the taxes of the same two people unmarried (b): above 0 the Heiratsstrafe, below 0 the
+Heiratsbonus. The masthead has the three maps as tabs («Einkommen | Kapitalbezug |
+Heiratsstrafe»; on phones without their icons).
+
+### The compare mode (reusable)
+
+| Layer  | Module                                                     | What a new comparison provides                                                                                                                                                                                                                               |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server | `lib/taxes/compareMap.ts`                                  | `calculateCompareMap(year, bfs, { a, b }, fail)`: each scenario is a list of taxpayers (engine households without a municipality) whose taxes add up. Identical taxpayers, also across the scenarios, are one batch. Result: `CompareMapResult { a, b }`     |
+| Model  | `lib/steuerkarte/compare.ts`                               | `compareAsTaxMapResult` (a − b as the result the shared model reads), `buildCompareModel` (= `buildModel(…, { centre: 'zero', descending })`), `compareParts` (both scenarios of a municipality by recipient), `compareShares`, `compareCounts`, `MapVersus` |
+| Store  | `composables/useMapCore.ts`, `composables/usePageState.ts` | `createMapCore({ home, result, model })`: view, static data, model, selection, requests. `createPageState`: the address and the storage of the browser with the rules of «Reload». A store adds its inputs and `versus: MapVersusState`                      |
+| UI     | `components/karte/*`                                       | nothing: with `store.versus` the legend («← Heiratsbonus · 0 · Heiratsstrafe →», title «verheiratet − unverheiratet»), the ranking (one signed column, the order turns: `versus.toggleOrder`), the tooltip and the dock word themselves from `MapVersus`     |
+
+A further comparison (an own home with and without the imputed rental value, one set of
+deductions against another) is: a module like `lib/taxes/marriageMap.ts` that builds the
+taxpayers of both scenarios, a route, a store like `composables/useMarriageMap.ts` with its
+`MapVersus` words, and a page with its inputs, summary and detail card. Two tax years need the
+municipalities of both years mapped onto each other first: the columns of a `CompareMapResult`
+belong to the municipalities of one year.
+
+`useCapitalMap.ts` and `useMarriageMap.ts` are built on the core and the page state. The income
+store (`useTaxMap.ts`) still has its own copy of both (its comparison, calculation table and
+detail requests are woven into them); moving it is a follow-up.
+
+### Data flow
+
+| Request                      | When                                                                                | Payload                                                                                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (shared)                                                                       | the municipalities in the order of the result columns                                                                                                                            |
+| `POST /api/marriage-map`     | every input change (amounts debounced 250 ms, the slider 70 ms, stale ones aborted) | `{ bfs?, income1, income2, children, wealth, confession }` → `a` and `b`: `bund`, `canton[n]`, `city[n]`, `church[n]`, `personal[n]`, `total[n]`; 86 to 96 KB (17 to 22 KB gzip) |
+
+One request answers the map, the ranking, the summary and every detail card (both scenarios by
+recipient). It costs three batches over all municipalities: the married couple and each of the
+two partners; two when both partners are taxed alike (same salary, no children). Measured on the
+production build (2110 municipalities, `Server-Timing`, 40 requests each, on a busy machine):
+median 55 to 67 ms for three batches, 41 ms for two, 72 ms with wealth and church tax; the
+income map took 25 ms (single) to 47 ms (married, two children) in the same run. The store
+keeps the last 24 responses by request body (`cache` of `createRequest`): a position the slider
+had before is shown at once without a request.
+
+Inputs: «Bruttolohn zusammen» and the split between the two (slider, 100 / 0 to 50 / 50 in
+steps of 5), children; behind «Mehr Angaben» the wealth and the confession. Residence and
+children are the shared inputs of the other maps (`sk-angaben-v1`), the rest is stored under
+`sk-heirat-v1` (`lib/steuerkarte/marriage.ts`: address parameters `income`, `split`, `wealth`,
+`conf`, `view`, `sort=bonus`). The civil status of the other maps is not an input here and is
+carried along untouched.
+
+### The baseline: unmarried
+
+Both scenarios are the law of the tax year shown. Married: one taxpayer (relationship `m`) with
+both salaries, the whole wealth and all children. Unmarried: two taxpayers with the engine's
+relationship `c` (Konkubinat: the tariff and the deductions of an unmarried person who does not
+live alone), each with
+
+- the own salary and the pension fund contribution estimated for it (the same amounts as in
+  the married household), the same confession, half of the wealth;
+- the children with the partner who earns more (the first one on a tie): child deductions and
+  the tariff of parents (DBG art. 36 al. 2bis and the cantonal equivalents); the other partner
+  is taxed without children.
+
+No pillar 3a in either scenario. `s` (alone) is not the baseline: some cantons give a single
+household a deduction the couple would not get after moving in together.
+
+Evidence (ESTV calculator, 2026, age 40, no confession, the pension fund contribution the
+calculator proposes; the map estimates the same contributions for these salaries):
+
+| Case                          | Municipality | Married | Unmarried (sum)       | Difference | Engine    |
+| ----------------------------- | ------------ | ------- | --------------------- | ---------- | --------- |
+| 90'000 + 60'000, two children | Zürich       | 10'736  | 3'407 + 4'657 = 8'064 | +2'672     | identical |
+|                               | Bern         | 17'016  | 15'956                | +1'060     | identical |
+|                               | Basel        | 13'845  | 13'243                | +602       | identical |
+|                               | Genève       | 10'955  | 6'843                 | +4'112     | identical |
+|                               | Zug          | 2'003   | 1'736                 | +267       | identical |
+| 75'000 + 75'000, no children  | Zürich       | 15'758  | 2 × 7'080 = 14'160    | +1'598     | identical |
+|                               | Bern         | 22'351  | 22'306                | +45        | identical |
+|                               | Basel        | 18'931  | 18'148                | +783       | identical |
+|                               | Genève       | 19'113  | 18'598                | +515       | identical |
+|                               | Zug          | 6'321   | 5'864                 | +457       | identical |
+
+Lausanne and St. Gallen differ from the ESTV only by the documented deviations of the engine
+(VD: cohabiting parents, art. 42; SG: child age 5). The cases are pinned in
+`lib/taxes/test/marriageMap.test.ts`.
+
+Known simplification: with joint custody and no maintenance payments the law gives the parent
+tariff to the parent with the higher income (ESTV Kreisschreiben Nr. 30) but splits the child
+deduction in halves (DBG art. 35 al. 1 let. a; most cantons follow). The ESTV calculator and
+this map give the whole deduction to one taxpayer: with unequal incomes the unmarried couple is
+taxed slightly too low and the penalty is slightly too high; with equal incomes there is no
+difference. Not modelled either: maintenance payments, different confessions, another
+allocation of children or wealth.
+
+2032: voters accepted individual taxation on 8.3.2026, it enters into force on 1.1.2032 and
+the cantons adapt their laws until then. The page says so in one line (with an explanation
+behind the info button) and projects nothing: the federal tariff of 2032 is not in the engine,
+the cantonal ones do not exist yet.
+
+### Page
+
+- Headline: the answer («Heiratsstrafe in Zürich: CHF 2'672 pro Jahr», with a selected place
+  «…, in Zug CHF 267»), the question «Heiratsstrafe oder Heiratsbonus?» without a residence;
+  the same reserved height as on the capital map.
+- Summary: the difference at the residence, both totals, the federal share («davon Bund»: the
+  same everywhere) and how many municipalities have a penalty, about no difference, a bonus.
+- Detail: a table by recipient (Bund «überall gleich», Kanton, Gemeinde, Kirche,
+  Personalsteuer, credits) with the columns verheiratet, unverheiratet, Differenz; a canton
+  shows the median of its municipalities, the federal share and the range.
+- The frame (hero, inputs, «Mehr Angaben», no-amount state) is the one of the capital map
+  (`kapital.css`, root class `kapital heirat`); `assets/css/heirat.css` holds the slider, the
+  detail table and the compare styles of the shared components.
+
+### Usage log
+
+`logMarriageCalculation` writes a row with `type = 'marriage'`
+(`migrations/007_marriage_type.sql`): the income of both together rounded to CHF 1'000,
+relationship `m`, children, and the number of adjusted inputs. The split, the wealth and the
+confession are never stored.
+
+### Code
+
+| File                              | Content                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `lib/taxes/compareMap.ts`         | two scenarios in every municipality, batches deduplicated                         |
+| `lib/taxes/marriageMap.ts`        | validation, the taxpayers of both scenarios (the baseline), the result            |
+| `lib/taxes/marriageMapInput.ts`   | the wire format, defaults and limits (no dependencies: the client imports it)     |
+| `server/api/marriage-map.post.ts` | the route (Server-Timing, usage log)                                              |
+| `lib/steuerkarte/compare.ts`      | the compare model and its words                                                   |
+| `lib/steuerkarte/marriage.ts`     | inputs, address and storage codec, words of the page                              |
+| `composables/useMapCore.ts`       | what every map store shares: view, static data, model, selection, requests        |
+| `composables/usePageState.ts`     | address and storage of a map page (link wins, tabs, clear signal)                 |
+| `composables/useMarriageMap.ts`   | the store of the page                                                             |
+| `components/heirat/*.vue`         | inputs with the slider, «Mehr Angaben», summary, detail card, the note about 2032 |
 
 ## Static data (rebuild per year)
 
@@ -544,4 +682,7 @@ in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `canton
 - JavaScript of `/`: 189 KB transferred (591 KB raw) in 18 files; CSS 10 KB; fonts 201 KB
   (4 woff2 files); geometry 85 KB
 - `/api/tax-map/detail` with four municipalities (200 calculations): 2 to 3 ms
+- `/api/marriage-map` (two scenarios, three batches): median 55 to 67 ms on the server, 17 to
+  22 KB gzip; layout shift of a reload of `/heirat` with a stored residence: 0.000 (phone) and
+  below 0.001 (1440 px)
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)

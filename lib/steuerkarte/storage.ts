@@ -188,6 +188,9 @@ export const writeStored = (state: StoredState | null) => {
  */
 export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
 
+/** The marriage map (/heirat) does the same with its inputs (lib/steuerkarte/marriage.ts) */
+export const MARRIAGE_STORAGE_KEY = 'sk-heirat-v1';
+
 /**
  * Tells the other tabs that the inputs were deleted. A tab can not see that from the two keys
  * alone: one that has nothing stored yet (a first input, its save still pending) finds the storage
@@ -197,7 +200,7 @@ export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
 export const CLEAR_SIGNAL_KEY = 'sk-geloescht';
 
 /**
- * "Angaben löschen", on either page and on the privacy page: nothing of the inputs is left in the
+ * "Angaben löschen", on every map and on the privacy page: nothing of the inputs is left in the
  * browser, and no other tab writes them back (isClearSignal). Never throws: false if the storage
  * is not available.
  */
@@ -205,6 +208,7 @@ export const clearAllStored = () => {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(CAPITAL_STORAGE_KEY);
+    window.localStorage.removeItem(MARRIAGE_STORAGE_KEY);
     try {
       window.localStorage.setItem(CLEAR_SIGNAL_KEY, newStorageId());
     } finally {
@@ -398,6 +402,29 @@ export const STATE_PARAMS: readonly string[] = [
   'view'
 ];
 
+/**
+ * Parameters that carry inputs in the address of any map page (the income map, the capital map,
+ * the marriage map): an address with one of them is a link, which wins over the stored inputs.
+ * The script that runs before the first paint needs them in one list; a test keeps it complete.
+ */
+export const ANY_STATE_PARAMS: readonly string[] = [
+  ...STATE_PARAMS,
+  // capital map
+  'k',
+  'n',
+  'age',
+  'sex',
+  'conf',
+  'pk',
+  'pa',
+  'ps',
+  'pc',
+  // marriage map
+  'split',
+  'wealth',
+  'sort'
+];
+
 /** Attribute of <html> that names what the summary shows (the skeleton reserves that height) */
 export const SUMMARY_ATTR = 'data-sk-sum';
 /** Its tokens: `home` (a home municipality), `cmp` (compared municipalities) */
@@ -412,4 +439,4 @@ export const summaryTokens = (home: boolean, compared: boolean) =>
  * own address of deleted inputs restores nothing. Only for a page the server rendered: a map that
  * is mounted later (back from another page) sets the attribute itself, from the restored inputs.
  */
-export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('${SUMMARY_ATTR}',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;
+export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(ANY_STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('${SUMMARY_ATTR}',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;

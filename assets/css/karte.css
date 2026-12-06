@@ -2646,7 +2646,7 @@ body.sk-body {
   }
 }
 
-/* ───────── One product, two maps: the tabs of the masthead ───────── */
+/* ───────── One product, several maps: the tabs of the masthead ───────── */
 .sk {
   .top {
     border-bottom: 1px solid var(--line);
@@ -2695,7 +2695,7 @@ body.sk-body {
     /* a strip above the sticky bar: it scrolls away, the bar stays */
     .mtabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       border-bottom: 1px solid var(--line);
       background: var(--paper);
     }

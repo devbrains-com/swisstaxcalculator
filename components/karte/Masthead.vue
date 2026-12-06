@@ -1,5 +1,5 @@
 <template>
-  <!-- small screens: the two maps as a strip above the sticky bar of the page -->
+  <!-- small screens: the maps as a strip above the sticky bar of the page -->
   <nav class="mtabs" :class="{ full: !slim }" aria-label="Karten">
     <!-- the map pages: brand and theme up here, the bar below holds only the home input -->
     <NuxtLink v-if="!slim" class="mbrand" to="/" aria-label="Steuerkarte Schweiz">
@@ -24,7 +24,7 @@
           <KarteMark />
           Steuerkarte Schweiz
         </NuxtLink>
-        <!-- one product, two maps: residence and civil status go along (see pageLinks) -->
+        <!-- one product, several maps: residence and civil status go along (see pageLinks) -->
         <nav class="modes" aria-label="Karten">
           <component
             :is="tab.current ? 'a' : NuxtLink"
@@ -56,8 +56,8 @@ import { NuxtLink } from '#components';
 defineProps<{ slim?: boolean }>();
 
 /**
- * The masthead of the map pages and the text pages. The two maps (income, capital withdrawal)
- * are tabs right after the brand; the map page provides where they lead (text pages have no
+ * The masthead of the map pages and the text pages. The maps (income, capital withdrawal,
+ * marriage penalty) are tabs right after the brand; the map page provides where they lead (text pages have no
  * store: the plain addresses).
  */
 const store = useOptionalMapStore();
@@ -80,6 +80,14 @@ const tabs = computed(() => {
       title: 'Zum Kapitalbezug: Wohnort und Zivilstand bleiben',
       to: links?.capital ?? { path: '/kapitalbezug' },
       current: store?.kind === 'capital'
+    },
+    {
+      key: 'marriage',
+      label: 'Heiratsstrafe',
+      icon: 'rings',
+      title: 'Zur Heiratsstrafe: Wohnort und Kinder bleiben',
+      to: links?.marriage ?? { path: '/heirat' },
+      current: store?.kind === 'marriage'
     }
   ] as const;
 });

@@ -35,7 +35,9 @@
           <b>{{ tipDetail.item.name }}</b>
           <span v-if="tipDetail.kind === 'g'" class="kt">{{ tipDetail.item.canton }}</span>
           <span class="tdiff" :class="diffClass(tipDetail.item.cls)">{{ tipDiff }}</span>
-          <span class="tval num">CHF {{ chf(tipDetail.item.value) }}</span>
+          <span class="tval num">{{
+            versus ? tipWord(tipDetail.item) : `CHF ${chf(tipDetail.item.value)}`
+          }}</span>
         </div>
         <div class="mapbar">
           <div class="seg" role="group" aria-label="Ansicht der Karte">
@@ -60,11 +62,19 @@
           </div>
           <!-- short key above the fold, the full legend is below the map -->
           <p v-if="store.ready.value && !focused" class="mapkey">
-            <span><i style="background: var(--c2)" />Blau: tiefer</span>
-            <span aria-hidden="true">·</span>
-            <span
-              ><i style="background: var(--c6)" />Orange: höher als <b>{{ keyReference }}</b></span
-            >
+            <template v-if="versus">
+              <span><i style="background: var(--c2)" />Blau: {{ versus.negative }}</span>
+              <span aria-hidden="true">·</span>
+              <span><i style="background: var(--c6)" />Orange: {{ versus.positive }}</span>
+            </template>
+            <template v-else>
+              <span><i style="background: var(--c2)" />Blau: tiefer</span>
+              <span aria-hidden="true">·</span>
+              <span
+                ><i style="background: var(--c6)" />Orange: höher als
+                <b>{{ keyReference }}</b></span
+              >
+            </template>
           </p>
           <!-- a framed canton: its municipalities, the rest of the country faded -->
           <div v-if="focused" class="focuschip">
@@ -415,6 +425,15 @@ const onClick = (event: MouseEvent) => {
   store.select(id !== null && store.viewModel.value?.byId.has(id) ? id : null, 'map');
 };
 
+/** Compare mode: the map shows a − b of two scenarios, centred on 0 */
+const versus = computed(() => store.versus?.words);
+/** Compare mode: which way the difference of a place goes, in a word */
+const tipWord = (item: { value: number; cls: number }) =>
+  !versus.value || item.cls === 4
+    ? 'kein Unterschied'
+    : item.value > 0
+      ? versus.value.positive
+      : versus.value.negative;
 const tipDetail = computed(() => store.hoveredDetail.value);
 const tipDiff = computed(() => {
   const item = tipDetail.value?.item;
@@ -498,6 +517,9 @@ const onKeydown = (event: KeyboardEvent) => {
 
 const canvasLabel = computed(() => {
   const unit = store.view.value === 'k' ? 'Kanton' : 'Gemeinde';
+  const v = versus.value;
+  if (v)
+    return `Karte der Schweiz: Steuern ${v.a} minus ${v.b}, je ${unit}. Orange ist ${v.positive}, Blau ${v.negative}. Die Rangliste enthält dieselben Angaben als Liste.`;
   const reference = store.homeName.value ?? 'dem Schweizer Median';
   return `Karte der Schweiz: Steuern je ${unit} im Vergleich zu ${reference}. Blau ist günstiger, Orange teurer. Die Rangliste enthält dieselben Angaben als Liste.`;
 });
