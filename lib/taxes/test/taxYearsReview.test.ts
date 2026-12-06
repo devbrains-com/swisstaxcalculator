@@ -185,12 +185,19 @@ describe('[AR-StG-38] AR child deduction until 2019: school stage, age as fallba
 });
 
 describe('[ZG-StG-33-5] ZG rent lump sums: indexed income limits per year', () => {
-  const household = (year: number, gross: number, married: boolean): TaxInput =>
+  const household = (
+    year: number,
+    gross: number,
+    married: boolean,
+    childrenAges: number[] = []
+  ): TaxInput =>
     input({
       year,
       cantonId: 25,
       locationId: 1701,
       relationship: married ? 'm' : 's',
+      children: childrenAges.length,
+      childrenAges,
       persons: [
         { age: 40, confession: 'other', incomeType: 'gross', income: gross },
         ...(married
@@ -205,9 +212,12 @@ describe('[ZG-StG-33-5] ZG rent lump sums: indexed income limits per year', () =
       .filter((d) => d.id === 'AbzMiete_EK')
       .reduce((acc, d) => acc + d.amountCanton, 0);
     const other = details.deductionsIncome
-      .filter((d) => !d.id.startsWith('Soz') && d.id !== 'AbzMiete_EK')
+      .filter((d) => !d.id.startsWith('Soz') && !['AbzMiete_EK', 'EigenBetr_EK'].includes(d.id))
       .reduce((acc, d) => acc + d.amountCanton, 0);
-    return { rent, reine: details.netIncomeCanton - other };
+    const ownChildcare = details.deductionsIncome
+      .filter((d) => d.id === 'EigenBetr_EK')
+      .reduce((acc, d) => acc + d.amountCanton, 0);
+    return { rent, ownChildcare, reine: details.netIncomeCanton - other };
   };
 
   // ESTV calculator, Baar: the lump sum up to exactly the limit (Reineinkommen), 0 one franc above;
@@ -248,6 +258,34 @@ describe('[ZG-StG-33-5] ZG rent lump sums: indexed income limits per year', () =
       }
     }
   );
+
+  // ESTV 2020, Baar, single parent with a child of 8, gross 211'000: Reineinkommen 181'512 >
+  // 181'000, no rent deduction although the own childcare (6'000) would bring it below the limit:
+  // the limit applies to the Reineinkommen before the social deductions (Wegleitung code 407)
+  test('2020: single parent with own childcare: the limit before the own childcare', async () => {
+    const parent = (gross: number) => household(2020, gross, false, [8]);
+    let lo = 190000;
+    let hi = 240000;
+    expect((await rentAndReine(parent(lo))).rent).toBe(4000);
+    expect((await rentAndReine(parent(hi))).rent).toBe(0);
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if ((await rentAndReine(parent(mid))).rent === 4000) lo = mid;
+      else hi = mid;
+    }
+    const below = await rentAndReine(parent(lo));
+    const above = await rentAndReine(parent(hi));
+    expect([below.ownChildcare, above.ownChildcare]).toEqual([6000, 6000]);
+    expect(below.reine).toBeLessThanOrEqual(181000);
+    expect(below.reine).toBeGreaterThan(181000 - 2);
+    expect(above.reine).toBeGreaterThan(181000);
+    // the review case: Reineinkommen about 181'500, after the own childcare about 175'500
+    let gross = hi;
+    while ((await rentAndReine(parent(gross))).reine < 181500) gross += 100;
+    const r = await rentAndReine(parent(gross));
+    expect(r.reine - r.ownChildcare).toBeLessThan(181000);
+    expect(r.rent).toBe(0);
+  });
 
   test('2020: single with a Reineinkommen of 90485 gets the lump sum (review example)', async () => {
     let lo = 95000;

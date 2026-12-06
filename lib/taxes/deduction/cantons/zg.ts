@@ -12,6 +12,7 @@ import {
   fixedRule,
   fortuneRules,
   ownChildcareRule,
+  previousAmount,
   reineinkommen,
   tableValue
 } from '../rules';
@@ -84,7 +85,10 @@ const lumpSumLimits: Record<number, [number, number]> = {
  */
 const rentUntil2020: DeductionRule['apply'] = (ctx) => {
   const h = ctx.household;
-  const income = reineinkommen(ctx);
+  // the Reineinkommen before the social deductions of § 33: the own childcare (§ 33 Abs. 2,
+  // calculated before) does not reduce it (Wegleitung 2020 p. 43, code 407: "Vom Reineinkommen
+  // (Code 299)"; ESTV 2020, Baar, single parent with a child of 8: no rent deduction above 181'000)
+  const income = reineinkommen(ctx) + previousAmount(ctx, 'EigenBetr_EK');
   const share =
     income <= indexedIncomeLimit(ctx.year)
       ? byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.2 * rentExpenses(ctx) + 1e-9))
