@@ -1,4 +1,4 @@
-import type { InjectionKey } from 'vue';
+import type { InjectionKey, Ref } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 import type { Topology } from 'topojson-specification';
 import type {
@@ -30,7 +30,7 @@ import type {
   Detail,
   MunicipalityDetail
 } from '~/lib/steuerkarte/detailOf';
-import { chf, parseIncome } from '~/lib/steuerkarte/format';
+import { chf, childrenText, parseIncome, relationshipText } from '~/lib/steuerkarte/format';
 import {
   activeAmounts,
   clearAllStored,
@@ -60,6 +60,9 @@ import type {
 } from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
+import { createPageAlert } from '~/lib/steuerkarte/alert';
+import { createLocationList } from '~/lib/steuerkarte/locationList';
+import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -85,7 +88,6 @@ const INCOME_DEBOUNCE_MS = 250;
 const STORE_DEBOUNCE_MS = 200;
 /** Parameters of the address that carry the calculation: a link with one of them is a whole state */
 const LEDGER_DEBOUNCE_MS = 120;
-const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
 const ZOOM_TO_MUNICIPALITIES = 1.7;
 const ZOOM_BACK_TO_CANTONS = 1.15;
@@ -104,6 +106,12 @@ const EXTRA_FIELDS: readonly string[] = [
 ];
 
 export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
+
+/** The map pages of the product (the tabs of the masthead) */
+export type MapKind = 'income' | 'capital' | 'marriage';
+export type PageLink = { path: string; query?: Record<string, string> };
+/** Where the tabs lead from a page: the shared inputs go along where the browser stores nothing */
+export type PageLinks = Record<MapKind, PageLink>;
 
 export interface Timing {
   /** Input change (request start) -> response parsed */
@@ -291,9 +299,6 @@ const createTaxMap = () => {
   const result = shallowRef<TaxMapResult>();
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
-  const error = ref<string>();
-  /** A recalculation takes longer than 300 ms: dim the old state */
-  const stale = ref(false);
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -619,9 +624,6 @@ const createTaxMap = () => {
   };
 
   /* ───── requests ───── */
-  let controller: AbortController | undefined;
-  let sequence = 0;
-  let staleTimer: ReturnType<typeof setTimeout> | undefined;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let lastRequestStart = 0;
   let pendingRecolor: { start: number; timing: Timing } | undefined;
@@ -634,85 +636,99 @@ const createTaxMap = () => {
     return prepareLocations((await response.json()) as TaxMapLocations);
   };
   /**
-   * First list of municipalities, fetched in parallel with the first calculation. It never
-   * replaces a list that is already there: a late response must not take the list away from
-   * under a result that was committed with its own list (calculate).
+   * The list of municipalities: the first one, the one of a result, and when the page says that
+   * it is missing (lib/steuerkarte/locationList.ts)
    */
-  const loadFirstLocations = async () => {
-    const list = await fetchLocations();
-    if (!locations.value) locations.value = list;
-  };
+  const locationList = createLocationList({
+    list: locations,
+    fetch: fetchLocations,
+    missing: (missing) => (missing ? alert.failed('locations') : alert.loaded('locations'))
+  });
 
-  /** Input (taxKey) of the result on screen */
-  const resultKey = ref('');
+  /**
+   * The request of all municipalities for the inputs on screen (lib/steuerkarte/request.ts): a
+   * result is only shown for the inputs it was requested for, obsolete work is dropped whenever
+   * they change.
+   */
+  const request = createInputRequest({
+    // the home municipality does not change the taxes: it is not part of the key
+    key: taxKey,
+    body: () =>
+      income.value === undefined
+        ? undefined
+        : {
+            bfs: home.value ?? undefined,
+            income: income.value,
+            relationship: relationship.value,
+            children: children.value,
+            more: moreKey.value ? moreFitted.value : undefined
+          },
+    has: () => result.value !== undefined,
+    load: async (body, signal) => {
+      const start = performance.now();
+      lastRequestStart = start;
+      const response = await fetch('/api/tax-map', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal
+      });
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      const data = (await response.json()) as TaxMapResult;
+      // the list of municipalities of the data version of the result
+      const shown = await locationList.forResult(data);
+      return () => {
+        const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
+        pendingRecolor = { start, timing: entry };
+        // list and result are committed together: the model never sees one without the other
+        locationList.show(shown);
+        result.value = data;
+        timing.value = entry;
+        timings.push(entry);
+        if (timings.length > 50) timings.shift();
+      };
+    },
+    failed: (err) => {
+      locationList.failed(err);
+      console.error(err);
+    }
+  });
+  const { calculate } = request;
+  /**
+   * The alert of the page. A failed calculation is named while the inputs are the ones it was
+   * made for: with other inputs (also the ones of the result on screen) it is not about them.
+   * What could not be loaded is named beside it, until it is loaded
+   */
+  const alert = createPageAlert(() => request.failure.value);
+  const error = alert.text;
+  /**
+   * What is on screen is a previous result, not the one of the inputs: their calculation takes
+   * longer than 300 ms or failed, or they are not valid (dimmed and named until a result of the
+   * inputs is there)
+   */
+  const stale: Ref<boolean> = request.stale;
+  /** A calculation is under way */
+  const loading: Ref<boolean> = request.loading;
   /**
    * The result on screen belongs to the current input. Values the page takes from the result (the
    * pillar 3a maximum, the estimated pension fund) are only valid while this is true.
    */
-  const resultCurrent = computed(() => result.value !== undefined && resultKey.value === taxKey());
+  const resultCurrent = request.resultCurrent;
 
-  const calculate = async () => {
-    if (income.value === undefined) return;
-    controller?.abort();
-    controller = new AbortController();
-    const current = ++sequence;
-    const start = performance.now();
-    lastRequestStart = start;
-    const key = taxKey();
-    clearTimeout(staleTimer);
-    // the home municipality does not change the taxes: nothing to dim for it
-    if (result.value && key !== resultKey.value) {
-      staleTimer = setTimeout(() => {
-        if (current === sequence) stale.value = true;
-      }, STALE_AFTER_MS);
-    }
-    try {
-      const response = await fetch('/api/tax-map', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          bfs: home.value ?? undefined,
-          income: income.value,
-          relationship: relationship.value,
-          children: children.value,
-          more: moreKey.value ? moreFitted.value : undefined
-        }),
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-      const data = (await response.json()) as TaxMapResult;
-      if (current !== sequence) return; // out of order
-      let list = locations.value;
-      if (!list || list.version !== data.version) {
-        // the list of municipalities is missing or of another data version: fetch the one of
-        // the result
-        list = await fetchLocations(data.year, true);
-        if (current !== sequence) return;
-        if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
-      }
-      const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
-      pendingRecolor = { start, timing: entry };
-      // list and result are committed together: the model never sees one without the other
-      if (list !== locations.value) locations.value = list;
-      result.value = data;
-      resultKey.value = key;
-      error.value = undefined;
-      timing.value = entry;
-      timings.push(entry);
-      if (timings.length > 50) timings.shift();
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      if (current === sequence) {
-        error.value = 'Die Berechnung ist gerade nicht erreichbar.';
-        console.error(err);
-      }
-    } finally {
-      if (current === sequence) {
-        clearTimeout(staleTimer);
-        stale.value = false;
-      }
-    }
-  };
+  /**
+   * What the result on screen was calculated for, in the inputs that differ from the ones entered
+   * now ("CHF 100’000 · verheiratet"): it names a previous result (usePreviousResult)
+   */
+  const previousText = computed(() => {
+    const shown = result.value;
+    if (!shown) return '';
+    const parts: string[] = [];
+    // the amount stays in one piece where the label wraps (the detail card)
+    if (shown.income !== income.value) parts.push(`CHF\u00a0${chf(shown.income)}`);
+    if (shown.relationship !== relationship.value) parts.push(relationshipText(shown.relationship));
+    if (shown.children !== children.value) parts.push(childrenText(shown.children));
+    return parts.join(' · ');
+  });
 
   /** Called by the map after the first frame with the new colors was drawn */
   const noteRecolored = () => {
@@ -731,14 +747,16 @@ const createTaxMap = () => {
       const response = await fetch(geometryUrl(ofYear));
       if (!response.ok) throw new Error(`Geometrie ${ofYear}: ${response.status}`);
       const data = (await response.json()) as Topology;
-      if (geometryYear === ofYear) geometry.value = { year: ofYear, topology: data };
+      if (geometryYear !== ofYear) return;
+      geometry.value = { year: ofYear, topology: data };
+      alert.loaded('geometry');
     } catch (err) {
       if (geometryYear === ofYear) geometryYear = undefined;
       throw err;
     }
   };
   const geometryFailed = (err: unknown) => {
-    error.value = 'Die Karte konnte nicht geladen werden.';
+    alert.failed('geometry');
     console.error(err);
   };
 
@@ -1109,10 +1127,7 @@ const createTaxMap = () => {
       writeUrl();
     });
 
-    loadFirstLocations().catch((err) => {
-      error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
-      console.error(err);
-    });
+    locationList.loadFirst();
     loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
     calculate();
 
@@ -1222,20 +1237,16 @@ const createTaxMap = () => {
       mobileQuery.removeEventListener('change', onMobile);
       motionQuery.removeEventListener('change', onMotion);
       clearTimeout(debounceTimer);
-      clearTimeout(staleTimer);
       clearTimeout(ledgerTimer);
-      controller?.abort();
+      request.dispose();
       curveController?.abort();
       ledgerController?.abort();
     };
   };
 
   const retry = () => {
-    error.value = undefined;
-    if (!locations.value)
-      loadFirstLocations().catch(
-        () => (error.value = 'Die Gemeindeliste konnte nicht geladen werden.')
-      );
+    alert.retry();
+    locationList.retry();
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();
     if (ledgerError.value) loadLedger();
@@ -1258,24 +1269,30 @@ const createTaxMap = () => {
   };
 
   /**
-   * The two map pages (the tabs of the masthead). Residence, civil status and children go along in the
+   * The map pages (the tabs of the masthead). Residence, civil status and children go along in the
    * stored inputs; only where the browser keeps nothing they go in the address (a link with
    * inputs is a whole state of its own there: it would replace what the other page has stored).
    */
   const canStore = ref(true);
-  const pageLinks = computed(() => {
+  const pageLinks = computed((): PageLinks => {
     const query: Record<string, string> = {};
     if (!canStore.value) {
       if (home.value !== null) query.bfs = String(home.value);
       if (relationship.value === 'm') query.status = 'm';
       if (children.value) query.kids = String(children.value);
     }
-    return { income: { path: '/' }, capital: { path: '/kapitalbezug', query } };
+    // the marriage map compares both civil statuses: it takes the residence and the children
+    const { status: _status, ...couple } = query;
+    return {
+      income: { path: '/' },
+      capital: { path: '/kapitalbezug', query },
+      marriage: { path: '/heirat', query: couple }
+    };
   });
 
   return {
     /** Which map page this is: the shared components word a few things differently */
-    kind: 'income' as 'income' | 'capital',
+    kind: 'income' as MapKind,
     pageLinks,
     // input
     home,
@@ -1323,6 +1340,8 @@ const createTaxMap = () => {
     viewModel,
     ready,
     stale,
+    loading,
+    previousText,
     resultCurrent,
     error,
     isMobile,

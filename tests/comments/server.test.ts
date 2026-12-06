@@ -76,6 +76,8 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
         expect(applied).toContain('005_adjusted_inputs.sql');
         // the capital map: the type of a calculation and its staggering
         expect(applied).toContain('006_calculation_type.sql');
+        // the marriage map: calculation_log.type 'marriage'
+        expect(applied).toContain('007_marriage_type.sql');
       },
       { timeout: 12000 }
     );

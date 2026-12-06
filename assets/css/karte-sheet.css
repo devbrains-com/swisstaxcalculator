@@ -46,6 +46,12 @@
       opacity: 1;
       pointer-events: auto;
     }
+    /* a previous result (the sheets are outside the .work that dims the page): dimmed like the
+       map, its head says «Letzte Berechnung» */
+    .bsheet.old .rows,
+    .bsheet.old .dcard-body {
+      opacity: 0.42;
+    }
 
     .bsheet {
       --bs-max: calc(var(--bs-vh, 100dvh) - max(28px, env(safe-area-inset-top) + 12px));

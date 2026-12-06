@@ -188,6 +188,9 @@ export const writeStored = (state: StoredState | null) => {
  */
 export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
 
+/** The marriage map (/heirat) does the same with its inputs (lib/steuerkarte/marriage.ts) */
+export const MARRIAGE_STORAGE_KEY = 'sk-heirat-v1';
+
 /**
  * Tells the other tabs that the inputs were deleted. A tab can not see that from the two keys
  * alone: one that has nothing stored yet (a first input, its save still pending) finds the storage
@@ -197,7 +200,7 @@ export const CAPITAL_STORAGE_KEY = 'sk-kapital-v1';
 export const CLEAR_SIGNAL_KEY = 'sk-geloescht';
 
 /**
- * "Angaben löschen", on either page and on the privacy page: nothing of the inputs is left in the
+ * "Angaben löschen", on every map and on the privacy page: nothing of the inputs is left in the
  * browser, and no other tab writes them back (isClearSignal). Never throws: false if the storage
  * is not available.
  */
@@ -205,6 +208,7 @@ export const clearAllStored = () => {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(CAPITAL_STORAGE_KEY);
+    window.localStorage.removeItem(MARRIAGE_STORAGE_KEY);
     try {
       window.localStorage.setItem(CLEAR_SIGNAL_KEY, newStorageId());
     } finally {
@@ -403,13 +407,3 @@ export const SUMMARY_ATTR = 'data-sk-sum';
 /** Its tokens: `home` (a home municipality), `cmp` (compared municipalities) */
 export const summaryTokens = (home: boolean, compared: boolean) =>
   (home ? 'home' : '') + (compared ? ' cmp' : '');
-
-/**
- * Runs in <head>, before the first paint (must not depend on anything else): tells the page what
- * the summary will show once the inputs are restored, as tokens of `data-sk-sum` on <html>
- * (summaryTokens). The skeleton of small screens reserves that height, so nothing below it moves
- * while the page loads. Follows the rules of the restore: a link wins over the stored inputs, an
- * own address of deleted inputs restores nothing. Only for a page the server rendered: a map that
- * is mounted later (back from another page) sets the attribute itself, from the restored inputs.
- */
-export const summaryBootScript = `(function(){try{var q=new URLSearchParams(location.search),s=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'))}catch(e){ok=false}if(!s||s.v!==1)s=null;var l=${JSON.stringify(STATE_PARAMS)}.some(function(n){return q.has(n)});var t=(history.state||{}).${HISTORY_TAG};if(l&&ok&&typeof t==='string'&&t!==(s&&s.id))l=false;var h=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var c=l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length);document.documentElement.setAttribute('${SUMMARY_ATTR}',(h?'home':'')+(c?' cmp':''))}catch(e){}})()`;

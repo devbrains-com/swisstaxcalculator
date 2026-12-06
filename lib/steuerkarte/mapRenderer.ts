@@ -265,6 +265,8 @@ export class TaxMapRenderer {
   private pinnedLabels: Shape[] = [];
   /** Text widths by font and text (measureText is the expensive part of placing names) */
   private textWidths = new Map<string, number>();
+  /** The web fonts are there: names are drawn (never in a fallback font, they would move) */
+  private fontsReady = false;
   /** Duration of the last placement of the names in ms (diagnostics) */
   lastLabelMs = 0;
 
@@ -604,8 +606,13 @@ export class TaxMapRenderer {
     this.invalidate();
   }
 
-  /** The web fonts have loaded: measure the names again */
+  /**
+   * The web fonts have loaded (or will not): the names are measured and drawn from now on. Until
+   * then the map shows its geography and colours without names: it does not wait for a font, and
+   * no name is drawn in a fallback font and moved afterwards.
+   */
   fontsChanged() {
+    this.fontsReady = true;
     this.textWidths.clear();
     this.invalidate();
   }
@@ -937,7 +944,7 @@ export class TaxMapRenderer {
     outline(this.home, 5.5, 2.6);
     if (this.hovered !== this.selected && this.hovered !== this.home) outline(this.hovered, 0, 1.6);
 
-    if (this.hasData) this.drawLabels();
+    if (this.hasData && this.fontsReady) this.drawLabels();
 
     this.lastDrawMs = performance.now() - start;
     if (this.afterDraw.length) {

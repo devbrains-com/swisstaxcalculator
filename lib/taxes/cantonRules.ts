@@ -478,12 +478,29 @@ export const getFamilyTaxRebate = (cantonId: number, year: number) =>
   cantonId === CANTON.VS ? byYear(vsFamilyRebates, year) : undefined;
 
 /**
- * [VS-LF] art. 32 al. 3 lit. c LF: "Les déductions prévues aux lettres a et b ne sont pas accordées
- * aux personnes vivant en union libre" (the ESTV calculator grants them to cohabiting couples with
- * children).
+ * [VS-LF] Share of the family rebate of a taxpayer (art. 32 al. 3 LF):
+ * - married couples, and unmarried persons living alone with their children: the whole rebate
+ *   (let. a, b);
+ * - let. c: "Les déductions prévues aux lettres a et b ne sont pas accordées aux personnes
+ *   vivant en union libre": none for a cohabiting person (the ESTV calculator grants it to
+ *   cohabiting persons with children);
+ * - but two cohabiting parents of joint children with joint custody and no maintenance payments
+ *   each get the rebate "réduit de moitié" (let. a, last sentence, with half of the minimum and
+ *   the maximum; guide 2025: 340 / 2'450) like the halves of the child deduction and of the
+ *   CHF 300 per child: SCC "Tabelle explicative" of 25.3.2024, case 14.8 "Abattement / Fr. 300 /
+ *   enfant: 1/2 | 1/2" (jointChildren.ts).
  */
-export const isFamilyTaxRebateEligible = (relationship: string, children: number) =>
-  relationship === 'm' || relationship === 'rp' || (relationship === 's' && children > 0);
+export const getFamilyTaxRebateShare = (taxInput: {
+  relationship: string;
+  children: number;
+  jointChildren?: unknown;
+}) => {
+  const { relationship, children } = taxInput;
+  if (relationship === 'm' || relationship === 'rp') return 1;
+  if (children <= 0) return 0;
+  if (relationship === 's') return 1;
+  return relationship === 'c' && taxInput.jointChildren !== undefined ? 0.5 : 0;
+};
 
 /** [VS-LF] art. 32 al. 6 LF: minimum cantonal income tax of 10 CHF */
 export const getMinimumCantonIncomeTax = (cantonId: number) => (cantonId === CANTON.VS ? 10 : 0);
@@ -583,6 +600,45 @@ export const getStatutoryPersonalTax = (cantonId: number, year: number) => {
     ? { amount: 20, perPerson: true, minimumAge: 20 }
     : { amount: 40, perPerson: true, minimumAge: 18 };
 };
+
+/**
+ * The tax years the rules for joint children of cohabiting parents (jointChildren.ts) were read
+ * and verified for. Here, in a module the validation can import without a cycle.
+ */
+export const jointChildrenYears: readonly number[] = [2026];
+
+/**
+ * [GE-LCP-377] GE LCP (D 3 05) art. 377 let. c: "Sont exemptés du paiement de la taxe
+ * personnelle: … le contribuable sans fortune auquel s'applique le barème de l'article 41,
+ * alinéa 1, de la loi sur l'imposition des personnes physiques … et dont le revenu ne dépasse pas
+ * 3 400 francs, et celui auquel s'appliquent les dispositions de l'article 41, alinéas 2 ou 3
+ * [splitting] … et dont le revenu ne dépasse pas 5 000 francs, ainsi que celui auquel s'applique
+ * l'article 41, alinéa 4, de la loi précitée et dont le revenu ne dépasse pas 4 500 francs"
+ * (https://silgeneve.ch/legis/data/rsg_d3_05.htm).
+ * - The income: the yearly income before deductions, not the taxable income. The canton: "vous
+ *   n'avez aucune fortune (pas de compte bancaire créditeur, pas de véhicule personnel, etc.) et
+ *   vos revenus annuels ne dépassent pas: 3'400 francs pour une personne seule; 5'000 francs pour
+ *   un couple marié; 4'500 francs par contribuable en cas de splitting partiel"
+ *   (https://www.ge.ch/taxe-personnelle/qui-est-soumis-taxe-personnelle, state 21.4.2026); the
+ *   report on the law of 27.9.2009 (PL 10199-A p. 230: the gross income subject to the tax;
+ *   https://ge.ch/grandconseil/data/texte/PL10199A.pdf, cited second-hand: the PDF was not
+ *   opened). Known for gross salaries only: an entered net or taxable income does not show the
+ *   income before deductions, the tax is charged then (as the ESTV calculator, which charges it
+ *   to everyone).
+ * - Years (history table of the RSG): let. c in this form from 1.1.2010 (law of 27.9.2009, L
+ *   10199: 3'400 / 5'000), the 4'500 of art. 41 al. 4 (partial splitting of a parent who shares
+ *   the custody with a parent living apart) added from 1.1.2024 (law of 1.9.2023, L 13254). The
+ *   engine has no input for art. 41 al. 4: such a parent is entered as a single parent (5'000).
+ * - The other exemptions (social assistance, unemployed persons) are not inputs.
+ */
+export const isPersonalTaxExempt = (
+  cantonId: number,
+  assessed: { income: number | undefined; wealth: boolean; splitting: boolean }
+) =>
+  cantonId === CANTON.GE &&
+  !assessed.wealth &&
+  assessed.income !== undefined &&
+  assessed.income <= (assessed.splitting ? 5000 : 3400);
 
 /**
  * The personal tax is due by adults only (TI Art. 290 cpv. 1 from 2016: "hanno compiuto il 18.mo

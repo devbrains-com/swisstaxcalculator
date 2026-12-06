@@ -3,7 +3,8 @@ import path from 'path';
 import { dataParsedBasePath } from './constants';
 import { dataFileExists } from './data/loader';
 import { isPensionCapitalSupported, pensionCapitalFirstYear } from './pensionCapital/provider';
-import { TaxInput } from './typesClient';
+import { jointChildrenYears } from './cantonRules';
+import { TaxInput, TaxInputPerson } from './typesClient';
 
 export const isMarried = (taxInput: TaxInput) =>
   taxInput.relationship === 'm' || taxInput.relationship === 'rp';
@@ -128,6 +129,28 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   ) {
     fail('childrenChildcareCosts can not be combined with deductions.childcareCosts');
   }
+  if (taxInput.jointChildren !== undefined) {
+    const joint = taxInput.jointChildren as unknown;
+    if (typeof joint !== 'object' || joint === null || Array.isArray(joint)) {
+      fail('Invalid jointChildren');
+    }
+    const j = joint as Record<string, unknown>;
+    if (j.role !== 'main' && j.role !== 'other') fail('Invalid jointChildren.role');
+    if (taxInput.relationship !== 'c') fail('jointChildren requires the relationship c');
+    if (taxInput.calculationType !== 'incomeAndWealth') {
+      fail('jointChildren requires the calculation type incomeAndWealth');
+    }
+    // the rules of jointChildren.ts: read for these tax years and for minor children
+    if (!jointChildrenYears.includes(taxInput.year)) {
+      fail(`jointChildren is not supported for the tax year ${taxInput.year}`);
+    }
+    if (
+      taxInput.childrenAges?.some((age) => age >= 18) ||
+      (taxInput.childrenUnder18 !== undefined && taxInput.childrenUnder18 < taxInput.children)
+    ) {
+      fail('jointChildren requires minor children');
+    }
+  }
   if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {
     fail('Invalid housing');
   }
@@ -168,9 +191,10 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   if (personsCount === 2 && ['s', 'c'].includes(taxInput.relationship)) {
     fail('Invalid relationship for two persons');
   }
-  taxInput.persons.forEach((person, index) => {
-    const name = `person ${index + 1}`;
-    if (typeof person !== 'object' || person === null) fail(`Invalid ${name}`);
+  const validatePerson = (person: TaxInputPerson, name: string) => {
+    if (typeof person !== 'object' || person === null || Array.isArray(person)) {
+      fail(`Invalid ${name}`);
+    }
     // age in completed years at the end of the tax year
     if (!isNonNegativeInteger(person.age)) fail(`Invalid age of ${name}`);
     if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
@@ -202,7 +226,12 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     ) {
       fail(`Invalid pension fund deduction of ${name}`);
     }
-  });
+  };
+  taxInput.persons.forEach((person, index) => validatePerson(person, `person ${index + 1}`));
+  if (taxInput.jointChildren !== undefined) {
+    validatePerson(taxInput.jointChildren.partner, 'the partner of jointChildren');
+    validateAmounts(taxInput.jointChildren.partner.deductions, 'deductions of the partner');
+  }
 
   // Pension capital per beneficiary: the amounts of the persons add up to the total (fortune)
   if (

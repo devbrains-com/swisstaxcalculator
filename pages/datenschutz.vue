@@ -29,6 +29,10 @@
         du unter «Mehr Angaben» einträgst (Alter, Geschlecht, Konfession, Kinder, Anteil des
         Ehepartners).
       </p>
+      <p>
+        Bei der <NuxtLink to="/heirat">Heiratsstrafe</NuxtLink> gehen Wohngemeinde, die beiden
+        Löhne, Anzahl Kinder, Vermögen und Konfession an den Server.
+      </p>
 
       <h3>Was wir speichern</h3>
       <p>
@@ -45,7 +49,7 @@
         <tbody>
           <tr>
             <td>Karte</td>
-            <td>Einkommen oder Kapitalbezug</td>
+            <td>Einkommen, Kapitalbezug oder Heiratsstrafe</td>
           </tr>
           <tr>
             <td>Gemeinde</td>
@@ -53,7 +57,9 @@
           </tr>
           <tr>
             <td>Bruttoeinkommen oder Kapital</td>
-            <td>gerundet auf CHF 1’000</td>
+            <td>
+              gerundet auf CHF 1’000 (Heiratsstrafe: beide Löhne zusammen, ohne ihre Aufteilung)
+            </td>
           </tr>
           <tr>
             <td>Jahre</td>
@@ -61,7 +67,7 @@
           </tr>
           <tr>
             <td>Zivilstand</td>
-            <td>ledig oder verheiratet</td>
+            <td>ledig oder verheiratet (Heiratsstrafe: immer verheiratet)</td>
           </tr>
           <tr>
             <td>Kinder</td>
@@ -126,11 +132,13 @@
           deine Angaben im lokalen Speicher (localStorage, Eintrag «{{ STORAGE_KEY }}»): Wohnort,
           Lohn, Zivilstand, Kinder, alles unter «Mehr Angaben», deinen Vergleich und die Ansicht der
           Karte. Die Angaben zum Kapitalbezug (Kapital, Jahre, «Mehr Angaben», Vergleich) stehen in
-          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»); Wohnort, Zivilstand und Kinder gelten
-          für beide Karten. Das ist kein Cookie und wird nicht übertragen: Der Speicher bleibt in
-          diesem Browser auf diesem Gerät. An den Server gehen deine Angaben nur für die Berechnung,
-          wie oben beschrieben. «Angaben löschen» unter «Mehr Angaben» leert beide Einträge, auch
-          für andere offene Tabs und fürs Zurückblättern. Oder gleich hier:
+          einem eigenen Eintrag («{{ CAPITAL_STORAGE_KEY }}»), die zur Heiratsstrafe (Lohn,
+          Aufteilung, Vermögen, Konfession) ebenfalls («{{ MARRIAGE_STORAGE_KEY }}»); Wohnort,
+          Zivilstand und Kinder gelten für alle Karten. Das ist kein Cookie und wird nicht
+          übertragen: Der Speicher bleibt in diesem Browser auf diesem Gerät. An den Server gehen
+          deine Angaben nur für die Berechnung, wie oben beschrieben. «Angaben löschen» unter «Mehr
+          Angaben» leert alle Einträge, auch für andere offene Tabs und fürs Zurückblättern. Oder
+          gleich hier:
           <button class="btn sm" type="button" @click="clearStored">
             Gespeicherte Angaben löschen
           </button>
@@ -324,6 +332,72 @@
         </li>
       </ul>
 
+      <h3 id="heirat">Heiratsstrafe</h3>
+      <p>
+        Die Karte <NuxtLink to="/heirat">Heiratsstrafe</NuxtLink> rechnet für dasselbe Paar zweimal:
+        verheiratet (eine gemeinsame Steuererklärung, wie heute) und unverheiratet (zwei
+        Steuererklärungen). Sie zeigt die Differenz: über null die Heiratsstrafe, unter null den
+        Heiratsbonus. Beide Rechnungen gelten nach dem Recht des gezeigten Steuerjahres.
+      </p>
+      <ul>
+        <li>
+          <b>Unverheiratet</b> heisst hier: dieselben zwei Personen im Konkubinat, jede mit ihrem
+          Lohn, den Abzügen und dem Tarif einer unverheirateten Person, die nicht allein wohnt.
+        </li>
+        <li>
+          <b>Kinder</b> sind gemeinsame Kinder: gemeinsame elterliche Sorge, keine
+          Unterhaltszahlungen, die Kinder leben bei beiden. Wie das Gesetz sie dann zuteilt, ist je
+          nach Steuer verschieden:
+          <ul>
+            <li>
+              <b>Bund und die meisten Kantone</b> (ZH, BE, LU, OW, NW, FR, SO, BS, SH, AR, AI, TI,
+              NE, GE): Kinderabzug und Versicherungsabzug für das Kind je zur Hälfte; den
+              Elterntarif hat die Person, die mehr zum Unterhalt beiträgt. Wir nehmen dafür die
+              Person mit dem höheren Reineinkommen, also dem Lohn nach den Abzügen (Kreisschreiben
+              Nr. 30 der ESTV). In BE, FR, OW, TI und GE gehen die Abzüge ganz an eine Person, wenn
+              die andere kein oder fast kein Einkommen hat. Das Tessin wendet das auch bei der
+              Bundessteuer an.
+            </li>
+            <li>
+              <b>SZ, GL, BL, SG, GR, AG, TG, ZG:</b> Kinderabzug und Elterntarif ganz bei der Person
+              mit dem höheren Reineinkommen (in Zug wird der Versicherungsabzug für das Kind
+              geteilt).
+            </li>
+            <li>
+              <b>UR, JU:</b> halbe Kinderabzüge, kein Elterntarif für Paare im Konkubinat.
+              <b>VD, VS:</b> halbe Kinderabzüge, dazu je die Hälfte des Familienquotienten für das
+              Kind (VD) und des Familienrabatts (VS).
+            </li>
+          </ul>
+          Der Rechner der ESTV kann ein Kind nur einer Person zuteilen. Wo das Gesetz teilt, weicht
+          die Karte darum bewusst von ihm ab. Beispiel Waadt, zwei Kinder: Der Rechner gibt einer
+          Person 2,0 Anteile am Familienquotienten und der anderen 1,0. Das Gesetz gibt beiden 1,5.
+          In Graubünden nehmen wir an, dass die Abzüge an die Person mit dem höheren Reineinkommen
+          übertragen werden, wie es das Gesetz erlaubt.
+        </li>
+        <li>
+          <b>Vermögen</b> gehört beiden je zur Hälfte, beide haben dieselbe Konfession. Der Lohn ist
+          das einzige Einkommen, ohne Einzahlungen in die Säule 3a. Wo ein Kanton die Miete abzieht
+          (VD, ZG), rechnen wir mit einer Haushaltsmiete: verheiratet und unverheiratet gleich hoch.
+        </li>
+        <li>
+          <b>Bundessteuer:</b> Bei diesen Eingaben ist der Unterschied bei der Bundessteuer in allen
+          Gemeinden gleich, mit einer Ausnahme: im Tessin, wenn das Paar gemeinsame Kinder hat und
+          eine Person kein oder nur ein kleines Einkommen hat. Die Farbe der Karte zeigt die gesamte
+          Differenz, einschliesslich Bund.
+        </li>
+        <li>
+          <b>Nicht berücksichtigt:</b> Unterhaltszahlungen, andere Regelungen der Obhut,
+          verschiedene Konfessionen und kantonale Abzüge für die Unterstützung der Partnerin oder
+          des Partners.
+        </li>
+        <li>
+          <b>Ab 2032</b> gilt die Individualbesteuerung (angenommen am 8. März 2026): Jede Person
+          wird einzeln besteuert. Die Kantone legen ihre neuen Tarife noch fest; die Karte rechnet
+          dazu nichts voraus.
+        </li>
+      </ul>
+
       <h2 id="quellensteuer">Quellensteuer</h2>
       <p>
         Wenn du an der Quelle besteuert wirst (zum Beispiel mit Ausweis B oder L), zieht dir der
@@ -394,7 +468,12 @@
 </template>
 
 <script setup lang="ts">
-import { CAPITAL_STORAGE_KEY, clearAllStored, STORAGE_KEY } from '~/lib/steuerkarte/storage';
+import {
+  CAPITAL_STORAGE_KEY,
+  clearAllStored,
+  MARRIAGE_STORAGE_KEY,
+  STORAGE_KEY
+} from '~/lib/steuerkarte/storage';
 
 definePageMeta({ layout: 'karte' });
 

@@ -30,15 +30,24 @@ const lowIncomeLimits: Record<number, { children: number; married: number; other
   2012: { children: 100000, married: 75000, others: 50000 }
 };
 
-/** Reineinkommen of art. 37: net income less the deductions of art. 28-35 */
+/**
+ * Reineinkommen of art. 37: net income less the deductions of art. 28-35. Parents taxed
+ * separately who share the child deduction (ch. 1: "so ist auch der Sonderabzug hälftig
+ * aufzuteilen"): the deduction of ch. 1 from the own Reineinkommen, then the share (Dienstanleitung
+ * 21/2025 ch. 1.6: "aufgrund des entsprechenden Reineinkommens jedes Elternteiles separat berechnet
+ * und dann halbiert"); a parent without a share is one of the others (ch. 3)
+ */
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
   name: 'Sonderabzug bescheidene Einkommen',
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
     const limits = lawAmount(lowIncomeLimits, ctx.year);
-    const limit = h.children > 0 ? limits.children : h.married ? limits.married : limits.others;
-    return { amount: percentFloor(Math.max(0, limit - reineinkommen(ctx)), 10) };
+    const share = h.children > 0 ? (ctx.childShare ?? 1) : 0;
+    const limit = share > 0 ? limits.children : h.married ? limits.married : limits.others;
+    const amount = percentFloor(Math.max(0, limit - reineinkommen(ctx)), 10);
+    return { amount: share > 0 ? share * amount : amount };
   }
 };
 
@@ -59,10 +68,14 @@ export const ow: CantonDeductionRules = {
             ? { amount: byFormat(ctx, 'SozVerheiratet_EK', reineinkommen(ctx)) }
             : undefined
       },
+      // Cohabiting parents of joint children: the practice gives the deduction to one of them,
+      // "in der Regel demjenigen Elternteil mit dem höheren Einkommen" (Dienstanleitung 21/2025
+      // ch. 1.4, case 2.1.2.2.1: "EA | kein EA"; jointChildren.ts). A cohabiting person with
+      // children of its own alone: not granted ("allein mit Kindern", as the ESTV calculator)
       {
         id: 'SozAlleinerzieher_EK',
         apply: (ctx) =>
-          ctx.household.singleParent
+          ctx.household.singleParent || ctx.joint?.family
             ? { amount: byFormat(ctx, 'SozAlleinerzieher_EK', reineinkommen(ctx)) }
             : undefined
       },

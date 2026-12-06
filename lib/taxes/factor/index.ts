@@ -15,6 +15,7 @@ import {
   getCantonFortuneTaxRate,
   getCantonIncomeTaxRate,
   getChildTaxReduction,
+  getFamilyTaxRebateShare,
   getChurchTaxBase,
   getFamilyTaxRebate,
   getLowIncomeFortuneTaxReduction,
@@ -22,10 +23,10 @@ import {
   getMaximumFortuneTaxBurden,
   getCombinedBurdenRelief,
   getMaximumIncomeTaxBurden,
-  isFamilyTaxRebateEligible,
   isSimpleIncomeTaxRoundedDownToFranc,
   getMinimumCantonIncomeTax
 } from '../cantonRules';
+import { getChildAllocation } from '../jointChildren';
 
 export const getChurchIncomeFactor = (confession: TaxConfession, factors: TaxFactors) => {
   switch (confession) {
@@ -106,10 +107,18 @@ const subtractMin0 = (amount: Chf, reduction: number) =>
 const percentOf = (amount: Chf, percent: number) => multiplyPercent(amount, percent, 6);
 
 export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase) => {
-  const { cantonId, year, children } = taxInput;
+  const { cantonId, year } = taxInput;
   const factor = getTaxFactors(taxInput);
   const childReduction = getChildTaxReduction(cantonId, year);
-  const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
+  // what the taxpayer gets for the children: everything, or the share of a cohabiting parent of
+  // joint children (jointChildren.ts)
+  const allocation = getChildAllocation(taxInput, 'canton');
+  const married = ['m', 'rp'].includes(taxInput.relationship);
+  // children of the tariff (BL reduction of the simple tax, church tax per child)
+  const children = allocation.tariffChildren;
+  // children of the amounts that follow the child deduction (NE, VS reduction per child)
+  const deductionChildren = taxInput.children * allocation.deduction;
+  const isFamily = married || allocation.family;
 
   // rules of the canton that change an amount after base x multiplier (display only)
   const rules = {
@@ -139,12 +148,18 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   let incomeCity = percentOf(incomeBaseCity, factor.IncomeRateCity);
 
   const familyRebate = getFamilyTaxRebate(cantonId, year);
-  if (familyRebate && isFamilyTaxRebateEligible(taxInput.relationship, children)) {
+  const rebateShare = familyRebate ? getFamilyTaxRebateShare(taxInput) : 0;
+  if (familyRebate && rebateShare > 0) {
+    // the share of the rebate: its rate, minimum and maximum (art. 32 al. 3 let. a LF: "réduit
+    // de moitié" for each of two parents who share the child deduction)
     const applyRebate = (tax: Chf) => {
       const amount = tax;
       const rebate = Math.min(
-        Math.max((amount * familyRebate.percent) / 100, familyRebate.min),
-        familyRebate.max
+        Math.max(
+          (amount * familyRebate.percent * rebateShare) / 100,
+          familyRebate.min * rebateShare
+        ),
+        familyRebate.max * rebateShare
       );
       return chf(Math.max(amount - rebate, 0), 6);
     };
@@ -154,9 +169,9 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     incomeCity = applyRebate(incomeCity);
   }
 
-  if (childReduction?.target === 'canton' && children > 0) {
+  if (childReduction?.target === 'canton' && deductionChildren > 0) {
     if (incomeCanton > 0) rules.incomeCanton.push('childReduction');
-    incomeCanton = subtractMin0(incomeCanton, childReduction.amount * children);
+    incomeCanton = subtractMin0(incomeCanton, childReduction.amount * deductionChildren);
   }
   const minimumCanton = chf(getMinimumCantonIncomeTax(cantonId));
   if (incomeCanton < minimumCanton) rules.incomeCanton.push('minimum');
@@ -169,7 +184,13 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   // [BS-StG-51] reduction of the fortune tax for low incomes
   const fortuneFactor =
     1 -
-    getLowIncomeFortuneTaxReduction(cantonId, base.taxableIncome, base.taxableFortune, isFamily);
+    getLowIncomeFortuneTaxReduction(
+      cantonId,
+      base.taxableIncome,
+      base.taxableFortune,
+      // [BS-StG-51] "mit Kinderabzug": also the half deduction of a cohabiting parent
+      married || deductionChildren > 0
+    );
   const additionalFortuneCanton = getAdditionalCantonFortuneTax(
     cantonId,
     year,

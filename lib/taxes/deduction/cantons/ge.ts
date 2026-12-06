@@ -71,10 +71,14 @@ export const ge: CantonDeductionRules = {
     insurance,
     social: [childDeduction]
   }),
-  // [GE-LIPP-58] art. 58 LIPP, art. 16 RCEPF: single 87'872, married 175'743, the higher amount for
-  // an unmarried person only with a minor child (also cohabiting persons, as ESTV), per charge de
-  // famille 43'936 https://www.ge.ch/impot-source/remplir-questionnaire-fortune. Law applied: with
-  // only adult children the base 87'872 plus the charges (ESTV: 175'743). [DOCUMENT ONLY] the
-  // adult child's own fortune (which reduces the charge) is not an input
-  fortune: fortuneRules({ singleParent: 'withMinors', children: 'all' })
+  // [GE-LIPP-58] art. 58 al. 1 LIPP, art. 16 RCEPF: single 87'872, married 175'743; the higher
+  // amount also for unmarried persons "qui tiennent ménage indépendant avec leur(s) enfant(s)
+  // mineur(s)" (let. a), i.e. alone with them: not for a cohabiting parent (ATA/560/2021), who has
+  // the base of a single person plus the charges (ESTV: 175'743 for a cohabiting parent too). Per
+  // charge de famille 43'936 (https://www.ge.ch/impot-source/remplir-questionnaire-fortune), half
+  // of it for each parent of a joint child (art. 39 al. 1: "la déduction est répartie",
+  // jointChildren.ts). With only adult children the base 87'872 plus the charges (ESTV:
+  // 175'743). [DOCUMENT ONLY] the adult child's own fortune (which reduces the charge) is not
+  // an input
+  fortune: fortuneRules({ singleParent: 'singleWithMinors', children: 'all' })
 };

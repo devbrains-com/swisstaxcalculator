@@ -160,8 +160,8 @@
       <section
         id="karte"
         class="work"
-        :class="{ stale: store.stale.value }"
-        :aria-busy="!store.ready.value || store.stale.value"
+        :class="{ stale: store.stale.value, idle: !store.loading.value }"
+        :aria-busy="!store.ready.value || store.loading.value"
         :inert="store.amountMissing.value || undefined"
       >
         <KarteMapView>

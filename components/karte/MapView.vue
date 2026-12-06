@@ -35,7 +35,9 @@
           <b>{{ tipDetail.item.name }}</b>
           <span v-if="tipDetail.kind === 'g'" class="kt">{{ tipDetail.item.canton }}</span>
           <span class="tdiff" :class="diffClass(tipDetail.item.cls)">{{ tipDiff }}</span>
-          <span class="tval num">CHF {{ chf(tipDetail.item.value) }}</span>
+          <span class="tval num">{{
+            versus ? tipWord(tipDetail.item) : `CHF ${chf(tipDetail.item.value)}`
+          }}</span>
         </div>
         <div class="mapbar">
           <div class="seg" role="group" aria-label="Ansicht der Karte">
@@ -60,11 +62,25 @@
           </div>
           <!-- short key above the fold, the full legend is below the map -->
           <p v-if="store.ready.value && !focused" class="mapkey">
-            <span><i style="background: var(--c2)" />Blau: tiefer</span>
-            <span aria-hidden="true">·</span>
-            <span
-              ><i style="background: var(--c6)" />Orange: höher als <b>{{ keyReference }}</b></span
-            >
+            <template v-if="versus">
+              <span
+                ><i style="background: var(--c2)" />{{ COMPARE_COLOURS.negative }}:
+                {{ versus.negative }}</span
+              >
+              <span aria-hidden="true">·</span>
+              <span
+                ><i style="background: var(--c6)" />{{ COMPARE_COLOURS.positive }}:
+                {{ versus.positive }}</span
+              >
+            </template>
+            <template v-else>
+              <span><i style="background: var(--c2)" />Blau: tiefer</span>
+              <span aria-hidden="true">·</span>
+              <span
+                ><i style="background: var(--c6)" />Orange: höher als
+                <b>{{ keyReference }}</b></span
+              >
+            </template>
           </p>
           <!-- a framed canton: its municipalities, the rest of the country faded -->
           <div v-if="focused" class="focuschip">
@@ -135,6 +151,7 @@
 
 <script setup lang="ts">
 import { cantonName, cantonNumber } from '~/lib/steuerkarte/cantons';
+import { COMPARE_COLOURS, compareWord } from '~/lib/steuerkarte/compare';
 import { chf, chfAbs } from '~/lib/steuerkarte/format';
 import { buildGeometry, TaxMapRenderer } from '~/lib/steuerkarte/mapRenderer';
 import type { MapPalette } from '~/lib/steuerkarte/mapRenderer';
@@ -182,8 +199,9 @@ const detailOpen = computed(
 );
 
 /* ───── palette from the design tokens ───── */
+/* read where the map is: a page can give its map colours of its own (compare mode: .cmpscale) */
 const readPalette = (): MapPalette => {
-  const style = getComputedStyle(document.documentElement);
+  const style = getComputedStyle(canvas.value ?? document.documentElement);
   const token = (name: string) => style.getPropertyValue(name).trim();
   return {
     classes: [
@@ -343,15 +361,12 @@ const recolor = (animate = true) => {
       ? store.home.value
       : null
   );
-  map.whenDrawn().then(store.noteRecolored);
-  // shown once the names are drawn in the web font: they do not move after the map appears
-  if (first) {
-    (document.fonts?.ready ?? Promise.resolve())
-      .then(() => map.whenDrawn())
-      .then(() => {
-        if (renderer.value === map) painted.value = true;
-      });
-  }
+  map.whenDrawn().then(() => {
+    store.noteRecolored();
+    // shown with its first colours: the map does not wait for the web fonts, the names follow
+    // when they are there (fontsChanged), so no name is drawn in a fallback font and moved
+    if (first && renderer.value === map) painted.value = true;
+  });
   updateOverlays();
 };
 
@@ -415,6 +430,16 @@ const onClick = (event: MouseEvent) => {
   store.select(id !== null && store.viewModel.value?.byId.has(id) ? id : null, 'map');
 };
 
+/** Compare mode: the map shows a − b of two scenarios, centred on 0 */
+const versus = computed(() => store.versus?.words);
+/**
+ * Compare mode: which way the difference of a place goes, in a word (the rule of compareWord:
+ * "etwa gleich" inside the neutral band, "kein Unterschied" for exactly CHF 0 only)
+ */
+const tipWord = (item: { value: number }) =>
+  versus.value
+    ? compareWord(item.value, versus.value, store.model.value?.breaks ?? { band: 0 })
+    : '';
 const tipDetail = computed(() => store.hoveredDetail.value);
 const tipDiff = computed(() => {
   const item = tipDetail.value?.item;
@@ -498,6 +523,9 @@ const onKeydown = (event: KeyboardEvent) => {
 
 const canvasLabel = computed(() => {
   const unit = store.view.value === 'k' ? 'Kanton' : 'Gemeinde';
+  const v = versus.value;
+  if (v)
+    return `Karte der Schweiz: Steuern ${v.a} minus ${v.b}, je ${unit}. ${COMPARE_COLOURS.positive} ist ${v.positive}, ${COMPARE_COLOURS.negative} ${v.negative}. Die Rangliste enthält dieselben Angaben als Liste.`;
   const reference = store.homeName.value ?? 'dem Schweizer Median';
   return `Karte der Schweiz: Steuern je ${unit} im Vergleich zu ${reference}. Blau ist günstiger, Orange teurer. Die Rangliste enthält dieselben Angaben als Liste.`;
 });
@@ -539,7 +567,8 @@ const create = () => {
   layout();
   recolor(true);
   map.setPinnedLabels(store.compare.value);
-  document.fonts?.ready.then(() => map.fontsChanged());
+  // the names are drawn in the web fonts only (a browser without the API: at once)
+  (document.fonts?.ready ?? Promise.resolve()).then(() => map.fontsChanged());
 };
 
 onMounted(() => {

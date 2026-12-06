@@ -1,0 +1,447 @@
+/*
+ * Steuerkarte Schweiz, the marriage map (/heirat) and the compare mode of the shared components
+ * (a − b on a scale centred on 0): the slider of the income split, the ranking with one signed
+ * column and its order, the detail table of both scenarios. The page shares its frame (hero,
+ * inputs, "Mehr Angaben") with the capital map: kapital.css. Scoped to .sk.
+ */
+.sk {
+  /* ───────── Headline and the one line about 2032 ───────── */
+  .heirat .h1sub {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+  .heirat .h1sub > span {
+    display: inline;
+  }
+  .heirat .h1sub .info {
+    vertical-align: -3px;
+  }
+  .heirat .kh1 em.same {
+    color: inherit;
+  }
+  /* the answer of other inputs (a new one is on its way, or could not be calculated): dimmed
+     like the map and the numbers below (.work.stale) */
+  .heirat .kh1 {
+    transition: opacity 0.2s;
+  }
+  .heirat .kh1.old {
+    opacity: 0.42;
+  }
+
+  /* ───────── The scale of a comparison: its own two colours ─────────
+     Moss green (scenario b costs more: the bonus) and plum (a costs more: the penalty) around
+     the neutral class, in both themes: not the blue and orange of the income map, where a colour
+     means cheaper or dearer than a place. Lightness steps as on the other maps; every pair of
+     classes stays apart for red-green and blue-yellow colour blindness (OKLab ΔE ≥ 10, see
+     docs/steuerkarte.md). Only where the data is: the map with its legend, the summary, the
+     ranking, the sheets and the headline; the brand mark and the error colours keep theirs. */
+  .cmpscale :is(.work, .overlays, .kh1) {
+    --c1: #2a5419;
+    --c2: #59923f;
+    --c3: #a1cd8c;
+    --c5: #deaad8;
+    --c6: #aa5ba4;
+    --c7: #672863;
+    --cheap-ink: #2f611a;
+    --cheap-bg: #e3f5db;
+    --dear-ink: #722c6e;
+    --dear-bg: #fbe8f8;
+  }
+  :root[data-theme='dark'] & .cmpscale :is(.work, .overlays, .kh1) {
+    --c1: #b5e9a1;
+    --c2: #6aa451;
+    --c3: #446d32;
+    --c5: #814e7d;
+    --c6: #c170bb;
+    --c7: #efc4ea;
+    --cheap-ink: #a2da8b;
+    --cheap-bg: #22341a;
+    --dear-ink: #e6aae0;
+    --dear-bg: #3d233b;
+  }
+
+  /* ───────── Inputs: income, how it is split, children ───────── */
+  .hprecise {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  }
+  .hprecise .f-split > .micro output {
+    margin-left: auto;
+    font: 600 12px/1 var(--sans);
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  /* as high as the fields beside it: the track, and below it what each of the two earns */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    height: 44px;
+    padding: 0 2px;
+  }
+  .split input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .split input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--ink) var(--at), var(--line) var(--at));
+  }
+  .split input[type='range']::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--ink) var(--at), var(--line) var(--at));
+  }
+  .split input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  }
+  .split input[type='range']::-moz-range-thumb {
+    width: 19px;
+    height: 19px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  }
+  .split input[type='range']:focus-visible {
+    outline: none;
+  }
+  .split input[type='range']:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--focus);
+  }
+  .split input[type='range']:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--focus);
+  }
+  /* what each of the two earns, named, in one line below the track */
+  .split-who {
+    display: flex;
+    min-width: 0;
+    gap: 5px;
+    margin-top: -1px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .split-who > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .split-who b {
+    font-weight: 550;
+    color: var(--ink);
+  }
+  .split-who i {
+    font-style: normal;
+    color: var(--ink-3);
+  }
+
+  /* ───────── Summary: the difference, signed, in the colour of its side ───────── */
+  .hresult .amount {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .hresult .rmain {
+    align-items: flex-start;
+  }
+  .hresult .place {
+    padding-top: 5px;
+  }
+  .hresult .amount.dear strong {
+    color: var(--dear-ink);
+  }
+  .hresult .amount.cheap strong {
+    color: var(--cheap-ink);
+  }
+  .hresult .amount strong small {
+    color: inherit;
+    opacity: 0.8;
+  }
+  .hresult .fact.rank b {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  /* «davon Bund» with its info button: in the line of the label, which keeps its height (the
+     labels of the facts are blocks that cut what does not fit) */
+  .hresult .fact.rank > span {
+    overflow: visible;
+  }
+  .hresult .fact .info {
+    display: inline-flex;
+    overflow: visible;
+    margin: -4px 0 -4px 1px;
+    vertical-align: -5px;
+  }
+
+  /* ───────── Ranking of a comparison: one signed amount, the order turns ───────── */
+  .ranking.versus .rowgrid {
+    grid-template-columns: 38px minmax(0, 1fr) 76px 64px;
+  }
+  /* the order is in the line of the count: the search field gives way */
+  .ranking.versus .lhead > div {
+    flex: none;
+  }
+  .ranking.versus .lsearch {
+    flex: 0 1 150px;
+    min-width: 0;
+  }
+  .lsort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink);
+    font-weight: 550;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+  .lsort:hover {
+    text-decoration-color: currentColor;
+  }
+  .lsort svg.ic {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+
+  /* ───────── Detail: both scenarios by recipient ───────── */
+  .hdetail .d-total {
+    align-items: center;
+    margin: 10px 0 2px;
+  }
+  .hdetail .d-total .pill {
+    margin-left: auto;
+    padding: 5px 9px 5px 7px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hdetail .d-total .pill.dear {
+    color: var(--dear-ink);
+  }
+  .hdetail .d-total .pill.cheap {
+    color: var(--cheap-ink);
+  }
+  /* fixed columns: the card is narrow, and the note of the federal line ("überall gleich")
+     runs below its amounts instead of widening the first column */
+  .htable {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+  }
+  .htable thead td {
+    width: 24%;
+  }
+  .htable thead th:nth-child(3) {
+    width: 29%;
+  }
+  .htable tbody th,
+  .htable tbody td {
+    vertical-align: top;
+  }
+  .htable th,
+  .htable td {
+    padding: 6px 0 6px 6px;
+    text-align: right;
+    white-space: nowrap;
+    border-top: 1px solid var(--line-2);
+  }
+  .htable thead th,
+  .htable thead td {
+    padding-top: 0;
+    padding-bottom: 5px;
+    border-top: 0;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .htable thead td {
+    padding-left: 0;
+    text-align: left;
+  }
+  .htable th[scope='row'] {
+    padding-left: 0;
+    text-align: left;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .htable th small {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 15px;
+    white-space: nowrap;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .htable tbody td {
+    color: var(--ink-2);
+  }
+  .htable td:last-child {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .htable td.more {
+    color: var(--dear-ink);
+  }
+  .htable td.less {
+    color: var(--cheap-ink);
+  }
+  .htable tfoot th,
+  .htable tfoot td {
+    border-top: 1px solid var(--ink);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .hdetail .kparts > div {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+  .hdetail .d-what {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .hdetail .range {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line-2);
+  }
+
+  /* "Nahe am Median": the longest of the three labels stays on its line */
+  .hdetail .range .micro {
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  /* small screens: the household the map shows (heirat.vue), the caption of the legend */
+  .hhold,
+  .lg-cap {
+    display: none;
+  }
+
+  /* the line about 2032 is in the hero on wide screens, below the map on small ones */
+  .disclaimer .y2032 {
+    display: none;
+  }
+
+  @media (max-width: 760px) {
+    .hprecise {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .hprecise .f-income {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .hprecise .f-split {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .hprecise .f-kids {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    /* one line per row: the name is in the middle of it */
+    .ranking.versus .row .nm {
+      grid-row: 1 / 3;
+    }
+    /* the order of the list: its own line below the count and the unit */
+    .bs-sub .lsort {
+      display: flex;
+      width: fit-content;
+      margin-top: 3px;
+      font-size: inherit;
+    }
+    /* no residence yet: the household of the map and the way to its inputs, in a band below
+       the search field. Before mounting it is there unless the stored inputs have a residence
+       (data-sk-sum), its text follows with the restored inputs: nothing below it moves. */
+    .hhold {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 5px 12px;
+      width: 100%;
+      min-height: 60px;
+      padding: 10px 16px 11px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+    :root[data-sk-sum~='home'] & .hhold.boot {
+      display: none;
+    }
+    .hhold.boot > * {
+      visibility: hidden;
+    }
+    .hhold .hh-what {
+      grid-column: 1 / -1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15px;
+      font-weight: 550;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+    .hhold .hh-edit {
+      font-size: 13.5px;
+      font-weight: 550;
+      line-height: 1;
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--ink-3);
+      text-underline-offset: 3px;
+    }
+    /* what the numbers of the scale are (the title beside the legend is hidden here) */
+    .lg-cap {
+      display: block;
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+    .split {
+      height: 52px;
+    }
+    .split input[type='range'] {
+      height: 30px;
+    }
+    .heirat .h1sub {
+      display: none;
+    }
+    .disclaimer .y2032 {
+      display: block;
+      flex-basis: 100%;
+      order: 3;
+      line-height: 1.45;
+    }
+    .disclaimer .y2032 .info {
+      vertical-align: -3px;
+    }
+    .heirat .disclaimer .links {
+      order: 4;
+      margin-left: 0;
+    }
+  }
+}

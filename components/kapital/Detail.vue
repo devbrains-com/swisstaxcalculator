@@ -11,7 +11,7 @@
         decoding="async"
       />
       <div class="d-title">
-        <span class="micro">{{ eyebrow }}</span>
+        <span class="micro">{{ previous ?? eyebrow }}</span>
         <h3 class="d-name">{{ detail.item.name }}</h3>
       </div>
       <button class="d-close" type="button" aria-label="Schliessen" @click="store.closeDetail()">
@@ -215,6 +215,8 @@ import { chf, chfAbs } from '~/lib/steuerkarte/format';
  */
 const props = defineProps<{ detail: Detail }>();
 const store = useCapitalMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 
 const eyebrow = computed(() => {
   const d = props.detail;

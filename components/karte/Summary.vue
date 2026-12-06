@@ -46,7 +46,7 @@
     <div v-else-if="!summary" class="result-body">
       <div class="rhead">
         <span class="micro">So startest du</span>
-        <span class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <p class="cta">Wo wohnst du?</p>
       <p class="cta-text">
@@ -65,7 +65,7 @@
     <div v-else class="result-body">
       <div class="rhead">
         <span class="micro">Dein Wohnort heute</span>
-        <span class="micro">Steuerjahr {{ store.result.value?.year }}</span>
+        <span class="micro">{{ previous ?? `Steuerjahr ${store.result.value?.year}` }}</span>
       </div>
       <div class="rmain">
         <p class="place">
@@ -107,6 +107,8 @@
 import { chf } from '~/lib/steuerkarte/format';
 
 const store = useTaxMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const summary = computed(() => store.model.value?.summary);
 const band = computed(() => store.model.value?.breaks.band ?? 100);
 </script>

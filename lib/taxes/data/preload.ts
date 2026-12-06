@@ -6,10 +6,15 @@ import { assertTaxLocation, isKnownTaxLocation, loadLocations } from '../locatio
 import { validateTaxInput } from '../helpers';
 import { TaxInput } from '../typesClient';
 
-/** Deductions are only required if no person has a taxable income */
+/**
+ * Deductions are only required if no person has a taxable income, or for joint children: the
+ * child deduction of the canton and the net incomes of the parents decide who gets what
+ * (jointChildren.ts)
+ */
 export const needsDeductions = (taxInput: TaxInput) =>
   taxInput.calculationType === 'incomeAndWealth' &&
-  !taxInput.persons.some((person) => person.incomeType === 'taxable');
+  (taxInput.jointChildren !== undefined ||
+    !taxInput.persons.some((person) => person.incomeType === 'taxable'));
 
 const preloaded = new Set<string>();
 

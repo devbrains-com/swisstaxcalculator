@@ -43,6 +43,17 @@
   "taxesIncomeCanton": -85,
   "taxesIncomeCity": -37
  },
+ "2013 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 82839,
+  "taxesFortuneCanton": 270,
+  "taxesFortuneCity": 89,
+  "taxesFortuneChurch": 10
+ },
+ "2013 Aire-la-Ville (GE 6601 128800000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 82839,
+  "taxesFortuneCanton": 270,
+  "taxesFortuneCity": 89
+ },
  "2013 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
   "taxesIncomeCanton": -5,
   "taxesIncomeCity": -5,

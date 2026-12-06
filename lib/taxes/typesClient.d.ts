@@ -79,6 +79,23 @@ export interface TaxInput {
    */
   childrenConfessions?: TaxConfession[];
   /**
+   * The children are joint children of this taxpayer and the partner the taxpayer lives with
+   * (relationship 'c' only): joint parental custody, no maintenance payments between the parents,
+   * the children live with both. Both parents are calculated with all the children; what each of
+   * them gets (tariff of parents, child deductions in halves or with one parent) follows the law
+   * of the jurisdiction: lib/taxes/jointChildren.ts.
+   * - partner: the other parent as a person of the engine (salary, pension fund). The parent who
+   *   bears most of the maintenance is the one with the higher net income of the jurisdiction
+   *   (isMainParent); some cantons give the whole child deduction to one parent where the other
+   *   has no income to bear its half (BE, FR, OW, TI, GE)
+   * - role: who of the two is that parent if both have the same net income ('main': this
+   *   taxpayer, 'other': the partner)
+   * Minor children and the tax years of jointChildrenYears only (validateTaxInput).
+   * Without this field the children of a cohabiting person are all its own (as the ESTV
+   * calculator).
+   */
+  jointChildren?: { role: 'main' | 'other'; partner: TaxInputPerson };
+  /**
    * Tenure of the own home: 'owner' gets no tenant rent deduction (ZG); default: tenant (the rent
    * deductions of VD and ZG apply, with the entered or estimated rent)
    */

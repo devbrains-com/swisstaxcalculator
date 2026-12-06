@@ -1,9 +1,23 @@
 <template>
-  <div class="ranking sheet-list" :class="{ capital }">
-    <div class="lhead">
+  <div class="ranking sheet-list" :class="{ capital, versus: !!versus }">
+    <div class="lhead" :class="{ old: !!previous }">
       <div>
         <h2 id="sk-ranking-title">Rangliste</h2>
-        <p>{{ countText }}</p>
+        <!-- a previous result says so in the place of the count -->
+        <p>
+          <template v-if="previous"
+            ><b class="prev" :title="previous">{{ previous }}</b></template
+          ><template v-else>{{ countText }}</template
+          ><button
+            v-if="versus && store.ready.value"
+            class="lsort"
+            type="button"
+            :aria-label="`Reihenfolge umkehren: ${orderWord(true)} zuerst`"
+            @click="versus.toggleOrder()"
+          >
+            <span class="lsort-t">{{ orderWord() }} zuerst</span><KarteIcon name="swap" />
+          </button>
+        </p>
       </div>
       <label class="lsearch">
         <KarteIcon name="search" />
@@ -11,7 +25,7 @@
         <input
           v-model="query"
           type="search"
-          :placeholder="searchLabel"
+          :placeholder="versus && !store.isMobile.value ? 'Suchen' : searchLabel"
           autocomplete="off"
           spellcheck="false"
         />
@@ -49,7 +63,7 @@
       <span>{{ store.view.value === 'k' ? 'Kanton' : 'Gemeinde' }}</span>
       <span>{{ capital ? 'CHF' : 'CHF/Jahr' }}</span>
       <span v-if="capital" title="Prozent vom Kapital">%</span>
-      <span>Differenz</span>
+      <span v-if="!versus">Differenz</span>
       <span>− &nbsp;·&nbsp; +</span>
     </div>
     <div class="listwrap">
@@ -70,7 +84,7 @@
             <span class="sk-line" :style="{ width: `${44 + ((n * 37) % 40)}%` }" />
             <span class="sk-line" />
             <span v-if="capital" class="sk-line" />
-            <span class="sk-line" />
+            <span v-if="!versus" class="sk-line" />
             <span class="sk-line" />
           </li>
         </ul>
@@ -112,11 +126,12 @@
               }}<span v-if="store.view.value === 'g'" class="kt">{{ item.canton }}</span
               ><span v-if="item === homeItem" class="du">Du</span></span
             >
-            <span class="val" :data-pc="capital ? share(item.value) : undefined">{{
+            <span v-if="versus" class="df">{{ signed(item.value) }}</span>
+            <span v-else class="val" :data-pc="capital ? share(item.value) : undefined">{{
               chf(item.value)
             }}</span>
             <span v-if="capital" class="pc">{{ share(item.value) }}</span>
-            <span class="df">{{ signed(item.diff) }}</span>
+            <span v-if="!versus" class="df">{{ signed(item.diff) }}</span>
             <span class="bar"
               ><i
                 v-if="item.diff !== 0"
@@ -141,7 +156,9 @@
           <b>{{ homeItem.name }}</b>
         </span>
         <span class="p-num num">
-          <span class="p-val">CHF {{ chf(homeItem.value) }}</span>
+          <span class="p-val">{{
+            versus ? `CHF ${signed(homeItem.value)}` : `CHF ${chf(homeItem.value)}`
+          }}</span>
           <span class="p-rank">Rang {{ chf(homeItem.rank) }} von {{ chf(allItems.length) }}</span>
         </span>
         <button
@@ -162,6 +179,7 @@
 
 <script setup lang="ts">
 import { cantonName, cantons } from '~/lib/steuerkarte/cantons';
+import { compareAmountText, compareIsAbout, compareWord } from '~/lib/steuerkarte/compare';
 import { percent } from '~/lib/steuerkarte/detail';
 import { chf, chfAbs, signed } from '~/lib/steuerkarte/format';
 import type { MapItem } from '~/lib/steuerkarte/model';
@@ -173,6 +191,8 @@ import { normalize } from '~/lib/steuerkarte/search';
  * through the rows, Enter selects.
  */
 const store = useMapStore();
+/** «Letzte Berechnung · 60/40» while the result on screen is a previous one */
+const previous = usePreviousResult();
 const list = ref<HTMLElement>();
 const query = ref('');
 const scrollTop = ref(0);
@@ -185,6 +205,18 @@ const capital = store.kind === 'capital';
 const share = (value: number) => {
   const amount = store.result.value?.income ?? 0;
   return amount > 0 ? percent((value / amount) * 100) : '';
+};
+
+/**
+ * Compare mode: a row is the difference a − b of two scenarios (one signed amount instead of
+ * taxes and a difference), and the order can be turned
+ */
+const versus = store.versus;
+/** What the ranking starts with: "Heiratsstrafe" (or what it would start with after a turn) */
+const orderWord = (turned = false) => {
+  if (!versus) return '';
+  const positiveFirst = (versus.order.value === 'desc') !== turned;
+  return positiveFirst ? versus.words.positive : versus.words.negative;
 };
 
 const rowHeight = computed(() => (store.isMobile.value ? 54 : 40));
@@ -220,6 +252,14 @@ const countText = computed(() => {
   if (!store.ready.value) return 'wird berechnet …';
   const all = allItems.value.length;
   const shown = items.value.length;
+  // compare mode: the order is a button next to the count
+  if (versus) {
+    const kanton = store.view.value === 'g' ? store.cantonFilter.value : null;
+    if (kanton && !query.value.trim()) return `${chf(shown)} Gemeinden · ${kanton} · `;
+    // a canton is the median of its municipalities
+    const what = store.view.value === 'k' && shown === all ? `${all} Kantone, Median` : undefined;
+    return `${what ?? (shown === all ? `${chf(all)} ${unit}` : `${chf(shown)} von ${chf(all)}`)} · `;
+  }
   if (store.view.value === 'k' && shown === all) return `${all} Kantone · Median ihrer Gemeinden`;
   const canton = store.view.value === 'g' ? store.cantonFilter.value : null;
   if (canton && !query.value.trim())
@@ -236,6 +276,17 @@ const activeId = computed(() => {
 
 const rowLabel = (item: MapItem) => {
   const where = store.view.value === 'g' ? `${item.name}, ${item.canton}` : item.name;
+  if (versus) {
+    // the rule of the whole page: "etwa gleich" inside the band, "kein Unterschied" for CHF 0
+    const breaks = store.model.value?.breaks ?? { band: 0 };
+    const word = compareWord(item.value, versus.words, breaks);
+    const amount = compareIsAbout(item.value, breaks)
+      ? `, ${compareAmountText(item.value, versus.words)}`
+      : Math.round(item.value) === 0
+        ? ''
+        : ` ${chfAbs(item.value)} Franken`;
+    return `Rang ${item.rank}: ${where}, ${word}${amount}${item === homeItem.value ? ', dein Wohnort' : ''}`;
+  }
   const diff =
     item.diff === 0
       ? 'gleich'

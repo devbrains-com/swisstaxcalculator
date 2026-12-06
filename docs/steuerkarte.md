@@ -287,8 +287,10 @@ button.
 
 No layout shift while loading: the summary card shows its skeleton lines over an invisible copy
 of what follows (quick start, home, compared municipalities). Which one is known before the first
-paint: a script in `<head>` (`summaryBootScript`, next to the theme script) reads the address and
-the stored inputs by the rules of the restore and sets `data-sk-sum` on `<html>`. That script
+paint: a script in `<head>` (`summaryBootScript` in `lib/steuerkarte/boot.ts`, next to the theme
+script) reads the address and the stored inputs by the rules of the restore of the page the
+address names (its own parameters, stored inputs and note in the session history: `?sort=` is a
+parameter of `/heirat` and not a link on `/`) and sets `data-sk-sum` on `<html>`. That script
 only runs for the page the server rendered; every mount of the map sets the attribute again from
 the inputs it restored (`summaryTokens`, in `init`), so the skeleton also fits after coming back
 from another page. On small
@@ -363,8 +365,10 @@ a link). What was wrong, and the fix:
 - **The map changed its shape.** Until the geometry was loaded a hand-drawn outline of
   Switzerland stood in for the map (`.mapskel`), then the real map was drawn grey, then
   coloured with a transition. Now the canvas stays transparent (the paper of the map shows) until
-  the first colouring is drawn, without a transition, and the web fonts are loaded (the names on
-  the map are laid out once); then it fades in once (`painted` in `MapView.vue`).
+  the first colouring is drawn, without a transition; then it fades in once (`painted` in
+  `MapView.vue`). The map does not wait for the web fonts: the names are drawn once the fonts are
+  there (`fontsChanged` of the renderer), never in a fallback font, so they appear and do not
+  move.
 - **The map switch jumped from «Gemeinden» to «Kantone»** on small screens: the server renders
   the default of wide screens, the client switched after mounting. `viewBootScript`
   (`lib/steuerkarte/boot.ts`) sets `data-sk-view` on `<html>` before the first paint (address,
@@ -388,7 +392,18 @@ a link). What was wrong, and the fix:
   renders it, CSS shows it on small screens.
 - **Font swap**: the fallbacks are metric-matched faces (`Fraunces Fallback` on Georgia,
   `Geist Fallback` on Arial, `size-adjust` measured in the browser), so the swap does not wrap
-  the headline differently.
+  the headline differently. A system without Georgia and Arial (Linux with the DejaVu fonts,
+  9 to 16 % wider than the web fonts) takes the next families of the stack with their own widths
+  (`Fraunces Fallback DejaVu`, `Geist Fallback DejaVu`, `Geist Mono Fallback DejaVu`), with a
+  face per style that has another width: the italic of the headline, the titles in weight 500,
+  the bold of the navigation (DejaVu Sans Bold). `size-adjust` also scales `ascent-override` and
+  `descent-override`: they are the metrics of the web font divided by the `size-adjust` of the
+  face, or the baseline moves with the swap (the headline moved by 5 px before). The question of
+  `/heirat` («Heiratsstrafe oder / Heiratsbonus?») has its line break in the markup, so it has
+  two lines in any font. With the web fonts 2.5 s late on a system with the DejaVu fonts only,
+  the CLS of a cold load at 1440 is 0.001 on all three maps (before: `/` 0.021, `/heirat` 0.017
+  to 0.032); no text moves vertically, the tabs of the navigation by at most 6 px (the hinted
+  widths of the fallback change in whole pixels of the font size, so they cannot be closer).
 
 | CLS (throttled)                      | before                   | after                    |
 | ------------------------------------ | ------------------------ | ------------------------ |
@@ -409,7 +424,8 @@ measured as the height of the page from the first frame to the final one: before
 
 The second map of the product: the one-off tax on a withdrawal of pension capital (pillar 2,
 vested benefits, pillar 3a) in every municipality. Same layout, map, legend, ranking and sheets
-as the income map; the masthead has the two maps as tabs («Einkommen | Kapitalbezug»).
+as the income map; the masthead has the maps as tabs («Einkommen | Kapitalbezug |
+Heiratsstrafe»).
 
 ### Data flow
 
@@ -509,17 +525,368 @@ is kept. The admin statistics count income rows only.
 
 ### Code
 
-| File                             | Content                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `lib/taxes/capitalMap.ts`        | validation, the batches per staggering, the column result                                                                            |
-| `server/api/capital-map.post.ts` | the route (Server-Timing, usage log)                                                                                                 |
-| `composables/useCapitalMap.ts`   | the store of the page; `composables/useMapStore.ts` is the part both maps share with the map, the legend, the ranking and the search |
-| `lib/steuerkarte/capital.ts`     | inputs, address and storage codec, the result as the shared map model reads it, the method of each canton in one sentence            |
-| `components/kapital/*.vue`       | inputs, «Mehr Angaben», summary, detail card, «Staffeln oder umziehen?»                                                              |
+| File                             | Content                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/taxes/capitalMap.ts`        | validation, the batches per staggering, the column result                                                                                                                      |
+| `server/api/capital-map.post.ts` | the route (Server-Timing, usage log)                                                                                                                                           |
+| `composables/useCapitalMap.ts`   | the store of the page (on `useMapCore.ts` and `usePageState.ts`); `composables/useMapStore.ts` is the part all maps share with the map, the legend, the ranking and the search |
+| `lib/steuerkarte/capital.ts`     | inputs, address and storage codec, the result as the shared map model reads it, the method of each canton in one sentence                                                      |
+| `components/kapital/*.vue`       | inputs, «Mehr Angaben», summary, detail card, «Staffeln oder umziehen?»                                                                                                        |
 
 Schwyz: the engine applies the law in force (cap of 1.5 % from 2026); the canton assesses
 provisionally with the former cap until the Federal Supreme Court has decided. Every Schwyz
 municipality and the canton card carry a note with the explanation (`PROVISIONAL_CANTON`).
+
+## Compare mode and the Heiratsstrafe (`/heirat`)
+
+The third map, and the first use of the compare mode: a map of the difference of two scenarios
+per municipality, a − b, on a diverging scale centred on 0 (class 4: about the same, moss green:
+b costs more, plum: a costs more; its own two colours, see «Scale and words»). `/heirat` compares the taxes of a couple married (a)
+with the taxes of the same two people unmarried (b): above 0 the Heiratsstrafe, below 0 the
+Heiratsbonus. The masthead has the three maps as tabs («Einkommen | Kapitalbezug |
+Heiratsstrafe»; on phones without their icons).
+
+### The compare mode (reusable)
+
+| Layer  | Module                                                     | What a new comparison provides                                                                                                                                                                                                                                               |
+| ------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server | `lib/taxes/compareMap.ts`                                  | `calculateCompareMap(year, bfs, { a, b }, fail)`: each scenario is a list of taxpayers (engine households without a municipality) whose taxes add up. Identical taxpayers, also across the scenarios, are one batch. Result: `CompareMapResult { a, b }`                     |
+| Model  | `lib/steuerkarte/compare.ts`                               | `compareAsTaxMapResult` (a − b as the result the shared model reads), `buildCompareModel` (= `buildModel(…, { centre: 'zero', descending })`), `compareParts` (both scenarios of a municipality by recipient), `compareShares`, `compareCounts`, `MapVersus`                 |
+| Store  | `composables/useMapCore.ts`, `composables/usePageState.ts` | `createMapCore({ home, result, model })`: view, static data, model, selection, requests. `createPageState`: the address and the storage of the browser with the rules of «Reload». A store adds its inputs and `versus: MapVersusState`                                      |
+| UI     | `components/karte/*`                                       | the root class `cmpscale` on the page. With `store.versus` the legend («← Heiratsbonus · 0 · Heiratsstrafe →», title `MapVersus.caption`), the ranking (one signed column, the order turns: `versus.toggleOrder`), the tooltip and the dock word themselves from `MapVersus` |
+
+A further comparison (an own home with and without the imputed rental value, one set of
+deductions against another) is: a module like `lib/taxes/marriageMap.ts` that builds the
+taxpayers of both scenarios, a route, a store like `composables/useMarriageMap.ts` with its
+`MapVersus` words, and a page with its inputs, summary and detail card. Two tax years need the
+municipalities of both years mapped onto each other first: the columns of a `CompareMapResult`
+belong to the municipalities of one year.
+
+`useCapitalMap.ts` and `useMarriageMap.ts` are built on the core and the page state. The income
+store (`useTaxMap.ts`) still has its own copy of both (its comparison, calculation table and
+detail requests are woven into them); moving it is a follow-up.
+
+### Data flow
+
+| Request                      | When                                                                                | Payload                                                                                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (shared)                                                                       | the municipalities in the order of the result columns                                                                                                                            |
+| `POST /api/marriage-map`     | every input change (amounts debounced 250 ms, the slider 70 ms, stale ones aborted) | `{ bfs?, income1, income2, children, wealth, confession }` → `a` and `b`: `bund`, `canton[n]`, `city[n]`, `church[n]`, `personal[n]`, `total[n]`; 86 to 96 KB (17 to 22 KB gzip) |
+
+One request answers the map, the ranking, the summary and every detail card (both scenarios by
+recipient). It costs three batches over all municipalities: the married couple and each of the
+two partners; two when both partners are taxed alike (same salary, no children). Measured on the
+production build (2110 municipalities, `Server-Timing`, 40 requests each, on a busy machine):
+median 55 to 67 ms for three batches, 41 ms for two, 72 ms with wealth and church tax; the
+income map took 25 ms (single) to 47 ms (married, two children) in the same run. The store
+keeps the last 24 responses by request body (`cache` of `createRequest`): a position the slider
+had before is shown at once without a request.
+
+Inputs: «Bruttojahreslohn zusammen» and «Lohnaufteilung» (slider, 100 % / 0 % to 50 % / 50 % in
+steps of 5, with «Person 1: CHF 90'000 · Person 2: CHF 60'000» below the track), children; behind
+«Mehr Angaben» the wealth and the confession. One limit of the income: CHF 100 Mio for both
+together (`marriageMapLimits.income`, the limit of a household on the other maps), in the field,
+the address, the storage and the API (which also rejects two salaries above it in total); any
+split of an amount the page accepts is valid for the API. Residence and
+children are the shared inputs of the other maps (`sk-angaben-v1`), the rest is stored under
+`sk-heirat-v1` (`lib/steuerkarte/marriage.ts`: address parameters `income`, `split`, `wealth`,
+`conf`, `view`, `sort=bonus`). The civil status of the other maps is not an input here and is
+carried along untouched.
+
+### The baseline: unmarried
+
+Both scenarios are the law of the tax year shown. Married: one taxpayer (relationship `m`) with
+both salaries, the whole wealth and all children. Unmarried: two taxpayers with the engine's
+relationship `c` (Konkubinat: the tariff and the deductions of an unmarried person who does not
+live alone), each with the own salary and the pension fund contribution estimated for it (the
+same amounts as in the married household), the same confession and half of the wealth. No pillar
+3a in either scenario. `s` (alone) is not the baseline: some cantons give a single household a
+deduction the couple would not get after moving in together.
+
+**Children** are joint children: joint parental custody («gemeinsame elterliche Sorge»), no
+maintenance payments between the parents, the children live with both. Both partners carry all
+children (`TaxInput.jointChildren`: the own `role`, `main` or `other`, and the other parent as
+`partner`), and `lib/taxes/jointChildren.ts` says per jurisdiction what each of them gets
+(`getChildAllocation`): who is taxed at the tariff of parents, and how the child deductions
+(child deduction, the child's insurance premiums, own care, childcare, the child amount of the
+wealth tax, tax credits per child) are shared. The «main» parent is the one who bears most of
+the maintenance, which the practice takes to be the one with the higher net income (ESTV
+Kreisschreiben Nr. 30 ch. 14.8.2 «höheres Reineinkommen»; FR and GE «revenu net le plus élevé»).
+`isMainParent` compares the net incomes before the social deductions per jurisdiction (the
+federal one for the federal tax, the cantonal one for the canton), each from the own salary
+alone; `role` only decides where both are the same. 60'500 + 60'499: the net salaries are
+54'683 / 54'684, so the second partner is the main parent (GE splitting, FR tariff).
+
+Scope: minor children and the tax years of `jointChildrenYears` (2026, the year of the map).
+Other inputs are rejected (`validateTaxInput`): in 2010 the Kreisschreiben Nr. 7 gave the
+deductions to one parent (Nr. 30 applies from 2011) and the cantonal rules are those of 2026;
+children of age in education follow other rules (KS 30 ch. 14.10 ff.; FR: the parent with the
+higher net income; VD RIFam art. 13), which are not modelled.
+
+How a share is applied (`deduction/index.ts`): a rule is evaluated with and without the children
+and blended by the share, so a half deduction is half of what the law of the canton grants for
+the child. A rule that counts the children inside a ceiling, a threshold or a reduction gets the
+share inside its formula instead (`ownChildShare`, `childCount`): two children shared by halves
+count like one child there. That is the VD deduction for modest incomes and family deduction
+(codes 695 and 725: RIFam art. 12 shares the deductions of LI art. 37 al. 1 let. g, art. 42 and
+art. 42a by halves between parents with a quarter part each), the BE deduction for low incomes
+and the OW Sonderabzug (calculated from the own Reineinkommen, then halved). Not the VD rent
+deduction: the supplement per child of its ceiling is for a child «dont le contribuable assume
+l'entretien complet» (LI art. 39 al. 2, Instructions générales code 660) and RIFam art. 12 does
+not share it, so neither of two parents who share the maintenance has it (ceiling 11'100 each;
+90'000 + 60'000 in Lausanne: rent deduction 0 / 1'803.40).
+
+| Jurisdiction | Tariff of parents                                        | Child deductions                                                            | Source (the full quotes and links are in `jointChildren.ts`)                 |
+| ------------ | -------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bund         | main parent                                              | half each; in TI as the canton ³                                            | ESTV KS 30 ch. 14.8.1 / 14.8.2; DBG art. 35 al. 1 let. a, art. 36 al. 2bis   |
+| ZH           | main                                                     | half                                                                        | Weisung Sozialabzüge und Steuertarife (ZStB 34.1) Rz 4, 19, 53, 61           |
+| BE           | main                                                     | half; all beside a parent without a taxable income ¹                        | Merkblatt 12 Familienbesteuerung ch. 3, 4, 6, 13.1 b                         |
+| LU           | main                                                     | half                                                                        | Luzerner Steuerbuch, Familienbesteuerung 2024, case 11                       |
+| UR           | none: one rate, the higher deduction needs living alone  | half                                                                        | StG art. 41 al. 1 let. a, f, g; art. 42                                      |
+| OW           | main: the Einelternabzug (one rate for all)              | half, also the Sonderabzug; all beside a parent without a Reineinkommen ¹   | StG art. 37 al. 1 let. b, f; Dienstanleitung 21/2025 ch. 1.4, 1.6, 2.1.2.2.1 |
+| NW           | main                                                     | half                                                                        | StG art. 39 al. 1, art. 40 al. 2                                             |
+| SO           | main                                                     | half                                                                        | StG § 43 al. 1 let. a, § 44 al. 2 let. b, § 71                               |
+| BS           | main                                                     | half                                                                        | StG § 35 al. 1 let. a, § 36 al. 2                                            |
+| SH           | main                                                     | half                                                                        | StG art. 37 al. 1 let. b; Wegleitung (Teilsplitting)                         |
+| AR           | main                                                     | half                                                                        | StG art. 38 al. 1bis, art. 39 al. 1 let. a                                   |
+| AI           | main                                                     | half                                                                        | StG art. 37 al. 1 let. a, art. 38 al. 3                                      |
+| FR           | main                                                     | half; all beside a parent without a taxable income ¹                        | LICD art. 36 al. 3, art. 37 al. 3; SCC «Imposition de la famille» p. 2, 8    |
+| TI           | main                                                     | half; all beside a parent whose net income is under half of the deduction ¹ | Circolare 18/2020 ch. 6, 8.4.3, 11.1                                         |
+| NE           | main                                                     | half                                                                        | Notice 2, «Couple de concubin·es ayant un enfant mineur en commun»           |
+| GE           | main                                                     | half; all beside a parent without a salary ¹                                | LIPP art. 41 al. 3, art. 39 al. 1; Guide de la déclaration 2025 p. 45–46     |
+| SZ           | main                                                     | main                                                                        | VVStG § 20 al. 1, § 21                                                       |
+| SG           | main                                                     | main                                                                        | StB 48 Nr. 2, A.3.3                                                          |
+| AG           | main                                                     | main                                                                        | Wegleitung 2025 («inklusive Tarif nur bei einem Elternteil»)                 |
+| TG           | main                                                     | main                                                                        | StG § 37 al. 2; StP 37 Nr. 1 ch. 3.3.1; StP 36 Nr. 6 ch. 2.3.3               |
+| GR           | main                                                     | main ²                                                                      | StG art. 38 al. 1 let. d, h; art. 39 al. 3                                   |
+| GL           | main                                                     | main                                                                        | StG art. 33 al. 1, art. 34 al. 2                                             |
+| BL           | main                                                     | main                                                                        | StG § 34 al. 2, 4                                                            |
+| ZG           | main                                                     | main; the child's insurance deduction half each                             | Wegleitung 2025, GVP 2018                                                    |
+| VD           | 0.25 part of the quotient per child each, no part of 1.3 | half; no child supplement of the rent ceiling                               | Instructions générales 2025 p. 51, code 660; RIFam art. 11, 12               |
+| VS           | half of the 35 % rebate each                             | half (also the CHF 300 per child)                                           | LF art. 31, 31a al. 2, 32 al. 3 let. a; SCC «Tabelle explicative» case 14.8  |
+| JU           | none                                                     | half                                                                        | Guide général 2025 p. 10–11                                                  |
+
+¹ The whole deduction goes to one parent where the other one has not the income the canton asks
+for. Each parent is judged from its own salary alone, without the children (`parentIncome`): BE
+and FR a taxable income, OW a Reineinkommen (net income before the social deductions), TI a net
+income before the social deductions of at least half of the child deductions (as the assessment
+by halves has it: with the half insurance deduction for the children, `netByHalves`; Circolare
+18/2020 ch. 8.4.3 with table 06, CDT 80.2015.267/268 consid. 3, 5.3), GE a salary (the guide says
+«un seul des parents assure l'entretien»). 95'000 + 5'000 in Bern: a salary of 5'000
+leaves no taxable income, so the first parent has the whole deduction. The federal tax keeps the
+halves (KS 30 has no such rule), except in TI ³. ² The law gives half each and lets cohabiting
+parents transfer their half («Die Übertragung auf den Konkubinatspartner ist möglich»): the map
+takes the transfer to the parent with the higher net income. ³ TI applies its rule to the
+federal tax as well: Circolare 18/2020 ch. 8.4.3 names LIFD art. 35 and LT art. 34, and the
+Camera di diritto tributario gave both full deductions to the parent with the income (CDT
+80.2016.37/38; 80.2015.267/268 with a small net income of the other parent). The federal tax of
+a taxpayer in TI is judged with the federal net income and the federal amounts (the other
+parent under 6'800 with two children; cantonal 11'500): `jointChildrenFederalPractice`. With
+gross salaries of 90 % and 10 % and two children the second parent keeps its half from a salary
+of 13'090 for the federal tax and of 22'275 for the canton; 112'500 + 12'500: net income of the
+second parent 6'949, with the half insurance deduction 6'249, so the first one deducts both
+children in full (federal 507 instead of 807). 100'000 + 0 in Bellinzona: federal tax of the
+earner 142 (taxable income 70'488, tariff of parents, 2 × 263) instead of 367. So the federal
+tax of the unmarried scenario is not the same in every municipality: `TaxColumns.bundOther`
+holds it where it differs, the detail says «Gleich ausserhalb des Tessins» (in Ticino «Wert im
+Tessin») and the info texts (detail, summary, legend) name the canton.
+
+The incomes of the two parents are the same in every municipality of a canton. The engine keeps
+nothing of its own; the marriage map hands the inputs of its request over (`keepParentIncomes`:
+frozen with everything in them, also inside objects that are frozen already, and kept as long
+as the request lives). Only plain data is frozen: with reactive state of a page or any other
+object that is not plain data anywhere in the inputs, nothing is frozen and nothing is kept.
+
+Entries with an assumption carry an `open` note in the table of the code (BE, TI, GE, GR, VD); a
+test keeps the table complete.
+
+Where the law ties something else to the tariff or to the status of a parent, it follows the
+tariff: deductions of low incomes that depend on it (LU § 42 and others), the deduction of a
+person living with children, the higher wealth allowance. Where the practice ties it to the
+child deduction (BE, OW) or the canton splits its own instrument (VD, VS), it follows that
+share. OW: the practice gives the Einelternabzug to one of two cohabiting parents (Dienstanleitung
+21/2025 ch. 1.4, case 2.1.2.2.1: «EA | kein EA») although art. 37 says «allein mit Kindern»; a
+cohabiting person with children of its own alone gets none, as in the ESTV calculator.
+
+**One household rent** (VD art. 39, ZG: the engine estimates the rent as 25 % of the net
+salaries, no rent is asked for): the rent of the two partners adds up to the rent of the married
+couple, borne in proportion to the net salaries. What remains different between the scenarios
+are the caps of the law (the ceiling of single and married persons, the 20 % threshold).
+
+**ESTV evidence.** The ESTV calculator cannot share a child between two taxpayers, so the
+unmarried side is pinned in two steps (tax year 2026, 90'000 + 60'000, two children, queried on
+6.12.2026): (1) the taxable incomes of each partner equal the ESTV's detailed calculation of a
+cohabiting person with one child (= two half deductions) in ZH (64'682 / 68'982 canton /
+federal for the main parent, 38'643 / 42'943 for the other), BE, BS, GE, UR, NW, SO, SH, AR, AI,
+TI, NE, JU and VS, and of a cohabiting person with two and with no children in AG, SG, SZ, GL,
+BL, GR and TG; ZG differs by the half insurance deduction of the children (1'200) as intended;
+(2) the taxes at these taxable incomes equal the ESTV tariffs (parents for the main parent,
+single for the other: Zürich 2'117 canton / 2'651 municipality / 97 federal, and 1'230 / 1'541 /
+224; Genève with the splitting for the main parent 2'462 / 856 / 25 personal tax, and 1'722 /
+599 / 25). Where the law differs from what the calculator can express, the difference is the
+rule itself: VS half rebate and CHF 150 per child each, NE CHF 200 per child halved, SH and TG
+credits per child by the shares, FR the child deduction of two children by halves (its income
+limit rises with the number of children; the ESTV's one child has the limit of one) and the flat
+insurance amounts of the law, OW the Einelternabzug for one parent and the Sonderabzug halved
+after its calculation.
+
+**VD and the ESTV.** In the calculator a child belongs to one taxpayer: with two children one
+cohabiting parent has 2.0 parts of the quotient (1.0 + 2 × 0.5) and all child deductions, the
+other 1.0 part and none. The law shares the half part per child between parents who live
+together with joint custody and without maintenance payments (Instructions générales 2025
+p. 51; RIFam art. 11): 1.5 parts for each (1.0 + 2 × 0.25) and half of the deductions. The gap
+to the ESTV in Vaud is this rule, together with the rent ceiling without the supplement per
+child (above). The methodology page says so in one sentence.
+
+| Case                          | Municipality | Married | Unmarried (sum)    | Difference |
+| ----------------------------- | ------------ | ------- | ------------------ | ---------- |
+| 90'000 + 60'000, two children | federal tax  | 1'035   | 97 + 224 = 321     | +714       |
+|                               | Zürich       | 10'736  | 7'908              | +2'828     |
+|                               | Bern         | 17'016  | 15'590             | +1'426     |
+|                               | Basel        | 13'845  | 13'153             | +692       |
+|                               | Genève       | 10'955  | 3'440 + 2'570      | +4'945     |
+|                               | Zug          | 2'003   | 1'576              | +427       |
+|                               | Aarau        | 11'122  | 8'019              | +3'103     |
+|                               | Fribourg     | 16'182  | 11'795             | +4'387     |
+|                               | Sarnen       | 12'553  | 10'495             | +2'058     |
+|                               | Lausanne     | 17'273  | 10'911 + 4'245     | +2'117     |
+| 95'000 + 5'000, two children  | Bern         | 7'411   | 8'826 + 0          | −1'415     |
+|                               | Bellinzona   | 2'332   | 3'000 (federal 0)  | −668       |
+| 75'000 + 75'000, two children | federal tax  | 1'050   | 0 + 562            | +488       |
+| 100'000 + 0, two children     | federal tax  | 0 ⁴     | 367 + 0, TI: 142   | −367, −142 |
+|                               | Bellinzona   | 3'016   | 3'854              | −838       |
+| 75'000 + 75'000, no children  | Zürich       | 15'758  | 2 × 7'080 = 14'160 | +1'598     |
+|                               | Bern         | 22'351  | 22'306             | +45        |
+|                               | Basel        | 18'931  | 18'148             | +783       |
+|                               | Genève       | 19'113  | 18'598             | +515       |
+|                               | Zug          | 6'321   | 5'864              | +457       |
+
+⁴ CHF 1 after the reduction per child: under CHF 25, not levied (DBG art. 36 al. 3).
+
+The married side and the cases without children are identical to the ESTV calculator. All cases
+are pinned in `lib/taxes/test/marriageMap.test.ts`, the rules in
+`lib/taxes/test/jointChildren.test.ts`.
+
+**What changed for every `c` taxpayer** (the calculator page `/rechner` is the only other place
+that offers `c`; the income map and the capital map reject it):
+
+- GE: a cohabiting person with children of its own keeps the splitting (LIPP art. 41 al. 3;
+  as the ESTV calculator). Between two parents of joint children it goes to the main parent.
+- GE wealth tax: a cohabiting parent has the allowance of a single person (87'872) plus the
+  amount per child (43'936, half for joint children), not the 175'743 of a person who keeps a
+  household alone with children (LIPP art. 58, ATA/560/2021). The ESTV calculator gives the
+  higher amount; a law-based test pins ours.
+- GE personal tax: none for a person without wealth whose yearly income (the gross salaries
+  and the rental value, before any deduction) is at most 3'400, or 5'000 with the splitting
+  (LCP art. 377 let. c; in force since 1.1.2010). Applies to every relationship, so `s` and `m`
+  change too, but only there: gross incomes up to the limit and no wealth (ESTV charges 25).
+  An income entered net or taxable has no such basis and is charged as in the ESTV calculator.
+- Thresholds apply per taxpayer: each partner is calculated on its own before the amounts are
+  added, so a tax that is not levied (the GE personal tax above; the federal tax under CHF 25 of
+  DBG art. 36 al. 3) is not levied for that partner.
+
+Not modelled: maintenance payments, other custody arrangements, different confessions, the BS
+deduction for the support of a partner without income (StG § 35 al. 1 let. h), another
+allocation of the wealth. The pension fund contribution is an estimate (at 150'000 for one
+person 3'213, the ESTV proposes 5'288): it is the same in both scenarios, so it moves the
+difference only through the progression.
+
+2032: voters accepted individual taxation on 8.3.2026, it enters into force on 1.1.2032 and
+the cantons adapt their laws until then. The page says so in one line (with an explanation
+behind the info button) and projects nothing: the federal tariff of 2032 is not in the engine,
+the cantonal ones do not exist yet.
+
+### Scale and words
+
+- **Colours.** A comparison has its own diverging scale (`.cmpscale` in `heirat.css`, read by the
+  map from where it is drawn): moss green (b costs more: the bonus) and plum (a costs more: the
+  penalty) around the neutral class, in both themes. Not the blue and orange of the income map,
+  where a colour means cheaper or dearer than a place. Seven classes with signed ticks and the
+  neutral midpoint as before. Every pair of classes stays apart in OKLab (ΔE × 100, Machado
+  simulation): light theme at least 14 / 11 / 10 / 11 (normal / protan / deutan / tritan), dark
+  theme 17 / 12 / 10 / 11; the income scale has 11 / 10 / 10 / 11. The key of the map names the
+  colours («Grün: Heiratsbonus · Violett: Heiratsstrafe»), the legend the sides.
+- **Words** (`compareWord`, the same rule in the headline, the summary, the detail, the tooltip,
+  the ranking and the legend): outside the neutral band «Heiratsstrafe» / «Heiratsbonus»; inside
+  it «etwa gleich (±CHF 20)» with the band of the model (it depends on the amounts) and the
+  small amount in words («Verheiratet CHF 13 mehr pro Jahr»); «kein Unterschied» only for exactly
+  CHF 0.
+- **Federal share**: «Der Bundesanteil ist für diesen Haushalt in jeder Gemeinde gleich. Die
+  Kartenfarbe enthält ihn.» (detail; the legend adds the amount).
+- **A previous result** stays marked: while a recalculation takes longer than 300 ms, after one
+  that failed, and while the inputs are not valid (an emptied amount), until a calculation of the
+  inputs succeeds or the inputs are the ones of the result again. One module decides it for all
+  three maps (`lib/steuerkarte/request.ts`, `createInputRequest`): a result belongs to the key it
+  was requested for; whenever the key changes, also to inputs that are not valid, the work under
+  way is aborted and can neither show its result nor report its failure; `stale` is derived from
+  the live key. `loading` (a request is under way) drives `aria-busy` and the progress line. Map,
+  numbers and headline are dimmed, and the heads of the ranking (card, sheet and dock), of the summary and of the
+  detail say what the numbers belong to: «Letzte Berechnung · 60/40» (`usePreviousResult`; the
+  marriage map names the inputs that differ from the ones entered, `previousHouseholdText`, the
+  other maps say «Letzte Berechnung»). The label takes the place of a line that is there
+  anyway (the count, the tax year, the eyebrow), so nothing moves; the sheets of small screens
+  are outside `.work` and are dimmed by their own class. An emptied amount is a previous result
+  300 ms after the change (the debounced calculation does not start the time again).
+- **The alert of a failed calculation** («Die Berechnung ist gerade nicht erreichbar. Karte und
+  Zahlen zeigen die letzte Berechnung.») belongs to the inputs that were calculated (`failure` of
+  the request): it goes when they change, also back to the ones of the result on screen, and
+  when they are calculated again. The mark of a previous result does not depend on it. What
+  could not be loaded (the geometry, the list of municipalities) is named beside it, each until
+  it is loaded: neither message hides the other (`lib/steuerkarte/alert.ts`).
+- **The list of municipalities** (`lib/steuerkarte/locationList.ts`, all three maps) comes from
+  two loads: the first one in parallel with the first calculation, and the one of a result, which
+  is shown with the list of its data version (fetched again if the list on screen is another
+  one). The list is named as missing when the first load failed and no list is on screen (a late
+  failure of the first load after a result was shown with its own list is ignored), and when the
+  list of a result could not be loaded or is of another version. The latter is not a failed
+  calculation: it is reported for the request of the inputs on screen only, stays when the
+  inputs change, and goes when a result is shown with its list. A cached response whose list
+  could not be had is dropped, so «Nochmals versuchen» asks the server again.
+
+### Page
+
+- Headline: the answer («Heiratsstrafe in Zürich: CHF 2'828 pro Jahr», with a selected place
+  «…, in Zug CHF 427»), the question «Heiratsstrafe oder Heiratsbonus?» without a residence (two
+  lines by a line break, in any font); the same reserved height as on the capital map.
+- Small screens without a residence: a band below the search field names the household of the
+  map («Beispielhaushalt · CHF 150'000 · 60/40 · keine Kinder», «Dein Haushalt» once an input
+  was changed) and opens the inputs («Angaben ändern»). Before mounting it is there unless the
+  stored inputs have a residence (`data-sk-sum`), so nothing below it moves. The legend has a
+  caption there («Steuerdifferenz pro Jahr in CHF», in the canton view «· Median je Kanton»),
+  the ranking sheet names the unit («26 Kantone · Median · CHF/Jahr»).
+- Summary: the difference at the residence, both totals, the federal share («davon Bund»: the
+  same everywhere) and how many municipalities have a penalty, about no difference, a bonus.
+- Detail: a table by recipient (Bund «überall gleich», Kanton, Gemeinde, Kirche,
+  Personalsteuer, credits) with the columns verheiratet, unverheiratet, Differenz; a canton
+  shows the median of its municipalities, the federal share and the range; the municipality
+  that can be opened from there is labelled «Nahe am Median» (with an even number of
+  municipalities the median lies between two of them).
+- The frame (hero, inputs, «Mehr Angaben», no-amount state) is the one of the capital map
+  (`kapital.css`, root class `kapital heirat`); `assets/css/heirat.css` holds the slider, the
+  detail table and the compare styles of the shared components.
+
+### Usage log
+
+`logMarriageCalculation` writes a row with `type = 'marriage'`
+(`migrations/007_marriage_type.sql`): the income of both together rounded to CHF 1'000,
+relationship `m`, children, and the number of adjusted inputs. The split, the wealth and the
+confession are never stored.
+
+### Code
+
+| File                              | Content                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `lib/taxes/compareMap.ts`         | two scenarios in every municipality, batches deduplicated                         |
+| `lib/taxes/marriageMap.ts`        | validation, the taxpayers of both scenarios (the baseline), the result            |
+| `lib/taxes/jointChildren.ts`      | joint children of unmarried parents: the rule per jurisdiction, with its source   |
+| `lib/taxes/marriageMapInput.ts`   | the wire format, defaults and limits (no dependencies: the client imports it)     |
+| `server/api/marriage-map.post.ts` | the route (Server-Timing, usage log)                                              |
+| `lib/steuerkarte/compare.ts`      | the compare model and its words                                                   |
+| `lib/steuerkarte/marriage.ts`     | inputs, address and storage codec, words of the page                              |
+| `composables/useMapCore.ts`       | what every map store shares: view, static data, model, selection, requests        |
+| `composables/usePageState.ts`     | address and storage of a map page (link wins, tabs, clear signal)                 |
+| `composables/useMarriageMap.ts`   | the store of the page                                                             |
+| `components/heirat/*.vue`         | inputs with the slider, «Mehr Angaben», summary, detail card, the note about 2032 |
 
 ## Static data (rebuild per year)
 
@@ -544,4 +911,7 @@ in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `canton
 - JavaScript of `/`: 189 KB transferred (591 KB raw) in 18 files; CSS 10 KB; fonts 201 KB
   (4 woff2 files); geometry 85 KB
 - `/api/tax-map/detail` with four municipalities (200 calculations): 2 to 3 ms
+- `/api/marriage-map` (two scenarios, three batches): median 55 to 67 ms on the server, 17 to
+  22 KB gzip; layout shift of a reload of `/heirat` with a stored residence: 0.000 (phone) and
+  below 0.001 (1440 px)
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)

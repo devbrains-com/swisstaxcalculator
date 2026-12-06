@@ -7,15 +7,53 @@
 /*
  * Fallback faces with the metrics of the web fonts: width of German text measured in the browser
  * against Georgia and Arial (Fraunces 1.033 at 46 px to 1.07 at 13 px with its optical size,
- * Geist 1.043), ascent and descent of the font files. Until Fraunces and Geist are loaded the
- * text takes the same room, so the swap does not move lines (see docs/steuerkarte.md, «Reload»).
+ * Geist 1.043), ascent and descent of the font files (Fraunces 97.8 % / 25.5 %, Geist and Geist
+ * Mono 100.5 % / 29.5 %). Until Fraunces and Geist are loaded the text takes the same room, so
+ * the swap does not move lines (see docs/steuerkarte.md, «Reload»).
+ *
+ * size-adjust scales the overrides too: ascent-override and descent-override are the metrics of
+ * the web font divided by the size-adjust of the face, or the baseline moves with the swap.
+ *
+ * One family per system font, each with its own widths: a system without Georgia and Arial
+ * (Linux with the DejaVu fonts, which are 9 to 16 % wider than the web fonts) skips the first
+ * family and takes the next one of the stack (--serif, --sans, --mono). The DejaVu families have
+ * a face per style that is set in another width: the italic of the headline, the titles in
+ * weight 500, the bold of the navigation (DejaVu Sans Bold, not a widened regular).
  */
 @font-face {
   font-family: 'Fraunces Fallback';
-  src: local('Georgia'), local('Times New Roman'), local('Noto Serif'), local('DejaVu Serif');
+  src: local('Georgia'), local('Times New Roman'), local('Noto Serif');
   size-adjust: 104%;
   ascent-override: 94%;
   descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback DejaVu';
+  font-weight: 400;
+  src: local('DejaVu Serif');
+  size-adjust: 88.2%;
+  ascent-override: 110.9%;
+  descent-override: 28.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback DejaVu';
+  font-weight: 500 900;
+  src: local('DejaVu Serif');
+  size-adjust: 93%;
+  ascent-override: 105.2%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback DejaVu';
+  font-style: italic;
+  font-weight: 100 900;
+  src: local('DejaVu Serif Italic'), local('DejaVu Serif');
+  size-adjust: 86.1%;
+  ascent-override: 113.6%;
+  descent-override: 29.6%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -24,6 +62,32 @@
   size-adjust: 104.3%;
   ascent-override: 96.4%;
   descent-override: 28.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback DejaVu';
+  font-weight: 400;
+  src: local('DejaVu Sans');
+  size-adjust: 91%;
+  ascent-override: 110.4%;
+  descent-override: 32.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Fallback DejaVu';
+  font-weight: 700;
+  src: local('DejaVu Sans Bold');
+  size-adjust: 86%;
+  ascent-override: 116.9%;
+  descent-override: 34.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Mono Fallback DejaVu';
+  src: local('DejaVu Sans Mono');
+  size-adjust: 94.9%;
+  ascent-override: 105.9%;
+  descent-override: 31.1%;
   line-gap-override: 0%;
 }
 
@@ -62,9 +126,13 @@
   --r-s: 6px;
   --r-m: 12px;
   --r-l: 20px;
-  --serif: 'Fraunces Variable', 'Fraunces Fallback', 'Iowan Old Style', Georgia, serif;
-  --sans: 'Geist Variable', 'Geist Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
+  --serif:
+    'Fraunces Variable', 'Fraunces Fallback', 'Fraunces Fallback DejaVu', 'Iowan Old Style',
+    Georgia, serif;
+  --sans:
+    'Geist Variable', 'Geist Fallback', 'Geist Fallback DejaVu', system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  --mono: 'Geist Mono Variable', 'Geist Mono Fallback DejaVu', ui-monospace, Menlo, monospace;
   /* identity colors of compared municipalities (not the map scale) */
   --q1: #0f766e;
   --q2: #7a4fb5;
@@ -807,10 +875,12 @@ body.sk-body {
     background: var(--ink);
     transform: translateX(-100%);
   }
-  .work.stale .progress {
+  /* only while a calculation is under way: after a failure, or with inputs that are not valid,
+     the previous result stays dimmed and nothing is in progress (.idle) */
+  .work.stale:not(.idle) .progress {
     opacity: 1;
   }
-  .work.stale .progress::after {
+  .work.stale:not(.idle) .progress::after {
     animation: sk-prog 1.4s cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
   }
   .work.stale .stage canvas {
@@ -826,6 +896,50 @@ body.sk-body {
   .result-body,
   .dcard-body {
     transition: opacity 0.2s;
+  }
+  /* «Letzte Berechnung · 60/40»: the head of the ranking, the summary and the detail name a
+     previous result while it is on screen (usePreviousResult) */
+  .prev {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  /* one line whatever it names: the order is its icon alone, a longer label is cut, the search
+     field keeps its width */
+  .ranking .lhead.old > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .lhead.old p {
+    display: flex;
+    align-items: baseline;
+  }
+  .lhead.old .prev,
+  .bs-sub .prev {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .bs-sub .prev {
+    display: block;
+  }
+  /* the icon alone is a button of 24 px (the line keeps its height) */
+  .lhead.old .lsort {
+    flex: none;
+    align-self: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px 4px;
+    border-radius: 6px;
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+  .lhead.old .lsort:hover {
+    background: var(--sunken);
+  }
+  .lhead.old .lsort-t {
+    display: none;
   }
 
   /* hover: the difference at a glance, next to the pointer */
@@ -1235,6 +1349,10 @@ body.sk-body {
   }
   .lg-words span:last-child {
     text-align: right;
+  }
+  /* small screens: the tapped class in words, in the place of the words of the scale */
+  .lg-pick {
+    display: none;
   }
   .lg-du {
     font: 600 10.5px/1 var(--sans);
@@ -2241,6 +2359,23 @@ body.sk-body {
     .lg-du {
       margin-bottom: 3px;
     }
+    /* the row keeps its height: its words make room for the class that was tapped */
+    .lg-words.picked {
+      position: relative;
+    }
+    .lg-words.picked > span:not(.lg-pick) {
+      visibility: hidden;
+    }
+    .lg-words.picked .lg-pick {
+      display: block;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 3px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     .lg-ticks {
       font-size: 10.5px;
     }
@@ -2646,7 +2781,7 @@ body.sk-body {
   }
 }
 
-/* ───────── One product, two maps: the tabs of the masthead ───────── */
+/* ───────── One product, several maps: the tabs of the masthead ───────── */
 .sk {
   .top {
     border-bottom: 1px solid var(--line);
@@ -2695,7 +2830,7 @@ body.sk-body {
     /* a strip above the sticky bar: it scrolls away, the bar stays */
     .mtabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       border-bottom: 1px solid var(--line);
       background: var(--paper);
     }

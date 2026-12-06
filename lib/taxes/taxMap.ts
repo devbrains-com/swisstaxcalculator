@@ -271,7 +271,7 @@ export interface TaxMapPersonFacts {
 }
 
 /** A household without its municipality: the same for every municipality of a batch */
-interface Household {
+export interface Household {
   input: Omit<TaxInput, 'locationId' | 'cantonId'>;
   persons: TaxMapPersonFacts[];
 }
@@ -287,7 +287,7 @@ const federalDeductionItem = (year: number, id: string) =>
  * social security contributions, pillar 3a at its legal maximum (the engine rejects more).
  * Requires the federal deduction table of the year (loadTaxDeductionTables(0, year)).
  */
-const buildHousehold = ({
+export const buildHousehold = ({
   year,
   income,
   relationship,
@@ -411,7 +411,7 @@ const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
 const householdAt = (spec: Omit<TaxMapSpec, 'bfs' | 'adjusted'>, income: number) =>
   buildHousehold({ ...spec, income });
 
-const toTaxInput = (
+export const toTaxInput = (
   household: Household,
   location: { BfsID: number; CantonID: number }
 ): TaxInput => ({
