@@ -5,6 +5,7 @@ import {
   calculateReformMapDetail,
   normalizeReformMapInput,
   ReformMapDetailResult,
+  reformHouseholds,
   ReformMapResult
 } from '../reformMap';
 import { calculateTaxMap, getTaxMapLocations, TaxMapLocations } from '../taxMap';
@@ -162,6 +163,7 @@ describe('reform map', () => {
       // the wealth is not part of the reform
       expect(detail.taxable.wealth.after, canton).toBe(detail.taxable.wealth.today);
       expect(detail.wealthTax.after, canton).toBe(detail.wealthTax.today);
+      expect(detail.wealthBrake, canton).toBe(canton === 'BE' ? 'applied' : undefined);
     }
     // the federal flat rate (20 % of 26'000 = 5'200) is below the entered 5'500
     expect(checked[0].rows.find((row) => row.key === 'maintenance')?.bund.today).toBe(5500);
@@ -330,6 +332,18 @@ describe('reform map', () => {
     const bern = await calculateReformMapDetail({ ...only, bfs: 351 });
     expect(bern.taxable.wealth.after).toBe(bern.taxable.wealth.today);
     expect(bern.wealthTax).toEqual({ today: 2550, after: 1876 });
+    expect(bern.wealthBrake).toBe('applied');
+    // [BE-StG-66-REFORM] the first-time buyer deduction is no cost of the yield: the brake of a
+    // first-time buyer is the one without the deduction (the yield of the home is 0, not below)
+    const buyer = await calculateReformMapDetail({ ...only, bfs: 351, firstBuyer: 2028 });
+    expect(buyer.interest).toEqual({ entered: 9000, limit: 10000, deducted: 9000 });
+    expect(buyer.wealthTax).toEqual(bern.wealthTax);
+    const flagged = reformHouseholds(normalizeReformMapInput({ ...only, firstBuyer: 2028 }));
+    expect(flagged.after.input.ownHome?.firstBuyerInterest).toBe(true);
+    expect(flagged.today.input.ownHome?.firstBuyerInterest).toBeUndefined();
+    expect(
+      reformHouseholds(normalizeReformMapInput(only)).after.input.ownHome?.firstBuyerInterest
+    ).toBeUndefined();
     // not with other wealth (its yield is not an input: the brake is not applied on either side)
     const other = await calculateReformMapDetail({
       ...only,
@@ -337,6 +351,7 @@ describe('reform map', () => {
       more: { wealth: 100000, home: only.more.home }
     });
     expect(other.wealthTax.after).toBe(other.wealthTax.today);
+    expect(other.wealthBrake).toBe('unknown');
     // and in no other canton
     for (const { canton, bfs } of perCanton.filter((entry) => entry.canton !== 'BE')) {
       const detail = await calculateReformMapDetail({ ...only, bfs });

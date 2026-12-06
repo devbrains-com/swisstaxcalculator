@@ -17,6 +17,12 @@
             Fällt für das Eigenheim weg. Ersterwerber ziehen noch höchstens zehn Jahre einen
             begrenzten Betrag ab.
           </dd>
+          <dt>Vermögenssteuer</dt>
+          <dd>
+            Steuerwert und Hypothek zählen wie heute. Im Kanton Bern kann die Vermögenssteuerbremse
+            den Betrag ändern; mit weiterem Vermögen ist sie nicht berechnet, weil dessen Ertrag
+            nicht bekannt ist.
+          </dd>
           <dt>Übrige Abzüge</dt>
           <dd>Abzüge, die der Kanton nach der Höhe des Einkommens bemisst, ändern mit.</dd>
         </dl>
@@ -64,8 +70,10 @@
       <span class="sk-line" style="width: 72%" />
       <span class="sk-line" style="width: 86%" />
     </div>
-    <p v-if="wide && detail && lines.length > 1" class="why-base">
-      Beträge des Kantons; wo der Bund andere hat, stehen sie darunter. Vermögenssteuer:
+    <p v-if="detail && lines.length > 1" class="why-base">
+      <template v-if="wide"
+        >Beträge des Kantons; wo der Bund andere hat, stehen sie darunter.
+      </template>
       {{ wealthText }}.
     </p>
   </div>
@@ -73,7 +81,7 @@
 
 <script setup lang="ts">
 import { chf } from '~/lib/steuerkarte/format';
-import { reformLines } from '~/lib/steuerkarte/reform';
+import { reformLines, wealthTaxText } from '~/lib/steuerkarte/reform';
 
 /**
  * What the reform changes in a municipality (POST /api/reform-map/detail): the imputed rental
@@ -88,11 +96,7 @@ const stale = computed(() => store.stale.value);
 const lines = computed(() =>
   detail.value ? reformLines(detail.value, store.compared.value?.firstBuyer) : []
 );
-const wealthText = computed(() =>
-  detail.value && detail.value.wealthTax.today !== detail.value.wealthTax.after
-    ? 'ändert hier über die Berner Vermögenssteuerbremse'
-    : 'unverändert'
-);
+const wealthText = computed(() => (detail.value ? wealthTaxText(detail.value) : ''));
 /** The colour of what the row does to the taxes */
 const side = (effect: number) => (effect > 0 ? 'more' : effect < 0 ? 'less' : 'zero');
 </script>

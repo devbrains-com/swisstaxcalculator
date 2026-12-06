@@ -81,6 +81,7 @@
           <div class="h1sub ysub">
             <ReformFirstBuyer />
             <p class="ynote">{{ compared }}</p>
+            <p v-if="buyerNote" class="ynote fbnote">{{ buyerNote }}</p>
           </div>
         </div>
         <div class="hero-r">
@@ -112,6 +113,7 @@
       <div class="ybar">
         <ReformFirstBuyer />
         <p class="ynote">{{ compared }}</p>
+        <p v-if="buyerNote" class="ynote fbnote">{{ buyerNote }}</p>
       </div>
       <section
         id="karte"
@@ -148,14 +150,19 @@
             </li>
             <li>
               <b>Ab {{ store.reformYear.value }}:</b> kein Eigenmietwert, kein Abzug für Unterhalt,
-              keine Schuldzinsen ausser dem Abzug für Ersterwerber.
+              keine Schuldzinsen ausser dem Abzug für Ersterwerber (angenommen: Voraussetzungen
+              erfüllt, bei Ehepaaren für beide).
             </li>
             <li>
               <b>Nicht eingerechnet:</b> vermietete Liegenschaften, Zweitwohnungen und die neue
-              kantonale Liegenschaftssteuer darauf, kantonale Abzüge für Energiesparen oder
-              Denkmalpflege.
+              kantonale Liegenschaftssteuer darauf, Kosten der Denkmalpflege (Bund) und kantonale
+              Sonderabzüge etwa für Energiesparen.
             </li>
-            <li><b>Vermögenssteuer:</b> unverändert.</li>
+            <li>
+              <b>Vermögenssteuer:</b> Steuerwert und Hypothek zählen wie heute. Im Kanton Bern kann
+              die Vermögenssteuerbremse den Betrag ändern; sie ist nur eingerechnet, wenn das
+              Eigenheim das einzige Vermögen ist.
+            </li>
           </ul>
           <p>Deine tatsächlichen Steuern können abweichen.</p>
         </KarteInfo>
@@ -177,7 +184,7 @@
 
 <script setup lang="ts">
 import { childrenText, chfAbs, relationshipText } from '~/lib/steuerkarte/format';
-import { homeText } from '~/lib/steuerkarte/reform';
+import { firstBuyerAssumption, homeText } from '~/lib/steuerkarte/reform';
 
 definePageMeta({ layout: 'karte' });
 
@@ -209,6 +216,11 @@ const compared = computed(
  * is there it is not known yet: before mounting the stored inputs say it (data-sk-sum, see
  * karte-mobile.css), after it the store; meanwhile the field shows no text.
  */
+/** A first-time buyer is chosen: what the year means and what the map assumes, at the control */
+const buyerNote = computed(() =>
+  store.firstBuyer.value === null ? '' : firstBuyerAssumption(store.relationship.value)
+);
+
 const chip = computed(() => {
   if (store.homeName.value !== undefined) return 'home';
   if (!store.mounted.value) return 'boot';

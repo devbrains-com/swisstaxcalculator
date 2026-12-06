@@ -40,11 +40,16 @@
           :model-value="entered.interest"
           :max="limits.interest"
           :placeholder="store.example.value ? chf(exampleHome.interest ?? 0) : '0'"
-          :estimated="store.example.value"
+          :estimated="store.example.value && !pending"
+          :class="{ waits: pending && entered.interest !== undefined }"
           @update:model-value="store.patchHome({ interest: $event })"
         />
       </div>
     </div>
+    <!-- amounts without the imputed rental value: they wait, the example is calculated -->
+    <p v-if="pending" id="sk-rhome-pending" class="rhome-pending" role="status">
+      {{ pendingHomeText() }}
+    </p>
   </div>
 </template>
 
@@ -52,12 +57,16 @@
 import { exampleHome } from '~/lib/taxes/homeReform';
 import { taxMapLimits as limits } from '~/lib/taxes/taxMapInput';
 import { chf } from '~/lib/steuerkarte/format';
+import { pendingHome, pendingHomeText } from '~/lib/steuerkarte/reform';
 
 /**
  * The home in the hero of the map of the imputed rental value: its imputed rental value and its
  * debt interest, the same fields as in «Mehr Angaben» (the own home of the household, shared with
- * the income map). While no imputed rental value is entered the example home is calculated.
+ * the income map). While no imputed rental value is entered the example home is calculated; other
+ * amounts entered meanwhile wait and are marked as waiting, with the example amounts named.
  */
 const store = useReformMapStore();
 const entered = computed(() => store.more.value.home ?? {});
+/** Amounts are entered, the imputed rental value is not: they do not count yet */
+const pending = computed(() => pendingHome(store.more.value.home));
 </script>

@@ -14,38 +14,63 @@
         <tbody>
           <tr>
             <th scope="row">Eigenmietwert</th>
-            <td data-side="Heute">Einkommen</td>
-            <td :data-side="`Ab ${store.reformYear.value}`">nicht mehr besteuert</td>
+            <td><span class="rside">Heute</span><span>Einkommen</span></td>
+            <td>
+              <span class="rside">{{ after }}</span
+              ><span>nicht mehr besteuert</span>
+            </td>
           </tr>
           <tr>
             <th scope="row">Unterhalt</th>
-            <td data-side="Heute">abziehbar: tatsächliche Kosten oder Pauschale</td>
-            <td :data-side="`Ab ${store.reformYear.value}`">
-              kein Abzug mehr. Kantone dürfen Abzüge für Denkmalpflege, für Energiesparen und
-              Umweltschutz (längstens bis 2050) und für Rückbau weiter zulassen: nicht eingerechnet
+            <td>
+              <span class="rside">Heute</span
+              ><span>abziehbar: tatsächliche Kosten oder Pauschale</span>
+            </td>
+            <td>
+              <span class="rside">{{ after }}</span
+              ><span
+                >kein Abzug mehr für gewöhnlichen Unterhalt. Ausserhalb des Modells: Kosten der
+                Denkmalpflege (beim Bund weiter abziehbar) und kantonale Sonderabzüge für
+                Denkmalpflege, Energiesparen und Umweltschutz (längstens bis 2050) und Rückbau</span
+              >
             </td>
           </tr>
           <tr>
             <th scope="row">Schuldzinsen</th>
-            <td data-side="Heute">abziehbar bis Vermögensertrag plus CHF 50’000</td>
-            <td :data-side="`Ab ${store.reformYear.value}`">
-              nur noch im Verhältnis der vermieteten oder verpachteten Liegenschaften zum gesamten
-              Vermögen. Mit dem Eigenheim allein: kein Abzug
+            <td>
+              <span class="rside">Heute</span
+              ><span>abziehbar bis Vermögensertrag plus CHF 50’000</span>
+            </td>
+            <td>
+              <span class="rside">{{ after }}</span
+              ><span
+                >nur noch im Verhältnis der vermieteten oder verpachteten Liegenschaften zum
+                gesamten Vermögen. Mit dem Eigenheim allein: kein Abzug</span
+              >
             </td>
           </tr>
           <tr>
             <th scope="row">Ersterwerb</th>
-            <td data-side="Heute">–</td>
-            <td :data-side="`Ab ${store.reformYear.value}`">
-              Schuldzinsen des ersten Eigenheims: im ersten Steuerjahr nach dem Kauf bis CHF 10’000
-              (Ehepaare) oder CHF 5’000 (übrige), jedes Jahr 10 % des Höchstbetrags weniger, zehn
-              Jahre lang
+            <td><span class="rside">Heute</span><span>–</span></td>
+            <td>
+              <span class="rside">{{ after }}</span
+              ><span
+                >Schuldzinsen des ersten Eigenheims, einmal im Leben: im ersten Steuerjahr nach dem
+                Bezug höchstens CHF 10’000 (Ehepaare) oder CHF 5’000 (übrige); der Höchstbetrag
+                sinkt jedes Jahr um 10 %, zehn Jahre lang</span
+              >
             </td>
           </tr>
           <tr>
             <th scope="row">Vermögenssteuer</th>
-            <td data-side="Heute">Steuerwert abzüglich Schulden</td>
-            <td :data-side="`Ab ${store.reformYear.value}`">unverändert</td>
+            <td><span class="rside">Heute</span><span>Steuerwert abzüglich Schulden</span></td>
+            <td>
+              <span class="rside">{{ after }}</span
+              ><span
+                >Steuerwert und Schulden zählen wie heute. Kanton Bern: Die Vermögenssteuerbremse
+                kann den Betrag ändern</span
+              >
+            </td>
           </tr>
         </tbody>
       </table>
@@ -54,8 +79,8 @@
     <!-- the first-time buyer of the page: the deduction of every remaining year -->
     <div v-if="buyer" class="rwhy-buyer">
       <p>
-        <b>{{ buyer.text }}.</b> Die Karte zeigt {{ store.reformYear.value }}; mit jedem Jahr
-        steigen die Steuern etwas, bis der Abzug weg ist.
+        <b>{{ buyer.text }}.</b> Abziehbar sind die bezahlten Schuldzinsen bis zu diesem
+        Höchstbetrag. Die Karte zeigt {{ store.reformYear.value }}. {{ buyer.assumption }}
       </p>
       <ol class="rsched num" aria-label="Abziehbare Schuldzinsen pro Steuerjahr">
         <li v-for="row in buyer.rows" :key="row.year">
@@ -82,8 +107,21 @@
       </li>
       <li>
         <b>Kantonale Folgen wie im heutigen Gesetz:</b> Abzüge und Begrenzungen, die vom Einkommen
-        abhängen, rechnen mit dem Einkommen ohne Eigenmietwert, im Kanton Bern auch die
-        Vermögenssteuerbremse. Wie die Kantone ihre Gesetze anpassen, ist offen.
+        abhängen, rechnen mit dem Einkommen ohne Eigenmietwert. Wie die Kantone ihre Gesetze
+        anpassen, ist offen.
+      </li>
+      <li>
+        <b>Vermögenssteuerbremse im Kanton Bern:</b> Die Vermögenssteuer ist dort auf 25 % des
+        Vermögensertrags begrenzt, mindestens 2,4 ‰ des Vermögens. Ohne Eigenmietwert sinkt der
+        Ertrag, die Vermögenssteuer kann sinken. Der Ersterwerberabzug zählt dabei nicht als Kosten:
+        So beantragt es der Regierungsrat, beschlossen ist es nicht. Eingerechnet ist die Bremse
+        nur, wenn das Eigenheim das einzige Vermögen ist; mit weiterem Vermögen oder weiteren
+        Schulden ist dessen Ertrag unbekannt und die Bremse auf beiden Seiten nicht berechnet.
+      </li>
+      <li>
+        <b>Ersterwerb:</b> Die Karte nimmt an, dass die Voraussetzungen erfüllt sind: erstes
+        selbstbewohntes Eigenheim, bei Ehepaaren für beide. Nicht abgebildet sind Fälle, die sie
+        nicht kennen kann, etwa ein Ersatzobjekt, das die Laufdauer des ersten Eigenheims fortsetzt.
       </li>
     </ul>
 
@@ -95,12 +133,14 @@
         entscheidet jeder Kanton selbst: nicht eingerechnet.
       </li>
       <li>
-        <b>Kantonale Abzüge:</b> Welche Kantone Abzüge für Energiesparen, Umweltschutz,
-        Denkmalpflege oder Rückbau behalten, steht noch nicht fest.
+        <b>Sonderabzüge:</b> Welche Kantone Abzüge für Energiesparen, Umweltschutz, Denkmalpflege
+        oder Rückbau behalten, steht noch nicht fest. Beim Bund bleiben nur die Kosten der
+        Denkmalpflege abziehbar.
       </li>
       <li>
-        <b>Ersterwerb:</b> Die Zählung der zehn Jahre folgt dem Verordnungsentwurf vom 18.11.2026
-        (Vernehmlassung bis 4.3.2027): Der Abzug beginnt im Steuerjahr nach dem Kaufjahr.
+        <b>Ersterwerb:</b> Wann die zehn Jahre beginnen, folgt dem Verordnungsentwurf vom 18.11.2026
+        (Vernehmlassung bis 4.3.2027): im Steuerjahr nach dem Jahr, in dem das Eigenheim bewohnt
+        werden kann.
       </li>
     </ul>
 
@@ -120,7 +160,12 @@
 
 <script setup lang="ts">
 import { chf } from '~/lib/steuerkarte/format';
-import { firstBuyerRows, firstBuyerText, REFORM_SOURCES } from '~/lib/steuerkarte/reform';
+import {
+  firstBuyerAssumption,
+  firstBuyerRows,
+  firstBuyerText,
+  REFORM_SOURCES
+} from '~/lib/steuerkarte/reform';
 
 /**
  * «Warum?» of the map of the imputed rental value: the rules of today and of 2029 side by side,
@@ -129,6 +174,8 @@ import { firstBuyerRows, firstBuyerText, REFORM_SOURCES } from '~/lib/steuerkart
  */
 const store = useReformMapStore();
 const sources = REFORM_SOURCES;
+/** The column of the new rules: "Ab 2029" */
+const after = computed(() => `Ab ${store.reformYear.value}`);
 /** The first-time buyer deduction of the inputs: in words and per year */
 const buyer = computed(() => {
   const year = store.firstBuyer.value;
@@ -136,6 +183,7 @@ const buyer = computed(() => {
   const relationship = store.relationship.value;
   return {
     text: firstBuyerText(relationship, year),
+    assumption: firstBuyerAssumption(relationship),
     rows: firstBuyerRows(relationship, year, store.homeInput.value.interest ?? 0)
   };
 });

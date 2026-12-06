@@ -1260,12 +1260,16 @@ a winner, above zero (plum) a loser. Rules, sources and what is uncertain:
   the new income (deductions and caps that depend on it; in Bern the art. 66 brake of the wealth
   tax, whose base is the wealth yield: with the home as the only wealth the wealth tax falls).
   How the cantons adapt their laws is open; this is named on the page.
-- **First-time buyer** («Ersterwerb», optional): the year of the purchase, 2019 to 2028. The map
-  shows the deduction of 2029 (bought 2028: up to 10'000 married / 5'000 others; a tenth of the
-  maximum less per year back to 2019); «Warum?» lists the deduction of every remaining year.
-  Married couples get the full married maximum (the draft ordinance requires both spouses to be
-  first-time buyers: assumed). The counting of the years follows the draft ordinance in
-  consultation and is marked as uncertain in code, docs and on the page.
+- **First-time buyer** («Ersterwerb», optional): the year in which the home could first be lived
+  in («Bezug», 2019 to 2028; draft Liegenschaftskostenverordnung art. 10 al. 2: the duration
+  starts in the tax year after it, not after the year of the contract). The map shows the
+  deduction of 2029 (occupied 2028: at most 10'000 married / 5'000 others; the maximum is a tenth
+  lower per year back to 2019; deducted is the interest paid up to it); «Warum?» lists every
+  remaining year. Next to the control the page names what it assumes: the once-in-a-lifetime
+  condition is met, for married couples by both spouses (otherwise not the married maximum).
+  Cases the inputs can not determine are named as not covered (a replacement home that continues
+  the schedule of the first one, a couple with one first-time buyer). The address keeps the
+  parameter `erst` of the first version (then the year of purchase), so old links still work.
 - **The home**: the inputs of «Mehr Angaben → Eigenheim» of the income map (shared state), with
   the two amounts that decide the result also in the hero (`ReformHome`: Eigenmietwert,
   Schuldzinsen). While no home is entered the page calculates with an example
@@ -1273,10 +1277,22 @@ a winner, above zero (plum) a loser. Rules, sources and what is uncertain:
   600'000, flat maintenance), named «Beispiel»; the example is sent with the request
   (`TaxMapVariant.more`) and never written to the shared state. A rent (tenant) is left out of
   the request: it does not go with an own home.
+- **A home that is not complete**: amounts entered without the imputed rental value are no home
+  (`fitHome`), so the example is calculated as a whole, never mixed with them. The hero marks
+  the entered amounts as waiting and says which example amounts are calculated
+  (`pendingHome`, `pendingHomeText`); nothing of the example is stored.
+- **Wealth tax**: tax value and mortgage count as today. In Bern the limit of art. 66 (25 % of
+  the wealth yield, at least 2.4 ‰ of the wealth) moves with the yield; the first-time buyer
+  deduction is no cost of the yield (proposal of the Regierungsrat, `ownHome.firstBuyerInterest`).
+  The engine knows the yield only if the home is the only wealth; otherwise the limit is not
+  calculated on either side and the detail says so (`wealthBrake: 'unknown'`, «nicht berechnet,
+  Ertrag unbekannt») instead of calling the wealth tax unchanged.
 - **Not modelled**, named on the page: let property (its share of the debt interest stays
   deductible) and second homes with the cantonal property tax the cantons may introduce on them
   (BV art. 127 al. 2bis), the optional cantonal deductions (energy saving and environmental
-  protection until 2050 at the latest, monument preservation, demolition costs).
+  protection until 2050 at the latest, monument preservation, demolition costs) and the costs
+  of monument preservation that stay deductible for the federal tax (DBG art. 32 al. 2). Ordinary
+  maintenance is 0.
 
 ### Server
 
@@ -1290,9 +1306,10 @@ names the municipality it calculated for). `POST /api/reform-map/detail` (one mu
 calculations): the taxes of both sides by recipient, the rows that change (imputed rental value,
 maintenance with the flat/actual flag per level, debt interest, other deductions that follow
 the income), the taxable income of canton and federal tax, the taxable wealth and the wealth
-tax. Both routes: admission like the other maps (`admitMapWork`, 503 with Retry-After when
-busy), body limit of the map routes, 600 tokens per 5 minutes with rate limit headers,
-Retry-After on a refusal by the scoped plugin. Usage log: type `reform` (migration
+tax, and `wealthBrake` where the canton limits the wealth tax by the yield. The map route passes
+the admission of the maps (`admitMapWork`, 503 with Retry-After when busy); the detail route
+does not (two calculations). Both have the body limit of the map routes, 600 tokens per 5 minutes
+with rate limit headers and Retry-After on a refusal by the scoped plugin. Usage log: type `reform` (migration
 `009_reform_type.sql`), the household like a row of the income map; the amounts of the home and
 the year of the purchase are never stored.
 

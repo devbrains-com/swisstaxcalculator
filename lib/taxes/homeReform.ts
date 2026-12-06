@@ -33,21 +33,30 @@
  *   into force get the remaining years (DBG art. 205g, StHG art. 78h al. 1).
  * - The wealth tax is not part of the reform: tax value and mortgage count as before.
  *
- * How the ten years are counted is [UNCERTAIN]: the law says "im ersten Steuerjahr nach dem
- * Erwerb". The draft of the Liegenschaftskostenverordnung in consultation (18.11.2026 until
- * 4.3.2027, explanatory report on art. 10 al. 2) reads it as the tax year after the calendar
- * year of the purchase ("Die Laufdauer des Abzugs beginnt im ersten Steuerjahr nach dem
- * Kalenderjahr ..."), "während längstens zehn Jahren". That reading is applied here: bought in
- * year P, the maximum is 100 % in P + 1 and 10 % in P + 10, nothing in the year of the purchase
- * and from P + 11. It fits the example of the EFD (bought three years before the entry into
- * force: seven more years; a purchase in 2025 has 2029 to 2035).
+ * When the ten years start is [UNCERTAIN]: the law says "im ersten Steuerjahr nach dem Erwerb".
+ * The draft of the Liegenschaftskostenverordnung in consultation (18.11.2026 until 4.3.2027)
+ * makes it the year in which the home can be lived in, not the year of the contract: art. 10
+ * al. 2 "Die Laufdauer beginnt im ersten Steuerjahr nach dem Kalenderjahr, in dem die
+ * Liegenschaft tatsächlich und rechtlich selbst bewohnt werden kann", al. 1 "während höchstens
+ * zehn Steuerjahren". That reading is applied here, so the input is the year of occupancy O
+ * (for a finished home usually the year of the purchase, for a new building the year it is
+ * ready): the maximum is 100 % in O + 1 and 10 % in O + 10, nothing in the year O and from
+ * O + 11. It fits the example of the EFD (three years before the entry into force: seven more
+ * years; 2025 has 2029 to 2035).
+ *
+ * Not determined by the model, the user has to know: the deduction exists once in a lifetime per
+ * person (draft art. 10 al. 1); a married couple gets the married maximum only if both spouses
+ * meet that condition (explanatory report on art. 10) — the map assumes they do; a replacement
+ * home continues the running schedule of the first one instead of starting a new one (DBG
+ * art. 33a al. 4, draft art. 12); a change of the civil status does not change the duration
+ * (draft art. 10 al. 3) but the maximum.
  */
 import type { TaxMapHomeInput } from './taxMapInput';
 
 /** First tax year of the new rules (Federal Council, 1.4.2026: in force on 1.1.2029) */
 export const homeReformYear = 2029;
 
-/** [DBG-33a-REFORM] al. 1: the maximum of the first tax year after the purchase */
+/** [DBG-33a-REFORM] al. 1: the maximum of the first tax year of the deduction */
 export const firstBuyerMaximum = { m: 10_000, s: 5_000 } as const;
 
 /** [DBG-33a-REFORM] al. 3: 10 % of the maximum less every year, so ten tax years in all */
@@ -55,48 +64,48 @@ export const firstBuyerYears = 10;
 
 /**
  * The most a first-time buyer deducts of the debt interest of the home in a tax year: the
- * maximum of the civil status in the first tax year after the year of the purchase, a tenth of
- * it less in every following year (ten years in all). 0 in the year of the purchase, after the
+ * maximum of the civil status in the first tax year after the year of occupancy, a tenth of
+ * it less in every following year (ten years in all). 0 in the year of occupancy, after the
  * ten years, and before the reform is in force.
  */
 export const firstBuyerLimit = (
   relationship: 's' | 'm',
-  purchaseYear: number,
+  occupancyYear: number,
   taxYear: number = homeReformYear
 ) => {
-  const year = taxYear - purchaseYear;
+  const year = taxYear - occupancyYear;
   if (taxYear < homeReformYear || year < 1 || year > firstBuyerYears) return 0;
   return (firstBuyerMaximum[relationship] * (firstBuyerYears + 1 - year)) / firstBuyerYears;
 };
 
 /**
- * The years of purchase that still have a deduction in a tax year of the new rules, first and
- * last: 2019 to 2028 for 2029 (DBG art. 205g: bought at most ten years before)
+ * The years of occupancy that still have a deduction in a tax year of the new rules, first and
+ * last: 2019 to 2028 for 2029 (DBG art. 205g: acquired at most ten years before)
  */
-export const firstBuyerPurchaseYears = (
+export const firstBuyerOccupancyYears = (
   taxYear: number = homeReformYear
 ): readonly [first: number, last: number] => [taxYear - firstBuyerYears, taxYear - 1];
 
-/** The maximum of every tax year of the new rules in which a purchase still has one */
+/** The maximum of every tax year of the new rules in which a first home still has one */
 export const firstBuyerSchedule = (
   relationship: 's' | 'm',
-  purchaseYear: number,
+  occupancyYear: number,
   from: number = homeReformYear
 ) => {
   const schedule: { year: number; limit: number }[] = [];
   for (
-    let year = Math.max(from, purchaseYear + 1);
-    year <= purchaseYear + firstBuyerYears;
+    let year = Math.max(from, occupancyYear + 1);
+    year <= occupancyYear + firstBuyerYears;
     year++
   ) {
-    schedule.push({ year, limit: firstBuyerLimit(relationship, purchaseYear, year) });
+    schedule.push({ year, limit: firstBuyerLimit(relationship, occupancyYear, year) });
   }
   return schedule;
 };
 
 /**
  * The debt interest a first-time buyer deducts under the new rules: the interest of the home up
- * to the maximum of the tax year. Without a purchase year (no first-time buyer): none.
+ * to the maximum of the tax year. Without a year of occupancy (no first-time buyer): none.
  * [DBG-33a-REFORM] al. 2 ("nur so weit ..., als die Schuldzinsen nicht bereits nach Artikel 33
  * Absatz 1 Buchstabe a ... berücksichtigt worden sind") takes nothing away here: without let
  * property nothing is deducted by art. 33.
@@ -104,12 +113,12 @@ export const firstBuyerSchedule = (
 export const firstBuyerInterest = (
   interest: number,
   relationship: 's' | 'm',
-  purchaseYear: number | null | undefined,
+  occupancyYear: number | null | undefined,
   taxYear: number = homeReformYear
 ) =>
-  purchaseYear === null || purchaseYear === undefined
+  occupancyYear === null || occupancyYear === undefined
     ? 0
-    : Math.min(Math.max(0, interest), firstBuyerLimit(relationship, purchaseYear, taxYear));
+    : Math.min(Math.max(0, interest), firstBuyerLimit(relationship, occupancyYear, taxYear));
 
 /**
  * The home of the household as the new rules tax it: no imputed rental value (federal and
@@ -120,10 +129,10 @@ export const firstBuyerInterest = (
 export const reformHome = (
   home: TaxMapHomeInput,
   relationship: 's' | 'm',
-  purchaseYear?: number | null,
+  occupancyYear?: number | null,
   taxYear: number = homeReformYear
 ): TaxMapHomeInput => {
-  const interest = firstBuyerInterest(home.interest ?? 0, relationship, purchaseYear, taxYear);
+  const interest = firstBuyerInterest(home.interest ?? 0, relationship, occupancyYear, taxYear);
   return {
     rentalValue: 0,
     ...(interest > 0 ? { interest } : {}),

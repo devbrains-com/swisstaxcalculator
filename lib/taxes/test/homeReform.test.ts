@@ -3,7 +3,7 @@ import {
   exampleHome,
   firstBuyerInterest,
   firstBuyerLimit,
-  firstBuyerPurchaseYears,
+  firstBuyerOccupancyYears,
   firstBuyerSchedule,
   homeReformYear,
   reformHome
@@ -38,8 +38,8 @@ describe('home reform: first-time buyer deduction [DBG-33a-REFORM]', () => {
     expect(in2029.map((year) => firstBuyerLimit('m', year))).toEqual([
       0, 0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000
     ]);
-    expect(firstBuyerPurchaseYears()).toEqual([2019, 2028]);
-    expect(firstBuyerPurchaseYears(2031)).toEqual([2021, 2030]);
+    expect(firstBuyerOccupancyYears()).toEqual([2019, 2028]);
+    expect(firstBuyerOccupancyYears(2031)).toEqual([2021, 2030]);
     // the example of the EFD: bought three years before the entry into force, seven more years
     expect(firstBuyerSchedule('m', 2025).map((entry) => entry.year)).toEqual([
       2029, 2030, 2031, 2032, 2033, 2034, 2035

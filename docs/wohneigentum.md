@@ -188,20 +188,35 @@ Decisions and what is uncertain:
 
 - **Same tax year on both sides.** The tariffs of 2029 are unknown; the comparison isolates the
   rules of the home.
-- **Counting of the ten years [UNCERTAIN].** The law says "im ersten Steuerjahr nach dem
-  Erwerb". The draft of the Liegenschaftskostenverordnung (consultation 18.11.2026 to 4.3.2027,
-  art. 10 al. 2) starts the deduction "im ersten Steuerjahr nach dem Kalenderjahr" of the
-  purchase, "während längstens zehn Jahren". Applied: bought in P, 100 % in P + 1, 10 % in
-  P + 10, nothing in P and from P + 11. For 2029 the purchase years 2019 to 2028 have a
-  deduction (DBG art. 205g: bought at most ten years before the entry into force). To review when
-  the ordinance is final.
-- **Married maximum.** The draft ordinance gives the married maximum only if both spouses are
-  first-time buyers; the map assumes that. The deduction exists "nur einmal im Leben" (EFD FAQ).
+- **Start of the ten years [UNCERTAIN].** The law says "im ersten Steuerjahr nach dem
+  Erwerb". The draft of the Liegenschaftskostenverordnung (consultation 18.11.2026 to 4.3.2027)
+  ties it to the occupancy, art. 10 al. 2: "Die Laufdauer beginnt im ersten Steuerjahr nach dem
+  Kalenderjahr, in dem die Liegenschaft tatsächlich und rechtlich selbst bewohnt werden kann".
+  The input is therefore the year of occupancy O (not the year of the contract): 100 % in O + 1,
+  10 % in O + 10, nothing in O and from O + 11. For 2029 the years 2019 to 2028 have a
+  deduction (DBG art. 205g). To review when the ordinance is final.
+- **Eligibility is assumed, not determined.** "Jede steuerpflichtige Person kann einmal im Leben
+  während höchstens zehn Steuerjahren" (draft art. 10 al. 1). Married couples get the married
+  maximum only if both spouses meet the condition (explanatory report on art. 10); the map
+  assumes that and says so next to the control. Not covered: a replacement home that continues
+  the running schedule (DBG art. 33a al. 4, draft art. 12), a couple with one first-time buyer,
+  a change of the civil status during the duration (draft art. 10 al. 3).
 - **Mechanical cantonal consequences.** The cantonal engine runs unchanged on the new income:
-  income-dependent deductions (VD art. 39 and 42, social deductions) and caps move with it, and
-  in Bern the art. 66 limit of the wealth tax (25 % of the wealth yield, at least 2.4 ‰) falls
-  with the yield that no longer contains the imputed rental value. Whether the cantons keep
-  these rules as they are is open.
+  income-dependent deductions (VD art. 39 and 42, social deductions) and caps move with it.
+  Whether the cantons keep these rules as they are is open.
+- **Wealth tax and the Bern brake.** Tax value and debts count as today. BE art. 66 limits the
+  wealth taxes to 25 % of the net wealth yield, at least 2.4 ‰ of the taxable wealth. Without
+  the imputed rental value the yield of the home falls to 0, so the minimum applies and the
+  wealth tax can fall (home only, 800'000 debt-free: 2'550 → 1'876). The Regierungsrat proposes
+  for art. 66 al. 3 that the first-time buyer deduction is not a cost of the yield
+  (Steuergesetzrevision 2029, Vortrag chapter 3.5); the reform side follows that proposal
+  (`ownHome.firstBuyerInterest`, [BE-StG-66-REFORM]). It is a proposal, not law; with a home as
+  the only wealth it does not change a result, because the yield is 0 with or without it. The
+  engine applies the limit only where the yield is known (the home is the only wealth). With
+  other wealth or debts it is not calculated on either side; the page says «nicht berechnet,
+  Ertrag unbekannt» there.
+- **Federal monument preservation.** DBG art. 32 al. 2 keeps the deduction of the costs of
+  monument preservation. Not an input: outside the model, like the optional cantonal deductions.
 - **Quota of let property.** Not an input of the map: the quota is 0. The draft ordinance values
   the assets gross, real estate at the tax values with the repartition factors of the SSK
   (Kreisschreiben 22).

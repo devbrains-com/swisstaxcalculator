@@ -321,6 +321,10 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
  * the deducted maintenance costs and debt interest of the canton. Otherwise undefined: the yield
  * of other wealth is not an input, and a negative other net wealth can hide assets with a yield
  * behind larger debts.
+ *
+ * [BE-StG-66-REFORM] Under the rules from 2029 the first-time buyer deduction is no cost of the
+ * yield (proposal of the Regierungsrat for art. 66 al. 3, Steuergesetzrevision 2029, chapter
+ * 3.5: "Explizit nicht berücksichtigt ... Der Ersterwerberabzug"): it is not subtracted.
  */
 const getKnownWealthYield = (
   taxInput: TaxInput,
@@ -333,7 +337,7 @@ const getKnownWealthYield = (
   return (
     (rentalValueCanton ?? 0) -
     deducted('Custom_MaintenanceCostsRealEstate_EK') -
-    deducted('Custom_DeptInterest_EK')
+    (taxInput.ownHome.firstBuyerInterest ? 0 : deducted('Custom_DeptInterest_EK'))
   );
 };
 

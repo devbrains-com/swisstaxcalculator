@@ -1,8 +1,9 @@
 import { calculateCompareMap, CompareMapResult } from './compareMap';
+import { getFortuneTaxYieldLimit } from './cantonRules';
 import { loadTaxDeductionTables } from './deduction/provider';
 import {
   firstBuyerInterest,
-  firstBuyerPurchaseYears,
+  firstBuyerOccupancyYears,
   homeReformYear,
   reformHome
 } from './homeReform';
@@ -32,12 +33,12 @@ import { calculateTaxesBatch, TaxInputError } from '.';
  * - Both scenarios are calculated with the law, the tariffs and the multipliers of the same tax
  *   year, the latest complete one: the tariffs of 2029 do not exist yet. Only the rules of the
  *   home differ (homeReform.ts): after the reform no imputed rental value, no maintenance
- *   deduction, no debt interest but the amount of first-time buyers (`firstBuyer`: the year of
- *   the purchase, taken at the first tax year of the new rules, 2029). The wealth tax keeps the
+ *   deduction, no debt interest but the amount of first-time buyers (`firstBuyer`: the year the
+ *   home could be lived in, taken at the first tax year of the new rules, 2029). The wealth tax keeps the
  *   tax value and the mortgage.
  * - Whatever the law of a canton derives from the income follows by itself (deductions that
  *   depend on the net income, caps of the tax burden, the wealth tax brake of BE art. 66 with
- *   the yield of the home, the VD rent deduction on the imputed rental value): the canton's law
+ *   the yield of the home and, as Bern proposes, without the first-time buyer deduction, the VD rent deduction on the imputed rental value): the canton's law
  *   of today on the income of the new rules. How the cantons adapt these rules is not known.
  * - Not modelled: let property (its share of the debt interest stays deductible), second homes
  *   and the cantonal property tax on them, the cantonal deductions that may stay (energy saving
@@ -46,11 +47,11 @@ import { calculateTaxesBatch, TaxInputError } from '.';
  *   no maintenance).
  */
 
-/** The request: the inputs of the income map with an own home, and the first purchase */
+/** The request: the inputs of the income map with an own home, and the first home */
 export interface ReformMapInput extends TaxMapInput {
   /**
-   * First-time buyer: the calendar year in which the household bought its first home (2019 to
-   * 2028 have a deduction left in 2029). Not given: no first-time buyer deduction
+   * First-time buyer: the calendar year in which the household could first live in its first
+   * home (2019 to 2028 have a deduction left in 2029). Not given: no first-time buyer deduction
    */
   firstBuyer?: number;
 }
@@ -69,7 +70,7 @@ export interface ReformMapInterest {
 export interface ReformMapResult extends CompareMapResult {
   /** The tax year the new rules are taken at (the first-time buyer amount of that year) */
   reformYear: number;
-  /** Year of the first purchase (null: no first-time buyer) */
+  /** Year the first home could be lived in (null: no first-time buyer) */
   firstBuyer: number | null;
   interest: ReformMapInterest;
   income: number;
@@ -89,7 +90,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * Validates a request: the household by the rules of the income map (shape and types first,
- * nothing is converted), an own home, and the year of the first purchase. Every invalid input is
+ * nothing is converted), an own home, and the year of occupancy of the first home. Every invalid input is
  * a TaxInputError (HTTP 400).
  */
 export const normalizeReformMapInput = (input: unknown) => {
@@ -99,7 +100,7 @@ export const normalizeReformMapInput = (input: unknown) => {
   const home = spec.more.home ?? fail('Missing more.home (the map compares an own home)');
   let firstBuyer: number | null = null;
   if (rawFirstBuyer !== undefined && rawFirstBuyer !== null) {
-    const [first, last] = firstBuyerPurchaseYears();
+    const [first, last] = firstBuyerOccupancyYears();
     if (
       typeof rawFirstBuyer !== 'number' ||
       !Number.isInteger(rawFirstBuyer) ||
@@ -137,13 +138,16 @@ export const reformHouseholds = (
 ): { today: Household; after: Household } => {
   const { year, income, relationship, children, more } = spec;
   const household = { year, income, relationship, children };
-  return {
-    today: buildHousehold({ ...household, more }),
-    after: buildHousehold({
-      ...household,
-      more: { ...more, home: reformHome(more.home, relationship, spec.firstBuyer) }
-    })
-  };
+  const after = buildHousehold({
+    ...household,
+    more: { ...more, home: reformHome(more.home, relationship, spec.firstBuyer) }
+  });
+  // what is left of the debt interest is the first-time buyer deduction: no cost of a wealth
+  // yield in Bern ([BE-StG-66-REFORM], a proposal)
+  if (after.input.ownHome && after.input.deductions?.debtInterest) {
+    after.input.ownHome = { ...after.input.ownHome, firstBuyerInterest: true };
+  }
+  return { today: buildHousehold({ ...household, more }), after };
 };
 
 /**
@@ -213,8 +217,19 @@ export interface ReformMapDetailResult {
   /** The rows that change, in the order of the calculation; rows without a change are left out */
   rows: ReformMapRow[];
   taxable: { canton: ReformSide; bund: ReformSide; wealth: ReformSide };
-  /** Wealth taxes of canton, municipality and church in total: not part of the reform */
+  /**
+   * Wealth taxes of canton, municipality and church in total. The reform leaves tax value and
+   * debts as they are; the amount moves where a canton limits the wealth tax by the wealth yield
+   * (Bern, art. 66), see `wealthBrake`
+   */
   wealthTax: ReformSide;
+  /**
+   * The canton limits the wealth taxes by the wealth yield (Bern): 'applied' where the yield is
+   * known (the home is the only wealth: the limit is calculated on both sides), 'unknown' where
+   * the household has other wealth or debts (their yield is not an input: the limit is not
+   * calculated on either side, the wealth tax shown is the one without it). Absent elsewhere.
+   */
+  wealthBrake?: 'applied' | 'unknown';
   interest: ReformMapInterest;
 }
 
@@ -307,6 +322,12 @@ export const calculateReformMapDetail = async (
       wealth: amounts((result) => result.details.taxableFortuneCanton)
     },
     wealthTax: amounts(wealthTax),
+    ...(getFortuneTaxYieldLimit(target.CantonID)
+      ? {
+          wealthBrake:
+            households.today.input.fortune === 0 ? ('applied' as const) : ('unknown' as const)
+        }
+      : {}),
     interest: reformInterestOf(spec)
   };
 };

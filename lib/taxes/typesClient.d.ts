@@ -137,6 +137,12 @@ export interface TaxOwnHomeInput {
   taxValue?: number;
   /** Mortgage and other debts secured by the home at the end of the year */
   mortgage?: number;
+  /**
+   * The deducted debt interest is the first-time buyer deduction of the rules from 2029
+   * ([DBG-33a-REFORM]): no cost of a wealth yield ([BE-StG-66-REFORM]). Set by the map of the
+   * imputed rental value (lib/taxes/reformMap.ts); it only changes the wealth tax limit of Bern.
+   */
+  firstBuyerInterest?: boolean;
 }
 
 export interface ProgressionBracket {

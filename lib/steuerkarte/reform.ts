@@ -2,7 +2,7 @@ import {
   exampleHome,
   firstBuyerInterest,
   firstBuyerMaximum,
-  firstBuyerPurchaseYears,
+  firstBuyerOccupancyYears,
   firstBuyerSchedule,
   homeReformYear
 } from '../taxes/homeReform';
@@ -21,19 +21,22 @@ import { chf } from './format';
 /** The parameters of the address that belong to the page (the household has its own) */
 export const REFORM_PARAMS: readonly string[] = ['erst', 'sort'];
 
-/** The years of a first purchase the page offers, the latest first: 2028 to 2019 */
+/** The years of occupancy of a first home the page offers, the latest first: 2028 to 2019 */
 export const firstBuyerChoices = (): number[] => {
-  const [first, last] = firstBuyerPurchaseYears();
+  const [first, last] = firstBuyerOccupancyYears();
   const years: number[] = [];
   for (let year = last; year >= first; year--) years.push(year);
   return years;
 };
 
-/** `erst=2024`: the year of the first purchase (null: no first-time buyer, or not a valid year) */
+/**
+ * `erst=2024`: the year the first home could be lived in (null: no first-time buyer, or not a
+ * valid year). The name of the parameter is the one of the first version (the year of purchase)
+ */
 export const readFirstBuyer = (raw: string | null): number | null => {
   if (raw === null || !/^\d{4}$/.test(raw)) return null;
   const year = Number(raw);
-  const [first, last] = firstBuyerPurchaseYears();
+  const [first, last] = firstBuyerOccupancyYears();
   return year >= first && year <= last ? year : null;
 };
 
@@ -80,26 +83,54 @@ export const homeText = (home: Pick<TaxMapHomeInput, 'rentalValue' | 'interest'>
 };
 
 /**
- * The first-time buyer deduction in words: "Ersterwerb 2024: 2029 bis CHF 6’000 abziehbar, jedes
- * Jahr CHF 1’000 weniger, letztmals 2034"
+ * The first-time buyer deduction in words: "Ersterwerb, Bezug 2024: 2029 höchstens CHF 6’000
+ * Schuldzinsen abziehbar, der Höchstbetrag sinkt jedes Jahr um CHF 1’000, letztmals 2034". What
+ * falls each year is the maximum; the deduction itself is the interest paid up to it.
  */
-export const firstBuyerText = (relationship: 's' | 'm', purchaseYear: number) => {
-  const schedule = firstBuyerSchedule(relationship, purchaseYear);
-  if (!schedule.length) return `Ersterwerb ${purchaseYear}: kein Abzug mehr ab ${homeReformYear}`;
+export const firstBuyerText = (relationship: 's' | 'm', occupancyYear: number) => {
+  const schedule = firstBuyerSchedule(relationship, occupancyYear);
+  const head = `Ersterwerb, Bezug ${occupancyYear}`;
+  if (!schedule.length) return `${head}: kein Abzug mehr ab ${homeReformYear}`;
   const [first] = schedule;
   const last = schedule[schedule.length - 1];
   const step = firstBuyerMaximum[relationship] / 10;
+  const now = `${first.year} höchstens CHF ${chf(first.limit)} Schuldzinsen abziehbar`;
   return schedule.length === 1
-    ? `Ersterwerb ${purchaseYear}: ${first.year} bis CHF ${chf(first.limit)} Schuldzinsen abziehbar, danach nichts mehr`
-    : `Ersterwerb ${purchaseYear}: ${first.year} bis CHF ${chf(first.limit)} Schuldzinsen abziehbar, jedes Jahr CHF ${chf(step)} weniger, letztmals ${last.year}`;
+    ? `${head}: ${now}, danach nichts mehr`
+    : `${head}: ${now}, der Höchstbetrag sinkt jedes Jahr um CHF ${chf(step)}, letztmals ${last.year}`;
 };
 
+/**
+ * What the map assumes about a first-time buyer, shown next to the control: what the year means
+ * and, for a married couple, that both spouses meet the once-in-a-lifetime condition
+ */
+export const firstBuyerAssumption = (relationship: 's' | 'm') =>
+  relationship === 'm'
+    ? 'Bezug: das Jahr, in dem ihr das Eigenheim erstmals bewohnen konntet. Angenommen: Beide erwerben zum ersten Mal Wohneigentum, sonst gilt nicht der volle Betrag für Ehepaare.'
+    : 'Bezug: das Jahr, in dem du das Eigenheim erstmals bewohnen konntest. Angenommen: Du erwirbst zum ersten Mal Wohneigentum.';
+
+/* ───────────────────────────── a home that is not complete ───────────────────────────── */
+
+/**
+ * Amounts of a home are entered, but not its imputed rental value: no home is sent (the map
+ * compares a home with an imputed rental value), the example is calculated and the entered
+ * amounts wait. The page says so instead of showing them as if they counted.
+ */
+export const pendingHome = (home: Partial<TaxMapHomeInput> | undefined) =>
+  home !== undefined &&
+  home.rentalValue === undefined &&
+  Object.values(home).some((value) => value !== undefined);
+
+/** The note of a pending home: which example amounts the map calculates meanwhile */
+export const pendingHomeText = () =>
+  `Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (${homeText(exampleHome)}). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.`;
+
 /** The deduction of every remaining year: [{ year: 2029, limit: 6000, deducted: 6000 }, …] */
-export const firstBuyerRows = (relationship: 's' | 'm', purchaseYear: number, interest: number) =>
-  firstBuyerSchedule(relationship, purchaseYear).map(({ year, limit }) => ({
+export const firstBuyerRows = (relationship: 's' | 'm', occupancyYear: number, interest: number) =>
+  firstBuyerSchedule(relationship, occupancyYear).map(({ year, limit }) => ({
     year,
     limit,
-    deducted: firstBuyerInterest(interest, relationship, purchaseYear, year)
+    deducted: firstBuyerInterest(interest, relationship, occupancyYear, year)
   }));
 
 /* ───────────────────────────── the rows that change ───────────────────────────── */
@@ -108,7 +139,7 @@ export const firstBuyerRows = (relationship: 's' | 'm', purchaseYear: number, in
 export interface ReformLine {
   key: ReformMapRow['key'] | 'taxable' | 'wealthTax';
   label: string;
-  /** A few words below the label: "Pauschale", "Ersterwerb 2024" */
+  /** A few words below the label: "Pauschale", "Ersterwerb, Bezug 2024" */
   note?: string;
   canton: ReformSide;
   /** The federal amounts where they are not the cantonal ones (the federal tax has no wealth tax) */
@@ -152,7 +183,7 @@ export const reformLines = (
       );
     }
     if (row.key === 'interest' && row.canton.after > 0 && firstBuyer) {
-      notes.push(`Ersterwerb ${firstBuyer}`);
+      notes.push(`Ersterwerb, Bezug ${firstBuyer}`);
     }
     if (row.key === 'other') notes.push('hängen vom Einkommen ab');
     return {
@@ -177,12 +208,29 @@ export const reformLines = (
     lines.push({
       key: 'wealthTax',
       label: 'Vermögenssteuer',
-      note: 'Bern: Vermögenssteuerbremse nach Ertrag',
+      note: 'Bern: Vermögenssteuerbremse, Vermögensertrag ohne Eigenmietwert',
       canton: detail.wealthTax,
       effect: (Math.sign(detail.wealthTax.after - detail.wealthTax.today) || 0) as -1 | 0 | 1
     });
   }
   return lines;
+};
+
+/**
+ * The wealth tax of a municipality in a line. The reform leaves tax value and mortgage as they
+ * are; in Bern the limit by the wealth yield (art. 66) can move the tax. Where that limit can
+ * not be calculated (other wealth: its yield is unknown) the line says so instead of "unchanged".
+ */
+export const wealthTaxText = (detail: Pick<ReformMapDetailResult, 'wealthTax' | 'wealthBrake'>) => {
+  if (detail.wealthBrake === 'unknown') {
+    return 'Vermögenssteuer: Berner Vermögenssteuerbremse nicht berechnet (Ertrag des übrigen Vermögens unbekannt), auf beiden Seiten ohne sie';
+  }
+  if (detail.wealthTax.today !== detail.wealthTax.after) {
+    return 'Vermögenssteuer: ändert über die Berner Vermögenssteuerbremse (ohne Eigenmietwert sinkt der Vermögensertrag)';
+  }
+  return detail.wealthBrake === 'applied'
+    ? 'Vermögenssteuer: Berner Vermögenssteuerbremse eingerechnet, hier ohne Änderung'
+    : 'Vermögenssteuer: Steuerwert und Hypothek zählen wie heute';
 };
 
 /**
@@ -230,6 +278,16 @@ export const REFORM_SOURCES: readonly { label: string; what: string; url: string
     label: 'Liegenschaftskostenverordnung, Entwurf in Vernehmlassung',
     what: 'Medienmitteilung vom 18.11.2026, Vernehmlassung bis 4.3.2027: Zählung der zehn Jahre des Ersterwerberabzugs',
     url: 'https://www.efd.admin.ch/de/newnsb/cMRcBbv5OK0u'
+  },
+  {
+    label: 'Verordnungsentwurf und erläuternder Bericht',
+    what: 'Art. 10: Beginn der Laufdauer mit dem Bezug, einmal im Leben, Ehepaare; Art. 12: Ersatzliegenschaft',
+    url: 'https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/11/18/e01cdfa1-46f7-4c70-942c-bfccc8183753.pdf'
+  },
+  {
+    label: 'Kanton Bern: Vortrag zur Steuergesetzrevision 2029',
+    what: 'Antrag des Regierungsrats, Kapitel 3.5: Vermögenssteuerbremse (Art. 66 StG) nach dem Systemwechsel',
+    url: 'https://www.rrgr-service.apps.be.ch/api/rr/documents/document/6cd26376ada743e98e18fa8c8b2fccc9-332/10/Vortrag-14.10.2026-de.pdf#page=25'
   },
   {
     label: 'ESTV: Systemwechsel bei der Wohneigentumsbesteuerung',

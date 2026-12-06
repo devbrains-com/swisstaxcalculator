@@ -2,10 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { exampleHome } from '../../taxes/homeReform';
 import { STATE_PARAMS } from '../storage';
 import {
+  firstBuyerAssumption,
   firstBuyerChoices,
   firstBuyerRows,
   firstBuyerText,
   homeText,
+  pendingHome,
+  pendingHomeText,
   readFirstBuyer,
   readReformOrder,
   REFORM_PARAMS,
@@ -14,6 +17,7 @@ import {
   reformQuery,
   reformReasonText,
   reformVersus,
+  wealthTaxText,
   withExampleHome
 } from '../reform';
 
@@ -72,15 +76,15 @@ describe('the words of the map of the imputed rental value', () => {
 
   test('the first-time buyer deduction in words and per year', () => {
     expect(firstBuyerText('m', 2028)).toBe(
-      'Ersterwerb 2028: 2029 bis CHF 10’000 Schuldzinsen abziehbar, jedes Jahr CHF 1’000 weniger, letztmals 2038'
+      'Ersterwerb, Bezug 2028: 2029 höchstens CHF 10’000 Schuldzinsen abziehbar, der Höchstbetrag sinkt jedes Jahr um CHF 1’000, letztmals 2038'
     );
     expect(firstBuyerText('s', 2024)).toBe(
-      'Ersterwerb 2024: 2029 bis CHF 3’000 Schuldzinsen abziehbar, jedes Jahr CHF 500 weniger, letztmals 2034'
+      'Ersterwerb, Bezug 2024: 2029 höchstens CHF 3’000 Schuldzinsen abziehbar, der Höchstbetrag sinkt jedes Jahr um CHF 500, letztmals 2034'
     );
     expect(firstBuyerText('m', 2019)).toBe(
-      'Ersterwerb 2019: 2029 bis CHF 1’000 Schuldzinsen abziehbar, danach nichts mehr'
+      'Ersterwerb, Bezug 2019: 2029 höchstens CHF 1’000 Schuldzinsen abziehbar, danach nichts mehr'
     );
-    expect(firstBuyerText('m', 2018)).toBe('Ersterwerb 2018: kein Abzug mehr ab 2029');
+    expect(firstBuyerText('m', 2018)).toBe('Ersterwerb, Bezug 2018: kein Abzug mehr ab 2029');
     // the interest of the home caps the deduction of a year, the limit falls below it later
     expect(firstBuyerRows('m', 2026, 4_500)).toEqual([
       { year: 2029, limit: 8_000, deducted: 4_500 },
@@ -95,10 +99,50 @@ describe('the words of the map of the imputed rental value', () => {
     expect(firstBuyerRows('s', 2018, 9_000)).toEqual([]);
   });
 
+  test('what the map assumes about a first-time buyer: the year of occupancy, both spouses', () => {
+    expect(firstBuyerAssumption('m')).toMatch(
+      /erstmals bewohnen konntet.*Beide erwerben zum ersten Mal/
+    );
+    expect(firstBuyerAssumption('s')).toMatch(/erstmals bewohnen konntest/);
+    expect(firstBuyerAssumption('s')).not.toMatch(/Ehepaare/);
+  });
+
+  test('amounts of a home without its imputed rental value wait, and the note names the example', () => {
+    expect(pendingHome(undefined)).toBe(false);
+    expect(pendingHome({})).toBe(false);
+    expect(pendingHome({ interest: undefined })).toBe(false);
+    expect(pendingHome({ interest: 15_000 })).toBe(true);
+    expect(pendingHome({ value: 900_000, mortgage: 0 })).toBe(true);
+    // with an imputed rental value (0 too) the home is sent as entered
+    expect(pendingHome({ rentalValue: 0, interest: 15_000 })).toBe(false);
+    expect(pendingHome({ rentalValue: 20_000 })).toBe(false);
+    expect(pendingHomeText()).toBe(
+      'Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (Eigenmietwert CHF 24’000 · Schuldzinsen CHF 9’000). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.'
+    );
+    // what is sent meanwhile is the whole example, never a mix with the entered amounts
+    expect(withExampleHome({}).more.home).toEqual({ ...exampleHome });
+  });
+
+  test('the wealth tax in a line: never "unchanged" where the brake of Bern is not calculated', () => {
+    const same = side(2_000, 2_000);
+    expect(wealthTaxText({ wealthTax: same })).toBe(
+      'Vermögenssteuer: Steuerwert und Hypothek zählen wie heute'
+    );
+    expect(wealthTaxText({ wealthTax: same, wealthBrake: 'unknown' })).toMatch(
+      /nicht berechnet \(Ertrag des übrigen Vermögens unbekannt\)/
+    );
+    expect(wealthTaxText({ wealthTax: side(2_550, 1_876), wealthBrake: 'applied' })).toMatch(
+      /ändert über die Berner Vermögenssteuerbremse/
+    );
+    expect(wealthTaxText({ wealthTax: same, wealthBrake: 'applied' })).toMatch(
+      /eingerechnet, hier ohne Änderung/
+    );
+  });
+
   test('the sources are official', () => {
     expect(REFORM_SOURCES.length).toBeGreaterThanOrEqual(5);
     for (const { url } of REFORM_SOURCES) {
-      expect(new URL(url).hostname).toMatch(/(^|\.)(admin\.ch|fedlex\.admin\.ch)$/);
+      expect(new URL(url).hostname).toMatch(/(^|\.)(admin\.ch|be\.ch)$/);
     }
   });
 });
@@ -133,7 +177,7 @@ describe('the rows that change', () => {
       {
         key: 'interest',
         label: 'Abzug Schuldzinsen',
-        note: 'Ersterwerb 2024',
+        note: 'Ersterwerb, Bezug 2024',
         canton: side(9_000, 6_000),
         effect: 1
       },

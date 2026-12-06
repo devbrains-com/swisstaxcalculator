@@ -33,6 +33,17 @@
     opacity: 1;
   }
 
+  /* amounts entered without the imputed rental value: they wait for it */
+  .rhome .inp.waits input {
+    color: var(--ink-3);
+  }
+  .rhome-pending {
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+
   /* ───────── First-time buyer: no, or the year of the purchase ───────── */
   .fbpick .fb-year select {
     width: 132px;
@@ -94,6 +105,13 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-3);
+  }
+  /* the side of a rule as text: small screens only (wide ones have the column headers) */
+  .rrules .rside {
+    display: none;
+  }
+  .fbnote {
+    max-width: 62ch;
   }
   .rwhy-scroll {
     overflow-x: auto;
@@ -214,13 +232,13 @@
       border-left: 0;
       border-right: 0;
     }
-    /* three columns do not fit: every rule is a block, its two sides below each other */
+    /* three columns do not fit: every rule is a block, its two sides below each other, each
+       with its side as text (.rside; the column headers are not shown here) */
     .rrules thead {
       display: none;
     }
     .rrules :is(tbody, tr, th, td) {
       display: block;
-      width: auto;
     }
     .rrules tbody :is(th, td):nth-child(n) {
       width: auto;
@@ -243,8 +261,8 @@
       gap: 8px;
       margin-top: 4px;
     }
-    .rrules tbody td::before {
-      content: attr(data-side);
+    .rrules .rside {
+      display: block;
       font-size: 11px;
       line-height: 1.75;
       font-weight: 600;

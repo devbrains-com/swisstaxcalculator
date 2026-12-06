@@ -41,8 +41,8 @@
       </p>
       <p>
         Die Karte zum <NuxtLink to="/eigenmietwert">Eigenmietwert</NuxtLink> schickt dieselben
-        Angaben wie die Einkommenskarte mit den Beträgen deines Eigenheims, dazu das Jahr eines
-        Ersterwerbs. Die Beträge des Eigenheims und das Kaufjahr stehen nicht im Protokoll.
+        Angaben wie die Einkommenskarte mit den Beträgen deines Eigenheims, dazu das Bezugsjahr
+        eines Ersterwerbs. Die Beträge des Eigenheims und das Bezugsjahr stehen nicht im Protokoll.
       </p>
 
       <h3>Was wir speichern</h3>
@@ -437,12 +437,14 @@
           Vermögenssteuer bleibt.
         </li>
         <li>
-          <b>Ersterwerb:</b> Wer zum ersten Mal ein Eigenheim kauft, zieht im ersten Steuerjahr nach
-          dem Kauf Schuldzinsen bis CHF 10’000 (Ehepaare) oder CHF 5’000 (übrige) ab, jedes Jahr 10
-          % des Höchstbetrags weniger. Die Karte zeigt den Abzug von 2029; für ein Kaufjahr von 2019
-          bis 2028 gelten die restlichen Jahre. Wie die zehn Jahre gezählt werden, regelt die
-          Verordnung, die erst im Entwurf vorliegt: Wir folgen dem Entwurf vom 18.11.2026. Bei
-          Ehepaaren nehmen wir an, dass beide zum ersten Mal kaufen.
+          <b>Ersterwerb:</b> Wer zum ersten Mal ein selbstbewohntes Eigenheim erwirbt, zieht
+          Schuldzinsen bis zu einem Höchstbetrag ab: im ersten Steuerjahr CHF 10’000 (Ehepaare) oder
+          CHF 5’000 (übrige), jedes Jahr 10 % des Höchstbetrags weniger. Die zehn Jahre beginnen im
+          Steuerjahr nach dem Jahr, in dem das Eigenheim bewohnt werden konnte (Bezug); so steht es
+          im Verordnungsentwurf vom 18.11.2026, der noch nicht beschlossen ist. Die Karte zeigt den
+          Abzug von 2029, für einen Bezug von 2019 bis 2028. Der Abzug steht jeder Person einmal im
+          Leben zu; bei Ehepaaren nehmen wir an, dass beide zum ersten Mal erwerben. Ein
+          Ersatzobjekt, das die Laufdauer fortsetzt, bilden wir nicht ab.
         </li>
         <li>
           <b>Dein Eigenheim:</b> Ohne eigene Angaben rechnet die Karte mit einem Beispiel:
@@ -452,15 +454,23 @@
         </li>
         <li>
           <b>Kantonale Folgen:</b> Abzüge und Begrenzungen, die vom Einkommen abhängen, rechnen wir
-          nach heutigem kantonalem Recht mit dem neuen Einkommen. Im Kanton Bern sinkt deshalb mit
-          dem Ertrag des Vermögens auch die Vermögenssteuer (Vermögenssteuerbremse). Wie die Kantone
-          ihre Gesetze anpassen, ist offen.
+          nach heutigem kantonalem Recht mit dem neuen Einkommen. Wie die Kantone ihre Gesetze
+          anpassen, ist offen.
+        </li>
+        <li>
+          <b>Vermögenssteuer:</b> Steuerwert und Hypothek zählen wie heute. Im Kanton Bern begrenzt
+          die Vermögenssteuerbremse die Vermögenssteuer auf 25 % des Vermögensertrags; ohne
+          Eigenmietwert sinkt dieser Ertrag und damit allenfalls die Vermögenssteuer. Den
+          Ersterwerberabzug zählen wir dabei nicht als Kosten, wie es der Regierungsrat beantragt.
+          Eingerechnet ist die Bremse nur, wenn das Eigenheim das einzige Vermögen ist: Den Ertrag
+          von weiterem Vermögen kennen wir nicht, die Bremse ist dann nicht berechnet.
         </li>
         <li>
           <b>Nicht eingerechnet:</b> vermietete Liegenschaften und Zweitwohnungen; die
           Liegenschaftssteuer, die Kantone neu auf überwiegend selbstgenutzten Zweitliegenschaften
-          erheben dürfen; Abzüge für Energiesparen, Umweltschutz, Denkmalpflege und Rückbau, die
-          Kantone weiter zulassen dürfen.
+          erheben dürfen; die Kosten der Denkmalpflege, die beim Bund abziehbar bleiben; Abzüge für
+          Energiesparen, Umweltschutz, Denkmalpflege und Rückbau, die Kantone weiter zulassen
+          dürfen.
         </li>
       </ul>
 
