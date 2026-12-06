@@ -43,16 +43,6 @@ export const largeUploadsAtOnce = 2;
 /** What a refusal that is worth another try names as the time to wait, in seconds */
 export const refusedRetryAfter = 1;
 
-/**
- * Retry-After of the 429 of the rate limiter (nuxt-security names none): the seconds until its
- * interval ends, from the `x-ratelimit-reset` it sets (a time in ms). At least one second; one
- * if the header is missing or not a time.
- */
-export const retryAfterOfReset = (reset: unknown, now: number) => {
-  const seconds = Math.ceil((Number(reset) - now) / 1000);
-  return Number.isFinite(seconds) && seconds > 1 ? seconds : 1;
-};
-
 export interface BodyLimit {
   /** The largest body that is read */
   bytes: number;
@@ -63,6 +53,9 @@ export interface BodyLimit {
 const mapRoutes =
   /^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map|year-map(\/detail)?)\/?(\?|$)/;
 const taxesRoute = /^\/api\/taxes\/?(\?|$)/;
+
+/** The routes that calculate: the maps with their detail routes, and /api/taxes */
+export const isCalculationRoute = (path: string) => mapRoutes.test(path) || taxesRoute.test(path);
 
 /** The cap of a request by method and path (with its query); undefined: not capped here */
 export const bodyLimitOf = (method: string, path: string): BodyLimit | undefined => {

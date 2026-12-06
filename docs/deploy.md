@@ -92,18 +92,43 @@ request that does not come through Traefik): [`steuerkarte.md`](steuerkarte.md),
 
 **Client addresses are not preserved, so every limit is global by design.** Traefik's Service
 (`kube-system/traefik`) is a `LoadBalancer` with `externalTrafficPolicy: Cluster` (k3s ServiceLB;
-checked 2026-12-06): requests reach Traefik, and through its `X-Forwarded-For` the app, with an address
-of the cluster instead of the client's. Hence:
+checked 2026-12-06). With that policy the source address of a connection is rewritten on its way to
+Traefik, so requests are expected to reach Traefik, and through its `X-Forwarded-For` the app, with an
+address of the cluster instead of the client's (the address the app sees on venus was not measured).
+Nothing here relies on telling clients apart:
 
 - No limit per address at Traefik (an `inFlightReq` by source address would be one limit for all
   visitors), and none per client in the app for large bodies. What bounds the load holds for everyone
   together: two calculations at once and sixteen waiting, two large bodies at once, 2 MB per body, 10 s
   per upload.
-- **The rate limits of the security module** (`routeRules` in `nuxt.config.ts`, per address in
-  `X-Forwarded-For`) count all visitors as one where the address is shared: 150 requests per
-  5 minutes on `/api/taxes` and the other routes without their own rule, 600 on the map routes. Not
-  changed here; it needs either the client's address at Traefik (`externalTrafficPolicy: Local`, the
-  infrastructure repo's decision) or other limits.
+- **The rate limits of the security module count all visitors as one.** They are kept per address
+  (the first entry of `X-Forwarded-For`, which Traefik sets to the address it sees) and per rule of
+  `routeRules` in `nuxt.config.ts`: a request counts in the most specific rule that matches it, and
+  the routes of one rule share its count. With one address for everyone, each row below is one
+  count for all visitors together, and a refused visitor waits until the interval ends (up to
+  5 minutes):
+
+  | Rule (one count each) | Requests per 5 minutes | Routes |
+  | --- | --- | --- |
+  | `/api/taxes` | 150 | the calculator and batches |
+  | `/api/tax-map` | 600 | income map |
+  | `/api/tax-map/detail` | 120 | its curves |
+  | `/api/tax-map/ledger` | 600 | its calculation table |
+  | `/api/capital-map` | 600 | capital map |
+  | `/api/marriage-map` | 900 | marriage map |
+  | `/api/year-map` | 600 | year comparison |
+  | `/api/year-map/detail` | 600 | its detail |
+  | `/api/**` | 150 together | every other API route: `/api/locations`, `/api/inputdata`, `/api/tax-map/locations`, the admin routes without a rule of their own |
+  | `/api/admin/login`, `/api/admin/comments` | 150 each | (the login also takes 10 attempts per minute per process, whatever the address) |
+  | `/**` | 150 | pages that are not prerendered (an unknown path: 404) |
+  | `/api/health` | not limited | the probes of the pod and the uptime monitor |
+
+  Prerendered pages and static files are served before the rate limiter and are not counted. The
+  numbers were chosen per visitor (the maps recalculate while typing); as counts for everyone they
+  are low: 150 calculations in 5 minutes on `/api/taxes` for all visitors of the calculator. This
+  is a question of the cluster (the client's address at Traefik: `externalTrafficPolicy`, the
+  infrastructure repo's), not of these numbers; they are left as they are. To see it: two visitors
+  on different networks who exhaust one count together share an address.
 
 Tried on a laptop with the Traefik binaries 3.3.6 and 2.11.24 and the same middleware options in front
 of the build (2026-12-06): a stalled upload never reaches the app; a 2 MB batch with its 11 MB answer

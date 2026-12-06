@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import {
   bodyLimitOf,
   createUploadBudget,
-  retryAfterOfReset,
   taxMapMaxBodyBytes,
   taxesMaxBodyBytes,
   taxesSmallBodyBytes
@@ -172,16 +171,5 @@ describe('size caps of the request bodies', () => {
     finish('done');
     expect(await work).toBe('done');
     expect(budget.taken()).toBe(0);
-  });
-
-  test('Retry-After of the rate limit: the seconds until its interval ends, at least one', () => {
-    const now = 1_800_000_000_000;
-    expect(retryAfterOfReset(now + 300_000, now)).toBe(300);
-    expect(retryAfterOfReset(String(now + 12_001), now)).toBe(13);
-    expect(retryAfterOfReset(now + 400, now)).toBe(1);
-    // already over, or no usable header: try again in a second
-    expect(retryAfterOfReset(now - 5000, now)).toBe(1);
-    expect(retryAfterOfReset(undefined, now)).toBe(1);
-    expect(retryAfterOfReset('soon', now)).toBe(1);
   });
 });

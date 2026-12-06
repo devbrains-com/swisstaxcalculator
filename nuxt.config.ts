@@ -12,37 +12,48 @@ export default defineNuxtConfig({
     // CSS child selectors contain literal '>'. Comments are rendered as plain text.
     '/api/admin/comments': { security: { xssValidator: { escapeHtml: false } } },
     // Retry-After of a 503 (the admission of the calculations, the budget of large bodies), of a
-    // 408 (a body that arrived too slowly) and of the 429 of the rate limiter (derived from its
-    // reset time, server/plugins/retryAfter.ts) can be read from another origin.
+    // 408 (a body that arrived too slowly) and of the 429 of the rate limiter on the calculation
+    // routes can be read from another origin.
     '/api/**': {
       security: { corsHandler: { origin: '*', exposeHeaders: ['Retry-After'] } }
     },
+    // The probes of the pod and the uptime monitor: never limited, whatever the calculator is
+    // asked (the routes without a rule of their own share one count per address).
+    '/api/health': { security: { rateLimiter: false } },
+    // Rate limits (nuxt-security): one count per address and per rule below, 150 per 5 minutes
+    // where no number is given. `headers: true` on the calculation routes only: they answer with
+    // x-ratelimit-*, and their 429 gets its Retry-After from the reset time
+    // (server/plugins/retryAfter.ts, lib/taxes/rateLimit.ts).
+    //
+    // the calculator: one request per calculation; its own count, apart from the lists and the
+    // other /api routes
+    '/api/taxes': { security: { rateLimiter: { headers: true } } },
     // tax map: one batch per input change (2 per second sustained); the tax rate curves are only
     // fetched when a panel opens (at most 200 calculations per request)
     '/api/tax-map': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
     '/api/tax-map/detail': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 120, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 120, interval: 300000, headers: true }
       }
     },
     // calculation table: recalculated with every input change like the map (8 calculations)
     '/api/tax-map/ledger': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
     // capital map: one request per input change like the tax map (five batches, about 40 ms)
     '/api/capital-map': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
     // marriage map: one request per input change (three batches, about 60 ms); the slider of the
@@ -51,7 +62,7 @@ export default defineNuxtConfig({
     '/api/marriage-map': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 900, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 900, interval: 300000, headers: true }
       }
     },
     // year comparison: one request per input change or year (two batches, one or none when a
@@ -59,13 +70,13 @@ export default defineNuxtConfig({
     '/api/year-map': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
     '/api/year-map/detail': {
       security: {
         corsHandler: { origin: '*' },
-        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
     // static map data: the file name carries the year, so it can be cached for long
@@ -102,9 +113,7 @@ export default defineNuxtConfig({
     headers: {
       // "Standort verwenden" on the Steuerkarte (the position never leaves the browser)
       permissionsPolicy: { geolocation: ['self'] }
-    },
-    // x-ratelimit-*: the 429 gets its Retry-After from the reset time (server/plugins/retryAfter.ts)
-    rateLimiter: { headers: true }
+    }
   },
   typescript: {
     shim: false

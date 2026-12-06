@@ -173,9 +173,9 @@ Marginal rate: the table and the curve vary the household income with the same f
   Arrays, objects, strings (also numeric or blank ones), NaN, fractions and unknown municipalities
   answer with 400, never with 500 or a silent default. `?year=` of the locations must be four
   digits.
-- Body size: `server/middleware/0.tax-map-body.ts` reads the body of the three POST routes
-  (and of `/api/capital-map`)
-  itself, up to 4096 bytes (a body with every advanced input of a couple with nine children has
+- Body size: `server/middleware/0.tax-map-body.ts` reads the body of the map routes itself
+  (`/api/tax-map`, `/api/tax-map/detail`, `/api/tax-map/ledger`, `/api/capital-map`,
+  `/api/marriage-map`, `/api/year-map`, `/api/year-map/detail`), up to 4096 bytes (a body with every advanced input of a couple with nine children has
   about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
   are cut off after the limit. The same middleware reads the body of `POST /api/taxes`
   (`lib/taxes/bodyLimit.ts`):
@@ -213,19 +213,26 @@ Marginal rate: the table and the curve vary the household income with the same f
   - the whole body within 10 s, else `408` with `Retry-After: 1` (all routes read here). On
     venus Traefik reads the body first and hands it over complete ([`deploy.md`](deploy.md),
     "Ingress"): a slow upload does not get this far;
-  - every refusal worth another try names the time: the `503` of the budget and of the
-    admission and the `408` with `Retry-After: 1`, the `429` of the rate limit with the seconds
-    until its interval ends (`server/plugins/retryAfter.ts`, from the `x-ratelimit-reset` the
-    security module sets). All of them carry the CORS headers of `/api/**`
-    (`Access-Control-Expose-Headers: Retry-After`).
+  - every refusal of the calculation routes (the maps and `/api/taxes`) that is worth another
+    try names the time: the `503` of the budget and of the admission and the `408` with
+    `Retry-After: 1`, the `429` of the rate limit with the seconds until its interval ends. The
+    security module names none; on these routes it sets `x-ratelimit-*` (`headers: true` in
+    their route rules), and `server/plugins/retryAfter.ts` derives the time from the reset
+    (`rateLimitRetryAfter` in `lib/taxes/rateLimit.ts`: only for the rate limiter's own refusal
+    on these routes, nothing for the 429 of another handler or route). All of them carry the
+    CORS headers of `/api/**` (`Access-Control-Expose-Headers: Retry-After`).
 
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
   the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
   200 calculations per request (2 to 3 ms) and is only called when the curve is opened.
-- Rate limits per IP address (nuxt-security, `routeRules` in `nuxt.config.ts`): `/api/tax-map`
-  and `/api/tax-map/ledger` 600 per 5 minutes (typing recalculates, debounced to at most 4 per
-  second), `/api/tax-map/detail` 120 per 5 minutes, everything else the default of 150.
+- Rate limits per address and route rule (nuxt-security, `routeRules` in `nuxt.config.ts`), per
+  5 minutes: `/api/tax-map` and `/api/tax-map/ledger` 600 (typing recalculates, debounced to at
+  most 4 per second), `/api/tax-map/detail` 120, `/api/capital-map` 600, `/api/marriage-map`
+  900, `/api/year-map` and `/api/year-map/detail` 600, `/api/taxes` 150; the other API routes
+  share one count of 150; `/api/health` is not limited (probes and the uptime monitor must not
+  be refused because the calculator is busy). Which routes share a count, and what the address
+  is on venus: [`deploy.md`](deploy.md), "Ingress".
 
 ### Exact values at the income of the user
 
