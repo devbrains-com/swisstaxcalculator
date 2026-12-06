@@ -195,8 +195,8 @@ Marginal rate: the table and the curve vary the household income with the same f
     held from the first byte until the response is over **and** the work on the body has settled
     (`createUploadBudget`: `close`, `hold`): when the client disconnects, a job that waits for
     admission leaves the queue and frees the place, a job that runs keeps it until it ends (the
-    inputs and results are in memory until then). Single inputs sent with `Content-Length` are
-    not counted. Two, as many
+    inputs and results are in memory until then). Bodies with a `Content-Length` of at most 16 KiB
+    (any ordinary single input) are not counted. Two, as many
     as the admission lets calculate at once: the calculation runs on one thread, more of them in
     the process add memory and no throughput. Measured with valid batches just below 2 MB (1'845
     couples with children; their results are 10.7 MB of JSON each, which is where the memory
@@ -232,7 +232,7 @@ Marginal rate: the table and the curve vary the household income with the same f
   the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
   200 calculations per request (2 to 3 ms) and is only called when the curve is opened.
 - Rate limits per address and route rule (nuxt-security, `routeRules` in `nuxt.config.ts`), in
-  tokens per 5 minutes (one request more than the number passes, see `deploy.md`):
+  tokens per 5 minutes (on a fresh count one request more than the number passes, see `deploy.md`):
   `/api/tax-map` and `/api/tax-map/ledger` 600 (typing recalculates, debounced to at most 4 per
   second), `/api/tax-map/detail` 120, `/api/capital-map` 600, `/api/marriage-map`
   900, `/api/year-map` and `/api/year-map/detail` 600, `/api/taxes` 150; the other API routes

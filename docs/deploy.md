@@ -128,9 +128,11 @@ apart:
   The numbers are the configured token counts (`tokensPerInterval`), not exact request counts. The
   security module (nuxt-security 2.4) only stores the count on the first request of an interval:
   that request takes no token, and its answer carries no `x-ratelimit-*` even where the headers are
-  on. Every later request takes one token, and a request is refused when none is left. So one
-  request more than the number passes, and the first refusal is the request after that: on
-  `/api/taxes` 151 pass and the 152nd is refused (tried on the build).
+  on. Every later request takes one token, and a request is refused when none is left. So on a
+  fresh count (the first request from an address, or after the process restarted) one request
+  more than the number passes: on `/api/taxes` 151 pass and the 152nd is refused (tried on the
+  build). When an existing count runs out its interval, the next request already takes a token,
+  and exactly the number passes (150, the 151st is refused).
 
   Prerendered pages and static files are served before the rate limiter and are not counted. The
   numbers were chosen per visitor (the maps recalculate while typing); as counts for everyone they
