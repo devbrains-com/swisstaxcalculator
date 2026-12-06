@@ -8,6 +8,7 @@ import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
+import { createLocationList } from '~/lib/steuerkarte/locationList';
 import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
@@ -255,16 +256,15 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     if (!response.ok) throw new Error(`Gemeinden: ${response.status}`);
     return prepareLocations((await response.json()) as TaxMapLocations);
   };
-  /** First list of municipalities; never replaces a list that is already there */
-  const loadFirstLocations = async () => {
-    const list = await fetchLocations();
-    if (!locations.value) locations.value = list;
-    alert.loaded('locations');
-  };
-  const locationsFailed = (err: unknown) => {
-    alert.failed('locations');
-    console.error(err);
-  };
+  /**
+   * The list of municipalities: the first one, the one of a result, and when the page says that
+   * it is missing (lib/steuerkarte/locationList.ts)
+   */
+  const locationList = createLocationList({
+    list: locations,
+    fetch: fetchLocations,
+    missing: (missing) => (missing ? alert.failed('locations') : alert.loaded('locations'))
+  });
 
   /** Year of the geometry that is loaded or being loaded */
   let geometryYear: number | undefined;
@@ -364,27 +364,28 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
             if (cache.size > options.cache) cache.delete(cache.keys().next().value as string);
           }
         }
-        let list = locations.value;
-        if (!list || list.version !== data.version) {
-          // the list of municipalities is missing or of another data version
-          list = await fetchLocations(data.year, true);
-          if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
-        }
-        const shown = list;
+        // the list of municipalities of the data version of the result
+        const shown = await locationList.forResult(data).catch((err) => {
+          // a response that can not be shown is not kept: the next try asks the server again
+          cache.delete(sent);
+          throw err;
+        });
         const response = data;
         return () => {
           const entry: Timing = { roundTripMs: performance.now() - start, calcMs: response.calcMs };
           pendingRecolor = { start, timing: entry };
           // list and result are committed together: the model never sees one without the other
-          if (shown !== locations.value) locations.value = shown;
+          locationList.show(shown);
           options.commit(response);
-          alert.loaded('locations');
           timing.value = entry;
           timings.push(entry);
           if (timings.length > 50) timings.shift();
         };
       },
-      failed: (err) => console.error(err)
+      failed: (err) => {
+        locationList.failed(err);
+        console.error(err);
+      }
     });
     const stopState = watchSyncEffect(() => {
       stale.value = request.stale.value;
@@ -427,7 +428,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
    * the tax year of the server. Called once the inputs are restored.
    */
   const loadStatic = () => {
-    loadFirstLocations().catch(locationsFailed);
+    locationList.loadFirst();
     loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
     watch(year, (ofYear) => {
       if (ofYear === undefined) return;
@@ -444,7 +445,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   /** After an error: loads again what is missing (the page then calculates again) */
   const retryStatic = () => {
     alert.retry();
-    if (!locations.value) loadFirstLocations().catch(locationsFailed);
+    locationList.retry();
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
   };
 

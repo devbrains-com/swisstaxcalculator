@@ -7,10 +7,12 @@ export const STALE_AFTER_MS = 300;
 export interface RequestFailure {
   /** A result of other inputs stays on screen (it is marked as the previous one) */
   previous: boolean;
+  /** What `load` failed with */
+  error: unknown;
 }
 
 /** The alert of a failed calculation */
-export const failureText = (failure: RequestFailure) =>
+export const failureText = (failure: Pick<RequestFailure, 'previous'>) =>
   failure.previous
     ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
     : 'Die Berechnung ist gerade nicht erreichbar.';
@@ -149,7 +151,7 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
       loading.value = false;
       const previous = options.has() && key !== resultKey.value;
       overdue.value = previous;
-      failure.value = { previous };
+      failure.value = { previous, error };
       options.failed?.(error, previous);
     }
   };

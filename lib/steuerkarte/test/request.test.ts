@@ -211,9 +211,10 @@ describe('the request of the inputs on screen', () => {
     expect(request.failure.value).toBeUndefined();
     income.value = 150000;
     request.calculate();
-    loads[1].reject(new Error('503'));
+    const error = new Error('503');
+    loads[1].reject(error);
     await settle();
-    expect(request.failure.value).toEqual({ previous: true });
+    expect(request.failure.value).toEqual({ previous: true, error });
     expect(failureText(request.failure.value!)).toBe(
       'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
     );
@@ -237,7 +238,7 @@ describe('the request of the inputs on screen', () => {
     request.calculate();
     loads[2].reject(new Error('503'));
     await settle();
-    expect(request.failure.value).toEqual({ previous: true });
+    expect(request.failure.value).toMatchObject({ previous: true });
     // "Nochmals versuchen": the alert goes while it is calculated again, and with the result
     request.calculate();
     expect(request.failure.value).toBeUndefined();
@@ -252,7 +253,7 @@ describe('the request of the inputs on screen', () => {
     request.calculate();
     loads[4].reject(new Error('503'));
     await settle();
-    expect(request.failure.value).toEqual({ previous: false });
+    expect(request.failure.value).toMatchObject({ previous: false });
     expect(failureText(request.failure.value!)).toBe('Die Berechnung ist gerade nicht erreichbar.');
     expect(state()).toMatchObject({ current: true, stale: false });
     // a failure that arrives for inputs that are not on screen any more is not shown

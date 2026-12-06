@@ -833,6 +833,15 @@ the cantonal ones do not exist yet.
   when they are calculated again. The mark of a previous result does not depend on it. What
   could not be loaded (the geometry, the list of municipalities) is named beside it, each until
   it is loaded: neither message hides the other (`lib/steuerkarte/alert.ts`).
+- **The list of municipalities** (`lib/steuerkarte/locationList.ts`, all three maps) comes from
+  two loads: the first one in parallel with the first calculation, and the one of a result, which
+  is shown with the list of its data version (fetched again if the list on screen is another
+  one). The list is named as missing when the first load failed and no list is on screen (a late
+  failure of the first load after a result was shown with its own list is ignored), and when the
+  list of a result could not be loaded or is of another version. The latter is not a failed
+  calculation: it is reported for the request of the inputs on screen only, stays when the
+  inputs change, and goes when a result is shown with its list. A cached response whose list
+  could not be had is dropped, so «Nochmals versuchen» asks the server again.
 
 ### Page
 

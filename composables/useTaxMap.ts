@@ -61,6 +61,7 @@ import type {
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
+import { createLocationList } from '~/lib/steuerkarte/locationList';
 import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
@@ -635,19 +636,14 @@ const createTaxMap = () => {
     return prepareLocations((await response.json()) as TaxMapLocations);
   };
   /**
-   * First list of municipalities, fetched in parallel with the first calculation. It never
-   * replaces a list that is already there: a late response must not take the list away from
-   * under a result that was committed with its own list (calculate).
+   * The list of municipalities: the first one, the one of a result, and when the page says that
+   * it is missing (lib/steuerkarte/locationList.ts)
    */
-  const loadFirstLocations = async () => {
-    const list = await fetchLocations();
-    if (!locations.value) locations.value = list;
-    alert.loaded('locations');
-  };
-  const locationsFailed = (err: unknown) => {
-    alert.failed('locations');
-    console.error(err);
-  };
+  const locationList = createLocationList({
+    list: locations,
+    fetch: fetchLocations,
+    missing: (missing) => (missing ? alert.failed('locations') : alert.loaded('locations'))
+  });
 
   /**
    * The request of all municipalities for the inputs on screen (lib/steuerkarte/request.ts): a
@@ -679,27 +675,23 @@ const createTaxMap = () => {
       });
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       const data = (await response.json()) as TaxMapResult;
-      let list = locations.value;
-      if (!list || list.version !== data.version) {
-        // the list of municipalities is missing or of another data version: fetch the one of
-        // the result
-        list = await fetchLocations(data.year, true);
-        if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
-      }
-      const shown = list;
+      // the list of municipalities of the data version of the result
+      const shown = await locationList.forResult(data);
       return () => {
         const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
         pendingRecolor = { start, timing: entry };
         // list and result are committed together: the model never sees one without the other
-        if (shown !== locations.value) locations.value = shown;
+        locationList.show(shown);
         result.value = data;
-        alert.loaded('locations');
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
       };
     },
-    failed: (err) => console.error(err)
+    failed: (err) => {
+      locationList.failed(err);
+      console.error(err);
+    }
   });
   const { calculate } = request;
   /**
@@ -1135,7 +1127,7 @@ const createTaxMap = () => {
       writeUrl();
     });
 
-    loadFirstLocations().catch(locationsFailed);
+    locationList.loadFirst();
     loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
     calculate();
 
@@ -1254,7 +1246,7 @@ const createTaxMap = () => {
 
   const retry = () => {
     alert.retry();
-    if (!locations.value) loadFirstLocations().catch(locationsFailed);
+    locationList.retry();
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();
     if (ledgerError.value) loadLedger();
