@@ -18,6 +18,7 @@ import {
   estimateBvgEmployeeContribution,
   getEmployeeContributions,
   isBvgInsured,
+  isBvgInsuredAge,
   isPillar3aAgeEligible
 } from './socialSecurity';
 import { countAdjusted, taxMapDefaults, TaxMapMoreInput, validateTaxMapMore } from './taxMapInput';
@@ -100,9 +101,11 @@ export interface TaxMapResult {
 /** A person of the household as calculated (the same in every municipality) */
 export interface TaxMapPersonSummary {
   gross: number;
-  /** Pension fund contribution of the year: entered, estimated (legal minimum) or none */
+  /** Pension fund contribution of the year: entered, estimated (as ESTV) or none */
   pension: number;
   pensionSource: 'input' | 'estimate' | 'none';
+  /** Why no pension fund is assumed */
+  noPensionReason?: TaxMapNoPensionReason;
   /** Highest deductible pillar 3a contribution (0: no earned income or too old) */
   pillar3aMax: number;
 }
@@ -261,11 +264,19 @@ export const getTaxMapLocations = async (yearInput?: unknown): Promise<TaxMapLoc
 /** Age of an adult without an age input: decides about the pension fund contributions */
 export const taxMapAge = taxMapDefaults.age;
 
+/**
+ * Why the map assumes no pension fund: salary up to the entry threshold (law), or past the AHV
+ * reference age (default: no continued insurance; men's reference age, sex is not an input)
+ */
+export type TaxMapNoPensionReason = 'threshold' | 'referenceAge';
+
 /** What was assumed or applied for a person (for the calculation table) */
 export interface TaxMapPersonFacts {
   age: number;
-  /** Pension fund: an entered contribution, the estimated legal minimum, or no pension fund */
+  /** Pension fund: an entered contribution, the estimate (as ESTV), or no pension fund */
   pension: 'input' | 'estimate' | 'none';
+  /** Why no pension fund is assumed (not set if entered): salary or age */
+  noPensionReason?: TaxMapNoPensionReason;
   /** Entered pillar 3a contribution and the deductible part of it */
   pillar3a: { entered: number; applied: number; maximum: number };
 }
@@ -281,7 +292,7 @@ const federalDeductionItem = (year: number, id: string) =>
 
 /**
  * The engine input of the household: without advanced inputs the simple case (an employee aged 40
- * with a gross salary and the minimal pension fund contributions of the BVG, no church, no wealth;
+ * with a gross salary and the estimated pension fund contributions (as ESTV), no church, no wealth;
  * married = single earner), with them what the user entered. Amounts that depend on the salary
  * are capped here instead of being rejected: the pension fund contribution at the salary less the
  * social security contributions, pillar 3a at its legal maximum (the engine rejects more).
@@ -311,6 +322,7 @@ export const buildHousehold = ({
       income: gross
     };
     let pension: TaxMapPersonFacts['pension'];
+    let noPensionReason: TaxMapNoPensionReason | undefined;
     if (!(gross > 0) || entered.pension === 'none') {
       // no salary, or no pension fund: no contributions, and the person counts as not insured
       // (pillar 3a limit, insurance deduction of some cantons)
@@ -322,11 +334,13 @@ export const buildHousehold = ({
       person.pkDeduction = Math.min(entered.pension, Math.max(0, gross - ahvIvEo - alv - nbu));
       pension = 'input';
     } else {
-      // below the entry threshold of the BVG there is no pension fund
+      // no pension fund up to the entry threshold of the BVG, and by default past the reference
+      // age (an entered contribution records a continued insurance)
       const insured = isBvgInsured(gross, age, year);
       person.pensionFund = insured;
       person.pkDeduction = insured ? estimateBvgEmployeeContribution(gross, age, year) : 0;
       pension = insured ? 'estimate' : 'none';
+      if (!insured) noPensionReason = isBvgInsuredAge(age, year) ? 'threshold' : 'referenceAge';
     }
 
     const deductions: TaxDeductionPerPersonInput = {};
@@ -347,7 +361,7 @@ export const buildHousehold = ({
     }
     if (premiums !== undefined) deductions.insurancePremiums = premiums;
     if (Object.keys(deductions).length) person.deductions = deductions;
-    facts.push({ age, pension, pillar3a });
+    facts.push({ age, pension, noPensionReason, pillar3a });
     return person;
   });
 
@@ -400,6 +414,7 @@ const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
     gross: person.income ?? 0,
     pension: Math.round(person.pkDeduction ?? 0),
     pensionSource: household.persons[index].pension,
+    noPensionReason: household.persons[index].noPensionReason,
     pillar3aMax: household.persons[index].pillar3a.maximum
   }));
 
@@ -582,8 +597,10 @@ export interface TaxMapLedgerPerson {
   nbu: number;
   pension: number;
   net: number;
-  /** Pension fund: entered, estimated (legal minimum) or none */
+  /** Pension fund: entered, estimated (as ESTV) or none */
   pensionSource: 'input' | 'estimate' | 'none';
+  /** Why no pension fund is assumed */
+  noPensionReason?: TaxMapNoPensionReason;
   /** Highest deductible pillar 3a contribution */
   pillar3aMax: number;
 }
@@ -759,6 +776,7 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       pension: detail.pk,
       net: detail.netIncome,
       pensionSource: household.persons[index].pension,
+      noPensionReason: household.persons[index].noPensionReason,
       pillar3aMax: household.persons[index].pillar3a.maximum
     }))
     .filter((person) => person.gross > 0 || person.person === 1);

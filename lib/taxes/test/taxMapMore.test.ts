@@ -46,7 +46,7 @@ describe('tax map: advanced inputs', () => {
     expect(simple.adjusted).toBe(0);
     // what the page shows next to the inputs: the estimate and the pillar 3a maximum
     expect(simple.persons).toEqual([
-      { gross: 95000, pension: 3213, pensionSource: 'estimate', pillar3aMax: 7258 },
+      { gross: 95000, pension: 3363, pensionSource: 'estimate', pillar3aMax: 7258 },
       { gross: 0, pension: 0, pensionSource: 'none', pillar3aMax: 0 }
     ]);
     expect(same.adjusted).toBe(0);
@@ -81,8 +81,8 @@ describe('tax map: advanced inputs', () => {
           incomeType: 'gross',
           income: 120000,
           pensionFund: true,
-          // estimated legal minimum at 52: (90'720 - 26'460) x 15 % / 2
-          pkDeduction: 4819.5,
+          // estimate at 52: (90'720 - 26'460) x 15 % / 2 + 3.5 % x (120'000 - 90'720) = 5'844.3
+          pkDeduction: 5844,
           deductions: {
             pillar3a: 5000,
             travelExpenses: 4200,
@@ -151,6 +151,60 @@ describe('tax map: advanced inputs', () => {
       more: { persons: [{}, { income: 80000 }] }
     });
     expect(second.persons.map((person) => person.gross)).toEqual([0, 50000]);
+  });
+
+  test('past the AHV reference age: no pension fund by default, an entered one is kept', async () => {
+    const ledgerOf = (persons: TaxMapMoreInput['persons']) =>
+      calculateTaxMapLedger({ year: 2026, income: 100000, bfs: 261, more: { persons } });
+    const s3a = (ledger: Awaited<ReturnType<typeof ledgerOf>>) =>
+      ledger.rows.find((row) => row.id === 'S3a_EK')?.bund ?? 0;
+
+    // 65 (the year of the 65th birthday): still insured, the estimate
+    const at65 = await ledgerOf([{ age: 65 }]);
+    expect(at65.persons[0]).toMatchObject({ pensionSource: 'estimate', pillar3aMax: 7258 });
+    expect(at65.persons[0].noPensionReason).toBeUndefined();
+
+    // 66: the default is no pension fund (BVG Art. 13; men's reference age, sex is no input),
+    // labelled as an assumption; no ALV, AHV allowance of 16'800; pillar 3a still possible with
+    // earned income (5 years after the reference age): 20 % of 100'000 - 5.3 % x 83'200
+    const at66 = await ledgerOf([{ age: 66, pillar3a: 25000 }]);
+    expect(at66.persons[0]).toMatchObject({
+      ahvIvEo: 4410,
+      alv: 0,
+      pension: 0,
+      pensionSource: 'none',
+      noPensionReason: 'referenceAge',
+      pillar3aMax: 19118
+    });
+    expect(s3a(at66)).toBe(19118);
+
+    // continued insurance (BVG Art. 33b): the entered contribution, the small maximum
+    const continued = await ledgerOf([{ age: 66, pension: 5000, pillar3a: 25000 }]);
+    expect(continued.persons[0]).toMatchObject({ pension: 5000, pensionSource: 'input' });
+    expect(continued.persons[0].noPensionReason).toBeUndefined();
+    expect(continued.persons[0].pillar3aMax).toBe(7258);
+    expect(s3a(continued)).toBe(7258);
+
+    // still insured without employee contributions: CHF 0 keeps the pension fund
+    const zero = await ledgerOf([{ age: 66, pension: 0, pillar3a: 25000 }]);
+    expect(zero.persons[0]).toMatchObject({
+      pension: 0,
+      pensionSource: 'input',
+      pillar3aMax: 7258
+    });
+    expect(s3a(zero)).toBe(7258);
+
+    // chosen "none": no assumption to explain
+    const none = await ledgerOf([{ age: 66, pension: 'none' }]);
+    expect(none.persons[0].noPensionReason).toBeUndefined();
+
+    // pillar 3a up to the year of the 70th birthday, not after
+    expect((await ledgerOf([{ age: 70 }])).persons[0].pillar3aMax).toBe(19118);
+    expect((await ledgerOf([{ age: 71 }])).persons[0].pillar3aMax).toBe(0);
+
+    // below the entry threshold: no pension fund by law
+    const low = await calculateTaxMapLedger({ year: 2026, income: 20000, bfs: 261 });
+    expect(low.persons[0]).toMatchObject({ pensionSource: 'none', noPensionReason: 'threshold' });
   });
 
   test('pillar 3a: the same maxima in every canton as in the federal table', async () => {
@@ -736,8 +790,8 @@ describe('tax map: advanced inputs', () => {
           ahvIvEo: 5300,
           alv: 1100,
           nbu: 400,
-          pension: 3213,
-          net: 89987,
+          pension: 3538,
+          net: 89662,
           pensionSource: 'estimate',
           pillar3aMax: 7258
         }
@@ -868,8 +922,8 @@ describe('tax map: advanced inputs', () => {
       const student = await zurich({ kids: [{ age: 24 }] });
       // [FED-DEPENDENT-CHILD] the federal tax of a single person without children, not the parent
       // tariff less 263 per child
-      expect(none.bund).toBe(1721);
-      expect(working.bund).toBe(1721);
+      expect(none.bund).toBe(1701);
+      expect(working.bund).toBe(1701);
       expect(student.bund).toBeLessThan(1000);
       expect(working.columns[0].total).toBe(none.columns[0].total);
       expect(row(working, 'taxableIncome')).toEqual(row(none, 'taxableIncome'));

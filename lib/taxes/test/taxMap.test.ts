@@ -61,7 +61,7 @@ describe('tax map', () => {
       fortune: 0,
       // minimal BVG contribution of an employee aged 40: (90'720 - 26'460) x 10 % / 2
       persons: [
-        { age: 40, confession: 'other', incomeType: 'gross', income: 100000, pkDeduction: 3213 }
+        { age: 40, confession: 'other', incomeType: 'gross', income: 100000, pkDeduction: 3538 }
       ]
     };
     const single = await calculateTaxes(input);
@@ -135,7 +135,7 @@ describe('tax map', () => {
 
     test('married: the partner without income has no pension fund (same taxes as before)', async () => {
       const married: TaxInput = {
-        ...zurich(100000, { pensionFund: true, pkDeduction: 3213 }),
+        ...zurich(100000, { pensionFund: true, pkDeduction: 3538 }),
         relationship: 'm'
       };
       married.persons.push({ age: 40, confession: 'other', incomeType: 'gross', income: 0 });

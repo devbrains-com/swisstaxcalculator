@@ -1,13 +1,16 @@
 import { chf, multiplyPercent, roundChf } from '~/lib/utils/money';
 import { maxSalaryNbuAlv } from './deduction/constants';
 import { TaxInputPerson } from './typesClient';
+import { getBvgLimits } from './bvgLimits';
+
+export { getBvgLimits };
 
 /**
  * [AHV-21] AHV reference age (https://www.bsv.admin.ch/de/ahv-21): men 65; women born up to
  * 1960 64, 1961 64 1/4, 1962 64 1/2, 1963 64 3/4, from 1964 65. Without `sex` the reference age of
  * men is used (callers must supply `sex: 'female'` for women born before 1964).
  */
-export const getAhvReferenceAge = (person: TaxInputPerson, year: number) => {
+export const getAhvReferenceAge = (person: Pick<TaxInputPerson, 'age' | 'sex'>, year: number) => {
   if (person.sex !== 'female') return 65;
   const birthYear = year - person.age;
   if (birthYear <= 1960) return 64;
@@ -19,7 +22,7 @@ export const getAhvReferenceAge = (person: TaxInputPerson, year: number) => {
  * Past the reference age for the whole tax year (age at the end of the year, the year of the
  * birthday counts as before): no ALV contributions, AHV allowance
  */
-export const isPastAhvReferenceAge = (person: TaxInputPerson, year: number) =>
+export const isPastAhvReferenceAge = (person: Pick<TaxInputPerson, 'age' | 'sex'>, year: number) =>
   person.age - 1 >= getAhvReferenceAge(person, year);
 
 /**
@@ -100,54 +103,68 @@ export const getEmployeeContributions = (person: TaxInputPerson, year: number, e
 };
 
 /**
- * [BVG] Limits of the mandatory occupational pension (BVV 2 Art. 3a, Art. 5), adjusted together
- * with the AHV pensions: entry threshold, coordination deduction, upper limit of the insured
- * salary and minimal coordinated salary. Years after the last entry use the latest values.
+ * [BVG Art. 7, 13] Age in which an employee is insured by default: from the year after the 17th
+ * birthday until the AHV reference age (the year in which it is reached counts as insured, see
+ * isPastAhvReferenceAge; without `sex` the reference age of men). Continued insurance after the
+ * reference age (BVG Art. 33b, up to 70 if the regulations allow it) is not assumed: it is the
+ * exception, and an entered contribution records it.
  */
-const bvgLimits: [
-  fromYear: number,
-  entry: number,
-  coordination: number,
-  upper: number,
-  min: number
-][] = [
-  [2025, 22680, 26460, 90720, 3780],
-  [2023, 22050, 25725, 88200, 3675],
-  [2021, 21510, 25095, 86040, 3585],
-  [2019, 21330, 24885, 85320, 3555],
-  [2015, 21150, 24675, 84600, 3525],
-  [2013, 21060, 24570, 84240, 3510],
-  [2011, 20880, 24360, 83520, 3480],
-  [2009, 20520, 23940, 82080, 3420]
-];
-
-const bvgLimitsOf = (year: number) =>
-  bvgLimits.find(([fromYear]) => year >= fromYear) ?? bvgLimits[bvgLimits.length - 1];
+export const isBvgInsuredAge = (age: number, year: number, sex?: TaxInputPerson['sex']) =>
+  age >= 18 && !isPastAhvReferenceAge({ age, sex }, year);
 
 /**
  * [BVG Art. 2, 7] Employees are insured in a pension fund with a yearly salary above the entry
- * threshold, from the year after their 17th birthday until the reference age. Below it there is
- * no pension fund (input `pensionFund: false`): no contributions, and the rules for people
- * without a pension fund apply (pillar 3a limit, insurance deduction of some cantons).
+ * threshold, in the insured age (isBvgInsuredAge). Otherwise there is no pension fund (input
+ * `pensionFund: false`): no contributions, and the rules for people without a pension fund apply
+ * (pillar 3a limit, insurance deduction of some cantons).
  */
-export const isBvgInsured = (grossSalary: number, age: number, year: number) =>
-  age >= 18 && age <= 65 && grossSalary > bvgLimitsOf(year)[1];
+export const isBvgInsured = (
+  grossSalary: number,
+  age: number,
+  year: number,
+  sex?: TaxInputPerson['sex']
+) => isBvgInsuredAge(age, year, sex) && grossSalary > getBvgLimits(year).entry;
 
 /** [BVG Art. 16] retirement credits in percent of the coordinated salary by age (year - birth year) */
 const bvgCreditRate = (age: number) =>
-  age < 25 ? 0 : age < 35 ? 7 : age < 45 ? 10 : age < 55 ? 15 : age <= 65 ? 18 : 0;
+  age < 25 ? 0 : age < 35 ? 7 : age < 45 ? 10 : age < 55 ? 15 : 18;
 
 /**
- * Estimate of the employee contribution to the pension fund from the gross salary: the legal
- * minimum (BVG). Coordinated salary = salary up to the upper limit minus the coordination
- * deduction (at least the minimal coordinated salary) for salaries above the entry threshold;
- * retirement credit by age, of which the employee pays half (BVG Art. 66: the employer pays at
- * least as much as the employees). Risk and administration premiums and benefits above the
- * mandatory minimum are not included: real contributions are usually higher.
+ * Credit on the salary above the upper limit of the BVG (extra-mandatory part) in percent,
+ * independent of the age, half paid by the employee (3.5 %): the convention of the ESTV calculator
  */
-export const estimateBvgEmployeeContribution = (grossSalary: number, age: number, year: number) => {
-  const [, entry, coordination, upper, min] = bvgLimitsOf(year);
-  if (!(grossSalary > entry)) return 0;
+const extraMandatoryCreditRate = 7;
+
+/** [BVG Art. 79c] the insurable salary is limited to ten times the upper limit */
+const maxInsurableFactor = 10;
+
+/**
+ * Estimate of the employee contribution to the pension fund from the gross salary, following the
+ * ESTV calculator (API_calculateDetailedTaxes, reference data/fixtures/bvg/estv.json: 2010-2027,
+ * ages 17-70, salaries 20'000-1'000'000; docs/estv-differences.md "Pension fund estimate"):
+ * - mandatory part (BVG): coordinated salary = salary up to the upper limit minus the coordination
+ *   deduction, at least the minimal coordinated salary, for salaries above the entry threshold;
+ *   retirement credit by age (7 / 10 / 15 / 18 %), of which the employee pays half (BVG Art. 66)
+ * - extra-mandatory part: 3.5 % of the salary above the upper limit, at any age (many pension
+ *   funds insure the salary above the BVG maximum)
+ * rounded to the franc. Differences to ESTV: no contribution outside the insured age
+ * (isBvgInsuredAge: 18 to the reference age, ESTV calculates at any age), the salary above ten times the upper limit is not insured
+ * (BVG Art. 79c, ESTV has no limit), and the official limits of 2012 and 2027 (ESTV: 2013 and
+ * 2026). Risk and administration premiums and other plans are not
+ * included: real contributions differ, the actual amount can be given as input (pkDeduction).
+ */
+export const estimateBvgEmployeeContribution = (
+  grossSalary: number,
+  age: number,
+  year: number,
+  sex?: TaxInputPerson['sex']
+) => {
+  const { entry, coordination, upper, min } = getBvgLimits(year);
+  if (!(grossSalary > entry) || !isBvgInsuredAge(age, year, sex)) return 0;
   const coordinated = Math.max(min, Math.min(grossSalary, upper) - coordination);
-  return Math.round((coordinated * bvgCreditRate(age)) / 100 / 2);
+  const aboveUpper = Math.max(0, Math.min(grossSalary, upper * maxInsurableFactor) - upper);
+  // half of the credits, in one division (no binary fractions before rounding half up)
+  return Math.round(
+    (coordinated * bvgCreditRate(age) + aboveUpper * extraMandatoryCreditRate) / 200
+  );
 };
