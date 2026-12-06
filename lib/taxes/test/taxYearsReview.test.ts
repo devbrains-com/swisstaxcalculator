@@ -165,10 +165,12 @@ describe('[AR-StG-38] AR child deduction until 2019: school stage, age as fallba
       .reduce((acc, d) => acc + d.amountCanton, 0);
 
   test.each([
-    // "in der schulischen Ausbildung": the entered school stage
+    // "in der schulischen Ausbildung" from the kindergarten (Weisung 2010 § 2.5): the entered
+    // school stage
     [2015, 6, 'school', 6000],
-    [2015, 7, 'kindergarten', 5000],
-    [2015, 5, 'preschool', 5000],
+    [2015, 5, 'kindergarten', 6000],
+    [2015, 4, 'kindergarten', 6000],
+    [2015, 7, 'preschool', 5000],
     // without a school stage: ESTV's ages (under 7: 5'000)
     [2015, 6, undefined, 5000],
     [2015, 7, undefined, 6000],
@@ -180,4 +182,83 @@ describe('[AR-StG-38] AR child deduction until 2019: school stage, age as fallba
       expect(await childDeduction(herisau(year, age, stage))).toBe(expected);
     }
   );
+});
+
+describe('[ZG-StG-33-5] ZG rent lump sums: indexed income limits per year', () => {
+  const household = (year: number, gross: number, married: boolean): TaxInput =>
+    input({
+      year,
+      cantonId: 25,
+      locationId: 1701,
+      relationship: married ? 'm' : 's',
+      persons: [
+        { age: 40, confession: 'other', incomeType: 'gross', income: gross },
+        ...(married
+          ? [{ age: 40, confession: 'other' as const, incomeType: 'gross' as const, income: 0 }]
+          : [])
+      ]
+    });
+  // rent deduction and Reineinkommen (net income less the deductions before the social ones)
+  const rentAndReine = async (i: TaxInput) => {
+    const { details } = await calculateTaxes(i);
+    const rent = details.deductionsIncome
+      .filter((d) => d.id === 'AbzMiete_EK')
+      .reduce((acc, d) => acc + d.amountCanton, 0);
+    const other = details.deductionsIncome
+      .filter((d) => !d.id.startsWith('Soz') && d.id !== 'AbzMiete_EK')
+      .reduce((acc, d) => acc + d.amountCanton, 0);
+    return { rent, reine: details.netIncomeCanton - other };
+  };
+
+  // ESTV calculator, Baar: the lump sum up to exactly the limit (Reineinkommen), 0 one franc above;
+  // 2013-2019: Formular SV 2019 p. 4, 2020: Wegleitung 2020 code 407
+  const limits: [number, number, number][] = [
+    [2012, 90000, 180000],
+    [2013, 90200, 180400],
+    [2014, 90200, 180400],
+    [2015, 90200, 180400],
+    [2016, 90200, 180400],
+    [2017, 90200, 180400],
+    [2018, 90200, 180400],
+    [2019, 90200, 180400],
+    [2020, 90500, 181000]
+  ];
+  test.each(limits)(
+    '%i: 2000 up to %i (single), 4000 up to %i (married)',
+    async (year, single, family) => {
+      for (const [married, limit, amount] of [
+        [false, single, 2000],
+        [true, family, 4000]
+      ] as [boolean, number, number][]) {
+        // the gross salary where the lump sum ends
+        let lo = married ? 190000 : 95000;
+        let hi = married ? 240000 : 120000;
+        expect((await rentAndReine(household(year, lo, married))).rent).toBe(amount);
+        expect((await rentAndReine(household(year, hi, married))).rent).toBe(0);
+        while (hi - lo > 1) {
+          const mid = Math.floor((lo + hi) / 2);
+          if ((await rentAndReine(household(year, mid, married))).rent === amount) lo = mid;
+          else hi = mid;
+        }
+        const below = await rentAndReine(household(year, lo, married));
+        const above = await rentAndReine(household(year, hi, married));
+        expect(below.reine).toBeLessThanOrEqual(limit);
+        expect(below.reine).toBeGreaterThan(limit - 2);
+        expect(above.reine).toBeGreaterThan(limit);
+      }
+    }
+  );
+
+  test('2020: single with a Reineinkommen of 90485 gets the lump sum (review example)', async () => {
+    let lo = 95000;
+    let hi = 120000;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if ((await rentAndReine(household(2020, mid, false))).reine <= 90485) lo = mid;
+      else hi = mid;
+    }
+    const r = await rentAndReine(household(2020, lo, false));
+    expect(r.reine).toBeGreaterThan(90480);
+    expect(r.rent).toBe(2000);
+  });
 });

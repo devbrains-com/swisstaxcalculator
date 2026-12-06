@@ -165,6 +165,21 @@ describe('continuity data (data/parsed/continuity/)', () => {
     expect((await loadMunicipalityContinuity(2021, 2026)).partialTerritory(5399)).toEqual([]);
   });
 
+  test('a municipality that absorbs others during the year: its population before the merger', async () => {
+    if (!getParsedTaxYears().includes(2017)) return;
+    // Bellinzona (5002) absorbs 12 municipalities on 2.4.2017: the BFS sheet 2017 is in the
+    // boundaries of its end (42'901 on 1 January); the tax year 2017 Bellinzona had 18'347
+    // residents (31.12.2016)
+    const c = await loadMunicipalityContinuity(2017, 2026);
+    const from = c.predecessors(5002);
+    expect(from).toHaveLength(13);
+    const residents = from.map((id) => c.population(id) as number);
+    expect(c.population(5002)).toBe(18347);
+    expect(residents.reduce((acc, value) => acc + value, 0)).toBe(42901);
+    const weight = c.weights(5002)?.find(([id]) => id === 5002)?.[1] as number;
+    expect(weight).toBeCloseTo(18347 / 42901, 10); // 42.8 %, not 63.6 %
+  });
+
   test('2027: ESTV lists Moutier as BE 700, a stale Bern record on JU 6831', async () => {
     const c = await loadMunicipalityContinuity(2027, 2027);
     expect(c.toTarget(700)).toBe(6831);

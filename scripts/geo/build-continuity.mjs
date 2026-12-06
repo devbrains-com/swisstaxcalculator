@@ -22,9 +22,10 @@
  *   - change of canton with a new number (Moutier 700 BE → 6831 JU, 2026): old → new number
  *   - split into several municipalities (none since 2009): the successor with the largest population
  *   - population of the predecessors of a target municipality with several predecessors in year Y
- *     (residents on 1 January of Y, STATPOP; municipalities that ended during Y: 31 December of
- *     Y - 1; after the latest year of the table: its 31 December), so the taxes of the whole
- *     predecessors can be weighted
+ *     (residents on 1 January of Y, STATPOP; municipalities that ended or whose territory changed
+ *     during Y: 31 December of Y - 1, the sheet of Y is in the boundaries of its end; after the
+ *     latest year of the table: its 31 December), so the taxes of the whole predecessors can be
+ *     weighted
  *   - representative of such a target (an example: one tax value of Y on the geometry of G): the
  *     predecessor with the largest population, without a population the one with the largest area
  *     in the geometry of Y; ties: the predecessor keeping the number
@@ -393,8 +394,8 @@ const resolveId = createResolver(mutations, municipalitiesOf);
 
 /**
  * Population per municipality of the tax year (BFS Bilanz, the sheet of a year is in the state of
- * its end): 1 January of the year; else 31 December of the year before (municipalities that ended
- * during the year, e.g. Bellinzona 2.4.2017); after the table: its latest 31 December by number,
+ * its end): 1 January of the year; 31 December of the year before for municipalities that ended
+ * or changed their territory during the year (e.g. Bellinzona 2.4.2017); after the table: its latest 31 December by number,
  * new numbers as the sum of the municipalities continuing in them
  */
 const populationCache = new Map();
@@ -409,8 +410,20 @@ const populationOf = async (year) => {
       }
       latest.forEach((value, id) => values.set(id, value));
     }
-    population.december.get(year - 1)?.forEach((value, id) => values.set(id, value));
-    population.january.get(year)?.forEach((value, id) => values.set(id, value));
+    // the sheet of the year is in the boundaries of its end: a municipality whose territory
+    // changes during the year (it absorbs others, e.g. Bellinzona 2.4.2017, or exchanges
+    // territory, e.g. Lavertezzo 18.10.2020) has its year-end territory in column B
+    const changedDuringYear = new Set(
+      mutations
+        .filter((m) => m.date > firstOf(year) && m.date < firstOf(year + 1))
+        .flatMap((m) => [...m.transitions.values()].flatMap((to) => [...to]))
+    );
+    const january = population.january.get(year) ?? new Map();
+    const before = population.december.get(year - 1) ?? new Map();
+    before.forEach((value, id) => values.set(id, value));
+    january.forEach((value, id) => {
+      if (!(changedDuringYear.has(id) && before.has(id))) values.set(id, value);
+    });
     populationCache.set(year, values);
   }
   return populationCache.get(year);

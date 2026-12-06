@@ -16,6 +16,7 @@ import {
   tableValue
 } from '../rules';
 import { isOwner } from '../../ownHome';
+import { byYear } from '../../cantonRules';
 import { rentExpenses, rentSource } from './vd';
 
 /**
@@ -48,9 +49,25 @@ const rent: DeductionRule = {
  * https://cdn.zg.ch/dam/jcr%3Ad12d0460-5d8b-43d4-8cac-66da7ff59f68/2012_Bericht-und-Antrag.pdf#page=12;
  * ESTV calculator 2010: share up to 75'981, not from 76'067). 2012-2020: 76'400 (ESTV calculator,
  * Baar, single: share up to 76'326 / 76'388 (2020), not from 76'412 / 76'475; the maximum of the
- * share rose from 7'800 to 7'900 by the same indexation; no official table found).
+ * share rose from 7'800 to 7'900 by the same indexation; Formular SV 2019 p. 4 and Wegleitung
+ * 2020 p. 43, code 407: "bei einem Reineinkommen bis zu CHF 76 400").
  */
 const indexedIncomeLimit = (year: number) => (year <= 2011 ? 76000 : 76400);
+
+/**
+ * [ZG-StG-33-5] Indexed income limits of the lump sums b) (law: 180'000 / 90'000): [with a
+ * personal deduction Ziff. 1 lit. a (4'000), others (2'000)]. 2012: 180'000 / 90'000 (ESTV
+ * calculator); 2013-2019: 180'400 / 90'200 (Formular SV 2019 p. 4
+ * https://cdn.zg.ch/dam/jcr%3A552180f6-5015-4a7e-b746-ae61a9aaf2d8/Formular_SV_19.pdf#page=4 ,
+ * ESTV calculator 2013-2019); 2020: 181'000 / 90'500 (Wegleitung 2020 p. 43, code 407
+ * https://cdn.zg.ch/dam/jcr%3A4dada578-598f-4c04-aef7-24c8619224e6/Steuererklaerung%20%E2%80%93%20Wegleitung%202020.pdf#page=43 ,
+ * ESTV calculator 2020). ESTV, Baar: the lump sum up to exactly the limit, not 1 CHF above it.
+ */
+const lumpSumLimits: Record<number, [number, number]> = {
+  2012: [180000, 90000],
+  2013: [180400, 90200],
+  2020: [181000, 90500]
+};
 
 /**
  * [ZG-StG-33-5] § 33 Abs. 1 Ziff. 5 until 2020 (Steuergesetzrevision accepted on 7.3.2021, "Geltendes
@@ -61,8 +78,9 @@ const indexedIncomeLimit = (year: number) => (year <= 2011 ? 76000 : 76400);
  * steuerpflichtige Personen, denen ein persönlicher Abzug nach Ziff. 1 Bst. a zusteht [married
  * persons, persons living with children], bei einem Reineinkommen bis zu 180'000 Franken; (2'000)
  * Franken [the others] ... bis zu 90'000 Franken", the higher of a) and b) (ESTV items
- * MaxAbzMiete_EK, AbzMietePauschal*_EK; the lump sums b) exist from 2012, their amounts and limits
- * unchanged until 2020); verified with the ESTV gross income sets 2010-2020.
+ * MaxAbzMiete_EK, AbzMietePauschal*_EK; the lump sums b) exist from 2012, their amounts unchanged
+ * until 2020, their limits indexed: lumpSumLimits); verified with the ESTV gross income sets
+ * 2010-2020.
  */
 const rentUntil2020: DeductionRule['apply'] = (ctx) => {
   const h = ctx.household;
@@ -72,8 +90,9 @@ const rentUntil2020: DeductionRule['apply'] = (ctx) => {
       ? byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.2 * rentExpenses(ctx) + 1e-9))
       : 0;
   const withPersonalA = h.married || h.unmarriedWithChildren;
+  const [familyLimit, otherLimit] = byYear(lumpSumLimits, ctx.year) ?? lumpSumLimits[2012];
   const lumpSum =
-    income <= (withPersonalA ? 180000 : 90000)
+    income <= (withPersonalA ? familyLimit : otherLimit)
       ? tableValue(
           ctx,
           withPersonalA ? 'AbzMietePauschalVerheiratet_EK' : 'AbzMietePauschalLedig_EK'

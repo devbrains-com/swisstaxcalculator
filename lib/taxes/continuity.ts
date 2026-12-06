@@ -29,7 +29,7 @@ export interface ContinuityYear {
   /**
    * Permanent residents of the predecessors of the targets with several predecessors (BFS STATPOP
    * «Bilanz der ständigen Wohnbevölkerung nach Bezirken und Gemeinden»: 1 January of Y in the
-   * municipality state of Y; ended during Y: 31 December of Y - 1)
+   * municipality state of Y; ended or territory changed during Y: 31 December of Y - 1)
    */
   population?: Record<string, number>;
   /**
