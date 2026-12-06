@@ -4,10 +4,11 @@
  * with years that do not exist yet (yearMap.test.ts).
  *
  * - B (`to`): a year with map geometry, complete tax data and the municipalities of its geometry
- *   in them (`current`: no stale records of the source) that has at least one year A. The
- *   default is the **latest** one, also if it is the coming year: once the tax data of 2027 are
- *   complete and 2027 is added to `taxMapGeometryYears`, the page compares 2027 with 2026 without
- *   any other change. (The other maps show the latest year up to the current calendar year.)
+ *   in them (`current`: no stale and no missing records of the source) that has at least one
+ *   year A. The default is the **latest** one, also if it is the coming year: once the tax data
+ *   of 2027 are complete and 2027 is added to `taxMapGeometryYears`, the page compares 2027 with
+ *   2026 without any other change. (The other maps show the latest year up to the current
+ *   calendar year.)
  * - A (`from`): a complete year before B whose municipalities the continuity of B maps onto the
  *   municipalities of B (data/parsed/continuity/<B>.json). The default is the latest one, the
  *   year before B.
@@ -26,9 +27,10 @@ export interface YearMapYearSource {
   /** Tax years the continuity of a geometry year covers (empty: no continuity file) */
   continuity: (to: number) => readonly number[];
   /**
-   * The municipalities in the tax data of a geometry year are the ones of its geometry: no
-   * record of a municipality that has ended or changed its number (a stale ESTV list, as for
-   * the year in preparation). Absent: every year
+   * The municipalities in the tax data of a geometry year are exactly the ones of its geometry:
+   * no record of a municipality that has ended or changed its number (a stale ESTV list, as for
+   * the year in preparation) and none missing (listsTargetMunicipalities, continuity.ts).
+   * Absent: every year
    */
   current?: (to: number) => boolean;
 }

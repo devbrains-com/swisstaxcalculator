@@ -2,12 +2,15 @@ import type { H3Event } from 'h3';
 import { AdmissionError, createAdmission } from '~~/lib/taxes/admission';
 
 /**
- * One admission for the calculations of all maps (they share one thread): two at a time, eight
- * waiting for at most two seconds. A map batch takes 10 to 200 ms, so a waiting request is
- * served within about a second; a burst beyond that is refused with 503 and Retry-After instead
- * of queueing behind the event loop (health checks and the other routes stay responsive).
- * The year comparison admits only the batches it has to calculate: a request served from its
- * kept batches is not counted.
+ * One admission for the calculations of all maps and the large batches of /api/taxes (they share
+ * one thread): two at a time, sixteen waiting for at most two seconds. A map batch takes 10 to
+ * 200 ms, so a waiting request is served within about a second or two; a burst beyond that is
+ * refused with 503 and Retry-After instead of queueing behind the event loop (health checks and
+ * the other routes stay responsive). Sixteen: of twenty distinct map requests at once on a cold
+ * server eighteen are served within 1.7 s and two come back with their retry (measured). The
+ * year comparison passes once per request and only if it has batches to calculate: a request
+ * served from its kept batches is not counted. The detail and ledger routes are a few
+ * calculations each and are not admitted.
  *
  * `turn`: a batch blocks the thread, so every job lets the event loop turn once before it
  * starts. The requests that arrived meanwhile are then in the queue (or refused) instead of
@@ -15,7 +18,7 @@ import { AdmissionError, createAdmission } from '~~/lib/taxes/admission';
  */
 const admission = createAdmission({
   concurrent: 2,
-  queue: 8,
+  queue: 16,
   waitMs: 2000,
   retryAfter: 1,
   turn: () => new Promise((resolve) => setImmediate(resolve))

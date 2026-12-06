@@ -3,7 +3,11 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
 import { AdmissionError } from '../admission';
 import { TaxColumns } from '../compareMap';
-import { loadContinuityFile, loadMunicipalityContinuity } from '../continuity';
+import {
+  getFormerMunicipalities,
+  loadContinuityFile,
+  loadMunicipalityContinuity
+} from '../continuity';
 import { loadTaxFactors, taxFactorCorrections } from '../factor/provider';
 import { calculateIncomeAndFortune } from '../income';
 import { loadLocations } from '../location';
@@ -290,9 +294,7 @@ describe('year map input', () => {
     await expect(calculateYearMapDetail({ income: 100000, bfs: 99999 })).rejects.toThrow(
       'does not exist in 2026'
     );
-    await expect(calculateYearMap({ income: 100000, bfs: 99999 })).rejects.toThrow(
-      'does not exist in 2026'
-    );
+    // (the map answers such a number without a residence: see below)
   });
 });
 
@@ -337,27 +339,31 @@ describe('year map', () => {
     return toTaxInput(household, (await loadLocations(year)).byBfsId.get(bfs)!);
   };
 
-  test('only batches that have to be calculated pass the admission of the server', async () => {
+  test('a request with a batch to calculate passes the admission of the server, once', async () => {
     clearYearMapCache();
     const input = { income: 91000, from: 2019 };
-    const admitted: number[] = [];
+    let admitted = 0;
     const gate: BatchGate = (work) => {
-      admitted.push(admitted.length);
+      admitted++;
       return work();
     };
+    // two batches, one admission: the request waits for a slot once
     expect((await calculateYearMap(input, gate)).batches).toBe(2);
-    expect(admitted).toHaveLength(2);
+    expect(admitted).toBe(1);
     // kept batches: nothing to admit, also when the server is busy
     const busy: BatchGate = () => Promise.reject(new AdmissionError(1));
     expect((await calculateYearMap(input, busy)).batches).toBe(0);
-    // a refused batch is an AdmissionError (503 in the route) and is not kept as a failure
+    // a refused request is an AdmissionError (503 in the route): nothing of it was calculated
+    // and nothing is kept as a failure
     const other = { income: 92000, from: 2019 };
     await expect(calculateYearMap(other, busy)).rejects.toBeInstanceOf(AdmissionError);
     expect((await calculateYearMap(other, gate)).batches).toBe(2);
-    // year B is kept from that request, year A is refused: the next try calculates only it
+    expect(admitted).toBe(2);
+    // year B is kept from that request: another year A is one batch, admitted like any other
     const third = { income: 92000, from: 2018 };
     await expect(calculateYearMap(third, busy)).rejects.toBeInstanceOf(AdmissionError);
-    expect((await calculateYearMap(third)).batches).toBe(1);
+    expect((await calculateYearMap(third, gate)).batches).toBe(1);
+    expect(admitted).toBe(3);
   });
 
   test('a batch is kept per year and household', async () => {
@@ -635,22 +641,40 @@ describe('year map', () => {
   });
 
   test('a residence of an earlier year: the municipality of year B that continues it', async () => {
-    const fromYears = (await getYearMapYears()).fromOf(2026);
     // Moutier left the canton of Bern (700) for the Jura (6831) on 1.1.2026
-    expect(await resolveYearMunicipality(MOUTIER_BE, 2026, fromYears)).toBe(MOUTIER);
-    expect(await resolveYearMunicipality(MOUTIER, 2026, fromYears)).toBe(MOUTIER);
+    expect(await resolveYearMunicipality(MOUTIER_BE, 2026)).toBe(MOUTIER);
+    expect(await resolveYearMunicipality(MOUTIER, 2026)).toBe(MOUTIER);
     // Hütten is part of Wädenswil since 2019
-    expect(await resolveYearMunicipality(134, 2026, fromYears)).toBe(WAEDENSWIL);
-    expect(await resolveYearMunicipality(99999, 2026, fromYears)).toBeUndefined();
+    expect(await resolveYearMunicipality(134, 2026)).toBe(WAEDENSWIL);
+    expect(await resolveYearMunicipality(99999, 2026)).toBeUndefined();
 
     // the map and the detail answer for that municipality instead of rejecting the number
     const map = await calculateYearMap({ income: 100000, bfs: MOUTIER_BE });
     expect(map.home).toBe(MOUTIER);
     const detail = await calculateYearMapDetail({ income: 100000, bfs: MOUTIER_BE });
     expect(detail.bfs).toBe(MOUTIER);
-    await expect(calculateYearMap({ income: 100000, bfs: 99999 })).rejects.toThrow(
+    // a number year B does not know is no residence: the answer says so, the taxes are the same
+    const unknown = await calculateYearMap({ income: 100000, bfs: 99999 });
+    expect(unknown.home).toBeNull();
+    expect(unknown.a.total).toEqual(map.a.total);
+    // (not a number at all is still an error, and the detail needs a municipality)
+    await expect(calculateYearMap({ income: 100000, bfs: -1 })).rejects.toThrow(TaxInputError);
+    await expect(calculateYearMapDetail({ income: 100000, bfs: 99999 })).rejects.toThrow(
       'Municipality 99999 does not exist in 2026'
     );
+    // the list of the year carries the earlier numbers for the other maps (no continuity before)
+    const list = await getTaxMapLocations(2026);
+    const continues = new Map(list.continues);
+    expect([continues.get(MOUTIER_BE), continues.get(134), continues.get(ZURICH)]).toEqual([
+      MOUTIER,
+      WAEDENSWIL,
+      undefined
+    ]);
+    expect(
+      list.continues!.every(([former, now]) => !list.bfs.includes(former) && list.bfs.includes(now))
+    ).toBe(true);
+    // a year without continuity data has none
+    expect((await getFormerMunicipalities(2020)).size).toBe(0);
   });
 
   test('the year in preparation is held back by its list of municipalities too', async () => {

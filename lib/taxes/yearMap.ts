@@ -1,6 +1,8 @@
 import { columnsOf, CompareMapResult, TaxColumns } from './compareMap';
 import {
   getContinuityTargets,
+  getFormerMunicipalities,
+  listsTargetMunicipalities,
   loadContinuityFile,
   loadMunicipalityContinuity,
   MunicipalityContinuity
@@ -96,20 +98,34 @@ export const getYearMapYears = () =>
     const mapped = new Map(
       targets.map((target, i) => [target, Object.keys(files[i].years).map(Number)])
     );
+    // the tax data of a geometry year list exactly the municipalities of its geometry: nothing
+    // that moved to another number, no record the BFS has ended (2027 today: 23 of them) and
+    // none missing (the municipalities the year before continues in are all listed)
+    const parsed = getParsedTaxYears();
+    const current = new Map<number, boolean>();
+    await Promise.all(
+      targets.map(async (to, i) => {
+        const before = Math.max(...(mapped.get(to) ?? []).filter((year) => year < to));
+        if (!parsed.includes(to) || !Number.isFinite(before)) return;
+        const [own, continuity] = await Promise.all([
+          loadLocations(to),
+          loadMunicipalityContinuity(before, to)
+        ]);
+        current.set(
+          to,
+          listsTargetMunicipalities(
+            files[i].years[String(to)],
+            own.list.map((location) => location.BfsID),
+            continuity.targetIds()
+          )
+        );
+      })
+    );
     return yearMapYearsOf({
       geometry: taxMapGeometryYears,
-      complete: getParsedTaxYears().filter(isCompleteTaxYear),
+      complete: parsed.filter(isCompleteTaxYear),
       continuity: (to) => mapped.get(to) ?? [],
-      // the tax data of the year list exactly the municipalities of its geometry: nothing that
-      // moved to another number and no record the BFS has ended (2027 today: 23 of them)
-      current: (to) => {
-        const own = files[targets.indexOf(to)]?.years[String(to)];
-        return (
-          own !== undefined &&
-          Object.keys(own.moved).length === 0 &&
-          Object.keys(own.stale ?? {}).length === 0
-        );
-      }
+      current: (to) => current.get(to) === true
     });
   })());
 
@@ -347,22 +363,23 @@ interface BatchStats {
   calcMs: number;
 }
 
-/** Runs a batch: at once, or when the server admits it (lib/taxes/admission.ts) */
+/**
+ * Runs the batches of a request: at once, or when the server admits it (lib/taxes/admission.ts).
+ * A request passes once, with all it has to calculate: it waits for a slot once (a wait per
+ * batch added up to twice the limit under load) and is never refused with half of it done.
+ */
 export type BatchGate = <T>(work: () => Promise<T>) => Promise<T>;
 const openGate: BatchGate = (work) => work();
 
-/**
- * The taxes of a household in every municipality of a year, in the order of its locations. Only
- * a batch that has to be calculated passes the gate; a refused one is not kept.
- */
-const columnsOfYear = (
-  year: number,
-  household: Household,
-  stats: BatchStats,
-  gate: BatchGate = openGate
-) => {
-  // the household carries its year: the same inputs are another household in another year
-  const key = JSON.stringify(household.input);
+// the household carries its year: the same inputs are another household in another year
+const columnKey = (household: Household) => JSON.stringify(household.input);
+
+/** The batch of a household is kept or being calculated: nothing to admit for it */
+const hasColumns = (household: Household) => columnCache.has(columnKey(household));
+
+/** The taxes of a household in every municipality of a year, in the order of its locations */
+const columnsOfYear = (year: number, household: Household, stats: BatchStats) => {
+  const key = columnKey(household);
   const kept = columnCache.get(key);
   if (kept) {
     // the most recently used last
@@ -371,14 +388,14 @@ const columnsOfYear = (
     return kept;
   }
   stats.batches++;
-  const columns = gate(async () => {
+  const columns = (async () => {
     const locations = (await loadLocations(year)).list;
     const inputs = locations.map((location) => toTaxInput(household, location));
     const start = performance.now();
     const results = await calculateTaxesBatch(inputs);
     stats.calcMs += performance.now() - start;
     return columnsOf(results);
-  });
+  })();
   columnCache.set(key, columns);
   columns.catch(() => columnCache.delete(key));
   if (columnCache.size > COLUMN_CACHE_SIZE) {
@@ -392,23 +409,15 @@ export const clearYearMapCache = () => columnCache.clear();
 
 /**
  * The municipality of year B a BFS number stands for: itself, or the municipality of year B that
- * continues it. A number of an earlier year reaches the map with a residence stored on another
- * map (they can show an earlier year than this one) or with an old link: Reconvilier (703) is
- * part of the municipality 718 from 2027. undefined: no municipality of year B.
+ * continues it (getFormerMunicipalities). A number of an earlier year reaches the map with a
+ * residence stored on another map (they can show an earlier year than this one) or with an old
+ * link: Reconvilier (703) is part of the municipality 718 from 2027. undefined: no municipality
+ * of year B.
  */
-export const resolveYearMunicipality = async (
-  bfs: number,
-  year: number,
-  fromYears: readonly number[]
-) => {
+export const resolveYearMunicipality = async (bfs: number, year: number) => {
   const { bfs: ids } = await getTaxMapLocations(year);
   if (ids.includes(bfs)) return bfs;
-  // the latest year that knows the number decides
-  for (const from of [...fromYears].sort((a, b) => b - a)) {
-    const target = (await loadMunicipalityContinuity(from, year)).toTarget(bfs);
-    if (target !== undefined) return ids.includes(target) ? target : undefined;
-  }
-  return undefined;
+  return (await getFormerMunicipalities(year)).get(bfs);
 };
 
 /**
@@ -418,7 +427,7 @@ export const resolveYearMunicipality = async (
  */
 export const calculateYearMap = async (
   rawInput: unknown,
-  gate?: BatchGate
+  gate: BatchGate = openGate
 ): Promise<YearMapResult> => {
   const spec = await normalizeYearMapInput(rawInput);
   const { year, from, bfs } = spec;
@@ -427,15 +436,21 @@ export const calculateYearMap = async (
     yearMappingOf(from, year),
     householdsOf(spec)
   ]);
-  // the residence: a municipality of year B, or the one that continues an earlier number
-  const home =
-    bfs === null
-      ? null
-      : ((await resolveYearMunicipality(bfs, year, spec.fromYears)) ??
-        fail(`Municipality ${bfs} does not exist in ${year}`));
+  // the residence: a municipality of year B, or the one that continues an earlier number. A
+  // number year B does not know is no residence (`home: null`), not an error: the taxes do not
+  // depend on it, and the page learns from the answer what became of a stored number, whatever
+  // list of municipalities it has loaded so far
+  const home = bfs === null ? null : ((await resolveYearMunicipality(bfs, year)) ?? null);
   const stats: BatchStats = { batches: 0, calcMs: 0 };
-  const a = await columnsOfYear(year, households.to, stats, gate);
-  const before = await columnsOfYear(from, households.from, stats, gate);
+  const batches = async () => {
+    const to = await columnsOfYear(year, households.to, stats);
+    return [to, await columnsOfYear(from, households.from, stats)] as const;
+  };
+  // admitted only if a batch has to be calculated; a refused request has calculated nothing
+  const [a, before] =
+    hasColumns(households.to) && hasColumns(households.from)
+      ? await batches()
+      : await gate(batches);
   return {
     year,
     from,
@@ -695,9 +710,8 @@ export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMap
     householdsOf(spec)
   ]);
   const target =
-    locationsTo.byBfsId.get(
-      (await resolveYearMunicipality(bfs as number, year, spec.fromYears)) ?? -1
-    ) ?? fail(`Municipality ${bfs} does not exist in ${year}`);
+    locationsTo.byBfsId.get((await resolveYearMunicipality(bfs as number, year)) ?? -1) ??
+    fail(`Municipality ${bfs} does not exist in ${year}`);
   const shares = yearShares(continuity, target.BfsID).map(([id, share]) => ({
     location: locationsFrom.byBfsId.get(id) ?? fail(`Municipality ${id} has no taxes in ${from}`),
     share

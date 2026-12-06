@@ -1,4 +1,5 @@
 import { taxMapGeometryYears } from './taxMapYears';
+import { getFormerMunicipalities } from './continuity';
 import { dataFileExists } from './data/loader';
 import { calculateDeductionByFormat } from './deduction';
 import { debtInterestAllowance, flatMaintenanceRate, pillar3aDeduction } from './deduction/common';
@@ -68,6 +69,13 @@ export interface TaxMapLocations {
    */
   rateCanton: number[];
   rateCity: number[];
+  /**
+   * Numbers of earlier years that are no municipality of this year any more, each with the
+   * municipality that continues it: [earlier number, number of this year]. A residence stored in
+   * an earlier year is shown as that municipality. Empty for a year without continuity data
+   * (absent: a list of a server before this field).
+   */
+  continues?: [former: number, now: number][];
 }
 
 /**
@@ -246,15 +254,18 @@ export const getTaxMapLocations = async (yearInput?: unknown): Promise<TaxMapLoc
       // the city of Basel levies no municipal tax: the data splits the cantonal tax in two halves
       return location.BfsID === baselBfs ? [canton + city, 0] : [canton, city];
     });
+    const continues = [...(await getFormerMunicipalities(year))].sort(([a], [b]) => a - b);
     locations = {
       year,
-      // "r": the list carries the multipliers (a cached list without them is fetched again)
-      version: `${year}-${hash(`r${bfs.join(',')}`)}`,
+      // "rc": the list carries the multipliers and the earlier numbers (a cached list without
+      // them is fetched again)
+      version: `${year}-${hash(`rc${bfs.join(',')}|${continues.join(',')}`)}`,
       bfs,
       name: list.map((location) => location.BfsName),
       canton: list.map((location) => location.Canton),
       rateCanton: rates.map(([canton]) => canton),
-      rateCity: rates.map(([, city]) => city)
+      rateCity: rates.map(([, city]) => city),
+      continues
     };
     locationsByYear.set(year, locations);
   }

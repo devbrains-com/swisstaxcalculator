@@ -23,7 +23,11 @@ export interface AdmissionOptions {
   concurrent: number;
   /** Jobs that may wait for a slot */
   queue: number;
-  /** The longest a job waits for a slot, in milliseconds */
+  /**
+   * The longest a job waits for a slot, in milliseconds. Kept by a timer and, because a timer is
+   * late while a job blocks the thread, checked again when a slot is handed over: a job whose
+   * time is up is refused there, it never starts late.
+   */
   waitMs: number;
   /** Seconds a refused caller is told to wait (Retry-After) */
   retryAfter?: number;
@@ -34,6 +38,8 @@ export interface AdmissionOptions {
    * queue first, and what does not fit is refused.
    */
   turn?: () => Promise<void>;
+  /** A monotonic clock in milliseconds (default: performance.now) */
+  now?: () => number;
 }
 
 export interface Admission {
@@ -45,9 +51,15 @@ export interface Admission {
 
 export const createAdmission = (options: AdmissionOptions): Admission => {
   const retryAfter = options.retryAfter ?? 1;
+  const now = options.now ?? (() => performance.now());
   let running = 0;
   let refused = 0;
-  const waiting: { admit: () => void; timer: ReturnType<typeof setTimeout> }[] = [];
+  const waiting: {
+    admit: () => void;
+    refuse: () => void;
+    deadline: number;
+    timer: ReturnType<typeof setTimeout>;
+  }[] = [];
 
   const refuse = () => {
     refused++;
@@ -64,23 +76,33 @@ export const createAdmission = (options: AdmissionOptions): Admission => {
       const entry = {
         // the slot of the job that ended is handed over: `running` stays as it is
         admit: resolve,
+        refuse: () => reject(refuse()),
+        deadline: now() + options.waitMs,
         timer: setTimeout(() => {
           const index = waiting.indexOf(entry);
           if (index >= 0) waiting.splice(index, 1);
-          reject(refuse());
+          entry.refuse();
         }, options.waitMs)
       };
       waiting.push(entry);
     });
   };
   const release = () => {
-    const next = waiting.shift();
-    if (!next) {
-      running--;
+    for (;;) {
+      const next = waiting.shift();
+      if (!next) {
+        running--;
+        return;
+      }
+      clearTimeout(next.timer);
+      // its time is up but its timer did not get to run yet (the thread was busy): not started
+      if (now() > next.deadline) {
+        next.refuse();
+        continue;
+      }
+      next.admit();
       return;
     }
-    clearTimeout(next.timer);
-    next.admit();
   };
 
   return {

@@ -80,6 +80,29 @@ describe('admission of expensive work', () => {
     expect(await admission.run(() => 'next')).toBe('next');
   });
 
+  test('a slot is not handed to a job whose time is up, even if its timer is late', async () => {
+    // a job that blocks the thread delays the timers: the clock is ahead of them
+    let clock = 0;
+    const admission = createAdmission({ concurrent: 1, queue: 3, waitMs: 500, now: () => clock });
+    const first = job();
+    const running = admission.run(first.work);
+    const late = vi.fn(() => 'late');
+    const expired = admission.run(late).catch((err) => err);
+    clock = 400;
+    const inTime = admission.run(() => 'in time');
+    // 200 ms later by the clock, no timer has fired: the first waited 600 ms, the second 200
+    clock = 600;
+    first.finish('a');
+    await running;
+    expect(await expired).toBeInstanceOf(AdmissionError);
+    expect(late).not.toHaveBeenCalled();
+    expect(await inTime).toBe('in time');
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1 });
+    // the late timer of the refused job changes nothing
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1 });
+  });
+
   test('a failed job frees its slot', async () => {
     const admission = createAdmission({ concurrent: 1, queue: 1, waitMs: 1000 });
     await expect(
