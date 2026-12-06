@@ -185,6 +185,15 @@ describe('tax map: advanced inputs', () => {
     expect(continued.persons[0].pillar3aMax).toBe(7258);
     expect(s3a(continued)).toBe(7258);
 
+    // still insured without employee contributions: CHF 0 keeps the pension fund
+    const zero = await ledgerOf([{ age: 66, pension: 0, pillar3a: 25000 }]);
+    expect(zero.persons[0]).toMatchObject({
+      pension: 0,
+      pensionSource: 'input',
+      pillar3aMax: 7258
+    });
+    expect(s3a(zero)).toBe(7258);
+
     // chosen "none": no assumption to explain
     const none = await ledgerOf([{ age: 66, pension: 'none' }]);
     expect(none.persons[0].noPensionReason).toBeUndefined();

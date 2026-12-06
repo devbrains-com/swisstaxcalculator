@@ -182,10 +182,9 @@
               </p>
               <p>Deinen Beitrag findest du im Lohnausweis, Ziffer 10.1.</p>
               <p>
-                Nach dem Pensionsalter nehmen wir an, dass du keine Pensionskasse mehr hast. Wir
-                rechnen mit 65, weil wir das Geschlecht nicht abfragen (Frauen der Jahrgänge bis
-                1963: früher). Bleibst du weiter versichert (bis 70 möglich), gib deinen Beitrag als
-                eigenen Betrag ein; bist du schon pensioniert, wähle «Keine Pensionskasse».
+                Nach dem Pensionsalter (wir rechnen mit 65, Frauen der Jahrgänge bis 1963: früher)
+                nehmen wir keine Pensionskasse mehr an. Noch in der Pensionskasse versichert? Dann
+                «Eigener Betrag», auch mit CHF 0. «Keine Pensionskasse» gilt nur ohne Versicherung.
               </p>
               <p>
                 Ohne Pensionskasse darfst du in die Säule 3a bis 20 % des Erwerbseinkommens (Lohn

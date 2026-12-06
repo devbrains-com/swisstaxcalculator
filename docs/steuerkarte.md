@@ -55,11 +55,20 @@ Past the AHV reference age (`isBvgInsuredAge`, the year in which it is reached s
 insured) the default is no pension fund as well: continued insurance up to 70 (BVG Art. 33b) is
 possible only where the regulations allow it and on request. The map does not ask for the sex and
 uses the reference age of men (65, so from age 66; women born up to 1963 reach it earlier under
-AHV 21 and can choose «Keine Pensionskasse»). This is a default, not the law: the facts carry
+AHV 21 and can choose «Keine Pensionskasse»). The age is the only input (year - birth year, no
+birthday), so the engine approximates per year, the same for the BVG, the payroll contributions
+(no ALV, AHV allowance) and pillar 3a (`isPastAhvReferenceAge`, `isPillar3aAgeEligible`): a year
+counts as past the reference age only if the age minus one has reached it, i.e. coverage is kept
+through the latest year in which the cohort can reach the reference age. A woman born 1961
+(64 1/4) reaches it in 2025 or 2026 depending on the birthday, so she counts as insured in 2026 and
+as past it from 2027; one born in January 1961 who reached it in April 2025 is still counted as
+insured in 2026. This is a default, not the law: the facts carry
 `noPensionReason: 'referenceAge'` (`'threshold'` below the entry threshold), the profile says
 «keine (Annahme nach dem Pensionsalter)» and the calculation table marks it as an assumption. An
-entered contribution records continued insurance (`pensionFund: true`, pillar 3a with the small
-maximum). Pillar 3a follows the engine: with earned income until 5 years after the reference age
+entered contribution, also CHF 0, records active coverage (`pensionFund: true`, pillar 3a with
+the small maximum): a person drawing the AHV pension who keeps working can stay insured without
+employee contributions; «Keine Pensionskasse» is for no active coverage (ESTV circular 18a,
+5.7 f). Pillar 3a follows the engine: with earned income until 5 years after the reference age
 (`isPillar3aAgeEligible`); without a pension fund 20 % of the salary less AHV/IV/EO (with the
 allowance of 16'800 past the reference age) and ALV, at most the large maximum. Zürich 2026,
 100'000, age 66: 19'118 (with an entered contribution 7'258), age 71: none.

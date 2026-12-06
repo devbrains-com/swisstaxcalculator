@@ -3,9 +3,13 @@ import { readFileSync, readdirSync } from 'fs';
 import path from 'path';
 import {
   estimateBvgEmployeeContribution,
+  getAhvReferenceAge,
   getBvgLimits,
+  getEmployeeContributions,
   isBvgInsured,
-  isBvgInsuredAge
+  isBvgInsuredAge,
+  isPastAhvReferenceAge,
+  isPillar3aAgeEligible
 } from '../socialSecurity';
 import {
   EstvBvgCase,
@@ -180,6 +184,55 @@ describe('pension fund contributions of the ESTV gross income sets', () => {
       }
     } else {
       expect(differences).toEqual([]);
+    }
+  });
+});
+
+describe('AHV reference age (AHV 21) and the yearly approximation', () => {
+  test.each([
+    // [sex, birth year, reference age]: women born up to 1960 64, 1961 +3, 1962 +6, 1963 +9
+    // months, from 1964 65; men 65 (without sex: men)
+    ['female', 1955, 64],
+    ['female', 1960, 64],
+    ['female', 1961, 64.25],
+    ['female', 1962, 64.5],
+    ['female', 1963, 64.75],
+    ['female', 1964, 65],
+    ['female', 1970, 65],
+    ['male', 1961, 65],
+    [undefined, 1961, 65]
+  ] as const)('%s born %i: %d', (sex, birthYear, expected) => {
+    // the same reference age in every year (age = year - birth year)
+    for (const year of [2024, 2026, 2030]) {
+      expect(getAhvReferenceAge({ age: year - birthYear, sex }, year)).toBe(expected);
+    }
+  });
+
+  test('BVG, payroll contributions and pillar 3a use the same years', () => {
+    const cohorts = [1958, 1959, 1960, 1961, 1962, 1963, 1964, 1965];
+    for (const sex of ['female', 'male', undefined] as const) {
+      for (const birthYear of cohorts) {
+        const reference = getAhvReferenceAge({ age: 65, sex }, birthYear + 65);
+        // first year counted as past the reference age: the year after the latest year in which
+        // the reference age can be reached (birth year + reference age, rounded up)
+        const firstPast = birthYear + Math.ceil(reference) + 1;
+        for (let year = birthYear + 60; year <= birthYear + 75; year++) {
+          const person = { age: year - birthYear, sex };
+          const past = isPastAhvReferenceAge(person, year);
+          expect(past, `${sex} ${birthYear} ${year}`).toBe(year >= firstPast);
+          expect(isBvgInsuredAge(person.age, year, sex)).toBe(!past);
+          // payroll: no ALV and the AHV allowance exactly in the years past the reference age
+          const { alv, ahvIvEo } = getEmployeeContributions(
+            { ...person, income: 100000 } as never,
+            year
+          );
+          const full = getEmployeeContributions({ age: 40, income: 100000 } as never, year);
+          expect(alv === 0).toBe(past);
+          expect(ahvIvEo < full.ahvIvEo).toBe(past);
+          // pillar 3a: 5 more years
+          expect(isPillar3aAgeEligible(person as never, year)).toBe(year < firstPast + 5);
+        }
+      }
     }
   });
 });
