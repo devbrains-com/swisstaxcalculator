@@ -22,8 +22,9 @@ Vercel still builds the same code with its own preset until it is retired (below
 ## Architecture
 
 ```
-browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, compression middleware)
-                     │  Ingress swisstax-web, host $SWISSTAX_HOST
+browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod)
+                     │  host $SWISSTAX_HOST, three Ingresses (below): /  /api  /api/taxes
+                     │  compression; the API buffered; /api/taxes two at once per address
                      ▼
                    Service swisstax-web :80 ──▶ Deployment swisstax-web (1 pod, image@sha256:…, PSS restricted)
                                                   initContainer migrate: node migrate.cjs
@@ -63,6 +64,52 @@ browser ──HTTPS──▶ Traefik (venus, cert-manager letsencrypt-prod, comp
   in the pod.
 - **Resources:** request 50m CPU / 256 MiB, limit 768 MiB, heap ceiling 512 MB. Measured 2026-12-04:
   ~95 MiB at start, ~230 MiB with three years of data loaded.
+
+## Ingress: three routers, buffering, a limit per address
+
+[`ingress.yaml.tpl`](../deploy/k8s/ingress.yaml.tpl) holds two Traefik middlewares and three Ingresses
+for the one host and Service. An Ingress carries its middlewares as one annotation, so each set is its
+own Ingress; Traefik takes the longest matching path. `compression` is in `swisstax.yaml.tpl`.
+
+| Ingress | Path | Middlewares, in this order |
+| --- | --- | --- |
+| `swisstax-web` (asks cert-manager for the certificate) | `/` | `compression` |
+| `swisstax-api` | `/api` | `compression`, `api-buffering` |
+| `swisstax-taxes` | `/api/taxes` | `compression`, `taxes-inflight`, `api-buffering` |
+
+- **`api-buffering`** (Traefik `buffering`): Traefik reads the whole request body before it opens the
+  request to the app, and the whole answer before it answers. A body above 2'000'000 bytes gets 413
+  from Traefik (the app's own limit). Up to 1 MiB of a body or an answer is kept in memory (Traefik's
+  default), the rest in a file under Traefik's `/tmp`.
+- **`taxes-inflight`** (Traefik `inFlightReq`): two requests at once per client on `/api/taxes`, the
+  third gets 429 from Traefik (no `Retry-After`). The client is the address of the connection, not
+  `X-Forwarded-For`. It stands before the buffering, so an upload that is still arriving counts.
+
+**Why:** the app takes two large bodies at once (`/api/taxes` batches; one process, 768 Mi) and one per
+client. Without the buffering a client that sends its body slowly holds a place for up to 10 s; two
+such uploads kept everyone else's batches out. Now a slow upload waits at Traefik and reaches the app
+complete, a slow reader of a result waits there too, and one address holds two requests at most. The
+limits of the app stay as they are (they also hold for a request that does not come through Traefik):
+[`steuerkarte.md`](steuerkarte.md), "Body size".
+
+**Two things this relies on, both Traefik's on venus and not checked from this repository:**
+
+- **Traefik sees the client's address** (and writes it to `X-Forwarded-For`, which the app's rate limit
+  and its one large body per client count by). If every client reached Traefik with the same address (a
+  load balancer in front that rewrites the source), `/api/taxes` would serve two requests at once in
+  total. Check: `kubectl -n kube-system logs deploy/traefik --tail=20` with the access log on, or the
+  app's view: two clients on different networks each get their own 429.
+- **Traefik can write its `/tmp`** (the Helm chart mounts an `emptyDir` there). If it cannot, a body or
+  an answer above 1 MiB gets 500 (`open /tmp/temp-multibuf-…` in Traefik's log), so every batch whose
+  result is above 1 MiB (from about 170 inputs with every field, 700 simple ones). CD's smoke test
+  sends such a batch.
+
+Tried on a laptop with the Traefik binaries 3.3.6 and 2.11.24 and the same middleware options in front
+of the build (2026-12-06): a stalled upload never reaches the app; a third request of one address gets
+429; a 2 MB batch with its 11 MB answer comes back byte for byte, also gzipped; a forged
+`X-Forwarded-For` is replaced; when the client leaves, the app's connection closes and its waiting job
+leaves the queue. Not tried: the Ingress objects themselves on a cluster (rendered and checked against
+the schemas of the Ingress and of Traefik's Middleware CRD only).
 
 ## Access model
 
@@ -137,6 +184,11 @@ package's page on GitHub. Then revert the commit on `master`, or the next CD run
 curl -s https://taxes.miguvida.com/api/health
 curl -s -X POST -H 'content-type: application/json' -d '{"bfs":261}' \
   https://taxes.miguvida.com/api/tax-map | head -c 300
+# a batch whose answer is above 1 MiB (Traefik's buffering writes a file): 200 and about 1.4 MB
+python3 -c "import json; print(json.dumps([dict(calculationType='incomeAndWealth', year=2026, cantonId=26, locationId=261, relationship='s', children=0, fortune=0, persons=[dict(age=40, confession='other', incomeType='gross', income=80000 + i)]) for i in range(1000)]))" \
+  | curl -s -o /dev/null -w '%{http_code} %{size_download}\n' -X POST -H 'content-type: application/json' \
+      --data-binary @- https://taxes.miguvida.com/api/taxes
+kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax get ingress,middlewares.traefik.io
 kubectl --kubeconfig ~/.kube/k3s --context=venus -n swisstax logs deploy/swisstax-web --tail=50
 ```
 
@@ -211,10 +263,12 @@ certificate follows within about a minute.
 
 1. **Days before:** lower the TTL of its record at Namecheap to 300 s (wait out the old TTL).
 2. **Rehearse on a throwaway subdomain**, e.g. `next.<domain>`: `A next → 178.104.3.94`, add it as a
-   second host to `ingress.yaml.tpl` (a second `tls.hosts` and `rules` entry, its own `secretName`),
+   second host to `ingress.yaml.tpl` (in each of the three Ingresses a second `tls.hosts` and `rules`
+   entry with the path of that Ingress, its own `secretName`, the same in all three),
    apply, and check `kubectl -n swisstax get certificate` → `READY True`, `/api/health`, `/api/tax-map`
    and the page. This proves the path (DNS, port 80 challenge, certificate, Ingress) end to end.
-3. **Prepare the real host:** add the final name as a further host in `ingress.yaml.tpl` and apply. Its
+3. **Prepare the real host:** add the final name as a further host in `ingress.yaml.tpl` (all three
+   Ingresses again) and apply. Its
    certificate stays pending (the name still points at Vercel); nothing else changes, Vercel keeps serving.
 4. **Switch:** at Namecheap point the record at venus:
 

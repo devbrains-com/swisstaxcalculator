@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import { AdmissionError, createAdmission } from '~~/lib/taxes/admission';
+import { AdmissionAborted, AdmissionError, createAdmission } from '~~/lib/taxes/admission';
 
 /**
  * One admission for the calculations of all maps and the large batches of /api/taxes (they share
@@ -14,7 +14,9 @@ import { AdmissionError, createAdmission } from '~~/lib/taxes/admission';
  *
  * `turn`: a batch blocks the thread, so every job lets the event loop turn once before it
  * starts. The requests that arrived meanwhile are then in the queue (or refused) instead of
- * waiting unseen behind the batch.
+ * waiting unseen behind the batch. The connections that were lost meanwhile are seen in the
+ * same turn: with the signal of the request (server/utils/clientGone.ts) a job whose client is
+ * gone leaves the queue, or is not started if it just got its slot.
  */
 const admission = createAdmission({
   concurrent: 2,
@@ -24,11 +26,23 @@ const admission = createAdmission({
   turn: () => new Promise((resolve) => setImmediate(resolve))
 });
 
-/** Runs the calculation of a map when a slot is free; rejects with AdmissionError when busy */
-export const admitMapWork = <T>(work: () => Promise<T> | T) => admission.run(work);
+/**
+ * Runs the calculation of a map when a slot is free; rejects with AdmissionError when busy and
+ * with AdmissionAborted when `signal` (the client is gone) aborts before the work started
+ */
+export const admitMapWork = <T>(work: () => Promise<T> | T, signal?: AbortSignal) =>
+  admission.run(work, signal);
 
-/** The response to a calculation that was not admitted (undefined: another error) */
+/** The answer nobody reads: the client left before the calculation started (as nginx names it) */
+export const goneError = () =>
+  createError({ statusCode: 499, statusMessage: 'Client closed request' });
+
+/**
+ * The response to a calculation that was not admitted, or not started because its client is
+ * gone (undefined: another error)
+ */
 export const busyError = (event: H3Event, err: unknown) => {
+  if (err instanceof AdmissionAborted) return goneError();
   if (!(err instanceof AdmissionError)) return undefined;
   setResponseHeader(event, 'Retry-After', err.retryAfter);
   return createError({ statusCode: 503, statusMessage: 'Busy, try again shortly' });

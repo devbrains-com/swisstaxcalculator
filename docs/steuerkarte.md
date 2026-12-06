@@ -185,9 +185,15 @@ Marginal rate: the table and the curve vary the household income with the same f
     of which about 775 fit. 6 MB (every valid batch) was tried and dropped: bodies are buffered,
     parsed and scanned before the admission, and eight of them at once took the process to
     637 MiB (pod limit 768 Mi);
-  - at most two large bodies per process at once (more than 16 KB, or of unknown size): a place
-    is held from the first byte until the response is finished, a body that finds none is
-    refused unread with `503` and `Retry-After: 1`. Single inputs are not counted. Two, as many
+  - at most two large bodies per process at once (more than 16 KB, or of unknown size), and one
+    per client. A body that finds no place is refused unread with `Retry-After: 1`: `429` if its
+    client has a large body in flight already (asked first), `503` if others hold the places.
+    The client is the address the rate limit counts by (`X-Forwarded-For` as Traefik sets it):
+    two slow uploads of one client no longer keep the batches of everyone else out. A place is
+    held from the first byte until the response is over **and** the work on the body has settled
+    (`createUploadBudget`: `close`, `hold`): when the client disconnects, a job that waits for
+    admission leaves the queue and frees the place, a job that runs keeps it until it ends (the
+    inputs and results are in memory until then). Single inputs are not counted. Two, as many
     as the admission lets calculate at once: the calculation runs on one thread, more of them in
     the process add memory and no throughput. Measured with valid batches just below 2 MB (1'845
     couples with children; their results are 10.7 MB of JSON each, which is where the memory
@@ -201,9 +207,14 @@ Marginal rate: the table and the curve vary the household income with the same f
     | 10 bursts of 16, back to back | 49 to 62 of 160  | 543 MiB           | 457 MiB          | 389 MiB                            |
 
     (four places served 4 to 7 of 8 and of 16.) Refused bodies cost 2 to 3 ms when nothing else
-    runs;
+    runs. Again with the share per client and the heap limit of the pod (512 MB), every request
+    from its own address: 10 and 26 bursts of 16 back to back, also with every second client
+    leaving after 20 to 200 ms, peak 387 MiB; all 160 from one address: 14 served one after the
+    other, 146 refused with `429`;
 
-  - the whole body within 10 s, else `408` (all routes read here).
+  - the whole body within 10 s, else `408` (all routes read here). On venus Traefik reads the
+    body first and hands it over complete, and takes two requests at once per address on
+    `/api/taxes` ([`deploy.md`](deploy.md), "Ingress"): a slow upload does not get this far.
 
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
@@ -1074,7 +1085,13 @@ year and a decision which one; it is left out rather than approximated.
     queue;
   - the limit of the wait is checked again when a slot is handed over (a monotonic deadline):
     the timer of a waiting job is late while the thread is busy, and a job whose time is up is
-    refused there instead of starting late.
+    refused there instead of starting late;
+  - every job carries the signal of its request (`server/utils/clientGone.ts`: the response
+    closed before it went out, so the client or Traefik for it is gone). A waiting job leaves
+    the queue when it aborts, a job that just got its slot is not started; a running
+    calculation is not interrupted. The lost connection is noticed about two jobs later (the
+    event loop has to turn twice), in the build behind Traefik too. The maps profit as well: a
+    request the page has replaced by a newer one is not calculated any more.
 
   The client asks once more after the named time plus up to 0.5 s at random (`fetchWhenBusy`:
   the pages refused together do not come back together), then shows the usual failure.

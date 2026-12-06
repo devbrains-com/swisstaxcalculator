@@ -1,4 +1,5 @@
 import { TaxInputError, calculateTaxes, calculateTaxesBatch } from '~~/lib/taxes';
+import type { H3Event } from 'h3';
 import { TaxInput } from '~~/lib/taxes/typesClient';
 
 /** Maximum number of inputs per batch request (progression charts count 20 times) */
@@ -11,9 +12,11 @@ const progressionWork = 20;
  */
 const admittedBatchWork = 100;
 
-/** Calculates the taxes of one input, or of an array of inputs (batch) */
-export default defineEventHandler(async (event) => {
+const answer = async (event: H3Event) => {
+  const gone = clientGone(event);
   const body = await readBody<TaxInput | TaxInput[]>(event);
+  // the client left while its body was read and parsed: nothing is started for it
+  if (gone.aborted) throw goneError();
   let work = 0;
   if (Array.isArray(body)) {
     work = body.reduce((acc, input) => acc + (input?.includeProgression ? progressionWork : 1), 0);
@@ -27,7 +30,7 @@ export default defineEventHandler(async (event) => {
   try {
     if (!Array.isArray(body)) return await calculateTaxes(body);
     return work >= admittedBatchWork
-      ? await admitMapWork(() => calculateTaxesBatch(body))
+      ? await admitMapWork(() => calculateTaxesBatch(body), gone)
       : await calculateTaxesBatch(body);
   } catch (err) {
     const busy = busyError(event, err);
@@ -39,4 +42,14 @@ export default defineEventHandler(async (event) => {
     console.error(err);
     throw createError({ statusCode: 500, statusMessage: 'Internal error' });
   }
+};
+
+/**
+ * Calculates the taxes of one input, or of an array of inputs (batch). A large body has a place
+ * in the budget (server/middleware/0.tax-map-body.ts): it is held as long as this works on it,
+ * also when the client is gone meanwhile (a job in the queue then leaves it, a running one ends).
+ */
+export default defineEventHandler((event) => {
+  const place = event.context.uploadPlace;
+  return place ? place.hold(() => answer(event)) : answer(event);
 });

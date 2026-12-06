@@ -40,6 +40,12 @@ export const uploadDeadlineMs = 10_000;
  */
 export const largeUploadsAtOnce = 2;
 
+/**
+ * Of these, one per client (its address): a client with two slow uploads does not hold both
+ * places, a second client still gets one. Checked before the shared budget.
+ */
+export const largeUploadsPerClient = 1;
+
 export interface BodyLimit {
   /** The largest body that is read */
   bytes: number;
@@ -59,22 +65,68 @@ export const bodyLimitOf = (method: string, path: string): BodyLimit | undefined
   return undefined;
 };
 
+/** A place in the budget of large bodies, held by one request */
+export interface UploadPlace {
+  /** Aborts when the client is gone before its response was finished */
+  signal: AbortSignal;
+  /**
+   * The response is over: `finished` if it went out, false if the connection was lost first.
+   * The place is free once the work that was held is settled too.
+   */
+  close: (finished: boolean) => void;
+  /**
+   * Runs work that uses the body (parsing, waiting for admission, calculating). The place stays
+   * taken until it has settled, also after the client is gone: what still holds memory still
+   * counts.
+   */
+  hold: <T>(work: () => Promise<T> | T) => Promise<T>;
+}
+
 /**
  * A budget of places for work that holds memory (large request bodies from their first byte to
- * the end of their response). `enter` takes a place and returns what gives it back (once), or
- * undefined if all are taken: nothing waits, the caller refuses.
+ * the end of their response and of the work on them). `enter` takes a place, or says why there
+ * is none: 'client' (this client has its share, checked first) or 'full' (all are taken).
+ * Nothing waits, the caller refuses.
  */
-export const createUploadBudget = (places: number) => {
+export const createUploadBudget = (places: number, perClient = places) => {
   let taken = 0;
-  const enter = () => {
-    if (taken >= places) return undefined;
+  const byClient = new Map<string, number>();
+  const enter = (client: string): UploadPlace | 'client' | 'full' => {
+    const own = byClient.get(client) ?? 0;
+    if (own >= perClient) return 'client';
+    if (taken >= places) return 'full';
     taken++;
+    byClient.set(client, own + 1);
+    const gone = new AbortController();
     let held = true;
-    return () => {
-      if (!held) return;
+    let closed = false;
+    let working = 0;
+    const free = () => {
+      if (!held || !closed || working > 0) return;
       held = false;
       taken--;
+      const left = (byClient.get(client) ?? 1) - 1;
+      if (left > 0) byClient.set(client, left);
+      else byClient.delete(client);
+    };
+    return {
+      signal: gone.signal,
+      close: (finished) => {
+        if (closed) return;
+        closed = true;
+        if (!finished) gone.abort();
+        free();
+      },
+      hold: async (work) => {
+        working++;
+        try {
+          return await work();
+        } finally {
+          working--;
+          free();
+        }
+      }
     };
   };
-  return { enter, taken: () => taken };
+  return { enter, taken: () => taken, clients: () => byClient.size };
 };

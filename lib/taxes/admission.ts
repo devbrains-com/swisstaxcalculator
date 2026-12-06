@@ -18,6 +18,14 @@ export class AdmissionError extends Error {
   }
 }
 
+/** The caller is gone (its signal aborted) before the work started: nothing was calculated */
+export class AdmissionAborted extends Error {
+  constructor() {
+    super('Aborted');
+    this.name = 'AdmissionAborted';
+  }
+}
+
 export interface AdmissionOptions {
   /** Jobs that run at the same time */
   concurrent: number;
@@ -43,10 +51,16 @@ export interface AdmissionOptions {
 }
 
 export interface Admission {
-  /** Runs `work` when a slot is free; rejects with AdmissionError when it is not admitted */
-  run: <T>(work: () => Promise<T> | T) => Promise<T>;
-  /** Jobs running and waiting now */
-  stats: () => { running: number; waiting: number; refused: number };
+  /**
+   * Runs `work` when a slot is free; rejects with AdmissionError when it is not admitted.
+   * `signal`: the caller (a request whose client can disconnect). When it aborts, a job that
+   * waits leaves the queue at once and a job that has its slot but has not started does not
+   * start (AdmissionAborted): the place and the inputs it holds are free for others. Work that
+   * runs is not interrupted.
+   */
+  run: <T>(work: () => Promise<T> | T, signal?: AbortSignal) => Promise<T>;
+  /** Jobs running and waiting now, and those refused or gone so far */
+  stats: () => { running: number; waiting: number; refused: number; aborted: number };
 }
 
 export const createAdmission = (options: AdmissionOptions): Admission => {
@@ -54,37 +68,60 @@ export const createAdmission = (options: AdmissionOptions): Admission => {
   const now = options.now ?? (() => performance.now());
   let running = 0;
   let refused = 0;
+  let aborted = 0;
   const waiting: {
     admit: () => void;
     refuse: () => void;
     deadline: number;
     timer: ReturnType<typeof setTimeout>;
   }[] = [];
+  const gone = () => {
+    aborted++;
+    return new AdmissionAborted();
+  };
 
   const refuse = () => {
     refused++;
     return new AdmissionError(retryAfter);
   };
   /** A slot: at once, after a wait, or not at all */
-  const acquire = () => {
+  const acquire = (signal?: AbortSignal) => {
+    if (signal?.aborted) return Promise.reject(gone());
     if (running < options.concurrent) {
       running++;
       return Promise.resolve();
     }
     if (waiting.length >= options.queue) return Promise.reject(refuse());
     return new Promise<void>((resolve, reject) => {
+      const leave = () => {
+        const index = waiting.indexOf(entry);
+        if (index >= 0) waiting.splice(index, 1);
+      };
+      // the caller is gone while it waits: out of the queue, its place is free at once
+      const onAbort = () => {
+        clearTimeout(entry.timer);
+        leave();
+        reject(gone());
+      };
+      const settled = () => signal?.removeEventListener('abort', onAbort);
       const entry = {
         // the slot of the job that ended is handed over: `running` stays as it is
-        admit: resolve,
-        refuse: () => reject(refuse()),
+        admit: () => {
+          settled();
+          resolve();
+        },
+        refuse: () => {
+          settled();
+          reject(refuse());
+        },
         deadline: now() + options.waitMs,
         timer: setTimeout(() => {
-          const index = waiting.indexOf(entry);
-          if (index >= 0) waiting.splice(index, 1);
+          leave();
           entry.refuse();
         }, options.waitMs)
       };
       waiting.push(entry);
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
   };
   const release = () => {
@@ -106,15 +143,17 @@ export const createAdmission = (options: AdmissionOptions): Admission => {
   };
 
   return {
-    run: async (work) => {
-      await acquire();
+    run: async (work, signal) => {
+      await acquire(signal);
       try {
         if (options.turn) await options.turn();
+        // gone between the slot and the start: the work is not started for nobody
+        if (signal?.aborted) throw gone();
         return await work();
       } finally {
         release();
       }
     },
-    stats: () => ({ running, waiting: waiting.length, refused })
+    stats: () => ({ running, waiting: waiting.length, refused, aborted })
   };
 };

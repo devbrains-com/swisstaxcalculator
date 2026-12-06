@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { AdmissionError, createAdmission } from '../admission';
+import { AdmissionAborted, AdmissionError, createAdmission } from '../admission';
+import { createUploadBudget, type UploadPlace } from '../bodyLimit';
 
 /** A job that ends when told to */
 const job = () => {
@@ -29,7 +30,7 @@ describe('admission of expensive work', () => {
     );
     await tick();
     expect(started).toEqual([0, 1]);
-    expect(admission.stats()).toEqual({ running: 2, waiting: 2, refused: 0 });
+    expect(admission.stats()).toEqual({ running: 2, waiting: 2, refused: 0, aborted: 0 });
     jobs[1].finish('b');
     await tick();
     await tick();
@@ -39,7 +40,7 @@ describe('admission of expensive work', () => {
     jobs[2].finish('c');
     jobs[3].finish('d');
     expect(await Promise.all(results)).toEqual(['a', 'b', 'c', 'd']);
-    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0 });
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0, aborted: 0 });
   });
 
   test('beyond the queue a job is refused at once, with the time to retry', async () => {
@@ -54,7 +55,7 @@ describe('admission of expensive work', () => {
     await expect(refused).rejects.toMatchObject({ retryAfter: 3 });
     // it never started, and it cost nothing
     expect(work).not.toHaveBeenCalled();
-    expect(admission.stats()).toEqual({ running: 1, waiting: 1, refused: 1 });
+    expect(admission.stats()).toEqual({ running: 1, waiting: 1, refused: 1, aborted: 0 });
     first.finish('a');
     second.finish('b');
     expect(await Promise.all([running, queued])).toEqual(['a', 'b']);
@@ -71,7 +72,7 @@ describe('admission of expensive work', () => {
     expect(admission.stats().waiting).toBe(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(await outcome).toBeInstanceOf(AdmissionError);
-    expect(admission.stats()).toEqual({ running: 1, waiting: 0, refused: 1 });
+    expect(admission.stats()).toEqual({ running: 1, waiting: 0, refused: 1, aborted: 0 });
     // its slot is not taken when the running job ends
     first.finish('a');
     await running;
@@ -97,10 +98,10 @@ describe('admission of expensive work', () => {
     expect(await expired).toBeInstanceOf(AdmissionError);
     expect(late).not.toHaveBeenCalled();
     expect(await inTime).toBe('in time');
-    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1 });
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1, aborted: 0 });
     // the late timer of the refused job changes nothing
     await vi.advanceTimersByTimeAsync(1000);
-    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1 });
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1, aborted: 0 });
   });
 
   test('a failed job frees its slot', async () => {
@@ -116,7 +117,7 @@ describe('admission of expensive work', () => {
     first.fail(new Error('later'));
     await expect(failing).rejects.toThrow('later');
     expect(await next).toBe('after');
-    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0 });
+    expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0, aborted: 0 });
   });
 
   test('a burst: what does not fit is refused, nothing is left behind', async () => {
@@ -129,7 +130,7 @@ describe('admission of expensive work', () => {
       )
     );
     await tick();
-    expect(admission.stats()).toEqual({ running: 2, waiting: 8, refused: 90 });
+    expect(admission.stats()).toEqual({ running: 2, waiting: 8, refused: 90, aborted: 0 });
     jobs.forEach((entry) => entry.finish('x'));
     const counts = (await Promise.all(outcomes)).reduce<Record<string, number>>(
       (all, outcome) => ({ ...all, [outcome]: (all[outcome] ?? 0) + 1 }),
@@ -174,5 +175,194 @@ describe('admission of work that blocks the thread', () => {
     });
     expect(await arrive(admission, 40)).toEqual({ done: 10, refused: 30 });
     expect(admission.stats()).toMatchObject({ running: 0, waiting: 0 });
+  });
+
+  describe('a caller that is gone (its signal aborts)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    test('while it waits: it leaves the queue at once and never runs', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 1, waitMs: 1000 });
+      const first = job();
+      const running = admission.run(first.work);
+      const gone = new AbortController();
+      const work = vi.fn(() => 'for nobody');
+      const left = admission.run(work, gone.signal).catch((err) => err);
+      await tick();
+      expect(admission.stats()).toEqual({ running: 1, waiting: 1, refused: 0, aborted: 0 });
+      // the queue is full
+      await expect(admission.run(() => 'x')).rejects.toBeInstanceOf(AdmissionError);
+      gone.abort();
+      expect(await left).toBeInstanceOf(AdmissionAborted);
+      // its place in the queue is free without waiting for the running job or the time limit
+      expect(admission.stats()).toEqual({ running: 1, waiting: 0, refused: 1, aborted: 1 });
+      const next = admission.run(() => 'next');
+      expect(admission.stats().waiting).toBe(1);
+      first.finish('a');
+      expect(await running).toBe('a');
+      expect(await next).toBe('next');
+      expect(work).not.toHaveBeenCalled();
+      // neither its timer nor a second abort changes anything later
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 1, aborted: 1 });
+    });
+
+    test('before it asks: refused without a slot or a place in the queue', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 1, waitMs: 1000 });
+      const work = vi.fn();
+      await expect(admission.run(work, AbortSignal.abort())).rejects.toBeInstanceOf(
+        AdmissionAborted
+      );
+      expect(work).not.toHaveBeenCalled();
+      expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0, aborted: 1 });
+    });
+
+    test('between its slot and its start (the turn): not started, the slot goes on', async () => {
+      let turned!: () => void;
+      const admission = createAdmission({
+        concurrent: 1,
+        queue: 2,
+        waitMs: 1000,
+        turn: () => new Promise<void>((resolve) => (turned = resolve))
+      });
+      const gone = new AbortController();
+      const work = vi.fn(() => 'for nobody');
+      const left = admission.run(work, gone.signal).catch((err) => err);
+      const next = admission.run(() => 'next');
+      await tick();
+      expect(admission.stats()).toMatchObject({ running: 1, waiting: 1 });
+      // the connection is lost while the event loop turns
+      gone.abort();
+      turned();
+      expect(await left).toBeInstanceOf(AdmissionAborted);
+      expect(work).not.toHaveBeenCalled();
+      await tick();
+      turned();
+      expect(await next).toBe('next');
+      expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0, aborted: 1 });
+    });
+
+    test('while it runs: the work ends, its slot is held until then', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 1, waitMs: 1000 });
+      const gone = new AbortController();
+      const first = job();
+      const running = admission.run(first.work, gone.signal);
+      const next = admission.run(() => 'next');
+      await tick();
+      gone.abort();
+      await tick();
+      // nothing interrupts a calculation: it still holds the slot
+      expect(admission.stats()).toEqual({ running: 1, waiting: 1, refused: 0, aborted: 0 });
+      first.finish('a');
+      expect(await running).toBe('a');
+      expect(await next).toBe('next');
+    });
+
+    test('a served job does not keep a listener on its signal', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 2, waitMs: 1000 });
+      const gone = new AbortController();
+      const remove = vi.spyOn(gone.signal, 'removeEventListener');
+      const first = job();
+      const running = admission.run(first.work);
+      const waited = admission.run(() => 'served', gone.signal);
+      first.finish('a');
+      await running;
+      expect(await waited).toBe('served');
+      expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+      gone.abort();
+      expect(admission.stats()).toEqual({ running: 0, waiting: 0, refused: 0, aborted: 0 });
+    });
+  });
+
+  /**
+   * A batch of /api/taxes as the server runs it: a place in the budget of large bodies
+   * (server/middleware/0.tax-map-body.ts), held around the admitted calculation
+   * (server/api/taxes.post.ts), with the signal of the place as the caller of the admission.
+   */
+  describe('a large batch whose client disconnects', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const batch = (
+      admission: ReturnType<typeof createAdmission>,
+      place: UploadPlace,
+      work: () => Promise<string> | string
+    ) => place.hold(() => admission.run(work, place.signal)).catch((err) => err);
+    const entered = (budget: ReturnType<typeof createUploadBudget>, client: string) => {
+      const place = budget.enter(client);
+      if (typeof place === 'string') throw new Error(`no place: ${place}`);
+      return place;
+    };
+
+    test('while it is queued: the job is removed, never runs, and its place is free', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
+      const budget = createUploadBudget(2, 1);
+      const first = job();
+      const running = admission.run(first.work);
+      const place = entered(budget, 'a');
+      const work = vi.fn(() => 'for nobody');
+      const outcome = batch(admission, place, work);
+      await tick();
+      expect(admission.stats()).toMatchObject({ running: 1, waiting: 1 });
+      expect(budget.taken()).toBe(1);
+      // the connection is lost: no response went out
+      place.close(false);
+      expect(await outcome).toBeInstanceOf(AdmissionAborted);
+      expect(admission.stats()).toMatchObject({ running: 1, waiting: 0, aborted: 1 });
+      expect(budget.taken()).toBe(0);
+      // the same client is taken again at once
+      expect(budget.enter('a')).toBeTypeOf('object');
+      first.finish('a');
+      await running;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(work).not.toHaveBeenCalled();
+    });
+
+    test('while it runs: the place is held until the calculation has settled', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
+      const budget = createUploadBudget(1, 1);
+      const calculation = job();
+      const place = entered(budget, 'a');
+      const outcome = batch(admission, place, calculation.work);
+      await tick();
+      expect(admission.stats()).toMatchObject({ running: 1, waiting: 0 });
+      place.close(false);
+      await tick();
+      // the inputs and the results are still in memory: no other body is taken meanwhile
+      expect(budget.taken()).toBe(1);
+      expect(budget.enter('b')).toBe('full');
+      expect(budget.enter('a')).toBe('client');
+      calculation.finish('done');
+      expect(await outcome).toBe('done');
+      expect(budget.taken()).toBe(0);
+      expect(budget.enter('b')).toBeTypeOf('object');
+    });
+
+    test('a calculation that fails after the disconnect frees the place too', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
+      const budget = createUploadBudget(1, 1);
+      const calculation = job();
+      const place = entered(budget, 'a');
+      const outcome = batch(admission, place, calculation.work);
+      await tick();
+      place.close(false);
+      expect(budget.taken()).toBe(1);
+      calculation.fail(new Error('broken'));
+      expect(await outcome).toMatchObject({ message: 'broken' });
+      expect(budget.taken()).toBe(0);
+    });
+
+    test('an answered batch holds its place until the response is out', async () => {
+      const admission = createAdmission({ concurrent: 1, queue: 4, waitMs: 2000 });
+      const budget = createUploadBudget(1, 1);
+      const place = entered(budget, 'a');
+      expect(await batch(admission, place, () => 'done')).toBe('done');
+      // the results are being written
+      expect(budget.taken()).toBe(1);
+      expect(place.signal.aborted).toBe(false);
+      place.close(true);
+      expect(place.signal.aborted).toBe(false);
+      expect(budget.taken()).toBe(0);
+    });
   });
 });

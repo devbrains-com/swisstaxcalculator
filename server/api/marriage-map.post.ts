@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<unknown>(event).catch(() => undefined);
   const start = performance.now();
   try {
-    const result = await admitMapWork(() => calculateMarriageMap(body));
+    const result = await admitMapWork(() => calculateMarriageMap(body), clientGone(event));
     const totalMs = performance.now() - start;
     setResponseHeader(
       event,
