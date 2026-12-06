@@ -49,6 +49,20 @@ export default defineNuxtConfig({
         rateLimiter: { tokensPerInterval: 900, interval: 300000 }
       }
     },
+    // year comparison: one request per input change or year (two batches, one or none when a
+    // year is kept on the server); the detail of a municipality: a few calculations
+    '/api/year-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
+    '/api/year-map/detail': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000 }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
     '/geo/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
@@ -71,6 +85,7 @@ export default defineNuxtConfig({
         '/',
         '/kapitalbezug',
         '/heirat',
+        '/jahresvergleich',
         '/rechner',
         '/datenschutz',
         '/poc/tax-map',

@@ -41,15 +41,18 @@ const readLimited = (req: IncomingMessage, limit: number) =>
 
 /**
  * Size cap of the bodies of POST /api/tax-map, /api/tax-map/detail, /api/tax-map/ledger,
- * /api/capital-map and /api/marriage-map (their largest valid bodies have about 250 and 150
- * bytes). The body is read here with
+ * /api/capital-map, /api/marriage-map, /api/year-map and /api/year-map/detail (the largest valid
+ * bodies of the other maps have about 250 and 150 bytes, the year comparison sends the body of
+ * the income map and two years). The body is read here with
  * a limit (not trusting Content-Length: chunked bodies have none) before anything else reads it;
  * the handlers get it from h3 (readBody) afterwards.
  */
 export default defineEventHandler(async (event) => {
   if (
     event.method !== 'POST' ||
-    !/^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map)\/?(\?|$)/.test(event.path)
+    !/^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map|year-map(\/detail)?)\/?(\?|$)/.test(
+      event.path
+    )
   )
     return;
   const req = event.node.req as IncomingMessage & { rawBody?: Buffer };

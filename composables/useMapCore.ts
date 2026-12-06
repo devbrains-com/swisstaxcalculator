@@ -9,7 +9,7 @@ import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
 import { createLocationList } from '~/lib/steuerkarte/locationList';
-import { createInputRequest } from '~/lib/steuerkarte/request';
+import { createInputRequest, createResponseCache } from '~/lib/steuerkarte/request';
 import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 import type { Timing } from './useTaxMap';
@@ -339,8 +339,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const createRequest = <Body, Data extends VersionedResult>(
     options: MapRequestOptions<Body, Data>
   ) => {
-    /** The last responses by request body, the oldest first */
-    const cache = new Map<string, Data>();
+    /** The last responses by request body */
+    const cache = options.cache ? createResponseCache<Data>(options.cache) : undefined;
     const request = createInputRequest<Body>({
       key: options.key,
       body: options.body,
@@ -349,7 +349,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
         const start = performance.now();
         lastRequestStart = start;
         const sent = JSON.stringify(body);
-        let data = options.cache ? cache.get(sent) : undefined;
+        let data = cache?.get(sent);
         if (!data) {
           const response = await fetch(options.url, {
             method: 'POST',
@@ -359,18 +359,16 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
           });
           if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
           data = (await response.json()) as Data;
-          if (options.cache) {
-            cache.set(sent, data);
-            if (cache.size > options.cache) cache.delete(cache.keys().next().value as string);
-          }
+          cache?.set(sent, data);
         }
+        const response = data;
         // the list of municipalities of the data version of the result
-        const shown = await locationList.forResult(data).catch((err) => {
-          // a response that can not be shown is not kept: the next try asks the server again
-          cache.delete(sent);
+        const shown = await locationList.forResult(response).catch((err) => {
+          // a response that can not be shown is not kept: the next try asks the server again.
+          // Only this one: a superseded request must not drop the response of a later one
+          cache?.drop(sent, response);
           throw err;
         });
-        const response = data;
         return () => {
           const entry: Timing = { roundTripMs: performance.now() - start, calcMs: response.calcMs };
           pendingRecolor = { start, timing: entry };

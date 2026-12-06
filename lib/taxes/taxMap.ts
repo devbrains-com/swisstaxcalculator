@@ -126,7 +126,7 @@ const baselBfs = 2701;
  * personal taxes, tarifs and deductions of the confederation (0) and every canton, tax factors of
  * every canton. Years in preparation (e.g. tarifs without the deduction tables) are not complete.
  */
-const isCompleteTaxYear = (year: number) =>
+export const isCompleteTaxYear = (year: number) =>
   dataFileExists(`${year}/locations.json`) &&
   dataFileExists(`${year}/personalTaxes.json`) &&
   [0, ...cantonIds].every(
@@ -409,7 +409,7 @@ export const buildHousehold = ({
   return { input, persons: facts };
 };
 
-const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
+export const summarizePersons = (household: Household): TaxMapPersonSummary[] =>
   household.input.persons.map((person, index) => ({
     gross: person.income ?? 0,
     pension: Math.round(person.pkDeduction ?? 0),
@@ -728,6 +728,10 @@ const ledgerDeductions: [id: string, label: string, edit?: TaxMapEditGroup][] = 
   ['AbzMiete_EK', 'Mietzinsabzug', 'miete']
 ];
 const ledgerDeductionIndex = new Map(ledgerDeductions.map(([id], index) => [id, index]));
+
+/** The name of a deduction as the calculation table has it (else the name of the tax data) */
+export const deductionLabel = (id: string, name: string) =>
+  ledgerDeductions[ledgerDeductionIndex.get(id) ?? -1]?.[1] ?? name;
 
 /** estimate before input before flat before law: what the user can replace is shown first */
 const sourceRank: Record<TaxDeductionSource, number> = { estimate: 3, input: 2, flat: 1, law: 0 };

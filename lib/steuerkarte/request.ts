@@ -163,3 +163,32 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
 
   return { calculate, resultKey, resultCurrent, stale, loading, failure, dispose };
 };
+
+/**
+ * The last responses of a page by request body (the oldest is dropped first): going back to
+ * inputs that were calculated before costs no request.
+ *
+ * A response that can not be shown (the list of municipalities of its version failed to load) is
+ * not kept, so the next try asks the server again. Only that response: a request that was
+ * superseded reports its failure late, when the same body may already hold a newer response of a
+ * later request, which stays.
+ */
+export const createResponseCache = <Data>(size: number) => {
+  const entries = new Map<string, Data>();
+  return {
+    get: (body: string) => entries.get(body),
+    set: (body: string, data: Data) => {
+      // written again: the most recent, not the next to go
+      entries.delete(body);
+      entries.set(body, data);
+      if (entries.size > size) entries.delete(entries.keys().next().value as string);
+    },
+    /** Drops `data` if it is (still) the response kept for the body */
+    drop: (body: string, data: Data) => {
+      if (entries.get(body) === data) entries.delete(body);
+    },
+    get size() {
+      return entries.size;
+    }
+  };
+};

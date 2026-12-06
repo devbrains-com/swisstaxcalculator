@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { createInputRequest, failureText, STALE_AFTER_MS } from '../request';
+import { createInputRequest, createResponseCache, failureText, STALE_AFTER_MS } from '../request';
 
 /** A page with one input (an income, undefined: not valid) and the result it shows */
 const page = () => {
@@ -316,5 +316,40 @@ describe('the request of the inputs on screen', () => {
     // no watcher is left
     income.value = 150000;
     scope.stop();
+  });
+});
+
+describe('response cache', () => {
+  test('keeps the last responses, the oldest goes first', () => {
+    const cache = createResponseCache<{ n: number }>(2);
+    cache.set('a', { n: 1 });
+    cache.set('b', { n: 2 });
+    cache.set('a', { n: 3 });
+    cache.set('c', { n: 4 });
+    // `a` was written again after `b`: `b` is the oldest
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('a')).toEqual({ n: 3 });
+    expect(cache.get('c')).toEqual({ n: 4 });
+    expect(cache.size).toBe(2);
+  });
+
+  test('a response that can not be shown is dropped, not a newer one of the same body', () => {
+    const cache = createResponseCache<{ n: number }>(4);
+    // request 1 got its response; its list of municipalities is still loading
+    const first = { n: 1 };
+    cache.set('body', first);
+    // the list failed once before: request 2 for the same body got a new response
+    cache.drop('body', first);
+    const second = { n: 2 };
+    cache.set('body', second);
+    // the superseded request 1 reports its failure late: the response of request 2 stays
+    cache.drop('body', first);
+    expect(cache.get('body')).toBe(second);
+    // the failure of request 2 itself drops it
+    cache.drop('body', second);
+    expect(cache.get('body')).toBeUndefined();
+    // nothing kept for a body: nothing happens
+    cache.drop('other', second);
+    expect(cache.size).toBe(0);
   });
 });

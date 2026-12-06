@@ -70,7 +70,8 @@ const bundOtherOf = (
   return any ? { bundOther: other } : {};
 };
 
-const columnsOf = (results: TaxResult[]): TaxColumns => {
+/** The taxes of a batch (one result per municipality) by recipient */
+export const columnsOf = (results: TaxResult[]): TaxColumns => {
   const n = results.length;
   const bund = results[0]?.taxesIncomeBund ?? 0;
   const columns: TaxColumns = {
