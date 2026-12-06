@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
 import { CANTON } from '../cantonRules';
 import { loadTaxDeductionTables } from '../deduction/provider';
-import { getChildAllocation, jointChildrenRules } from '../jointChildren';
+import { getChildAllocation, jointChildrenRules, keepParentIncomes } from '../jointChildren';
 import { loadLocations } from '../location';
 import { marriageTaxpayers } from '../marriageMap';
 import { TaxInput, TaxResult } from '../typesClient';
@@ -345,7 +345,8 @@ describe('joint children of cohabiting parents', () => {
         incomes: number[],
         relationship: TaxInput['relationship'],
         children = 0,
-        fortune = 0
+        fortune = 0,
+        home: Pick<TaxInput, 'housing' | 'ownHome'> = {}
       ) =>
         calculateTaxes({
           calculationType: 'incomeAndWealth',
@@ -355,6 +356,7 @@ describe('joint children of cohabiting parents', () => {
           year: YEAR,
           children,
           fortune,
+          ...home,
           persons: incomes.map((income) => ({
             age: 40,
             confession: 'other' as const,
@@ -379,6 +381,15 @@ describe('joint children of cohabiting parents', () => {
       expect(await tax([3000, 2001], 'm')).toBe(couple);
       // any wealth: due
       expect(await tax([0], 's', 0, 1)).toBe(25);
+      // a home of one's own is wealth, also where it is only named (housing) or mortgaged to
+      // its value; a tenant has none
+      expect(await tax([3400], 's', 0, 0, { housing: 'tenant' })).toBe(0);
+      expect(await tax([3400], 's', 0, 0, { housing: 'owner' })).toBe(25);
+      expect(
+        await tax([0], 's', 0, 0, {
+          ownHome: { rentalValue: 3000, taxValue: 500000, mortgage: 500000 }
+        })
+      ).toBe(25);
       // an entered net or taxable income does not show the income before deductions: due, as in
       // the ESTV calculator
       expect((await taxable(BFS.geneve, 0, 0, undefined, 's')).taxesPersonnel).toBe(25);
@@ -704,7 +715,7 @@ describe('joint children of cohabiting parents', () => {
       expect(getChildAllocation(input(CANTON.ZH, 50000, 0), 'bund').deduction).toBe(0.5);
     });
 
-    test('a partner whose income changes is judged again; a frozen one is kept', () => {
+    test('nothing is kept between calculations, unless a request hands its inputs over', () => {
       // BE: the whole deduction beside a parent without a taxable income
       const partner = person(5000, 'gross');
       const bern = {
@@ -714,7 +725,20 @@ describe('joint children of cohabiting parents', () => {
       expect(getChildAllocation(bern, 'canton').deduction).toBe(1);
       partner.income = 40000;
       expect(getChildAllocation(bern, 'canton').deduction).toBe(0.5);
-      // the two partners of a request are frozen (marriageTaxpayers)
+      // a frozen person with deductions that can still change is judged again as well
+      const deductions = { otherDeductions: 0 };
+      const frozen = Object.freeze({ ...person(20000, 'gross'), deductions });
+      const ticino = {
+        ...input(CANTON.TI, 80000),
+        children: 1,
+        childrenAges: [10],
+        jointChildren: { role: 'main' as const, partner: frozen }
+      };
+      expect(getChildAllocation(ticino, 'canton').deduction).toBe(0.5);
+      deductions.otherDeductions = 7000;
+      expect(getChildAllocation(ticino, 'canton').deduction).toBe(1);
+
+      // a request that hands its inputs over: they are frozen with everything in them
       const { partners } = marriageTaxpayers({
         year: YEAR,
         incomes: [95000, 5000],
@@ -722,8 +746,13 @@ describe('joint children of cohabiting parents', () => {
         wealth: 0,
         confession: 'other'
       });
-      expect(Object.isFrozen(partners[0].persons[0])).toBe(true);
-      expect(Object.isFrozen(partners[0].jointChildren!.partner)).toBe(true);
+      expect(Object.isFrozen(partners[0].persons[0])).toBe(false);
+      keepParentIncomes(partners);
+      for (const kept of [partners[0].persons[0], partners[0].jointChildren!.partner]) {
+        expect(Object.isFrozen(kept)).toBe(true);
+        expect(Object.isFrozen(kept.deductions ?? {})).toBe(kept.deductions !== undefined);
+        expect(() => ((kept as { income: number }).income = 1)).toThrow(TypeError);
+      }
       const first = { ...partners[0], locationId: 0, cantonId: CANTON.BE } as TaxInput;
       expect(getChildAllocation(first, 'canton').deduction).toBe(1);
       expect(getChildAllocation(first, 'canton').deduction).toBe(1);

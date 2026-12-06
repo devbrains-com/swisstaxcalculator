@@ -8,7 +8,7 @@ import {
   TaxColumns
 } from '../compareMap';
 import { loadTaxDeductionTables } from '../deduction/provider';
-import { isMainParent } from '../jointChildren';
+import { getChildAllocation, isMainParent } from '../jointChildren';
 import { loadLocations } from '../location';
 import {
   calculateMarriageMap,
@@ -398,7 +398,7 @@ describe('marriage map', () => {
       // Circolare 18/2020 ch. 8.4.3 (LIFD art. 35, LT art. 34), CDT 80.2016.37/38: the partner
       // without income cannot bear half of the maintenance, the other one deducts the children
       // and their insurance premiums in full. Federal tax of the earner at a taxable income of
-      // 70’488 with the tariff of parents and 2 × 263: 142 (elsewhere 367 at 85’388)
+      // 70’488 with the tariff of parents and 2 × 263: 142 (elsewhere, with the halves, 367 at 77’988)
       const none = await calculateMarriageMap({ income1: 100000, income2: 0, children: 2 });
       const i = at(BELLINZONA);
       expect(Math.round(none.b.bund)).toBe(367);
@@ -423,6 +423,51 @@ describe('marriage map', () => {
       // enough income: halves as everywhere
       const both = await calculateMarriageMap({ income1: 90000, income2: 60000, children: 2 });
       expect(both.b.bundOther).toBeUndefined();
+    });
+
+    test('TI: the net income of the assessment by halves decides, per jurisdiction', async () => {
+      // Circolare 18/2020 ch. 8.4.3, table 06; CDT 80.2015.267/268 consid. 3, 5.3: the "reddito
+      // netto intermedio" has the half insurance deduction for the children in it. 12’500 of
+      // salary: 6’949 before it, 6’249 with it, under the 6’800 of the federal tax (half of
+      // 2 × 6’800): the earner deducts both children in full for the federal tax (507, with the
+      // halves 807) and for the canton (half of 2 × 11’500)
+      const i = at(BELLINZONA);
+      const low = await calculateMarriageMap({ income1: 112500, income2: 12500, children: 2 });
+      expect([Math.round(low.b.bund), Math.round(bundAt(low.b, i))]).toEqual([807, 507]);
+      expect(totals(low, BELLINZONA)).toEqual([5292, 6305]);
+      // 22’000: enough for the federal halves (no federal tax of its own in TI), not for the
+      // cantonal ones
+      const middle = await calculateMarriageMap({ income1: 198000, income2: 22000, children: 2 });
+      expect(middle.b.bundOther).toBeUndefined();
+      expect(totals(middle, BELLINZONA)).toEqual([32352, 31657]);
+
+      // both sides of the two limits, with gross salaries of 90 % and 10 %
+      const list = (await loadLocations(2026)).list;
+      const location = list.find((entry) => entry.BfsID === BELLINZONA)!;
+      await loadTaxDeductionTables(location.CantonID, 2026);
+      const sharesOf = (second: number, jurisdiction: 'bund' | 'canton') =>
+        marriageTaxpayers({
+          year: 2026,
+          incomes: [9 * second, second],
+          children: 2,
+          wealth: 0,
+          confession: 'other'
+        }).partners.map(
+          (input) =>
+            getChildAllocation(toTaxInput({ input, persons: [] }, location), jurisdiction).deduction
+        );
+      expect(sharesOf(13089, 'bund')).toEqual([1, 0]);
+      expect(sharesOf(13090, 'bund')).toEqual([0.5, 0.5]);
+      expect(sharesOf(22274, 'canton')).toEqual([1, 0]);
+      expect(sharesOf(22275, 'canton')).toEqual([0.5, 0.5]);
+      // between the two: halves for the federal tax, the whole deduction for the canton
+      expect(sharesOf(13090, 'canton')).toEqual([1, 0]);
+      expect(sharesOf(22274, 'bund')).toEqual([0.5, 0.5]);
+      // the same limits in the taxes of the map
+      const under = await calculateMarriageMap({ income1: 117801, income2: 13089, children: 2 });
+      const over = await calculateMarriageMap({ income1: 117810, income2: 13090, children: 2 });
+      expect(under.b.bundOther?.[i]).toBeLessThan(under.b.bund);
+      expect(over.b.bundOther).toBeUndefined();
     });
 
     test('two similar salaries: a penalty in most municipalities', async () => {

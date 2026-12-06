@@ -381,9 +381,10 @@
           (VD, ZG), rechnen wir mit einer Haushaltsmiete: verheiratet und unverheiratet gleich hoch.
         </li>
         <li>
-          Die <b>Bundessteuer</b> ist überall gleich: Ihr Teil der Differenz gilt in jeder Gemeinde.
-          Einzige Ausnahme ist das Tessin, wenn bei gemeinsamen Kindern nur eine Person Einkommen
-          hat. Die Farbe der Karte zeigt die gesamte Differenz, einschliesslich Bund.
+          <b>Bundessteuer:</b> Bei diesen Eingaben ist der Unterschied bei der Bundessteuer in allen
+          Gemeinden gleich, mit einer Ausnahme: im Tessin, wenn das Paar gemeinsame Kinder hat und
+          eine Person kein oder nur ein kleines Einkommen hat. Die Farbe der Karte zeigt die gesamte
+          Differenz, einschliesslich Bund.
         </li>
         <li>
           <b>Nicht berücksichtigt:</b> Unterhaltszahlungen, andere Regelungen der Obhut,

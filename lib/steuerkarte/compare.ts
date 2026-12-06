@@ -63,13 +63,22 @@ export const federalExceptions = (
   return [...cantons];
 };
 
-/** The federal line in a few words: "überall gleich", "ausser TI gleich", "nur TI" */
-export const federalLabel = (except?: { cantons: string[]; here: boolean }) =>
-  !except
-    ? 'überall gleich'
-    : except.here
-      ? `nur ${except.cantons.join(', ')}`
-      : `ausser ${except.cantons.join(', ')} gleich`;
+/** A canton in a sentence: "im Tessin", "ausserhalb des Tessins" */
+const cantonPlace: Record<string, { in: string; outside: string }> = {
+  TI: { in: 'im Tessin', outside: 'ausserhalb des Tessins' }
+};
+
+/**
+ * The federal line in a few words: "überall gleich"; with a canton that has its own federal tax
+ * "Wert im Tessin" there and "Gleich ausserhalb des Tessins" everywhere else
+ */
+export const federalLabel = (except?: { cantons: string[]; here: boolean }) => {
+  if (!except) return 'überall gleich';
+  const place = except.cantons.length === 1 ? cantonPlace[except.cantons[0]] : undefined;
+  if (place) return except.here ? `Wert ${place.in}` : `Gleich ${place.outside}`;
+  const list = except.cantons.join(', ');
+  return except.here ? `Wert in ${list}` : `Gleich ausserhalb von ${list}`;
+};
 
 /** "im Kanton Tessin", "in den Kantonen Tessin und Genf" */
 export const inCantonsText = (names: string[]) =>

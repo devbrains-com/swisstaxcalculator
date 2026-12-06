@@ -875,15 +875,13 @@ body.sk-body {
     background: var(--ink);
     transform: translateX(-100%);
   }
-  .work.stale .progress {
+  /* only while a calculation is under way: after a failure, or with inputs that are not valid,
+     the previous result stays dimmed and nothing is in progress (.idle) */
+  .work.stale:not(.idle) .progress {
     opacity: 1;
   }
-  .work.stale .progress::after {
+  .work.stale:not(.idle) .progress::after {
     animation: sk-prog 1.4s cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
-  }
-  /* a failed calculation: the previous result stays dimmed, nothing is in progress */
-  .work.stale.failed .progress {
-    opacity: 0;
   }
   .work.stale .stage canvas {
     opacity: 0.42;

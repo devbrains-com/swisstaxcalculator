@@ -1,0 +1,138 @@
+import { computed, ref, watch } from 'vue';
+
+/** A recalculation that takes longer dims what is on screen */
+export const STALE_AFTER_MS = 300;
+
+export interface InputRequestOptions<Body> {
+  /** What the result depends on, as a text. Reactive: it follows the inputs on screen */
+  key: () => string;
+  /**
+   * The request for the inputs on screen (reactive). undefined: they are not valid, there is
+   * nothing to calculate
+   */
+  body: () => Body | undefined;
+  /** A result is on screen (of any input) */
+  has: () => boolean;
+  /**
+   * Gets the result of a request with everything it needs to be shown (the list of municipalities
+   * of its version). Resolves with the function that puts it on screen: it is called only while
+   * the inputs are still the ones the request was made for.
+   */
+  load: (body: Body, signal: AbortSignal) => Promise<() => void>;
+  /**
+   * The calculation of the inputs on screen failed. previous: a result of other inputs stays on
+   * screen (it is marked as the previous one)
+   */
+  failed: (error: unknown, previous: boolean) => void;
+  staleAfterMs?: number;
+}
+
+/**
+ * The request that calculates the result for the inputs on screen, and what the page knows about
+ * the result it shows.
+ *
+ * One rule decides what may be shown: a result belongs to the key it was requested for, and only
+ * the request of the inputs on screen may put its result there. Whenever the key changes (also
+ * to inputs that are not valid) the work under way is obsolete: it is aborted and can neither
+ * show its result nor report its failure. So a late response never replaces the result on
+ * screen with one of inputs that are no longer entered, and an error is always about the inputs
+ * on screen.
+ *
+ * `stale` is derived from the live key: the result on screen is of other inputs than the ones
+ * entered, and either the new calculation takes long, or it failed, or there is none because the
+ * inputs are not valid. Back at the inputs of the result it is current again, whatever happened
+ * in between.
+ */
+export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => {
+  const staleAfterMs = options.staleAfterMs ?? STALE_AFTER_MS;
+  let controller: AbortController | undefined;
+  let sequence = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Key of the result on screen */
+  const resultKey = ref('');
+  /** Key of the inputs on screen, undefined while they are not valid */
+  const liveKey = computed(() => (options.body() === undefined ? undefined : options.key()));
+  /** The result on screen belongs to the inputs on screen */
+  const resultCurrent = computed(() => options.has() && liveKey.value === resultKey.value);
+  /** A request is under way */
+  const loading = ref(false);
+  /**
+   * The result of the inputs is overdue: its calculation takes long or failed, or the inputs are
+   * not valid. Until the next result is shown.
+   */
+  const overdue = ref(false);
+  /** What is on screen is a previous result: to be dimmed and named as such */
+  const stale = computed(() => options.has() && !resultCurrent.value && overdue.value);
+
+  const stopTimer = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  /** The result on screen is of other inputs: overdue after a moment */
+  const wait = () => {
+    if (overdue.value || timer !== undefined) return;
+    if (!options.has() || liveKey.value === resultKey.value) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      overdue.value = true;
+    }, staleAfterMs);
+  };
+  /** The work under way is obsolete: it shows nothing and reports nothing */
+  const cancel = () => {
+    sequence++;
+    controller?.abort();
+    controller = undefined;
+    stopTimer();
+    loading.value = false;
+  };
+
+  // the inputs changed: what was requested for the old ones is obsolete at once, not only when
+  // the next request starts (it may be debounced, or never start for inputs that are not valid)
+  const stopWatch = watch(
+    liveKey,
+    (key) => {
+      cancel();
+      if (key === undefined) wait();
+    },
+    { flush: 'sync' }
+  );
+
+  const calculate = async () => {
+    cancel();
+    const key = liveKey.value;
+    const body = options.body();
+    if (key === undefined || body === undefined) {
+      wait();
+      return;
+    }
+    const current = sequence;
+    controller = new AbortController();
+    loading.value = true;
+    wait();
+    try {
+      const show = await options.load(body, controller.signal);
+      if (current !== sequence) return;
+      show();
+      resultKey.value = key;
+      stopTimer();
+      overdue.value = false;
+      loading.value = false;
+    } catch (error) {
+      // aborted or superseded: not the calculation of the inputs on screen any more
+      if (current !== sequence) return;
+      stopTimer();
+      loading.value = false;
+      const previous = options.has() && key !== resultKey.value;
+      overdue.value = previous;
+      options.failed(error, previous);
+    }
+  };
+
+  const dispose = () => {
+    stopWatch();
+    cancel();
+  };
+
+  return { calculate, resultKey, resultCurrent, stale, loading, dispose };
+};

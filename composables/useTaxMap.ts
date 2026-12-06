@@ -1,4 +1,4 @@
-import type { InjectionKey } from 'vue';
+import type { InjectionKey, Ref } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 import type { Topology } from 'topojson-specification';
 import type {
@@ -60,6 +60,7 @@ import type {
 } from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
+import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -85,7 +86,6 @@ const INCOME_DEBOUNCE_MS = 250;
 const STORE_DEBOUNCE_MS = 200;
 /** Parameters of the address that carry the calculation: a link with one of them is a whole state */
 const LEDGER_DEBOUNCE_MS = 120;
-const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
 const ZOOM_TO_MUNICIPALITIES = 1.7;
 const ZOOM_BACK_TO_CANTONS = 1.15;
@@ -298,12 +298,6 @@ const createTaxMap = () => {
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
   const error = ref<string>();
-  /**
-   * What is on screen is a previous result, not the one of the inputs: a recalculation that takes
-   * longer than 300 ms, or one that failed (the old state is dimmed until a result of the inputs
-   * is there; the same as createRequest of useMapCore)
-   */
-  const stale = ref(false);
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -629,9 +623,6 @@ const createTaxMap = () => {
   };
 
   /* ───── requests ───── */
-  let controller: AbortController | undefined;
-  let sequence = 0;
-  let staleTimer: ReturnType<typeof setTimeout> | undefined;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let lastRequestStart = 0;
   let pendingRecolor: { start: number; timing: Timing } | undefined;
@@ -653,80 +644,79 @@ const createTaxMap = () => {
     if (!locations.value) locations.value = list;
   };
 
-  /** Input (taxKey) of the result on screen */
-  const resultKey = ref('');
   /**
-   * The result on screen belongs to the current input. Values the page takes from the result (the
-   * pillar 3a maximum, the estimated pension fund) are only valid while this is true.
+   * The request of all municipalities for the inputs on screen (lib/steuerkarte/request.ts): a
+   * result is only shown for the inputs it was requested for, obsolete work is dropped whenever
+   * they change.
    */
-  const resultCurrent = computed(() => result.value !== undefined && resultKey.value === taxKey());
-
-  const calculate = async () => {
-    if (income.value === undefined) return;
-    controller?.abort();
-    controller = new AbortController();
-    const current = ++sequence;
-    const start = performance.now();
-    lastRequestStart = start;
-    const key = taxKey();
-    clearTimeout(staleTimer);
-    // back at the inputs of the result on screen (after a failure): it is theirs again
-    if (key === resultKey.value) stale.value = false;
-    // the home municipality does not change the taxes: nothing to dim for it
-    if (result.value && key !== resultKey.value) {
-      staleTimer = setTimeout(() => {
-        if (current === sequence) stale.value = true;
-      }, STALE_AFTER_MS);
-    }
-    try {
+  const request = createInputRequest({
+    // the home municipality does not change the taxes: it is not part of the key
+    key: taxKey,
+    body: () =>
+      income.value === undefined
+        ? undefined
+        : {
+            bfs: home.value ?? undefined,
+            income: income.value,
+            relationship: relationship.value,
+            children: children.value,
+            more: moreKey.value ? moreFitted.value : undefined
+          },
+    has: () => result.value !== undefined,
+    load: async (body, signal) => {
+      const start = performance.now();
+      lastRequestStart = start;
       const response = await fetch('/api/tax-map', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          bfs: home.value ?? undefined,
-          income: income.value,
-          relationship: relationship.value,
-          children: children.value,
-          more: moreKey.value ? moreFitted.value : undefined
-        }),
-        signal: controller.signal
+        body: JSON.stringify(body),
+        signal
       });
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       const data = (await response.json()) as TaxMapResult;
-      if (current !== sequence) return; // out of order
       let list = locations.value;
       if (!list || list.version !== data.version) {
         // the list of municipalities is missing or of another data version: fetch the one of
         // the result
         list = await fetchLocations(data.year, true);
-        if (current !== sequence) return;
         if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
       }
-      const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
-      pendingRecolor = { start, timing: entry };
-      // list and result are committed together: the model never sees one without the other
-      if (list !== locations.value) locations.value = list;
-      result.value = data;
-      resultKey.value = key;
-      error.value = undefined;
-      timing.value = entry;
-      timings.push(entry);
-      if (timings.length > 50) timings.shift();
-      clearTimeout(staleTimer);
-      stale.value = false;
-    } catch (err) {
-      if ((err as Error).name === 'AbortError' || current !== sequence) return;
-      clearTimeout(staleTimer);
+      const shown = list;
+      return () => {
+        const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
+        pendingRecolor = { start, timing: entry };
+        // list and result are committed together: the model never sees one without the other
+        if (shown !== locations.value) locations.value = shown;
+        result.value = data;
+        error.value = undefined;
+        timing.value = entry;
+        timings.push(entry);
+        if (timings.length > 50) timings.shift();
+      };
+    },
+    failed: (err, previous) => {
       // the result that stays on screen belongs to other inputs: it is marked as the previous
       // one until a calculation of the inputs succeeds
-      const previous = result.value !== undefined && key !== resultKey.value;
-      stale.value = previous;
       error.value = previous
         ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
         : 'Die Berechnung ist gerade nicht erreichbar.';
       console.error(err);
     }
-  };
+  });
+  const { calculate } = request;
+  /**
+   * What is on screen is a previous result, not the one of the inputs: their calculation takes
+   * longer than 300 ms or failed, or they are not valid (dimmed and named until a result of the
+   * inputs is there)
+   */
+  const stale: Ref<boolean> = request.stale;
+  /** A calculation is under way */
+  const loading: Ref<boolean> = request.loading;
+  /**
+   * The result on screen belongs to the current input. Values the page takes from the result (the
+   * pillar 3a maximum, the estimated pension fund) are only valid while this is true.
+   */
+  const resultCurrent = request.resultCurrent;
 
   /**
    * What the result on screen was calculated for, in the inputs that differ from the ones entered
@@ -1251,9 +1241,8 @@ const createTaxMap = () => {
       mobileQuery.removeEventListener('change', onMobile);
       motionQuery.removeEventListener('change', onMotion);
       clearTimeout(debounceTimer);
-      clearTimeout(staleTimer);
       clearTimeout(ledgerTimer);
-      controller?.abort();
+      request.dispose();
       curveController?.abort();
       ledgerController?.abort();
     };
@@ -1358,6 +1347,7 @@ const createTaxMap = () => {
     viewModel,
     ready,
     stale,
+    loading,
     previousText,
     resultCurrent,
     error,

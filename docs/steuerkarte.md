@@ -669,8 +669,10 @@ not share it, so neither of two parents who share the maintenance has it (ceilin
 ¹ The whole deduction goes to one parent where the other one has not the income the canton asks
 for. Each parent is judged from its own salary alone, without the children (`parentIncome`): BE
 and FR a taxable income, OW a Reineinkommen (net income before the social deductions), TI a net
-income before the social deductions of at least half of the child deductions, GE a salary (the
-guide says «un seul des parents assure l'entretien»). 95'000 + 5'000 in Bern: a salary of 5'000
+income before the social deductions of at least half of the child deductions (as the assessment
+by halves has it: with the half insurance deduction for the children, `netByHalves`; Circolare
+18/2020 ch. 8.4.3 with table 06, CDT 80.2015.267/268 consid. 3, 5.3), GE a salary (the guide says
+«un seul des parents assure l'entretien»). 95'000 + 5'000 in Bern: a salary of 5'000
 leaves no taxable income, so the first parent has the whole deduction. The federal tax keeps the
 halves (KS 30 has no such rule), except in TI ³. ² The law gives half each and lets cohabiting
 parents transfer their half («Die Übertragung auf den Konkubinatspartner ist möglich»): the map
@@ -679,11 +681,19 @@ federal tax as well: Circolare 18/2020 ch. 8.4.3 names LIFD art. 35 and LT art. 
 Camera di diritto tributario gave both full deductions to the parent with the income (CDT
 80.2016.37/38; 80.2015.267/268 with a small net income of the other parent). The federal tax of
 a taxpayer in TI is judged with the federal net income and the federal amounts (the other
-parent under 6'800 with two children; cantonal 11'500): `jointChildrenFederalPractice`.
-100'000 + 0 in Bellinzona: federal tax of the earner 142 (taxable income 70'488, tariff of
-parents, 2 × 263) instead of 367. So the federal tax of the unmarried scenario is not the same
-in every municipality: `TaxColumns.bundOther` holds it where it differs, the detail says
-«ausser TI gleich» (in Ticino «nur TI») and the two info texts name the canton.
+parent under 6'800 with two children; cantonal 11'500): `jointChildrenFederalPractice`. With
+gross salaries of 90 % and 10 % and two children the second parent keeps its half from a salary
+of 13'090 for the federal tax and of 22'275 for the canton; 112'500 + 12'500: net income of the
+second parent 6'949, with the half insurance deduction 6'249, so the first one deducts both
+children in full (federal 507 instead of 807). 100'000 + 0 in Bellinzona: federal tax of the
+earner 142 (taxable income 70'488, tariff of parents, 2 × 263) instead of 367. So the federal
+tax of the unmarried scenario is not the same in every municipality: `TaxColumns.bundOther`
+holds it where it differs, the detail says «Gleich ausserhalb des Tessins» (in Ticino «Wert im
+Tessin») and the info texts (detail, summary, legend) name the canton.
+
+The incomes of the two parents are the same in every municipality of a canton. The engine keeps
+nothing of its own; the marriage map hands the inputs of its request over (`keepParentIncomes`:
+frozen with everything in them, kept as long as the request lives).
 
 Entries with an assumption carry an `open` note in the table of the code (BE, TI, GE, GR, VD); a
 test keeps the table complete.
@@ -801,8 +811,13 @@ the cantonal ones do not exist yet.
   CHF 0.
 - **Federal share**: «Der Bundesanteil ist für diesen Haushalt in jeder Gemeinde gleich. Die
   Kartenfarbe enthält ihn.» (detail; the legend adds the amount).
-- **A previous result** stays marked: while a recalculation takes longer than 300 ms, and after
-  one that failed, until a calculation of the inputs succeeds (`stale` of `createRequest`). Map,
+- **A previous result** stays marked: while a recalculation takes longer than 300 ms, after one
+  that failed, and while the inputs are not valid (an emptied amount), until a calculation of the
+  inputs succeeds or the inputs are the ones of the result again. One module decides it for all
+  three maps (`lib/steuerkarte/request.ts`, `createInputRequest`): a result belongs to the key it
+  was requested for; whenever the key changes, also to inputs that are not valid, the work under
+  way is aborted and can neither show its result nor report its failure; `stale` is derived from
+  the live key. `loading` (a request is under way) drives `aria-busy` and the progress line. Map,
   numbers and headline are dimmed, the error line says «Karte und Zahlen zeigen die letzte
   Berechnung», and the heads of the ranking (card, sheet and dock), of the summary and of the
   detail say what the numbers belong to: «Letzte Berechnung · 60/40» (`usePreviousResult`; the

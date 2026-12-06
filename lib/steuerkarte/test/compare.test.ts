@@ -284,8 +284,12 @@ describe('compare mode: the difference of two scenarios', () => {
 
     // in a few words
     expect(federalLabel()).toBe('überall gleich');
-    expect(federalLabel({ cantons: ['TI'], here: true })).toBe('nur TI');
-    expect(federalLabel({ cantons: ['TI'], here: false })).toBe('ausser TI gleich');
+    expect(federalLabel({ cantons: ['TI'], here: true })).toBe('Wert im Tessin');
+    expect(federalLabel({ cantons: ['TI'], here: false })).toBe('Gleich ausserhalb des Tessins');
+    expect(federalLabel({ cantons: ['TI', 'GE'], here: true })).toBe('Wert in TI, GE');
+    expect(federalLabel({ cantons: ['TI', 'GE'], here: false })).toBe(
+      'Gleich ausserhalb von TI, GE'
+    );
     expect(inCantonsText(['Tessin'])).toBe('im Kanton Tessin');
     expect(inCantonsText(['Tessin', 'Genf'])).toBe('in den Kantonen Tessin und Genf');
     expect(inCantonsText(['Tessin', 'Genf', 'Bern'])).toBe('in den Kantonen Tessin, Genf und Bern');

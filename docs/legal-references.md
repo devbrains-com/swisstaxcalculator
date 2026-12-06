@@ -84,7 +84,8 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
   PL 10199-A p. 230, cited second-hand, the PDF was not opened). In
   force since 1.1.2010 (law of 27.9.2009, L 10199; history table of the RSG), the same amounts
   in every year of the engine. Applied where every income is entered gross: gross salaries plus
-  the rental value; «sans fortune»: no wealth and no own home.
+  the rental value; «sans fortune»: no wealth and no own home (`isOwner`: an entered home or
+  `housing: 'owner'`).
 - https://silgeneve.ch/legis/data/rsg_d3_08.htm, https://silgeneve.ch/legis/data/rsg_d3_05.htm,
   https://www.ge.ch/document/41995/annexe/file/573038 (guide, p. 45–46)
 - Code: `lib/taxes/jointChildren.ts` (`jointChildrenRules`), `lib/taxes/deduction/cantons/ge.ts`,

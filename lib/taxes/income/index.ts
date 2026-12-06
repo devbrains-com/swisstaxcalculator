@@ -13,7 +13,7 @@ import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
 import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
 import { assertTaxLocation } from '../location';
-import { netFortuneOf, rentalValueOf } from '../ownHome';
+import { isOwner, netFortuneOf, rentalValueOf } from '../ownHome';
 import { getChildAllocation } from '../jointChildren';
 import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
@@ -103,8 +103,8 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     income: taxInput.persons.every((person) => person.incomeType === 'gross')
       ? taxInput.persons.reduce((total, person) => total + person.income, 0) + rentalValueCanton
       : undefined,
-    // any wealth counts, before debts and allowances
-    wealth: taxInput.fortune > 0 || taxInput.ownHome !== undefined,
+    // any wealth counts, before debts and allowances: also a home that is only named (housing)
+    wealth: taxInput.fortune > 0 || isOwner(taxInput),
     splitting:
       taxInput.relationship === 'm' ||
       taxInput.relationship === 'rp' ||

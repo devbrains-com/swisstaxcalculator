@@ -75,7 +75,7 @@
       <div class="facts">
         <div class="fact rank">
           <b class="num">{{ signed(bund) }}</b>
-          <span :title="bundTitle">davon Bund</span>
+          <span>davon Bund <HeiratFederalInfo /></span>
         </div>
         <div class="fact">
           <b class="num"><i style="background: var(--c6)" />{{ chf(counts.positive) }}</b>
@@ -114,11 +114,6 @@ const home = computed(() => store.partsOf(store.home.value));
 /** The federal share at the residence */
 const bund = computed(
   () => home.value?.parts.find((part) => part.key === 'bund')?.diff ?? store.bundDiff.value
-);
-const bundTitle = computed(() =>
-  store.federalExcept.value
-    ? `Die Bundessteuer ist überall gleich, ausser ${store.federalExcept.value}`
-    : 'Die Bundessteuer ist überall gleich'
 );
 const counts = computed(() => store.municipalityCounts.value);
 const breaks = computed(() => store.model.value?.breaks ?? { band: 100 });

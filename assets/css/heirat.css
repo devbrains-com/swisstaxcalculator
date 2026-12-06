@@ -180,6 +180,17 @@
     font-weight: 500;
     line-height: 1.1;
   }
+  /* «davon Bund» with its info button: in the line of the label, which keeps its height (the
+     labels of the facts are blocks that cut what does not fit) */
+  .hresult .fact.rank > span {
+    overflow: visible;
+  }
+  .hresult .fact .info {
+    display: inline-flex;
+    overflow: visible;
+    margin: -4px 0 -4px 1px;
+    vertical-align: -5px;
+  }
 
   /* ───────── Ranking of a comparison: one signed amount, the order turns ───────── */
   .ranking.versus .rowgrid {

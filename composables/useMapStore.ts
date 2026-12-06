@@ -27,6 +27,7 @@ type SharedKey =
   | 'viewModel'
   | 'ready'
   | 'stale'
+  | 'loading'
   | 'mounted'
   | 'error'
   | 'isMobile'

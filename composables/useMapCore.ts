@@ -7,6 +7,7 @@ import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
 import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
+import { createInputRequest } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 import type { Timing } from './useTaxMap';
 
@@ -25,7 +26,6 @@ import type { Timing } from './useTaxMap';
 export const EXPECTED_YEAR = Math.max(...taxMapGeometryYears);
 const geometryUrl = (year: number) => `/geo/ch-${year}.topo.json`;
 const plzUrl = (year: number) => `/geo/plz-${year}.json`;
-const STALE_AFTER_MS = 300;
 /** Zooming in beyond this factor switches from cantons to municipalities */
 const ZOOM_TO_MUNICIPALITIES = 1.7;
 const ZOOM_BACK_TO_CANTONS = 1.15;
@@ -298,11 +298,13 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
 
   /* ───── the request of all municipalities ───── */
   /**
-   * What is on screen is a previous result, not the one of the inputs: a recalculation that takes
-   * longer than 300 ms, or one that failed (the old state is dimmed until a result of the inputs
-   * is there)
+   * What is on screen is a previous result, not the one of the inputs: their calculation takes
+   * longer than 300 ms or failed, or they are not valid (dimmed and named until a result of the
+   * inputs is there). The request of the page sets it (createRequest).
    */
   const stale = ref(false);
+  /** A calculation is under way */
+  const loading = ref(false);
   const timing = shallowRef<Timing>();
   const timings: Timing[] = [];
   let pendingRecolor: { start: number; timing: Timing } | undefined;
@@ -316,52 +318,32 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
 
   /**
-   * The request that calculates all municipalities for the inputs on screen: stale requests are
-   * aborted, responses out of order ignored, the list of municipalities is fetched again if it
-   * is not the one of the response (the two are committed together: the model never sees one
-   * without the other).
+   * The request that calculates all municipalities for the inputs on screen
+   * (lib/steuerkarte/request.ts): a result is only shown for the inputs it was requested for,
+   * obsolete work is dropped whenever they change. The list of municipalities is fetched again
+   * if it is not the one of the response (the two are committed together: the model never sees
+   * one without the other).
    */
   const createRequest = <Body, Data extends VersionedResult>(
     options: MapRequestOptions<Body, Data>
   ) => {
-    let controller: AbortController | undefined;
-    let sequence = 0;
-    let staleTimer: ReturnType<typeof setTimeout> | undefined;
     /** The last responses by request body, the oldest first */
     const cache = new Map<string, Data>();
-    /** Input (key) of the result on screen */
-    const resultKey = ref('');
-    /** The result on screen belongs to the current input */
-    const resultCurrent = computed(() => options.has() && resultKey.value === options.key());
-
-    const calculate = async () => {
-      const body = options.body();
-      if (!body) return;
-      controller?.abort();
-      controller = new AbortController();
-      const current = ++sequence;
-      const start = performance.now();
-      lastRequestStart = start;
-      const key = options.key();
-      const sent = JSON.stringify(body);
-      const cached = options.cache ? cache.get(sent) : undefined;
-      clearTimeout(staleTimer);
-      // back at the inputs of the result on screen (after a failure): it is theirs again
-      if (key === resultKey.value) stale.value = false;
-      // the residence does not change the taxes: nothing to dim for it
-      if (!cached && options.has() && key !== resultKey.value) {
-        staleTimer = setTimeout(() => {
-          if (current === sequence) stale.value = true;
-        }, STALE_AFTER_MS);
-      }
-      try {
-        let data = cached;
+    const request = createInputRequest<Body>({
+      key: options.key,
+      body: options.body,
+      has: options.has,
+      load: async (body, signal) => {
+        const start = performance.now();
+        lastRequestStart = start;
+        const sent = JSON.stringify(body);
+        let data = options.cache ? cache.get(sent) : undefined;
         if (!data) {
           const response = await fetch(options.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: sent,
-            signal: controller.signal
+            signal
           });
           if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
           data = (await response.json()) as Data;
@@ -370,44 +352,49 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
             if (cache.size > options.cache) cache.delete(cache.keys().next().value as string);
           }
         }
-        if (current !== sequence) return; // out of order
         let list = locations.value;
         if (!list || list.version !== data.version) {
           // the list of municipalities is missing or of another data version
           list = await fetchLocations(data.year, true);
-          if (current !== sequence) return;
           if (list.version !== data.version) throw new Error('Gemeindeliste veraltet');
         }
-        const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
-        pendingRecolor = { start, timing: entry };
-        // list and result are committed together: the model never sees one without the other
-        if (list !== locations.value) locations.value = list;
-        options.commit(data);
-        resultKey.value = key;
-        error.value = undefined;
-        timing.value = entry;
-        timings.push(entry);
-        if (timings.length > 50) timings.shift();
-        clearTimeout(staleTimer);
-        stale.value = false;
-      } catch (err) {
-        if ((err as Error).name === 'AbortError' || current !== sequence) return;
-        clearTimeout(staleTimer);
+        const shown = list;
+        const response = data;
+        return () => {
+          const entry: Timing = { roundTripMs: performance.now() - start, calcMs: response.calcMs };
+          pendingRecolor = { start, timing: entry };
+          // list and result are committed together: the model never sees one without the other
+          if (shown !== locations.value) locations.value = shown;
+          options.commit(response);
+          error.value = undefined;
+          timing.value = entry;
+          timings.push(entry);
+          if (timings.length > 50) timings.shift();
+        };
+      },
+      failed: (err, previous) => {
         // the result that stays on screen belongs to other inputs: it is marked as the previous
         // one until a calculation of the inputs succeeds
-        const previous = options.has() && key !== resultKey.value;
-        stale.value = previous;
         error.value = previous
           ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
           : 'Die Berechnung ist gerade nicht erreichbar.';
         console.error(err);
       }
-    };
+    });
+    const stopState = watchSyncEffect(() => {
+      stale.value = request.stale.value;
+      loading.value = request.loading.value;
+    });
     const dispose = () => {
-      clearTimeout(staleTimer);
-      controller?.abort();
+      stopState();
+      request.dispose();
     };
-    return { calculate, resultKey, resultCurrent, dispose };
+    return {
+      calculate: request.calculate,
+      resultKey: request.resultKey,
+      resultCurrent: request.resultCurrent,
+      dispose
+    };
   };
 
   /* ───── lifecycle ───── */
@@ -471,6 +458,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     viewModel,
     ready,
     stale,
+    loading,
     error,
     isMobile,
     reducedMotion,

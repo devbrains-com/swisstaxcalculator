@@ -1,5 +1,6 @@
 import { calculateCompareMap, CompareMapResult } from './compareMap';
 import { loadTaxDeductionTables } from './deduction/provider';
+import { keepParentIncomes } from './jointChildren';
 import {
   countMarriageAdjusted,
   marriageMapConfessions,
@@ -167,9 +168,6 @@ export const marriageTaxpayers = (
         more: { persons: [{ confession }], ...(shares[index] > 0 ? { wealth: shares[index] } : {}) }
       }).input
   );
-  // the two persons do not change any more: the engine keeps what it derives from them
-  // (jointChildren.ts, parentIncome) for the municipalities of the request
-  for (const input of alone) Object.freeze(input.persons[0]);
   const partner = (index: number): Household['input'] => ({
     ...alone[index],
     // unmarried and not living alone
@@ -195,6 +193,9 @@ export const calculateMarriageMap = async (rawInput: unknown): Promise<MarriageM
   // the pension fund and pillar 3a limits of the households read the federal deduction table
   await loadTaxDeductionTables(0, spec.year);
   const { married, partners } = marriageTaxpayers(spec);
+  // the two partners are the same in every municipality and belong to this request: the engine
+  // may keep what it derives from them (jointChildren.ts)
+  keepParentIncomes(partners);
   const compared = await calculateCompareMap(
     spec.year,
     spec.bfs,

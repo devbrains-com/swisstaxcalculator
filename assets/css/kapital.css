@@ -746,6 +746,14 @@
     opacity: 0.32;
     filter: grayscale(0.6);
   }
+  /* the page is dimmed as a whole: the previous result in it (.work.stale) not once more */
+  .noamount .work.stale .stage canvas,
+  .noamount .work.stale .rows,
+  .noamount .work.stale .result-body,
+  .noamount .work.stale .dcard-body {
+    opacity: 1;
+    filter: none;
+  }
   .heronote .msg.bad {
     color: var(--dear-ink);
     font-weight: 600;

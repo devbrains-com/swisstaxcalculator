@@ -445,6 +445,11 @@ export const hasJointChildren = (taxInput: TaxInput) =>
 interface ParentIncome {
   /** net income after the general deductions, before the social deductions (Reineinkommen) */
   net: number;
+  /**
+   * The same net income as the ordinary allocation by halves assesses it: with half of what the
+   * children add to the general deductions (the insurance premiums of the children)
+   */
+  netByHalves: number;
   /** taxable income without the children */
   taxable: number;
   /** the child deduction of the jurisdiction for all the children */
@@ -455,11 +460,35 @@ type Jurisdiction = 'bund' | 'canton';
 type ParentIncomes = Record<Jurisdiction, ParentIncome>;
 
 /**
- * Results per person object, only for frozen persons (the marriage map freezes the two partners
- * of a request): a person that can still change is calculated again every time. The key holds
- * everything else the result depends on.
+ * The incomes of the parents of one request, by person object and by what else they depend on.
+ * Only for inputs a caller handed over with keepParentIncomes: the engine itself keeps nothing,
+ * every other input is calculated on every call.
  */
-const parentIncomes = new WeakMap<TaxInputPerson, Map<string, ParentIncomes>>();
+type ParentIncomeCache = WeakMap<TaxInputPerson, Map<string, ParentIncomes>>;
+const requestCaches = new WeakMap<object, ParentIncomeCache>();
+
+const deepFreeze = (value: unknown) => {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const child of Object.values(value)) deepFreeze(child);
+};
+
+/**
+ * For a caller that calculates the same parents many times in one request (the marriage map: two
+ * partners in every municipality): the incomes of the parents of these inputs are calculated once
+ * per canton. The inputs belong to the request: their persons and the partner are frozen here
+ * with everything in them, so what is kept can not go out of date. The cache lives as long as the
+ * inputs do.
+ */
+export const keepParentIncomes = (inputs: Pick<TaxInput, 'persons' | 'jointChildren'>[]) => {
+  const cache: ParentIncomeCache = new WeakMap();
+  for (const input of inputs) {
+    if (!input.jointChildren) continue;
+    deepFreeze(input.persons);
+    deepFreeze(input.jointChildren);
+    requestCaches.set(input.jointChildren, cache);
+  }
+};
 
 const calculateParentIncomes = (taxInput: TaxInput, person: TaxInputPerson): ParentIncomes => {
   // the parent alone with its salary: no wealth, no entered deductions, no home
@@ -491,14 +520,22 @@ const calculateParentIncomes = (taxInput: TaxInput, person: TaxInputPerson): Par
     }
   }
   const childDeduction = { canton: 0, bund: 0 };
+  // the net income with all the children: the general deductions as a parent has them
+  const netWithChildren = { canton: salary, bund: salary };
   for (const d of calculateDeductions(withChildren, grossNet).deductionsIncome) {
     if (d.id === 'SozKind_EK') {
       childDeduction.canton += d.amountCanton;
       childDeduction.bund += d.amountBund;
     }
+    if (person.incomeType !== 'taxable' && !d.id.startsWith('Soz')) {
+      netWithChildren.canton -= d.amountCanton;
+      netWithChildren.bund -= d.amountBund;
+    }
   }
   const of = (jurisdiction: Jurisdiction): ParentIncome => ({
     net: Math.max(0, net[jurisdiction]),
+    // half of the difference the children make, as the deductions are blended (deduction/index.ts)
+    netByHalves: Math.max(0, (net[jurisdiction] + netWithChildren[jurisdiction]) / 2),
     taxable: Math.max(0, taxable[jurisdiction]),
     childDeduction: childDeduction[jurisdiction]
   });
@@ -510,7 +547,8 @@ const parentIncome = (
   person: TaxInputPerson,
   jurisdiction: Jurisdiction
 ): ParentIncome => {
-  if (!Object.isFrozen(person)) return calculateParentIncomes(taxInput, person)[jurisdiction];
+  const cache = requestCaches.get(taxInput.jointChildren!);
+  if (!cache) return calculateParentIncomes(taxInput, person)[jurisdiction];
   // what calculateParentIncomes reads of the input besides the person (the canton, not the
   // municipality: no deduction depends on it)
   const key = [
@@ -524,8 +562,8 @@ const parentIncome = (
     taxInput.childrenSchoolStage,
     taxInput.childrenChildcareCosts
   ].join('|');
-  let byInput = parentIncomes.get(person);
-  if (!byInput) parentIncomes.set(person, (byInput = new Map()));
+  let byInput = cache.get(person);
+  if (!byInput) cache.set(person, (byInput = new Map()));
   let incomes = byInput.get(key);
   if (!incomes) byInput.set(key, (incomes = calculateParentIncomes(taxInput, person)));
   return incomes[jurisdiction];
@@ -561,7 +599,10 @@ const bearsHalf = (
     ? income.net > 0
     : kind === 'taxableIncome'
       ? income.taxable > 0
-      : income.net > 0 && income.net >= income.childDeduction / 2;
+      : // TI: the "reddito netto intermedio" of the ordinary assessment by halves, which has
+        // the half insurance deduction for the children in it (Circolare 18/2020 ch. 8.4.3,
+        // table 06; CDT 80.2015.267/268 consid. 3, 5.3), against half of the child deductions
+        income.netByHalves > 0 && income.netByHalves >= income.childDeduction / 2;
 };
 
 /** The allocation of the children of the input for the federal or the cantonal taxes */
