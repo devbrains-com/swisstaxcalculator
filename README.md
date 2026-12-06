@@ -4,7 +4,7 @@ The goal of this repository is to implement all the logic used to calculate the 
 
 <br>
 
-The public page `/` is the **Steuerkarte Schweiz** (tax map of all municipalities, see [docs/steuerkarte.md](docs/steuerkarte.md)); the calculator is at `/rechner`.
+The public page `/` is the **Steuerkarte Schweiz** (tax map of all municipalities, see [docs/steuerkarte.md](docs/steuerkarte.md)); the calculator is at `/rechner`. Further maps: `/kapitalbezug`, `/heirat`, `/jahresvergleich` and `/eigenmietwert` (what the abolition of the imputed rental value from the tax year 2029 means for a homeowner, per municipality).
 
 ## ⚖️ Legal basis and differences to the ESTV calculator
 

@@ -120,6 +120,8 @@ apart:
   | `/api/marriage-map` | 900 | marriage map |
   | `/api/year-map` | 600 | year comparison |
   | `/api/year-map/detail` | 600 | its detail |
+  | `/api/reform-map` | 600 | map of the imputed rental value |
+  | `/api/reform-map/detail` | 600 | its detail |
   | `/api/**` | 150 together | every other API route: `/api/locations`, `/api/inputdata`, `/api/tax-map/locations`, the admin routes without a rule of their own |
   | `/api/admin/login`, `/api/admin/comments` | 150 each | (the login also takes 10 attempts per minute per process, whatever the address) |
   | `/**` | 150 | pages that are not prerendered (an unknown path: 404) |

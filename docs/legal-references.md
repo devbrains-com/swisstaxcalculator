@@ -122,6 +122,46 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - Details, assumptions and the ESTV comparison: [wohneigentum.md](wohneigentum.md). Code:
   `lib/taxes/ownHome.ts`, `lib/taxes/deduction/common.ts` (`maintenanceCosts`, debt interest)
 
+### [DBG-21-REFORM] [StHG-7-REFORM] [DBG-32-REFORM] [StHG-9-3-REFORM] [DBG-33-1a-REFORM] [StHG-9-2a-REFORM] [DBG-33a-REFORM] [StHG-9b-REFORM] Own home from the tax year 2029
+
+- Bundesgesetz über den Systemwechsel bei der Wohneigentumsbesteuerung of 20.12.2024 (BBl 2025
+  23), in force on 1.1.2029 (Federal Council, 1.4.2026). Used by the map `/eigenmietwert` only
+  (`lib/taxes/homeReform.ts`); the calculator applies the law of its tax year.
+- [DBG-21-REFORM] [StHG-7-REFORM]: DBG art. 21 al. 1 let. b and al. 2 repealed, StHG art. 7
+  al. 1 without the own use of real estate: no imputed rental value.
+- [DBG-32-REFORM] [StHG-9-3-REFORM]: no maintenance deduction for the owner-used home. Federal:
+  monument preservation stays (DBG art. 32 al. 2). Cantons "können" allow monument preservation
+  (StHG art. 9 al. 3), energy saving and environmental protection "längstens aber bis 2050"
+  (art. 78h al. 2) and demolition costs (art. 9b al. 5 with art. 9a al. 2). Not modelled.
+- [DBG-33-1a-REFORM] [StHG-9-2a-REFORM]: private debt interest "im Verhältnis aller in der
+  Schweiz [StHG: im Kanton] gelegenen unbeweglichen Vermögenswerte, mit Ausnahme der
+  Liegenschaften ..., die der steuerpflichtigen Person ... für den Eigengebrauch zur Verfügung
+  stehen, zu den gesamten Vermögenswerten". Without let property: 0.
+- [DBG-33a-REFORM] [StHG-9b-REFORM]: first-time buyers, "im ersten Steuerjahr nach dem Erwerb"
+  up to 10 000 francs (married couples) or 5 000 francs (others), "in den nachfolgenden
+  Steuerjahren vermindert sich der maximal abziehbare Betrag jährlich um 10 Prozent des
+  Höchstbetrags"; purchases of the ten years before the entry into force: DBG art. 205g, StHG
+  art. 78h al. 1. The counting of the years is [UNCERTAIN] until the Liegenschaftskostenverordnung
+  is final (draft in consultation until 4.3.2027, art. 10 al. 2): see
+  [wohneigentum.md](wohneigentum.md#the-reform-of-2029).
+- The start of the duration, the once-in-a-lifetime condition and the replacement home: draft
+  Liegenschaftskostenverordnung art. 10 to 12 and its explanatory report,
+  https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/11/18/5115c804-0747-49b4-b6b0-5a05ad395ecc.pdf,
+  https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/11/18/e01cdfa1-46f7-4c70-942c-bfccc8183753.pdf
+- [BE-StG-66-REFORM]: the wealth tax limit of Bern under the rules from 2029. Proposal of the
+  Regierungsrat (Vortrag zur Steuergesetzrevision 2029, chapter 3.5 and 8.1.18): the costs of the
+  yield are the costs of let property, the administration of movable wealth and the debt
+  interest of the quota method; "Explizit nicht berücksichtigt ... Der Ersterwerberabzug".
+  A proposal, not law.
+  https://www.rrgr-service.apps.be.ch/api/rr/documents/document/6cd26376ada743e98e18fa8c8b2fccc9-332/10/Vortrag-14.10.2026-de.pdf#page=25
+- Cantonal property tax on second homes: BV art. 127 al. 2bis (Bundesbeschluss of 20.12.2024,
+  BBl 2025 17, accepted on 28.9.2025). Optional per canton, out of scope.
+- https://www.fedlex.admin.ch/eli/fga/2025/23/de, https://www.fedlex.admin.ch/eli/fga/2025/17/de,
+  https://www.admin.ch/de/newnsb/yGTqBPowRqyVh0zPokW-q,
+  https://www.efd.admin.ch/de/wohneigentumsbesteuerung,
+  https://www.efd.admin.ch/de/abstimmung-reform-wohneigentumsbesteuerung,
+  https://www.efd.admin.ch/de/newnsb/cMRcBbv5OK0u
+
 ### [BE-StG-66] BE fortune tax limit (Vermögenssteuerbremse)
 
 - Art. 66 StG BE: the fortune taxes of canton, municipality and church are reduced to 25 % of

@@ -54,8 +54,9 @@ import { chf, signed } from '~/lib/steuerkarte/format';
  */
 defineProps<{
   name: string;
-  from: number;
-  to: number;
+  /** The columns: two tax years, or two sets of rules («Heute», «Ab 2029») */
+  from: number | string;
+  to: number | string;
   parts: { parts: ComparePart[]; total: Omit<ComparePart, 'key' | 'label'> };
 }>();
 

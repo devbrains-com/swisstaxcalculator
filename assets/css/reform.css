@@ -1,0 +1,275 @@
+/*
+ * Steuerkarte Schweiz, the map of the imputed rental value (/eigenmietwert): the home in the
+ * hero, the first-time buyer control, the rows that change and the rules with their sources
+ * («Warum?»). The frame is the one of the year comparison (jahre.css: headline, bar above the
+ * map, summary, the section below the map), the map the compare mode (heirat.css). Scoped to .sk.
+ */
+.sk {
+  /* ───────── Hero: the home of the map ───────── */
+  .rhome {
+    margin-top: 14px;
+  }
+  .rhome-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    margin-bottom: 4px;
+    color: var(--ink-3);
+  }
+  .rhome-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  .rhome .field > label.micro {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--ink-3);
+  }
+  /* the example amounts are placeholders: readable, but not an entered value */
+  .rhome .inp.est input::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+
+  /* amounts of a home entered without its imputed rental value: no home is sent yet, they wait
+     for it (the hero of this page and the group «Eigenheim» of "Mehr Angaben") */
+  .inp.waits input {
+    color: var(--ink-3);
+  }
+  .rhome-pending {
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+
+  /* ───────── First-time buyer: no, or the year of the purchase ───────── */
+  .fbpick .fb-year select {
+    width: 132px;
+  }
+
+  /* ───────── The rows that change ───────── */
+  .rtable {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .rtable th small {
+    display: block;
+    font-weight: 400;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--ink-3);
+    white-space: normal;
+  }
+  .rtable tr.sum :is(th, td) {
+    border-top: 1px solid var(--line-2, var(--line));
+    font-weight: 600;
+  }
+  .rtable td.more {
+    color: var(--c6-ink, var(--c6));
+  }
+  .rtable td.less {
+    color: var(--c2-ink, var(--c2));
+  }
+  .rrows .why-base {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  /* ───────── Below the map: the rules, the assumptions, the sources ───────── */
+  .rcol {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+    align-content: start;
+  }
+  .rwhy {
+    padding: 20px 22px 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .rwhy h3 {
+    margin: 0 0 12px;
+    font-family: var(--serif, inherit);
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .rwhy h4 {
+    margin: 20px 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  /* the side of a rule as text: small screens only (wide ones have the column headers) */
+  .rrules .rside {
+    display: none;
+  }
+  .fbnote {
+    max-width: 62ch;
+  }
+  .rwhy-scroll {
+    overflow-x: auto;
+  }
+  .rrules {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .rrules :is(th, td) {
+    padding: 8px 10px 8px 0;
+    text-align: left;
+    vertical-align: top;
+    border-top: 1px solid var(--line);
+  }
+  .rrules thead :is(th, td) {
+    border-top: 0;
+    padding-top: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .rrules tbody th {
+    width: 22%;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .rrules tbody td:nth-child(2) {
+    width: 30%;
+  }
+  .rwhy-buyer {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--sunken);
+  }
+  .rwhy-buyer p {
+    margin: 0;
+  }
+  .rwhy-buyer b {
+    color: var(--ink);
+  }
+  .rsched {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12.5px;
+  }
+  .rsched li {
+    display: flex;
+    flex-direction: column;
+  }
+  .rsched span {
+    color: var(--ink-3);
+  }
+  .rnotes,
+  .rsources {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rnotes li {
+    position: relative;
+    padding-left: 14px;
+  }
+  .rnotes li + li,
+  .rsources li + li {
+    margin-top: 6px;
+  }
+  .rnotes li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0.65em;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--ink-3);
+  }
+  .rnotes b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rsources a {
+    color: var(--ink);
+    text-underline-offset: 3px;
+  }
+  .rsources span {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .rwhy-foot {
+    margin: 18px 0 0;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .rwhy-foot a {
+    color: var(--ink-2);
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 760px) {
+    .rhome {
+      margin-top: 18px;
+    }
+    .fbpick .fb-year select {
+      width: 126px;
+    }
+    .rwhy {
+      padding: 18px 16px 16px;
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+    }
+    /* three columns do not fit: every rule is a block, its two sides below each other, each
+       with its side as text (.rside; the column headers are not shown here) */
+    .rrules thead {
+      display: none;
+    }
+    .rrules :is(tbody, tr, th, td) {
+      display: block;
+    }
+    .rrules tbody :is(th, td):nth-child(n) {
+      width: auto;
+    }
+    .rrules tbody tr {
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+    .rrules tbody tr:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .rrules tbody :is(th, td) {
+      padding: 0;
+      border: 0;
+    }
+    .rrules tbody td {
+      display: grid;
+      grid-template-columns: 62px minmax(0, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .rrules .rside {
+      display: block;
+      font-size: 11px;
+      line-height: 1.75;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+  }
+}

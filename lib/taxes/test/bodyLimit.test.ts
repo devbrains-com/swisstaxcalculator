@@ -19,7 +19,9 @@ describe('size caps of the request bodies', () => {
       '/api/capital-map',
       '/api/marriage-map',
       '/api/year-map',
-      '/api/year-map/detail?x=1'
+      '/api/year-map/detail?x=1',
+      '/api/reform-map',
+      '/api/reform-map/detail?x=1'
     ]) {
       expect(bodyLimitOf('POST', path)).toEqual({ bytes: taxMapMaxBodyBytes });
       expect(bodyLimitOf('GET', path)).toBeUndefined();

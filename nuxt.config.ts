@@ -79,6 +79,20 @@ export default defineNuxtConfig({
         rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
       }
     },
+    // the imputed rental value: one request per input change (two batches); the detail of a
+    // municipality: two calculations
+    '/api/reform-map': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
+      }
+    },
+    '/api/reform-map/detail': {
+      security: {
+        corsHandler: { origin: '*' },
+        rateLimiter: { tokensPerInterval: 600, interval: 300000, headers: true }
+      }
+    },
     // static map data: the file name carries the year, so it can be cached for long
     '/geo/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' }
@@ -102,6 +116,7 @@ export default defineNuxtConfig({
         '/kapitalbezug',
         '/heirat',
         '/jahresvergleich',
+        '/eigenmietwert',
         '/rechner',
         '/datenschutz',
         '/poc/tax-map',

@@ -546,7 +546,8 @@ export interface YearMapDetailResult {
 
 const BASEL_BFS = 2701;
 
-const taxesOf = (result: TaxResult): Omit<YearTaxes, 'credit'> => ({
+/** The taxes of one calculation by recipient */
+export const taxesOf = (result: TaxResult): Omit<YearTaxes, 'credit'> => ({
   bund: result.taxesIncomeBund,
   canton: result.taxesIncomeCanton + result.taxesFortuneCanton,
   city: result.taxesIncomeCity + result.taxesFortuneCity,

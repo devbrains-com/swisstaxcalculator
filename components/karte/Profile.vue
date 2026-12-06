@@ -455,6 +455,7 @@
               <KarteAmount
                 id="sk-m-hzins"
                 :model-value="homeOf.interest"
+                :class="{ waits: homeWaits && homeOf.interest !== undefined }"
                 :max="limits.interest"
                 placeholder="0"
                 @update:model-value="store.patchHome({ interest: $event })"
@@ -466,6 +467,7 @@
                 <KarteAmount
                   id="sk-m-hwert"
                   :model-value="homeOf.value"
+                  :class="{ waits: homeWaits && homeOf.value !== undefined }"
                   :max="limits.homeValue"
                   placeholder="0"
                   @update:model-value="store.patchHome({ value: $event })"
@@ -476,6 +478,7 @@
                 <KarteAmount
                   id="sk-m-hypo"
                   :model-value="homeOf.mortgage"
+                  :class="{ waits: homeWaits && homeOf.mortgage !== undefined }"
                   :max="limits.homeValue"
                   placeholder="0"
                   @update:model-value="store.patchHome({ mortgage: $event })"
@@ -854,6 +857,11 @@ const premiumKidsEstimate = computed(() =>
 
 /* ───── own home ───── */
 const homeOf = computed(() => store.more.value.home ?? {});
+/**
+ * Amounts of the home without its imputed rental value: no home is sent yet (fitHome), they
+ * wait for it and are shown as waiting
+ */
+const homeWaits = computed(() => homeOf.value.rentalValue === undefined);
 /** Other debts need a home: without one the field is empty (the amount is kept for the home) */
 const wealthShown = computed(() => {
   const wealth = store.more.value.wealth;

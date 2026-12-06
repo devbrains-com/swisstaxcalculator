@@ -175,7 +175,8 @@ Marginal rate: the table and the curve vary the household income with the same f
   digits.
 - Body size: `server/middleware/0.tax-map-body.ts` reads the body of the map routes itself
   (`/api/tax-map`, `/api/tax-map/detail`, `/api/tax-map/ledger`, `/api/capital-map`,
-  `/api/marriage-map`, `/api/year-map`, `/api/year-map/detail`), up to 4096 bytes (a body with every advanced input of a couple with nine children has
+  `/api/marriage-map`, `/api/year-map`, `/api/year-map/detail`, `/api/reform-map`,
+  `/api/reform-map/detail`), up to 4096 bytes (a body with every advanced input of a couple with nine children has
   about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
   are cut off after the limit. The same middleware reads the body of `POST /api/taxes`
   (`lib/taxes/bodyLimit.ts`):
@@ -235,7 +236,8 @@ Marginal rate: the table and the curve vary the household income with the same f
   tokens per 5 minutes (on a fresh count one request more than the number passes, see `deploy.md`):
   `/api/tax-map` and `/api/tax-map/ledger` 600 (typing recalculates, debounced to at most 4 per
   second), `/api/tax-map/detail` 120, `/api/capital-map` 600, `/api/marriage-map`
-  900, `/api/year-map` and `/api/year-map/detail` 600, `/api/taxes` 150; the other API routes
+  900, `/api/year-map` and `/api/year-map/detail` 600, `/api/reform-map` and
+  `/api/reform-map/detail` 600, `/api/taxes` 150; the other API routes
   share one count of 150; `/api/health` is not limited (probes and the uptime monitor must not
   be refused because the calculator is busy). Which routes share a count, and what the address
   is on venus: [`deploy.md`](deploy.md), "Ingress".
@@ -1191,7 +1193,7 @@ named as a tax year: Bellinzona merged in April 2017 and is one municipality fro
 - Ranking: largest increase first, «tiefer zuerst» turns it; Kantone/Gemeinden, search, home pin
   as on the other maps. The ranking sheet of small screens names the years in the place of its
   count («2026 gegenüber 2013 · Median in CHF/Jahr», `MapVersus.pair`).
-- Masthead: four tabs. Small screens show short names (Einkommen, Kapital, Heirat, Jahre; the
+- Masthead: five tabs since `/eigenmietwert`. Small screens show short names (Einkommen, Kapital, Heirat, Jahre, Eigenheim; the
   full name is the accessible name) so that the strip fits at 390 px; between 760 and 1280 px
   the links to Methodik and Datenschutz (also in the footer), the tab icons and the link to the
   calculator give way in this order.
@@ -1236,6 +1238,115 @@ validation, batch cache, drivers add up, ESTV spot checks of ten municipality-ye
 from the ESTV calculator, Ticino left out because of TI-LT-35 and TI-LT-290),
 `lib/steuerkarte/test/years.test.ts` (address, picker, words).
 
+## Eigenmietwert (`/eigenmietwert`)
+
+What the abolition of the imputed rental value means for a homeowner, per municipality: the same
+household with its own home under today's rules and under the rules of the tax year 2029
+(Bundesgesetz über den Systemwechsel bei der Wohneigentumsbesteuerung, 20.12.2024, BBl 2025 23;
+vote of 28.9.2025; in force on 1.1.2029, Federal Council 1.4.2026). The map is the compare mode
+(see above): scenario a is the household after the reform, b today; a − b below zero (green) is
+a winner, above zero (plum) a loser. Rules, sources and what is uncertain:
+[wohneigentum.md](wohneigentum.md#the-reform-of-2029), `lib/taxes/homeReform.ts`.
+
+### What is compared
+
+- **One tax year on both sides**: the latest complete one (`year` of the income map). Tariffs,
+  deductions and multipliers of 2029 are not known; the page says so in the line next to the
+  results, in «Unsere Annahmen» and in «Warum?». Only the rules of the home differ.
+- **After the reform** (`reformHome`): imputed rental value 0, no maintenance (actual or flat),
+  of the debt interest of the home only the first-time buyer amount, tax value and mortgage as
+  entered. The engine then runs as for any household: the reform is a transformation of the
+  input `more.home`, no second engine. Consequences in cantonal law follow mechanically from
+  the new income (deductions and caps that depend on it; in Bern the art. 66 brake of the wealth
+  tax, whose base is the wealth yield: with the home as the only wealth the wealth tax falls).
+  How the cantons adapt their laws is open; this is named on the page.
+- **First-time buyer** («Ersterwerb», optional): the year in which the home could first be lived
+  in («Bezug», 2019 to 2028; draft Liegenschaftskostenverordnung art. 10 al. 2: the duration
+  starts in the tax year after it, not after the year of the contract). The map shows the
+  deduction of 2029 (occupied 2028: at most 10'000 married / 5'000 others; the maximum is a tenth
+  lower per year back to 2019; deducted is the interest paid up to it); «Warum?» lists every
+  remaining year. Next to the control the page names what it assumes: the once-in-a-lifetime
+  condition is met, for married couples by both spouses (otherwise not the married maximum).
+  Cases the inputs can not determine are named as not covered (a replacement home that continues
+  the schedule of the first one, a couple with one first-time buyer). The address keeps the
+  parameter `erst` of the first version (then the year of purchase), so old links still work.
+- **The home**: the inputs of «Mehr Angaben → Eigenheim» of the income map (shared state), with
+  the two amounts that decide the result also in the hero (`ReformHome`: Eigenmietwert,
+  Schuldzinsen). While no home is entered the page calculates with an example
+  (`exampleHome`: imputed rental value 24'000, interest 9'000, tax value 800'000, mortgage
+  600'000, flat maintenance), named «Beispiel»; the example is sent with the request
+  (`TaxMapVariant.more`) and never written to the shared state. A rent (tenant) is left out of
+  the request: it does not go with an own home.
+- **A home that is not complete**: amounts entered without the imputed rental value are no home
+  (`fitHome`), so the example is calculated as a whole, never mixed with them. The hero marks
+  the entered amounts as waiting and says which example amounts are calculated
+  (`pendingHome`, `pendingHomeText`); nothing of the example is stored.
+- **Wealth tax**: tax value and mortgage count as today. In Bern the limit of art. 66 (25 % of
+  the wealth yield, at least 2.4 ‰ of the wealth) moves with the yield; the first-time buyer
+  deduction is no cost of the yield (proposal of the Regierungsrat, `markFirstBuyerInterest`, internal).
+  The engine knows the yield only if the home is the only wealth; otherwise the limit is not
+  calculated on either side and the detail says so (`wealthBrake: 'unknown'`, «nicht berechnet,
+  Ertrag unbekannt») instead of calling the wealth tax unchanged.
+- **Not modelled**, named on the page: let property (its share of the debt interest stays
+  deductible) and second homes with the cantonal property tax the cantons may introduce on them
+  (BV art. 127 al. 2bis), the optional cantonal deductions (energy saving and environmental
+  protection until 2050 at the latest, monument preservation, demolition costs) and the costs
+  of monument preservation that stay deductible for the federal tax (DBG art. 32 al. 2). Ordinary
+  maintenance is 0.
+
+### Server
+
+`POST /api/reform-map` takes the body of `/api/tax-map` with a required `more.home` and an
+optional `firstBuyer` (integer 2019 to 2028, else 400). `calculateReformMap` builds both
+households and calls `calculateCompareMap` (two batches; today's batch is the one of the income
+map). The answer is a compare result with `reformYear`, `firstBuyer`, `interest` (entered, limit,
+deducted) and the household as the usage log needs it. A residence of an earlier state of the
+municipalities is resolved as on the year comparison (`resolveYearMunicipality`, the answer
+names the municipality it calculated for). `POST /api/reform-map/detail` (one municipality, two
+calculations): the taxes of both sides by recipient, the rows that change (imputed rental value,
+maintenance with the flat/actual flag per level, debt interest, other deductions that follow
+the income), the taxable income of canton and federal tax, the taxable wealth and the wealth
+tax, and `wealthBrake` where the canton limits the wealth tax by the yield. The map route passes
+the admission of the maps (`admitMapWork`, 503 with Retry-After when busy); the detail route
+does not (two calculations). Both have the body limit of the map routes, 600 tokens per 5 minutes
+with rate limit headers and Retry-After on a refusal by the scoped plugin. Usage log: type `reform` (migration
+`009_reform_type.sql`), the household like a row of the income map; the amounts of the home and
+the year of the purchase are never stored.
+
+### Page
+
+- The store is the income store as a variant (`kind: 'reform'`, like the year comparison), with
+  `erst=<year>` and `sort=tiefer` as the parameters of the page; the household is the shared one
+  of the maps.
+- Headline: the answer («Ohne Eigenmietwert in Zürich: CHF 2’629 weniger Steuern.»), the
+  first-time buyer control below it (above the map on small screens), summary with the counts of
+  winners and losers, ranking, detail card (`ReformDetail`: recipients today / from 2029 and
+  «Was sich ändert»).
+- Below the map (`ReformCalc`): the residence under both sets of rules, the rows that change,
+  and «Warum?» (`ReformWhy`): the rules side by side, the first-time buyer deduction per year,
+  what the map assumes, what is not known yet, the official sources (`REFORM_SOURCES`).
+- Methodology: `/datenschutz#eigenmietwert`.
+
+### Code
+
+| File                                   | Content                                                               |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `lib/taxes/homeReform.ts`              | the rules: first-time buyer limit and schedule, `reformHome`, example |
+| `lib/taxes/reformMap.ts`               | validation, both households, the map, the detail of a municipality    |
+| `server/api/reform-map.post.ts`        | the route (Server-Timing, usage log)                                  |
+| `server/api/reform-map/detail.post.ts` | one municipality: recipients, the rows that change                    |
+| `lib/steuerkarte/reform.ts`            | address codec, words, rows, sources of the page                       |
+| `composables/useReformMap.ts`          | the store: the income store as a variant, first buyer, detail         |
+| `components/reform/*.vue`              | first buyer, home, summary, detail card, rows, «Warum?», the section  |
+| `pages/eigenmietwert.vue`              | the page                                                              |
+
+Tests: `lib/taxes/test/homeReform.test.ts` (limit per civil status and year, schedule, the
+transformed home), `lib/taxes/test/reformMap.test.ts` (validation, today equals the income map,
+the rows per jurisdiction in all 26 cantons and for the federal tax, no mortgage, interest above
+the imputed rental value, the decline of the first-time buyer deduction 2019 to 2028, zero
+imputed rental value, negative other wealth, Bern art. 66, Vaud, a residence of an earlier
+state), `lib/steuerkarte/test/reform.test.ts` (address, words, rows).
+
 ## Static data (rebuild per year)
 
 ```bash
@@ -1266,4 +1377,7 @@ in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `canton
   very first request including the load of both years), 80 to 85 ms for one (another year A),
   below 1 ms when both are kept; 85 to 90 KB JSON, 17 to 18 KB gzip. `/api/year-map/detail`:
   2 to 3 ms, 1 KB
+- `/api/reform-map` (today and after the reform): 84 to 104 ms on the server for two batches
+  (174 ms for the very first request), 89 KB JSON; `/api/reform-map/detail`: below 1 ms, 0.7 KB.
+  Within the admission budget of a map request (two batches, like `/api/year-map`)
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)

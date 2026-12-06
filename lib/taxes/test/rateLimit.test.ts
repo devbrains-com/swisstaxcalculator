@@ -48,7 +48,9 @@ describe('Retry-After of the rate limit', () => {
       '/api/capital-map',
       '/api/marriage-map',
       '/api/year-map',
-      '/api/year-map/detail'
+      '/api/year-map/detail',
+      '/api/reform-map',
+      '/api/reform-map/detail'
     ]) {
       expect(isCalculationRoute(path)).toBe(true);
       expect(rateLimitRetryAfter(limited({ path }), now)).toBe(300);
@@ -288,7 +290,9 @@ describe('rate limits of the routes (nuxt.config.ts)', () => {
       '/api/capital-map': 600,
       '/api/marriage-map': 900,
       '/api/year-map': 600,
-      '/api/year-map/detail': 600
+      '/api/year-map/detail': 600,
+      '/api/reform-map': 600,
+      '/api/reform-map/detail': 600
     };
     for (const [route, tokensPerInterval] of Object.entries(limits)) {
       for (const url of [route, `${route}/`, `${route}?x=1`]) {
