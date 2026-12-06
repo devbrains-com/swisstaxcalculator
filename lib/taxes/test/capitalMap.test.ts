@@ -385,6 +385,7 @@ describe('capital map', () => {
       ['municipality as text', { bfs: '66' }],
       ['a municipality that does not exist', { year: 2026, bfs: 99999 }],
       ['a year without data', { year: 1999 }],
+      ['a year without pension capital taxes (before 2022)', { year: 2021 }],
       ['year as text', { year: '2026' }],
       ['partner of a single person', { partner: { capital: 0 } }],
       ['partner not an object', { relationship: 'm', partner: 5 }],

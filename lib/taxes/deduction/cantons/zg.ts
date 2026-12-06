@@ -3,7 +3,7 @@
  * 2026), Wegleitung 2025, KB ZG https://www.estv2.admin.ch/stp/kb/zg-de.pdf (Stand Februar 2026);
  * verified with the ESTV gross income set 2026.
  */
-import { cantonIncomeRules } from '../common';
+import { cantonIncomeRules, childcareCostsRuleWith } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
@@ -40,22 +40,35 @@ const rent: DeductionRule = {
 };
 
 /**
+ * [ZG-StG-33-5] Income limit of the rent share a) and (until 2011) of the childcare deductions:
+ * the law states 70'000, indexed (§ 45). 2010-2011: 76'000 (ESTV Steuermäppchen 2010, ZG
+ * Kinderbetreuungskosten "Reineinkommen ... 76 000 Fr."
+ * https://www.estv.admin.ch/dam/de/sd-web/jBr-2beBDsih/steuermaeppchen-2010-teil1-de.pdf#page=10;
+ * Bericht und Antrag 2012: "(teuerungsbereinigten) Reineinkommen bis Fr. 76'000.–"
+ * https://cdn.zg.ch/dam/jcr%3Ad12d0460-5d8b-43d4-8cac-66da7ff59f68/2012_Bericht-und-Antrag.pdf#page=12;
+ * ESTV calculator 2010: share up to 75'981, not from 76'067). 2012-2020: 76'400 (ESTV calculator,
+ * Baar, single: share up to 76'326 / 76'388 (2020), not from 76'412 / 76'475; the maximum of the
+ * share rose from 7'800 to 7'900 by the same indexation; no official table found).
+ */
+const indexedIncomeLimit = (year: number) => (year <= 2011 ? 76000 : 76400);
+
+/**
  * [ZG-StG-33-5] § 33 Abs. 1 Ziff. 5 until 2020 (Steuergesetzrevision accepted on 7.3.2021, "Geltendes
  * Recht" in the Antrag des Regierungsrats of 5.5.2020, Vorlage 3091.2
  * https://kr-geschaefte.zug.ch/dokumente/8727/3091-2-16308_Steuergesetz.pdf): "a) 20 Prozent der
  * Wohnungsmiete (exkl. Nebenkosten), höchstens jedoch (7'900) Franken im Jahr, bei einem
- * Reineinkommen bis zu 70'000 Franken; b) (4'000) Franken für steuerpflichtige Personen, denen ein
- * persönlicher Abzug nach Ziff. 1 Bst. a zusteht [married persons, persons living with children],
- * bei einem Reineinkommen bis zu 180'000 Franken; (2'000) Franken [the others] ... bis zu 90'000
- * Franken", the higher of a) and b) (ESTV items MaxAbzMiete_EK, AbzMietePauschal*_EK; the lump sums
- * b) exist from 2012). The income limits are applied as in the law (not indexed); verified with the
- * ESTV gross income sets 2010-2020.
+ * Reineinkommen bis zu 70'000 Franken [indexed: indexedIncomeLimit]; b) (4'000) Franken für
+ * steuerpflichtige Personen, denen ein persönlicher Abzug nach Ziff. 1 Bst. a zusteht [married
+ * persons, persons living with children], bei einem Reineinkommen bis zu 180'000 Franken; (2'000)
+ * Franken [the others] ... bis zu 90'000 Franken", the higher of a) and b) (ESTV items
+ * MaxAbzMiete_EK, AbzMietePauschal*_EK; the lump sums b) exist from 2012, their amounts and limits
+ * unchanged until 2020); verified with the ESTV gross income sets 2010-2020.
  */
 const rentUntil2020: DeductionRule['apply'] = (ctx) => {
   const h = ctx.household;
   const income = reineinkommen(ctx);
   const share =
-    income <= 70000
+    income <= indexedIncomeLimit(ctx.year)
       ? byFormat(ctx, 'MaxAbzMiete_EK', Math.floor(0.2 * rentExpenses(ctx) + 1e-9))
       : 0;
   const withPersonalA = h.married || h.unmarriedWithChildren;
@@ -71,18 +84,34 @@ const rentUntil2020: DeductionRule['apply'] = (ctx) => {
 };
 
 /**
- * Own childcare until 2011: only up to a Reineinkommen of 70'000 (the limit of the rent share).
- * Probed with the ESTV calculator 2011 (Baar, single and married, 1 child of 5): EigenBetr_EK
- * (3'300) and the rent share up to a net salary of 80'830, neither from 89'815 (law text of
- * 2010-2011 not found); from 2012 without an income limit
+ * Childcare until 2011 (§ 33 Abs. 2 old version, ESTV Steuermäppchen 2010, see
+ * indexedIncomeLimit): "Abziehbar für jedes Kind unter 16 Jahren für effektiv anfallende
+ * Betreuungskosten durch Dritte, höchstens 3 300 Fr., sofern das Reineinkommen ... 76 000 Fr.
+ * nicht übersteigt. Für jedes eigenbetreute Kind unter 16 Jahren, sofern das Reineinkommen ...
+ * 76 000 Fr. nicht übersteigt, können 3 300 Fr. abgezogen werden. Eine Kumulation der beiden
+ * Abzüge ist nicht möglich." From 2012: own care per child under 15 without income limit
+ * (§ 33 Abs. 2), third-party costs under 14 (StHG Art. 9 Abs. 2 lit. m).
  */
-const ownChildcareWithoutLimit = ownChildcareRule(15);
+const childcareAgeUntil2011 = 16;
+const isUntil2011AboveLimit = (ctx: Parameters<DeductionRule['apply']>[0]) =>
+  ctx.year <= 2011 && reineinkommen(ctx) > indexedIncomeLimit(ctx.year);
+
+const ownChildcareUntil2011 = ownChildcareRule(childcareAgeUntil2011, childcareAgeUntil2011);
+const ownChildcareFrom2012 = ownChildcareRule(15);
 const ownChildcare: DeductionRule = {
-  ...ownChildcareWithoutLimit,
-  apply: (ctx) =>
-    ctx.year < 2012 && reineinkommen(ctx) > 70000
-      ? undefined
-      : ownChildcareWithoutLimit.apply(ctx)
+  ...ownChildcareFrom2012,
+  apply: (ctx) => {
+    if (ctx.year > 2011) return ownChildcareFrom2012.apply(ctx);
+    return isUntil2011AboveLimit(ctx) ? undefined : ownChildcareUntil2011.apply(ctx);
+  }
+};
+
+const childcareCosts = childcareCostsRuleWith(undefined, (ctx) =>
+  ctx.year <= 2011 ? childcareAgeUntil2011 : undefined
+);
+const thirdPartyChildcare: DeductionRule = {
+  ...childcareCosts,
+  apply: (ctx) => (isUntil2011AboveLimit(ctx) ? undefined : childcareCosts.apply(ctx))
 };
 
 export const zg: CantonDeductionRules = {
@@ -90,6 +119,7 @@ export const zg: CantonDeductionRules = {
   // insurance 9'200 / 4'600, + 50 % without contributions to the 2nd pillar / 3a, + 1'600 per
   // child; lit. h: second earner up to (4'600) of the lower earned income
   income: cantonIncomeRules({
+    childcare: thirdPartyChildcare,
     social: [
       // [ZG-StG-33] § 33 Abs. 1 Ziff. 1: (24'000) for married persons and persons living with
       // children (no "allein": also cohabiting persons), (12'000) for the others
@@ -100,7 +130,7 @@ export const zg: CantonDeductionRules = {
       // Kind das 15. Altersjahr vollendet" (24'800 from 15)
       childRule((age) => (age < 15 ? 'SozKinderAlterUnter15_EK' : 'SozKinderAlterUeber14_EK')),
       // § 33 Abs. 2: "Für jedes am Ende der Steuerperiode weniger als 15 Jahre alte Kind ...
-      // (12 200) Franken für die eigene Betreuung"
+      // (12 200) Franken für die eigene Betreuung" (until 2011: under 16, income limit)
       ownChildcare,
       rent
     ]

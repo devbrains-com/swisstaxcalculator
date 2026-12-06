@@ -313,7 +313,9 @@ export const getCantonFortuneTaxRate = (cantonId: number, year: number, rateCant
  * indexed bounds of the fortune tarif (same method reproduces the official 2024/2026 tables).
  * 2027 uses the 2026 table until the 2027 regulation is published.
  */
-const geSupplementaryRatesUntil2024 = [0.1125, 0.1375, 0.3, 0.325, 0.525, 0.5625, 0.8, 0.85, 1.125, 1.35];
+const geSupplementaryRatesUntil2024 = [
+  0.1125, 0.1375, 0.3, 0.325, 0.525, 0.5625, 0.8, 0.85, 1.125, 1.35
+];
 
 /**
  * Lower bounds of the brackets 2010-2021: the bounds of the GE fortune tarif of the year (ESTV
@@ -507,14 +509,49 @@ export const getMaximumIncomeTaxBurden = (cantonId: number, isFamily: boolean, y
  * 3.0 per mille of the taxable fortune (§ 259c: 3.5 per mille in 2020-2023). The components are
  * reduced proportionally. (Not applied by the ESTV calculator 2022-2026; applied with 3.0 per mille
  * by the ESTV calculator before 2020, ESTV coverage sets 2010-2019.)
+ * Version of 2010 (§ 62 Abs. 1, Stand 1.1.2010, https://srl.lu.ch/api/de/versions/626/pdf_file#page=27):
+ * "diejenige durch die Vermögenssteuer bei einem Reinvermögen von über 200000 Franken 3,3 Promille
+ * dieses Vermögens nicht übersteigen" (3.0 per mille of the taxable fortune from 2011, G 2009 321,
+ * https://srl.lu.ch/api/de/versions/329/pdf_file#page=28). The ESTV calculator 2010 applies the
+ * 3.3 per mille as well (Hasle LU 2010, CHF 1 Mio gross, taxable 950'000: 3'064, not capped;
+ * 2011: 2'850 = 3.0 per mille). Net wealth: the fortune entered (with the own home).
  */
-const luFortuneTaxCaps: Record<number, number> = { 2010: 3.0, 2020: 3.5, 2024: 3.0 };
+const luFortuneTaxCaps: Record<number, number> = { 2011: 3.0, 2020: 3.5, 2024: 3.0 };
 
-export const getMaximumFortuneTaxBurden = (cantonId: number, year: number) => {
+export const getMaximumFortuneTaxBurden = (
+  cantonId: number,
+  year: number
+):
+  | {
+      perMille: number;
+      includesChurch: boolean;
+      of: 'taxableFortune' | 'netFortune';
+      aboveNetFortune: number;
+    }
+  | undefined => {
   if (cantonId !== CANTON.LU) return undefined;
+  if (year <= 2010)
+    return { perMille: 3.3, includesChurch: true, of: 'netFortune', aboveNetFortune: 200000 };
   const perMille = byYear(luFortuneTaxCaps, year);
-  return perMille !== undefined ? { perMille, includesChurch: true } : undefined;
+  return perMille !== undefined
+    ? { perMille, includesChurch: true, of: 'taxableFortune', aboveNetFortune: 0 }
+    : undefined;
 };
+
+/**
+ * [LU-StG-62] § 62 Abs. 2 StG, version of 2010 (Stand 1.1.2010, see getMaximumFortuneTaxBurden):
+ * "Übersteigt ... der Gesamtbetrag der Einkommens- und der Vermögenssteuer des Staates, der
+ * Einwohner- und Kirchgemeinde, berechnet auf dem gesamten steuerbaren Einkommen und Vermögen, 30
+ * Prozent des gesamten Reineinkommens, wird die Mehrbelastung um die Hälfte ... herabgesetzt. Die
+ * Gesamtbelastung durch die Staats-, Gemeinde- und Kirchensteuern darf 45 Prozent des
+ * Reineinkommens nicht übersteigen, muss aber mindestens 4,5 Promille des steuerbaren Vermögens
+ * betragen." Applied where the Reineinkommen is known (gross / net incomes: the income before the
+ * social deductions); the six components are reduced proportionally. Repealed from 2011.
+ */
+export const getCombinedBurdenRelief = (cantonId: number, year: number) =>
+  cantonId === CANTON.LU && year <= 2010
+    ? { percentOfNetIncome: 30, reduction: 0.5, maximumPercent: 45, minimumPerMille: 4.5 }
+    : undefined;
 
 /**
  * [BE-StG-66] Art. 66 StG BE (Vermögenssteuerbremse): the fortune taxes of canton, municipality
@@ -530,15 +567,27 @@ export const getFortuneTaxYieldLimit = (cantonId: number) =>
 
 /**
  * [TI-LT-290] TI Legge tributaria Art. 290: "L'imposta personale ammonta a 40 franchi l'anno.
- * I coniugi devono ciascuno l'intera imposta personale." (The ESTV calculator shows 20 per person
- * in most municipalities.) Statutory amounts override the personal taxes probed from ESTV.
+ * I coniugi devono ciascuno l'intera imposta personale." Until 2015: 20 franchi, due from the
+ * age of 20 (Direttive ai municipi 2013/1, 4.3: "ammonta a 20.- franchi all'anno ... hanno
+ * compiuto il 20.mo anno di età" https://m4.ti.ch/fileadmin/DFE/DC/DOC-DIRMUNICIPI/dirmu_2013_01.pdf#page=13);
+ * from 2016: 40 franchi from the age of 18 (Direttive 2017/1, 4.3: "40.- franchi all'anno (a
+ * partire dal 01.01.2016) ... il 18.mo anno di età"
+ * https://m4.ti.ch/fileadmin/DFE/DC/DOC-DIRMUNICIPI/dirmu_2017_01.pdf#page=13; the age limit
+ * of 2014-2015 is not documented in a published circular, assumed to change with the amount).
+ * The ESTV calculator shows 20 per person in all years. Statutory amounts override the personal
+ * taxes probed from ESTV.
  */
-export const getStatutoryPersonalTax = (cantonId: number) =>
-  cantonId === CANTON.TI ? { amount: 40, perPerson: true } : undefined;
+export const getStatutoryPersonalTax = (cantonId: number, year: number) => {
+  if (cantonId !== CANTON.TI) return undefined;
+  return year <= 2015
+    ? { amount: 20, perPerson: true, minimumAge: 20 }
+    : { amount: 40, perPerson: true, minimumAge: 18 };
+};
 
 /**
- * The personal tax is due by adults only (TI Art. 290 cpv. 1: "hanno compiuto il 18.mo anno di
- * età", LU § 230 Abs. 2, ESTV brochure "volljährig").
+ * The personal tax is due by adults only (TI Art. 290 cpv. 1 from 2016: "hanno compiuto il 18.mo
+ * anno di età", until 2015: the 20th year, see getStatutoryPersonalTax; LU § 230 Abs. 2, ESTV
+ * brochure "volljährig").
  */
 export const personalTaxMinimumAge = 18;
 

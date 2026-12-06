@@ -9,8 +9,10 @@
  *   - the municipalities in force on 1 January of each year (API /api/communes/snapshot)
  *   - mutations not yet in force (the API rejects future dates): «Laufende Projekte»
  *     (/de/projects), only the approved ones («Genehmigt») in force on 1 January of the target
- *   - permanent resident population per municipality and year: BFS STATPOP, PxWeb table
- *     px-x-0102010000_101 (2010 onwards, in the municipality state of its latest year)
+ *   - permanent resident population per municipality and year in the municipality state of that
+ *     year: BFS STATPOP, «Bilanz der ständigen Wohnbevölkerung nach Bezirken und Gemeinden»
+ *     (su-d-01.02.04.07, one sheet per year 1991-latest, «Bevölkerungsstand am 1. Januar»),
+ *     the current version found with the BFS DAM API (https://dam-api.bfs.admin.ch)
  *   - areas of the municipalities of a year: generalized boundaries of the BFS (GEOSTAT), npm package
  *     swiss-maps (as scripts/geo/build-geometry.sh)
  *
@@ -19,10 +21,18 @@
  *   - territory exchange: both municipalities keep their number (the municipality stays itself)
  *   - change of canton with a new number (Moutier 700 BE → 6831 JU, 2026): old → new number
  *   - split into several municipalities (none since 2009): the successor with the largest population
- *   - representative of a target municipality with several predecessors in year Y (one tax value of
- *     Y on the geometry of G): the predecessor with the largest permanent resident population in
- *     Y (STATPOP), if not all predecessors are in the table (merged before its latest year) the one
- *     with the largest area in the geometry of Y; ties: the predecessor keeping the number.
+ *   - population of the predecessors of a target municipality with several predecessors in year Y
+ *     (residents on 1 January of Y, STATPOP; municipalities that ended during Y: 31 December of
+ *     Y - 1; after the latest year of the table: its 31 December), so the taxes of the whole
+ *     predecessors can be weighted
+ *   - representative of such a target (an example: one tax value of Y on the geometry of G): the
+ *     predecessor with the largest population, without a population the one with the largest area
+ *     in the geometry of Y; ties: the predecessor keeping the number
+ *   - territory: partial territory transfers after Y (BFS territory exchanges, e.g. parts of
+ *     Lavertezzo and Cugnasco-Gerra to Verzasca 2020) are flagged per receiving target with the
+ *     ceding municipality and date: the predecessors do not cover its whole area
+ *   - stale: numbers the tax data of Y lists although the BFS ended them before 1 January of Y
+ *     (ESTV 2027 lists Moutier as BE 700: a Bern tax record on the JU municipality 6831)
  *
  * Usage: node scripts/geo/build-continuity.mjs [target years, default 2026,2027]
  * Needs: network access (BFS), npx (mapshaper, only for the area fallback), tar.
@@ -38,13 +48,14 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { inflateRawSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const AGV = 'https://www.agvchapp.bfs.admin.ch';
-const STATPOP =
-  'https://www.pxweb.bfs.admin.ch/api/v1/de/px-x-0102010000_101/px-x-0102010000_101.px';
+const DAM = 'https://dam-api.bfs.admin.ch/hub/api/dam/assets';
+const BILANZ = 'su-d-01.02.04.07';
 const SWISS_MAPS = 'swiss-maps@4.7.0';
 const targets = (process.argv[2] ?? '2026,2027').split(',').map(Number);
 
@@ -166,40 +177,110 @@ const loadPendingMutations = async () => {
   return groups;
 };
 
-/** Permanent resident population per BFS number and year (2010 to the latest year of the table) */
+/** Files of a zip archive (xlsx): name -> Buffer (stored or deflated entries) */
+const unzip = (buffer) => {
+  const files = new Map();
+  let end = buffer.length - 22;
+  while (end >= 0 && buffer.readUInt32LE(end) !== 0x06054b50) end--;
+  const count = buffer.readUInt16LE(end + 10);
+  let offset = buffer.readUInt32LE(end + 16);
+  for (let i = 0; i < count; i++) {
+    const method = buffer.readUInt16LE(offset + 10);
+    const size = buffer.readUInt32LE(offset + 20);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const local = buffer.readUInt32LE(offset + 42);
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
+    const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+    const data = buffer.subarray(start, start + size);
+    files.set(name, method === 8 ? inflateRawSync(data) : data);
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return files;
+};
+
+const xmlText = (xml) =>
+  xml
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+
+/** Sheets of an xlsx as name -> rows of { column letter: value } */
+const readXlsx = (buffer) => {
+  const files = unzip(buffer);
+  const text = (name) => files.get(name).toString('utf8');
+  const strings = [...text('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+    xmlText(m[1])
+  );
+  const rels = new Map(
+    [...text('xl/_rels/workbook.xml.rels').matchAll(/<Relationship [^>]*>/g)].map((m) => [
+      /Id="([^"]+)"/.exec(m[0])[1],
+      /Target="([^"]+)"/.exec(m[0])[1].replace(/^\/?(xl\/)?/, 'xl/')
+    ])
+  );
+  const sheets = new Map();
+  for (const m of text('xl/workbook.xml').matchAll(/<sheet [^>]*>/g)) {
+    const name = xmlText(/name="([^"]+)"/.exec(m[0])[1]);
+    const xml = text(rels.get(/r:id="([^"]+)"/.exec(m[0])[1]));
+    const rows = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((row) => {
+      const cells = {};
+      for (const c of row[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const value = /<v>([\s\S]*?)<\/v>/.exec(c[3] ?? '')?.[1];
+        if (value === undefined) continue;
+        cells[c[1]] = c[2].includes('t="s"') ? strings[Number(value)] : xmlText(value);
+      }
+      return cells;
+    });
+    sheets.set(name, rows);
+  }
+  return sheets;
+};
+
+/**
+ * Permanent resident population per BFS number in the municipality state of each year: the BFS
+ * Bilanz (one sheet per year): 1 January of the year (column B) and 31 December (column J).
+ */
 const loadPopulation = async () => {
-  const meta = JSON.parse(await get(STATPOP));
-  const [yearVar, placeVar, typeVar, nationVar, sexVar, ageVar] = meta.variables;
-  const places = placeVar.values.filter((code) => /^\d{4}$/.test(code));
-  const query = {
-    query: [
-      [yearVar, yearVar.values],
-      [placeVar, places],
-      [typeVar, ['1']],
-      [nationVar, ['-99999']],
-      [sexVar, ['-99999']],
-      [ageVar, ['-99999']]
-    ].map(([variable, values]) => ({ code: variable.code, selection: { filter: 'item', values } })),
-    response: { format: 'json-stat2' }
-  };
-  const response = await fetch(STATPOP, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(query)
-  });
-  if (!response.ok) throw new Error(`BFS PxWeb: ${response.status}`);
-  const data = await response.json();
-  const years = Object.keys(data.dimension[yearVar.code].category.index).map(Number);
-  const placeIndex = data.dimension[placeVar.code].category.index;
-  const [, nPlaces] = data.size;
-  const byYear = new Map(years.map((y) => [y, new Map()]));
-  years.forEach((year, yi) => {
-    for (const [code, pi] of Object.entries(placeIndex)) {
-      const value = data.value[yi * nPlaces + pi];
-      if (Number(code) !== 8100 && value !== null) byYear.get(year).set(Number(code), value);
+  const assets = JSON.parse(await get(`${DAM}?orderNr=${BILANZ}&language=de&limit=100`)).data;
+  const asset = assets
+    .filter(
+      (a) =>
+        a.bfs.lifecycleGroup === 'CURRENT' &&
+        /nach Bezirken und Gemeinden/.test(a.description.titles.main)
+    )
+    .sort((a, b) => b.bfs.embargo.localeCompare(a.bfs.embargo))[0];
+  if (!asset) throw new Error(`BFS ${BILANZ}: no current asset`);
+  const response = await fetch(`${DAM}/${asset.ids.damId}/master`);
+  if (!response.ok) throw new Error(`BFS ${BILANZ}: HTTP ${response.status}`);
+  const sheets = readXlsx(Buffer.from(await response.arrayBuffer()));
+  const january = new Map();
+  const december = new Map();
+  for (const [name, rows] of sheets) {
+    if (!/^\d{4}$/.test(name)) continue;
+    const jan = new Map();
+    const dec = new Map();
+    for (const row of rows) {
+      // «......0179 Sternenberg» (recent sheets) or « 179 Sternenberg» (older ones)
+      const id = /^(?:\.{6})?\s*(\d{1,4}) \S/.exec(row.A ?? '')?.[1];
+      if (!id || !/^\d+$/.test(row.B ?? '') || !/^\d+$/.test(row.J ?? '')) continue;
+      jan.set(Number(id), Number(row.B));
+      dec.set(Number(id), Number(row.J));
     }
-  });
-  return { years, byYear, stateYear: years.at(-1) };
+    january.set(Number(name), jan);
+    december.set(Number(name), dec);
+  }
+  const years = [...january.keys()].sort((a, b) => a - b);
+  return {
+    source: `${DAM}/${asset.ids.damId}/master (BFS ${BILANZ}: ${asset.description.titles.main})`,
+    years,
+    january,
+    december,
+    stateYear: years.at(-1)
+  };
 };
 
 /** Areas (m²) of the municipalities of a swiss-maps year (generalized BFS boundaries) */
@@ -239,7 +320,7 @@ const firstOf = (year) => `${year}-01-01`;
  * A number the tax data still lists after the BFS ended it (stale ESTV lists) is followed from the
  * mutation that ended it.
  */
-const createResolver = (mutations, population) => {
+const createResolver = (mutations, aliveOn) => {
   const endedBy = (id) =>
     mutations.filter((m) => m.transitions.has(id) && !m.transitions.get(id).has(id));
 
@@ -251,20 +332,20 @@ const createResolver = (mutations, population) => {
     )[0];
   };
 
-  return async (id, taxYear, targetYear, targetPopulation, events) => {
+  return async (id, taxYear, targetYear, targetPopulation, events, stale = new Map()) => {
     const start = firstOf(taxYear);
-    // the state of a future tax year is the state of today plus the approved mutations
-    const alive = await snapshot(start <= today ? start : today);
-    const pendingEnd = mutations.some(
-      (m) => m.pending && m.date <= start && m.transitions.has(id) && !m.transitions.get(id).has(id)
-    );
+    // the state of a future tax year is the state of today plus the approved mutations in force
+    // on 1 January of the tax year (a new number such as Clairval 718, 2027, is a municipality of
+    // the tax year before its date has passed)
+    const alive = await aliveOn(taxYear);
     // mutations after `from` are applied (inclusive: the mutation that ended a stale number)
     let isAfterStart = (m) => m.date > start;
-    if (!alive.has(id) || pendingEnd) {
+    if (!alive.has(id)) {
       const ended = endedBy(id).filter((m) => m.date <= start);
       if (ended.length === 0) throw new Error(`${id} (${taxYear}) is not a municipality of the BFS`);
       const { date } = ended.at(-1);
       events.push(`${id}: no longer a municipality on ${start} (ended ${date}), followed`);
+      stale.set(id, date);
       isAfterStart = (m) => m.date >= date;
     }
     let current = id;
@@ -294,8 +375,6 @@ const [historic, pending, population] = await Promise.all([
 const mutations = [...historic, ...pending].sort(
   (a, b) => a.date.localeCompare(b.date) || a.number - b.number
 );
-const resolveId = createResolver(mutations, population);
-
 /** Municipalities in force on 1 January of a year (future years: today + approved mutations) */
 const municipalitiesOf = async (year) => {
   if (firstOf(year) <= today) return new Set((await snapshot(firstOf(year))).keys());
@@ -310,19 +389,71 @@ const municipalitiesOf = async (year) => {
   return ids;
 };
 
-const populationOf = (year) =>
-  population.byYear.get(Math.min(Math.max(year, population.years[0]), population.stateYear));
+const resolveId = createResolver(mutations, municipalitiesOf);
+
+/**
+ * Population per municipality of the tax year (BFS Bilanz, the sheet of a year is in the state of
+ * its end): 1 January of the year; else 31 December of the year before (municipalities that ended
+ * during the year, e.g. Bellinzona 2.4.2017); after the table: its latest 31 December by number,
+ * new numbers as the sum of the municipalities continuing in them
+ */
+const populationCache = new Map();
+const populationOf = async (year) => {
+  if (!populationCache.has(year)) {
+    const values = new Map();
+    const latest = population.december.get(population.stateYear);
+    if (year > population.stateYear) {
+      for (const [id, value] of latest) {
+        const to = await resolveId(id, population.stateYear + 1, year, new Map(), []);
+        if (to !== id) values.set(to, (values.get(to) ?? 0) + value);
+      }
+      latest.forEach((value, id) => values.set(id, value));
+    }
+    population.december.get(year - 1)?.forEach((value, id) => values.set(id, value));
+    population.january.get(year)?.forEach((value, id) => values.set(id, value));
+    populationCache.set(year, values);
+  }
+  return populationCache.get(year);
+};
+
+/** The municipality of `target` a number continues in after a date (exclusive) */
+const forwardAfter = (id, date, target) => {
+  let current = id;
+  for (const m of mutations) {
+    if (m.date <= date || m.date > firstOf(target)) continue;
+    const successors = m.transitions.get(current);
+    if (!successors || successors.has(current)) continue;
+    current = [...successors].sort((a, b) => a - b)[0];
+  }
+  return current;
+};
+
+/**
+ * Partial territory transfers after 1 January of the tax year up to the target: territory
+ * exchanges of a municipality that continues (its successors contain itself), per receiving
+ * target municipality the ceding numbers and dates (only between different targets)
+ */
+const territoryTransfers = (year, target) => {
+  const territory = {};
+  for (const m of mutations) {
+    if (m.date <= firstOf(year) || m.date > firstOf(target)) continue;
+    for (const [from, successors] of m.transitions) {
+      if (!successors.has(from)) continue;
+      for (const to of successors) {
+        if (to === from) continue;
+        const gainer = forwardAfter(to, m.date, target);
+        if (gainer === forwardAfter(from, m.date, target)) continue;
+        territory[gainer] = [...(territory[gainer] ?? []), [from, m.date]];
+      }
+    }
+  }
+  return territory;
+};
 
 for (const target of targets) {
   const targetIds = await municipalitiesOf(target);
-  // population of the target municipalities: sum over the table state (latest STATPOP year)
-  const targetPopulation = new Map();
-  const tableEvents = [];
-  for (const [id, value] of populationOf(population.stateYear)) {
-    // population at the end of the year: the municipalities in force on 1 January after it
-    const to = await resolveId(id, population.stateYear + 1, target, new Map(), tableEvents);
-    targetPopulation.set(to, (targetPopulation.get(to) ?? 0) + value);
-  }
+  // population of the target municipalities (split successors): the latest population
+  const targetPopulation = await populationOf(target);
 
   const years = {};
   const notes = [];
@@ -335,8 +466,9 @@ for (const target of targets) {
     const moved = {};
     const predecessors = new Map();
     const events = [];
+    const staleIds = new Map();
     for (const { BfsID } of locations) {
-      const to = await resolveId(BfsID, year, target, targetPopulation, events);
+      const to = await resolveId(BfsID, year, target, targetPopulation, events, staleIds);
       if (!targetIds.has(to)) throw new Error(`${year} ${BfsID} → ${to}: not a municipality of ${target}`);
       if (to !== BfsID) moved[BfsID] = to;
       predecessors.set(to, [...(predecessors.get(to) ?? []), BfsID]);
@@ -345,15 +477,18 @@ for (const target of targets) {
     if (missing.length) notes.push(`${year}: municipalities of ${target} without tax data: ${missing}`);
     if (events.length) notes.push(...events.map((e) => `${year}: ${e}`));
 
-    // representative predecessor of merged municipalities
+    // population of the predecessors of merged municipalities (1 January of the tax year) and the
+    // representative predecessor (an example)
+    const pop = await populationOf(year);
+    const populationOfYear = {};
     const representative = {};
-    // population at the end of the year before (31 December, the state of 1 January)
-    const pop = populationOf(year - 1);
     for (const [to, from] of predecessors) {
       if (from.length < 2) continue;
+      for (const id of from) if (pop.has(id)) populationOfYear[id] = pop.get(id);
       let basis = 'population';
       let weight = (id) => pop.get(id);
       if (from.some((id) => weight(id) === undefined)) {
+        notes.push(`${year}: no population of ${from.filter((id) => !pop.has(id))} (→ ${to})`);
         basis = 'area';
         const areas = loadAreas(Math.min(year, 2026));
         weight = (id) => areas.get(id);
@@ -367,7 +502,14 @@ for (const target of targets) {
       )[0];
       representative[to] = basis === 'population' ? chosen : [chosen, basis];
     }
-    years[year] = { moved, representative };
+    const territory = territoryTransfers(year, target);
+    years[year] = {
+      moved,
+      representative,
+      population: populationOfYear,
+      ...(Object.keys(territory).length ? { territory } : {}),
+      ...(staleIds.size ? { stale: Object.fromEntries(staleIds) } : {})
+    };
   }
 
   const output = {
@@ -376,7 +518,7 @@ for (const target of targets) {
     sources: [
       `${AGV}/api/communes/mutations (BFS, Amtliches Gemeindeverzeichnis)`,
       ...(pendingUsed.length ? [`${AGV}/de/projects (approved, in force ${firstOf(target)})`] : []),
-      `${STATPOP} (BFS STATPOP ${population.years[0]}-${population.stateYear})`,
+      `${population.source}, ${population.years[0]}-${population.stateYear}`,
       `${SWISS_MAPS} (BFS generalized boundaries, area fallback)`
     ],
     pending: pendingUsed.map((m) => m.names.join(', ')),

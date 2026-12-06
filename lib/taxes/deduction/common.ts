@@ -316,13 +316,14 @@ const generalDeductions: DeductionRule[] = [
  * maximum(ctx) where the table differs from the law); entered costs only (childcareCostsPerChild)
  */
 export const childcareCostsRuleWith = (
-  maximum?: (ctx: DeductionContext) => number | undefined
+  maximum?: (ctx: DeductionContext) => number | undefined,
+  maxAge?: (ctx: DeductionContext) => number | undefined
 ): DeductionRule => ({
   id: 'FremdBetr_EK',
   source: 'input',
   apply: (ctx) => {
     if (!tableItem(ctx, 'FremdBetr_EK')) return undefined;
-    const costs = childcareCostsPerChild(ctx);
+    const costs = childcareCostsPerChild(ctx, maxAge?.(ctx));
     const max = maximum?.(ctx);
     return costs.map((cost, index) => ({
       target: `K${index + 1}`,

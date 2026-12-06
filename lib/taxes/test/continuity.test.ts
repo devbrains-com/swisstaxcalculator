@@ -20,7 +20,10 @@ const synthetic: ContinuityFile = {
     '2028': {
       // 10 + 11 -> 50 (merger, 11 the largest), 20 -> 21 (incorporation), 30 continues
       moved: { '10': 50, '11': 50, '20': 21 },
-      representative: { '50': 11, '21': [21, 'area'] }
+      representative: { '50': 11, '21': [21, 'area'] },
+      population: { '10': 100, '11': 300 },
+      territory: { '30': [[21, '2029-01-01']] },
+      stale: { '20': '2028-01-01' }
     }
   }
 };
@@ -48,6 +51,20 @@ describe('createMunicipalityContinuity', () => {
     expect(c.representative(10)).toBeUndefined();
   });
 
+  test('population weights of the predecessors, partial territory and stale records', () => {
+    expect(c.weights(50)).toEqual([
+      [10, 0.25],
+      [11, 0.75]
+    ]);
+    expect(c.weights(30)).toEqual([[30, 1]]);
+    expect(c.weights(21)).toBeUndefined(); // no population
+    expect(c.weights(10)).toBeUndefined();
+    expect(c.population(11)).toBe(300);
+    expect(c.partialTerritory(30)).toEqual([[21, '2029-01-01']]);
+    expect(c.partialTerritory(50)).toEqual([]);
+    expect([c.staleSince(20), c.staleSince(21)]).toEqual(['2028-01-01', undefined]);
+  });
+
   test('rejects a tax year without continuity', () => {
     expect(() => createMunicipalityContinuity(synthetic, 2029, [])).toThrow(/2029/);
   });
@@ -56,8 +73,11 @@ describe('createMunicipalityContinuity', () => {
 /** Municipality ids of the map geometry of a year (public/geo/ch-<year>.topo.json) */
 const geometryIds = (year: number) =>
   new Set<number>(
-    JSON.parse(readFileSync(`./public/geo/ch-${year}.topo.json`).toString()).objects.municipalities
-      .geometries.map((geometry: { id: number | string }) => Number(geometry.id))
+    JSON.parse(
+      readFileSync(`./public/geo/ch-${year}.topo.json`).toString()
+    ).objects.municipalities.geometries.map((geometry: { id: number | string }) =>
+      Number(geometry.id)
+    )
   );
 
 // Areas without inhabitants and without taxes of their own (Staatswald Galm, comunanze TI)
@@ -79,19 +99,26 @@ describe('continuity data (data/parsed/continuity/)', () => {
       expect(Object.keys(file.years).map(Number)).toEqual(years);
     });
 
-    test.each(years)('every municipality of %i is on the map, every map municipality has one', async (year) => {
-      const c = await loadMunicipalityContinuity(year, target);
-      const mapped = c.targetIds();
-      expect(mapped.filter((id) => !ids.has(id))).toEqual([]);
-      expect([...ids].filter((id) => !mapped.includes(id) && !withoutTaxes.includes(id))).toEqual(
-        []
-      );
-      for (const id of mapped) {
-        const representative = c.representative(id) as number;
-        expect(c.predecessors(id)).toContain(representative);
-        expect(c.toTarget(representative)).toBe(id);
+    test.each(years)(
+      'every municipality of %i is on the map, every map municipality has one',
+      async (year) => {
+        const c = await loadMunicipalityContinuity(year, target);
+        const mapped = c.targetIds();
+        expect(mapped.filter((id) => !ids.has(id))).toEqual([]);
+        expect([...ids].filter((id) => !mapped.includes(id) && !withoutTaxes.includes(id))).toEqual(
+          []
+        );
+        for (const id of mapped) {
+          const representative = c.representative(id) as number;
+          expect(c.predecessors(id)).toContain(representative);
+          expect(c.toTarget(representative)).toBe(id);
+          // every merged municipality can be weighted by the population of its predecessors
+          const weights = c.weights(id);
+          expect(weights?.map(([from]) => from)).toEqual(c.predecessors(id));
+          expect(weights?.reduce((acc, [, w]) => acc + w, 0)).toBeCloseTo(1, 10);
+        }
       }
-    });
+    );
   });
 
   test('mergers and the change of canton of Moutier', async () => {
@@ -121,5 +148,29 @@ describe('continuity data (data/parsed/continuity/)', () => {
     expect(c.predecessors(6078)).toEqual([6052, 6057, 6061]); // Unnergoms
     expect(c.predecessors(6297)).toEqual([6004, 6281, 6297]); // Baltschieder, Eggerberg -> Visp
     expect(c.representative(1069)).toBe(1069); // Weggis is larger than Greppen
+  });
+
+  test('historical population of the predecessors (BFS Bilanz, state of the tax year)', async () => {
+    if (!getParsedTaxYears().includes(2019)) return;
+    // Verzasca (17.10.2020): Brione, Corippo, Frasco, Sonogno, Vogorno on 1.1.2019
+    const c = await loadMunicipalityContinuity(2019, 2026);
+    expect(c.predecessors(5399)).toEqual([5095, 5102, 5105, 5129, 5135]);
+    expect([5095, 5102, 5105, 5129, 5135].map(c.population)).toEqual([177, 11, 112, 86, 282]);
+    expect(c.representative(5399)).toBe(5135); // Vogorno
+    // ... and parts of Lavertezzo and Cugnasco-Gerra (18.10.2020), not among the predecessors
+    expect(c.partialTerritory(5399)).toEqual([
+      [5112, '2020-10-18'],
+      [5138, '2020-10-18']
+    ]);
+    expect((await loadMunicipalityContinuity(2021, 2026)).partialTerritory(5399)).toEqual([]);
+  });
+
+  test('2027: ESTV lists Moutier as BE 700, a stale Bern record on JU 6831', async () => {
+    const c = await loadMunicipalityContinuity(2027, 2027);
+    expect(c.toTarget(700)).toBe(6831);
+    expect(c.staleSince(700)).toBe('2026-01-01');
+    const fresh = await loadMunicipalityContinuity(2026, 2026);
+    expect(fresh.toTarget(6831)).toBe(6831);
+    expect(fresh.staleSince(6831)).toBeUndefined();
   });
 });

@@ -34,12 +34,19 @@ const isMarried = (f: EstvFixtureCase) => ['m', 'rp'].includes(f.scenario.relati
 const fortuneTaxes = (f: EstvFixtureCase) =>
   f.estv.taxesFortuneCanton + f.estv.taxesFortuneCity + f.estv.taxesFortuneChurch;
 
-/** [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, else 3.0 per mille */
-const luFortuneTaxCap = (f: EstvFixtureCase) =>
-  (Math.floor(f.scenario.fortune / 1000) *
-    1000 *
-    ((f.year ?? 0) >= 2020 && (f.year ?? 0) <= 2023 ? 3.5 : 3.0)) /
-  1000;
+/**
+ * [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, else 3.0 per mille of the taxable
+ * fortune; 2010: 3.3 per mille of a net wealth above 200'000 (the fortune entered)
+ */
+const luFortuneTaxCap = (f: EstvFixtureCase) => {
+  const year = f.year ?? 0;
+  if (year <= 2010)
+    return f.scenario.fortune > 200000 ? (f.scenario.fortune * 3.3) / 1000 : Infinity;
+  return (
+    (Math.floor(f.scenario.fortune / 1000) * 1000 * (year >= 2020 && year <= 2023 ? 3.5 : 3.0)) /
+    1000
+  );
+};
 
 /** Start of the top bracket of the income tarif (the data of the year is loaded by the test) */
 const topRateThreshold = (cantonId: number, year: number, f: EstvFixtureCase) => {
@@ -54,8 +61,9 @@ const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number)
 
 const deviations: KnownDeviation[] = [
   {
+    // 40 per person from 2016 (until 2015 20, as ESTV)
     id: 'TI-LT-290 (single: 40 instead of 20)',
-    years: allYears,
+    years: allYears.filter((year) => year >= 2016),
     canton: 'TI',
     components: ['taxesPersonnel'],
     applies: (f) => !isMarried(f),
@@ -64,7 +72,7 @@ const deviations: KnownDeviation[] = [
   },
   {
     id: 'TI-LT-290 (married: 2 x 40 instead of 2 x 20)',
-    years: allYears,
+    years: allYears.filter((year) => year >= 2016),
     canton: 'TI',
     components: ['taxesPersonnel'],
     applies: isMarried,
@@ -151,7 +159,8 @@ const deviations: KnownDeviation[] = [
     applies: () => true,
     min: -Infinity,
     max: 0,
-    validate: (f, ours) => Math.abs(ours.taxesFortuneChurch * 4 / 3 - f.estv.taxesFortuneChurch) <= 3
+    validate: (f, ours) =>
+      Math.abs((ours.taxesFortuneChurch * 4) / 3 - f.estv.taxesFortuneChurch) <= 3
   },
   {
     // ESTV 2010: the 23 % limit of the income taxes on the unrounded taxable income (312'345:

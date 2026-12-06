@@ -345,7 +345,9 @@ const calculateTaxesBase = (
     taxableIncome: taxableIncomeCanton,
     taxableFortune: taxableFortuneCanton,
     taxableFortuneExact,
-    wealthYield
+    wealthYield,
+    netFortune: netFortuneOf(taxInput),
+    incomeBeforeSocialDeductions
   };
 };
 
@@ -375,19 +377,31 @@ const calculateTaxesBund = (
   includeChildrenDeduction: boolean
 ) => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  let taxesIncomeBund = roundChf(
-    calculateTaxesForTarif(0, taxInput.year, tarifGroup, 'EINKOMMENSSTEUER', taxableIncomeBund)
+  // the tarif amount in francs and cents (rounded to the franc only at the end)
+  let taxesIncomeBund = calculateTaxesForTarif(
+    0,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeBund
   );
 
   if (includeChildrenDeduction && taxInput.children > 0) {
     // Elterntarif: reduction of the tax amount per child (art. 36 para. 2bis DBG),
     // the tax cannot become negative
-    taxesIncomeBund = roundChfMin0(
-      subtract(taxesIncomeBund, chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children))
+    taxesIncomeBund = chf(
+      Math.max(
+        subtract(
+          taxesIncomeBund,
+          chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children)
+        ),
+        0
+      )
     );
   }
-  // [FED-DBG-36-3] art. 36 para. 3 DBG: "Steuerbeträge unter 25 Franken werden nicht erhoben"
+  // [FED-DBG-36-3] art. 36 para. 3 DBG: "Steuerbeträge unter 25 Franken werden nicht erhoben":
+  // applied to the final amount before rounding (24.64 is not levied, ESTV: 0)
   if (taxesIncomeBund < federalMinimumTax) taxesIncomeBund = chf(0);
 
-  return { taxesIncomeBund };
+  return { taxesIncomeBund: roundChf(taxesIncomeBund) };
 };

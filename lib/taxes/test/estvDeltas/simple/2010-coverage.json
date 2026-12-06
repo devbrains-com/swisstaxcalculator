@@ -115,78 +115,6 @@
   "taxesIncomeCanton": -1,
   "taxesIncomeCity": -1
  },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
  "2010 Bevaix (NE 6402 202200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
   "taxesFortuneChurch": -1
  },
@@ -237,78 +165,6 @@
  "2010 Brig-Glis (VS 6002 390000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
   "taxesIncomeCanton": 4680,
   "taxesIncomeCity": 3863
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
-  "taxesPersonnel": 20
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
-  "taxesPersonnel": 40
- },
- "2010 Centovalli (TI 5397 665102000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
-  "taxesPersonnel": 40
  },
  "2010 Châbles (FR 2005 147400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": 1,
@@ -390,57 +246,10 @@
  "2010 Dozwil (TG 4406 858004000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
   "taxesIncomeCity": 1
  },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
-  "taxesFortuneCanton": -2,
-  "taxesFortuneCity": -3
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
-  "taxesFortuneCanton": -1,
-  "taxesFortuneCity": -1
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
-  "taxesFortuneCity": -1
- },
  "2010 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
   "taxesIncomeCanton": -4,
   "taxesIncomeCity": -5,
-  "taxesIncomeChurch": -1,
-  "taxesFortuneCity": -1
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
-  "taxesFortuneCanton": -9,
-  "taxesFortuneCity": -14,
-  "taxesFortuneChurch": -2
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
-  "taxesFortuneCanton": -42,
-  "taxesFortuneCity": -62,
-  "taxesFortuneChurch": -9
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
-  "taxesFortuneCanton": -3,
-  "taxesFortuneCity": -5,
-  "taxesFortuneChurch": -1
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
-  "taxesFortuneCanton": -610,
-  "taxesFortuneCity": -895,
-  "taxesFortuneChurch": -183
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
-  "taxesFortuneCanton": -10,
-  "taxesFortuneCity": -15,
-  "taxesFortuneChurch": -3
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
-  "taxesFortuneCanton": -69,
-  "taxesFortuneCity": -100,
-  "taxesFortuneChurch": -17
- },
- "2010 Entlebuch (LU 1002 616200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
-  "taxesFortuneCanton": -14,
-  "taxesFortuneCity": -20,
-  "taxesFortuneChurch": -3
+  "taxesIncomeChurch": -1
  },
  "2010 Gersau (SZ 1311 644200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
   "taxesIncomeCanton": -2,

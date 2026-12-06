@@ -21,10 +21,29 @@ export interface ContinuityYear {
   /** BFS number of Y -> BFS number of G, only numbers that change (others continue as they are) */
   moved: Record<string, number>;
   /**
-   * Target municipalities with several predecessors in Y: the predecessor whose taxes represent
-   * it, chosen by the largest population (a number), else [number, 'area' | 'number']
+   * Target municipalities with several predecessors in Y: an example predecessor (the largest
+   * population, a number; else [number, 'area' | 'number']). For a value of the whole target
+   * weight the predecessors by `population`.
    */
   representative: Record<string, number | [number, Exclude<ContinuityBasis, 'single'>]>;
+  /**
+   * Permanent residents of the predecessors of the targets with several predecessors (BFS STATPOP
+   * «Bilanz der ständigen Wohnbevölkerung nach Bezirken und Gemeinden»: 1 January of Y in the
+   * municipality state of Y; ended during Y: 31 December of Y - 1)
+   */
+  population?: Record<string, number>;
+  /**
+   * Targets that received part of the territory of another municipality after 1 January of Y
+   * (BFS territory exchanges): [ceding BFS number, date]. The predecessors do not cover the whole
+   * target (e.g. Verzasca 2020: parts of Lavertezzo and Cugnasco-Gerra).
+   */
+  territory?: Record<string, [number, string][]>;
+  /**
+   * Numbers the tax data of Y lists although the BFS ended them before or on 1 January of Y
+   * (stale ESTV lists) -> date of the end. The tax values are those of the old record, e.g. ESTV
+   * 2027 lists Moutier as BE 700 (ended 1.1.2026): Bern taxes on the JU municipality 6831.
+   */
+  stale?: Record<string, string>;
 }
 
 export interface ContinuityFile {
@@ -46,12 +65,26 @@ export interface MunicipalityContinuity {
   toTarget: (bfsId: number) => number | undefined;
   /** Municipalities of Y that continue in a municipality of G (ascending, empty if none) */
   predecessors: (targetId: number) => number[];
-  /** The municipality of Y whose taxes stand for a municipality of G (undefined if none) */
+  /**
+   * An example municipality of Y whose taxes stand for a municipality of G (undefined if none);
+   * aggregate the predecessors with `weights` for a value of the whole municipality
+   */
   representative: (targetId: number) => number | undefined;
   /** How the representative was chosen ('single': the only predecessor) */
   representativeBasis: (targetId: number) => ContinuityBasis | undefined;
   /** All municipalities of G with a predecessor in Y */
   targetIds: () => number[];
+  /**
+   * Population weights of the predecessors of a municipality of G (shares summing to 1, ascending
+   * by number; a single predecessor: 1), undefined without predecessors or populations
+   */
+  weights: (targetId: number) => [number, number][] | undefined;
+  /** Residents of a predecessor (targets with several predecessors only) */
+  population: (bfsId: number) => number | undefined;
+  /** Partial territory received after Y: [ceding BFS number, date] (empty: complete coverage) */
+  partialTerritory: (targetId: number) => [number, string][];
+  /** Date the BFS ended a number the tax data of Y still lists (a stale record), else undefined */
+  staleSince: (bfsId: number) => string | undefined;
 }
 
 /**
@@ -90,7 +123,20 @@ export const createMunicipalityContinuity = (
     predecessors: (targetId) => [...(predecessors.get(targetId) ?? [])],
     representative: (targetId) => representativeOf(targetId)?.[0],
     representativeBasis: (targetId) => representativeOf(targetId)?.[1],
-    targetIds: () => [...predecessors.keys()].sort((a, b) => a - b)
+    targetIds: () => [...predecessors.keys()].sort((a, b) => a - b),
+    weights: (targetId) => {
+      const from = predecessors.get(targetId);
+      if (!from) return undefined;
+      if (from.length === 1) return [[from[0], 1]];
+      const residents = from.map((id) => data.population?.[String(id)]);
+      if (residents.some((value) => value === undefined)) return undefined;
+      const total = (residents as number[]).reduce((acc, value) => acc + value, 0);
+      if (total === 0) return undefined;
+      return from.map((id, i) => [id, (residents[i] as number) / total]);
+    },
+    population: (bfsId) => data.population?.[String(bfsId)],
+    partialTerritory: (targetId) => [...(data.territory?.[String(targetId)] ?? [])],
+    staleSince: (bfsId) => data.stale?.[String(bfsId)]
   };
 };
 
@@ -103,16 +149,11 @@ export const getContinuityTargets = () =>
     .sort((a, b) => a - b);
 
 export const loadContinuityFile = (target: number) =>
-  memoize(`continuity/${target}`, () =>
-    readDataJson<ContinuityFile>(`continuity/${target}.json`)
-  );
+  memoize(`continuity/${target}`, () => readDataJson<ContinuityFile>(`continuity/${target}.json`));
 
 /** Continuity of the municipalities of the tax year `year` to the geometry year `target` */
 export const loadMunicipalityContinuity = async (year: number, target: number) => {
-  const [file, locations] = await Promise.all([
-    loadContinuityFile(target),
-    getTaxLocations(year)
-  ]);
+  const [file, locations] = await Promise.all([loadContinuityFile(target), getTaxLocations(year)]);
   return createMunicipalityContinuity(
     file,
     year,

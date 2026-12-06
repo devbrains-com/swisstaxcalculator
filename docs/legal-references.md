@@ -27,7 +27,11 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - https://www.fedlex.admin.ch/eli/oc/2022/575/de, https://www.fedlex.admin.ch/eli/oc/2023/493/de,
   https://www.fedlex.admin.ch/eli/oc/2024/479/de, https://www.fedlex.admin.ch/eli/cc/2026/486/de
 - Abs. 3 is applied to every year ("Steuerbeträge unter 25 Franken werden nicht erhoben"; the ESTV
-  results have no federal tax between 1 and 24 CHF).
+  results have no federal tax between 1 and 24 CHF), to the final amount: the tarif amount in
+  francs and cents less the reduction per child, compared with 25 before it is rounded to the
+  franc (single 2022, taxable 17'700: 24.64 → 0, ESTV 0; 17'800: 25; married with 1 child 2026:
+  55'900 → 0, 56'000 → 26, ESTV the same). Not applied to capital payments (Art. 38: one fifth of
+  the Art. 36 tarif, no minimum).
 - Code: `lib/taxes/income/index.ts` (`bundTaxReductionPerChild`, `federalMinimumTax`)
 
 ### [FED-DEPENDENT-CHILD] Children who count for the parent tariff and the child credits
@@ -118,7 +122,12 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 - Legge tributaria TI Art. 290: "L'imposta personale ammonta a 40 franchi l'anno. I coniugi devono
   ciascuno l'intera imposta personale."
 - https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/legge/num/580
-- ESTV calculator deviation: 20 per person in most municipalities.
+- Until 2015: 20 CHF per person, due from the age of 20 (Direttive ai municipi 2013/1, 4.3,
+  https://m4.ti.ch/fileadmin/DFE/DC/DOC-DIRMUNICIPI/dirmu_2013_01.pdf#page=13); from 2016: 40 CHF
+  from the age of 18 (Direttive 2017/1, 4.3: "a partire dal 01.01.2016",
+  https://m4.ti.ch/fileadmin/DFE/DC/DOC-DIRMUNICIPI/dirmu_2017_01.pdf#page=13; the age limit of
+  2014-2015 is not in a published circular and assumed to change with the amount).
+- ESTV calculator deviation (from 2016): 20 per person in most municipalities.
 - Code: `lib/taxes/cantonRules.ts` (`getStatutoryPersonalTax`)
 
 ### [UR-StG-59] UR Kopfsteuer
@@ -206,10 +215,25 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - § 62 Abs. 2: fortune taxes max. 3,0 Promille of the taxable fortune; § 259c: 3,5 Promille in the
   tax years 2020–2023.
 - https://srl.lu.ch/app/de/texts_of_law/620
-- ESTV calculator deviation: the fortune cap (Abs. 2) is not applied (2022-2026). The ESTV
-  calculator applies 3,0 Promille in the years before 2020 (coverage sets 2010-2019), also applied
-  here.
-- Code: `lib/taxes/cantonRules.ts` (`getMaximumIncomeTaxBurden`, `getMaximumFortuneTaxBurden`)
+- Version of 2010 (Stand 1.1.2010, https://srl.lu.ch/api/de/versions/626/pdf_file#page=27), § 62
+  Abs. 1: income taxes max. 23 Prozent of the taxable income, "diejenige durch die Vermögenssteuer
+  bei einem Reinvermögen von über 200000 Franken 3,3 Promille dieses Vermögens"; Abs. 2: "Übersteigt
+  ... der Gesamtbetrag der Einkommens- und der Vermögenssteuer ... 30 Prozent des gesamten
+  Reineinkommens, wird die Mehrbelastung um die Hälfte ... herabgesetzt. Die Gesamtbelastung ...
+  darf 45 Prozent des Reineinkommens nicht übersteigen, muss aber mindestens 4,5 Promille des
+  steuerbaren Vermögens betragen." Replaced on 1.1.2011 by 22,8 / 22,4 Prozent and 3,0 Promille of
+  the taxable fortune (G 2009 321, Stand 1.1.2011:
+  https://srl.lu.ch/api/de/versions/329/pdf_file#page=28).
+- 2010 here: the fortune taxes at most 3,3 Promille of the net wealth (the fortune entered, with
+  the own home) when it exceeds 200'000; the combined relief where the Reineinkommen is known
+  (gross / net incomes: income before the social deductions), all six components reduced
+  proportionally. Not applied to taxable incomes (Reineinkommen unknown).
+- ESTV calculator: 2010 the same (Hasle, gross fortune 1 Mio, taxable 950'000: fortune taxes 3'064,
+  not capped; gross 60'000 with 3 / 3.5 Mio: income taxes reduced by the Abs. 2 relief, 5 Mio: not,
+  4,5 Promille minimum). 2011-2019 3,0 Promille, also applied here. The fortune cap (Abs. 2) is
+  not applied by ESTV in 2022-2026 (accepted deviation).
+- Code: `lib/taxes/cantonRules.ts` (`getMaximumIncomeTaxBurden`, `getMaximumFortuneTaxBurden`,
+  `getCombinedBurdenRelief`), applied in `lib/taxes/factor/index.ts`
 
 ### [SH-StG-38] SH tarif above 210'100
 
@@ -323,8 +347,7 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - https://bl.clex.ch/app/de/texts_of_law/191, https://www.estv2.admin.ch/stp/ds/d-kirchensteuern-de.pdf
 - The reduction of the fortune by 7'500 CHF per child (church fortune tax) is applied by the ESTV
   calculator, no legal source found.
-- Families of more than one confession (no confession included): Vereinbarung der Landeskirchen vom
-  23. Mai 2000 (gestützt auf § 8a Abs. 3 Kirchengesetz), https://www.ref-bl.ch/rechtstext/5.16.
+- Families of more than one confession (no confession included): Vereinbarung der Landeskirchen vom 23. Mai 2000 (gestützt auf § 8a Abs. 3 Kirchengesetz), https://www.ref-bl.ch/rechtstext/5.16.
   § 1 Abs. 1: spouses without children "je die Hälfte der gesamten Steuer" (lit. a); the spouses
   "und die Gesamtheit der ihrer elterlichen Sorge anvertrauten Kinder: je einen Drittel" (lit. b);
   a single, divorced or widowed parent and the children "je die Hälfte" (lit. c). Abs. 2: within
@@ -733,7 +756,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [ZG-StG-30] [ZG-StG-33] [ZG-StG-44] ZG deductions
 
-- 3 %; insurance 9'200/4'600 +50 % without, +1'600/child (§ 30 g); 2nd earner 4'600 (h); 24'000 married and persons with children / 12'000 others (§ 33 Ziff. 1); child 12'600, from 15 24'800 (Ziff. 2); own care 12'200 per child <15 without third-party costs (§ 33 Abs. 2); rent 30 % max. 10'800, tenants only (§ 33 Ziff. 5 a); until 2020 (version before the revision accepted on 7.3.2021, https://kr-geschaefte.zug.ch/dokumente/8727/3091-2-16308_Steuergesetz.pdf): 20 % of the rent max. (7'900) up to a Reineinkommen of 70'000, or 4'000 (married, persons with children) / 2'000 (others) up to 180'000 / 90'000, the higher one (lump sums from 2012 in the ESTV data); own care until 2011 only up to a Reineinkommen of 70'000 (ESTV calculator 2011, law text not found); fortune 408'000/204'000 + 102'000 per minor (§ 44)
+- 3 %; insurance 9'200/4'600 +50 % without, +1'600/child (§ 30 g); 2nd earner 4'600 (h); 24'000 married and persons with children / 12'000 others (§ 33 Ziff. 1); child 12'600, from 15 24'800 (Ziff. 2); own care 12'200 per child <15 without third-party costs (§ 33 Abs. 2); rent 30 % max. 10'800, tenants only (§ 33 Ziff. 5 a); until 2020 (version before the revision accepted on 7.3.2021, https://kr-geschaefte.zug.ch/dokumente/8727/3091-2-16308_Steuergesetz.pdf): 20 % of the rent max. (7'900) up to a Reineinkommen of 70'000 (indexed, § 45: 76'000 in 2010-2011, 76'400 in 2012-2020; Steuermäppchen ZG 2010 p. 10, Bericht ZG 2012 p. 12, ESTV calculator 2010 / 2012 / 2020), or 4'000 (married, persons with children) / 2'000 (others) up to 180'000 / 90'000, the higher one (lump sums from 2012 in the ESTV data); own care until 2011 for children under 16 (2012: under 15) only up to the same indexed limit of 76'000 (Steuermäppchen 2010 p. 10, ESTV calculator 2010-2012); third-party childcare until 2011 also for children of 15; fortune 408'000/204'000 + 102'000 per minor (§ 44)
 - Source: https://www.estv2.admin.ch/stp/kb/zg-de.pdf
 
 ### [ZH-StG-31] [ZH-StG-34] ZH deductions
