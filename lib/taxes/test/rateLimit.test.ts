@@ -1,6 +1,17 @@
 import { defu } from 'defu';
+import {
+  createApp,
+  createError,
+  createRouter as createAppRouter,
+  eventHandler,
+  getQuery,
+  getResponseHeader,
+  setResponseHeader,
+  toWebHandler,
+  type H3Event
+} from 'h3';
 import { createRouter, toRouteMatcher } from 'radix3';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { isCalculationRoute } from '../bodyLimit';
 import { rateLimitRetryAfter, type Refusal } from '../rateLimit';
 
@@ -12,6 +23,7 @@ describe('Retry-After of the rate limit', () => {
     path: '/api/taxes',
     statusCode: 429,
     statusMessage: 'Too Many Requests',
+    routed: false,
     remaining: 0,
     reset: now + 300_000,
     ...over
@@ -67,6 +79,7 @@ describe('Retry-After of the rate limit', () => {
           path: '/api/admin/login',
           statusCode: 429,
           statusMessage: 'Too many login attempts',
+          routed: true,
           retryAfter: 42
         },
         now
@@ -74,7 +87,10 @@ describe('Retry-After of the rate limit', () => {
     ).toBeUndefined();
     // a handler of a calculation route that refuses on its own: no headers of the rate limiter
     expect(
-      rateLimitRetryAfter({ path: '/api/taxes', statusCode: 429, statusMessage: 'Slow down' }, now)
+      rateLimitRetryAfter(
+        { path: '/api/taxes', statusCode: 429, statusMessage: 'Slow down', routed: true },
+        now
+      )
     ).toBeUndefined();
     expect(
       rateLimitRetryAfter(limited({ remaining: undefined, reset: undefined }), now)
@@ -87,12 +103,125 @@ describe('Retry-After of the rate limit', () => {
     expect(rateLimitRetryAfter(limited({ reset: 'soon' }), now)).toBeUndefined();
   });
 
+  test('nothing for the 429 of a route handler on the last request the rate limiter lets pass', () => {
+    // that request carries x-ratelimit-remaining: 0 and the reset time like a refusal, and the
+    // handler may use the same status and message: only that it was routed tells them apart
+    for (const path of ['/api/taxes', '/api/tax-map', '/api/year-map/detail']) {
+      expect(rateLimitRetryAfter(limited({ path, routed: true }), now)).toBeUndefined();
+      expect(rateLimitRetryAfter(limited({ path, routed: false }), now)).toBe(300);
+    }
+  });
+
   test('a Retry-After that is set already stays, and other statuses get none', () => {
     expect(rateLimitRetryAfter(limited({ retryAfter: 7 }), now)).toBeUndefined();
     expect(rateLimitRetryAfter(limited({ retryAfter: '7' }), now)).toBeUndefined();
     for (const statusCode of [200, 400, 408, 413, 500, 503, undefined]) {
       expect(rateLimitRetryAfter(limited({ statusCode }), now)).toBeUndefined();
     }
+  });
+});
+
+/**
+ * The plugin itself (server/plugins/retryAfter.ts) behind a real h3 app: a middleware that counts
+ * like the rate limiter of nuxt-security 2.4 (runtime/server/middleware/rateLimiter.js: the first
+ * request of an interval only stores the count, every later one takes a token, the headers go on
+ * passed and refused requests alike), then the router, as Nitro builds it.
+ */
+describe('the error hook behind the router (server/plugins/retryAfter.ts)', () => {
+  type Hook = (error: unknown, context: { event?: H3Event }) => void;
+  let hook: Hook;
+  const interval = 300_000;
+  const tooMany = () => createError({ statusCode: 429, statusMessage: 'Too Many Requests' });
+
+  beforeAll(async () => {
+    vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin);
+    vi.stubGlobal('getResponseHeader', getResponseHeader);
+    vi.stubGlobal('setResponseHeader', setResponseHeader);
+    const plugin = (await import('../../../server/plugins/retryAfter'))
+      .default as unknown as (nitro: {
+      hooks: { hook: (name: string, run: Hook) => void };
+    }) => void;
+    plugin({
+      hooks: {
+        hook: (name, run) => {
+          expect(name).toBe('error');
+          hook = run;
+        }
+      }
+    });
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  const serve = (tokens: number) => {
+    let bucket: { value: number; date: number } | undefined;
+    const app = createApp({ onError: (error, event) => hook(error, { event }) });
+    app.use(
+      eventHandler((event) => {
+        if (!bucket) {
+          bucket = { value: tokens, date: Date.now() };
+          return;
+        }
+        const headers = (remaining: number) => {
+          setResponseHeader(event, 'x-ratelimit-remaining', remaining);
+          setResponseHeader(event, 'x-ratelimit-limit', tokens);
+          setResponseHeader(event, 'x-ratelimit-reset', bucket!.date + interval);
+        };
+        if (bucket.value === 0) {
+          headers(0);
+          throw tooMany();
+        }
+        bucket.value -= 1;
+        headers(bucket.value);
+      })
+    );
+    const router = createAppRouter();
+    router.post(
+      '/api/taxes',
+      eventHandler((event) => {
+        // a handler that refuses on its own, with the status and message of the rate limiter
+        if (getQuery(event).refuse !== undefined) throw tooMany();
+        return { ok: true };
+      })
+    );
+    app.use(router);
+    const handle = toWebHandler(app);
+    return async (url: string) => {
+      const answer = await handle(new Request(`http://localhost${url}`, { method: 'POST' }));
+      return {
+        status: answer.status,
+        remaining: answer.headers.get('x-ratelimit-remaining'),
+        retryAfter: answer.headers.get('retry-after')
+      };
+    };
+  };
+
+  test('a handler 429 on the last allowed request gets no Retry-After, the refusal after it does', async () => {
+    const post = serve(2);
+    expect(await post('/api/taxes')).toEqual({ status: 200, remaining: null, retryAfter: null });
+    expect(await post('/api/taxes')).toEqual({ status: 200, remaining: '1', retryAfter: null });
+    // the last token: the rate limiter lets it pass with remaining 0, the handler refuses
+    expect(await post('/api/taxes?refuse')).toEqual({
+      status: 429,
+      remaining: '0',
+      retryAfter: null
+    });
+    // no token left: the rate limiter refuses, the request never reaches the router
+    expect(await post('/api/taxes?refuse')).toEqual({
+      status: 429,
+      remaining: '0',
+      retryAfter: '300'
+    });
+    expect(await post('/api/taxes')).toEqual({ status: 429, remaining: '0', retryAfter: '300' });
+  });
+
+  test('a handler 429 with tokens left gets none either', async () => {
+    const post = serve(5);
+    await post('/api/taxes');
+    expect(await post('/api/taxes?refuse')).toEqual({
+      status: 429,
+      remaining: '4',
+      retryAfter: null
+    });
   });
 });
 

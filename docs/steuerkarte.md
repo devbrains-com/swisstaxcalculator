@@ -185,15 +185,18 @@ Marginal rate: the table and the curve vary the household income with the same f
     of which about 775 fit. 6 MB (every valid batch) was tried and dropped: bodies are buffered,
     parsed and scanned before the admission, and eight of them at once took the process to
     637 MiB (pod limit 768 Mi);
-  - at most two large bodies per process at once (more than 16 KB, or of unknown size). A body
+  - at most two large bodies per process at once: every body but one whose `Content-Length` says
+    at most 16 KiB (a body without `Content-Length`, chunked, counts whatever its size). A body
     that finds no place is refused unread with `503` and `Retry-After: 1`. The places are not
-    shared out per client: on venus the app does not see the client's address
-    ([`deploy.md`](deploy.md), "Ingress"), a share per address would be one share for everyone.
+    shared out per client: on venus the app is expected not to see the client's address
+    ([`deploy.md`](deploy.md), "Ingress"), a share per address would then be one share for
+    everyone.
     Slow uploads are kept away by Traefik instead, which hands a body over complete. A place is
     held from the first byte until the response is over **and** the work on the body has settled
     (`createUploadBudget`: `close`, `hold`): when the client disconnects, a job that waits for
     admission leaves the queue and frees the place, a job that runs keeps it until it ends (the
-    inputs and results are in memory until then). Single inputs are not counted. Two, as many
+    inputs and results are in memory until then). Single inputs sent with `Content-Length` are
+    not counted. Two, as many
     as the admission lets calculate at once: the calculation runs on one thread, more of them in
     the process add memory and no throughput. Measured with valid batches just below 2 MB (1'845
     couples with children; their results are 10.7 MB of JSON each, which is where the memory
@@ -219,16 +222,19 @@ Marginal rate: the table and the curve vary the household income with the same f
     security module names none; on these routes it sets `x-ratelimit-*` (`headers: true` in
     their route rules), and `server/plugins/retryAfter.ts` derives the time from the reset
     (`rateLimitRetryAfter` in `lib/taxes/rateLimit.ts`: only for the rate limiter's own refusal
-    on these routes, nothing for the 429 of another handler or route). All of them carry the
+    on these routes, nothing for the 429 of another handler or route). Its refusal is the one
+    that was never routed: the last request it lets pass carries `x-ratelimit-remaining: 0` too,
+    and a 429 of the route handler behind it gets nothing. All of them carry the
     CORS headers of `/api/**` (`Access-Control-Expose-Headers: Retry-After`).
 
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
   the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
   200 calculations per request (2 to 3 ms) and is only called when the curve is opened.
-- Rate limits per address and route rule (nuxt-security, `routeRules` in `nuxt.config.ts`), per
-  5 minutes: `/api/tax-map` and `/api/tax-map/ledger` 600 (typing recalculates, debounced to at
-  most 4 per second), `/api/tax-map/detail` 120, `/api/capital-map` 600, `/api/marriage-map`
+- Rate limits per address and route rule (nuxt-security, `routeRules` in `nuxt.config.ts`), in
+  tokens per 5 minutes (one request more than the number passes, see `deploy.md`):
+  `/api/tax-map` and `/api/tax-map/ledger` 600 (typing recalculates, debounced to at most 4 per
+  second), `/api/tax-map/detail` 120, `/api/capital-map` 600, `/api/marriage-map`
   900, `/api/year-map` and `/api/year-map/detail` 600, `/api/taxes` 150; the other API routes
   share one count of 150; `/api/health` is not limited (probes and the uptime monitor must not
   be refused because the calculator is busy). Which routes share a count, and what the address
