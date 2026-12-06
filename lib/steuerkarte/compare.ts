@@ -29,6 +29,12 @@ export interface MapVersus {
   period: string;
   /** What the difference is, as a caption of the legend: "Steuerdifferenz pro Jahr in CHF" */
   caption: string;
+  /**
+   * What the two scenarios are where they change with an input and the list has no room for the
+   * caption (the ranking sheet of small screens): "2026 gegenüber 2013". It takes the place of
+   * the count there
+   */
+  pair?: string;
 }
 
 /**

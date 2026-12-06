@@ -62,7 +62,7 @@ import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
 import { createLocationList } from '~/lib/steuerkarte/locationList';
-import { createInputRequest, createResponseCache } from '~/lib/steuerkarte/request';
+import { createInputRequest, createResponseCache, fetchWhenBusy } from '~/lib/steuerkarte/request';
 import { homeAliasOf, storedHomeOf } from '~/lib/steuerkarte/years';
 import type { HomeAlias } from '~/lib/steuerkarte/years';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
@@ -726,12 +726,16 @@ const createTaxMap = (variant?: TaxMapVariant) => {
       const sent = JSON.stringify(body);
       let data = responses?.get(sent);
       if (!data) {
-        const response = await fetch(variant?.url ?? '/api/tax-map', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: sent,
+        const response = await fetchWhenBusy(
+          () =>
+            fetch(variant?.url ?? '/api/tax-map', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: sent,
+              signal
+            }),
           signal
-        });
+        );
         if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
         data = (await response.json()) as Pick<TaxMapResult, 'year' | 'version' | 'calcMs'>;
         responses?.set(sent, data);

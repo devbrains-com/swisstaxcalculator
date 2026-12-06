@@ -22,6 +22,14 @@
     min-height: 40px;
     margin-top: 14px;
   }
+  /* what is compared, in a line below the picker (the same salary: nominal) */
+  .ynote {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
   /* small screens: the picker above the map (the hero is a sheet there) */
   .ybar {
     display: none;
@@ -350,6 +358,9 @@
       display: block;
       padding: 8px 16px 9px;
       border-bottom: 1px solid var(--line);
+    }
+    .ybar .ynote {
+      margin-top: 6px;
     }
     .ybar .yp-seg {
       display: flex;

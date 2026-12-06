@@ -20,7 +20,7 @@
           <!-- a previous result says so in the place of the count -->
           <span class="bs-sub"
             ><b v-if="previous" class="prev">{{ previous }}</b
-            ><template v-else>{{ countText }}</template
+            ><template v-else>{{ store.versus?.words.pair ?? countText }}</template
             ><template v-if="store.versus">
               <template v-if="!previous">· {{ unitText }}</template>
               <button class="lsort" type="button" @click="store.versus.toggleOrder()">
@@ -106,7 +106,10 @@ const countText = computed(() => {
 const unitText = computed(() => {
   const versus = store.versus;
   if (!versus) return '';
-  return `${store.view.value === 'k' ? 'Median · ' : ''}${versus.words.unit.replace(' pro ', '/')}`;
+  const unit = versus.words.unit.replace(' pro ', '/');
+  // after the pair of a comparison ("2026 gegenüber 2013 · Median in CHF/Jahr")
+  if (versus.words.pair) return store.view.value === 'k' ? `Median in ${unit}` : unit;
+  return `${store.view.value === 'k' ? 'Median · ' : ''}${unit}`;
 });
 /** What the ranking starts with (compare mode: the side of the difference, e.g. "Heiratsstrafe") */
 const first = computed(() => {

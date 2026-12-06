@@ -17,6 +17,28 @@ export const failureText = (failure: Pick<RequestFailure, 'previous'>) =>
     ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
     : 'Die Berechnung ist gerade nicht erreichbar.';
 
+/** The longest the page waits before it asks a busy server again */
+export const BUSY_RETRY_MAX_MS = 3000;
+
+/**
+ * A map calculation the server did not admit (503 with Retry-After: it takes a few at a time,
+ * server/utils/mapAdmission.ts) is asked for once more after the time the server names; the
+ * second answer is the answer, whatever it is. An aborted request does not wait.
+ */
+export const fetchWhenBusy = async (
+  request: () => Promise<Response>,
+  signal?: AbortSignal,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+): Promise<Response> => {
+  const response = await request();
+  if (response.status !== 503) return response;
+  const seconds = Number(response.headers.get('retry-after'));
+  if (!Number.isFinite(seconds) || seconds <= 0) return response;
+  await wait(Math.min(seconds * 1000, BUSY_RETRY_MAX_MS));
+  if (signal?.aborted) return response;
+  return request();
+};
+
 export interface InputRequestOptions<Body> {
   /** What the result depends on, as a text. Reactive: it follows the inputs on screen */
   key: () => string;

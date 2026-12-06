@@ -805,6 +805,19 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 - 3 % (VPBU Ziff. I/3); insurance 5'800/2'900 +50 % without, +1'300/child (§ 31 g); 2nd earner 6'200 (§ 31 Abs. 2); child 9'400 (§ 34 a); no fortune deductions
 - Source: https://www.estv2.admin.ch/stp/kb/zh-de.pdf
 
+### [AR-HUNDWIL-2013] Hundwil AR, municipal multiplier 2013
+
+- The ESTV export 2013 has `IncomeRateCity` 43 for Hundwil (BFS 3002); `FortuneRateCity` of the
+  same record is 430, the municipal multiplier is 430 in 2012 and 470 in 2014.
+- Kanton Appenzell Ausserrhoden, Rechenschaftsbericht 2013, p. 75 («Steuerkraft der Gemeinden»,
+  «Zahlen in Klammern = Steuerfüsse 2013»): Hundwil (4,30).
+  https://ar.ch/fileadmin/user_upload/Regierungsrat/Rechenschaftsberichte/RechenschaftsBericht2013.pdf
+- The engine calculates with 430 %; the export file stays as ESTV publishes it and the correction
+  applies only while the export has 43. The ESTV calculator returns a tenth of the municipal
+  income tax (17 cases of the coverage set 2013, pinned).
+- Code: `lib/taxes/factor/provider.ts` (`taxFactorCorrections`); tests:
+  `lib/taxes/test/yearMap.test.ts`, known deviation `AR-HUNDWIL-2013`
+
 ## Rules taken from the ESTV calculator (no legal source found)
 
 - Splitting: the taxable income (rounded by the canton rule) is divided by the divisor without
@@ -855,6 +868,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 | [GR-StG-64] [ROUND]                                         | fortune not rounded, 1.7 ‰ of the whole fortune                | rounded to 1'000                          |
 | [FR-LICD-37]                                                | stepped rate scale, minimal rate for families                  | linear interpolation                      |
 | [TI-LT-35]                                                  | thresholds of Art. 35 LT                                       | ESTV export 2026/2027 shifted by +100 CHF |
+| [AR-HUNDWIL-2013]                                           | municipal multiplier of Hundwil 2013: 430 %                    | 43 % in the export                        |
 | [AG-StGV-29]                                                | simple tax rounded down to the franc                           | not rounded                               |
 | [TG-StP-37]                                                 | rate of half the income rounded to 4 decimals, tax to 5 Rappen | not rounded                               |
 | [ROUND] FR                                                  | income rounded down to 100 (LICD Art. 37 al. 4)                | not rounded                               |
@@ -868,6 +882,8 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 - The ESTV calculator uses the current ESTV data of past years (e.g. corrected Steuerfüsse 2024);
   `yarn importdata <year> --download` refreshes the raw data (re-imported for 2022–2026 on 1.12.2026).
 - "Moutier (simulation provisoire)" (JU) is no longer part of the ESTV data 2025.
+- Hundwil AR 2013: municipal income multiplier 43 instead of 430, corrected at load
+  ([AR-HUNDWIL-2013]).
 
 - 2027 (not yet released by ESTV): several staged tarifs are copies of older years (ZH = 2024,
   SZ = 2022, NW = 2023, BE / GL / SG / GE / NE / BL = 2025, SO = 2022–2025), NW factors 2027 show

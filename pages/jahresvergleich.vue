@@ -73,7 +73,10 @@
             Zahlst du mehr Steuern<br /><em>als {{ store.shownFrom.value }}?</em>
           </component>
           <!-- wide screens: the year to compare with, right below the answer it changes -->
-          <div class="h1sub ysub"><JahreYearPicker /></div>
+          <div class="h1sub ysub">
+            <JahreYearPicker />
+            <p class="ynote">{{ sameSalary }}</p>
+          </div>
         </div>
         <div class="hero-r">
           <KarteLocationSearch @picked="onPicked" @message="message = $event" />
@@ -100,7 +103,10 @@
         <button type="button" @click="store.retry()">Nochmals versuchen</button>
       </div>
       <!-- small screens: the year to compare with, above the map (the hero is a sheet there) -->
-      <div class="ybar"><JahreYearPicker /></div>
+      <div class="ybar">
+        <JahreYearPicker />
+        <p class="ynote">{{ sameSalary }}</p>
+      </div>
       <section
         id="karte"
         class="work"
@@ -178,6 +184,11 @@ useHead({
 });
 
 const store = provideYearMap();
+
+/** What is compared, at the year picker: the same gross salary, taxed by the rules of each year */
+const sameSalary = computed(
+  () => `Deine Steuern ${store.toYear.value} bei gleichem Bruttolohn wie im Vergleichsjahr`
+);
 
 /**
  * The bar at the top on small screens: the home, or the search field to enter it. Until the result

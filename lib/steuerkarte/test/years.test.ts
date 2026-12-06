@@ -123,6 +123,9 @@ describe('years of the page', () => {
     const versus = yearVersus(2026, 2025);
     expect(versus).toMatchObject({ a: '2026', b: '2025', positive: 'höher', negative: 'tiefer' });
     expect(versus.caption).toBe('Steuern 2026 gegenüber 2025, CHF pro Jahr');
+    // the ranking sheet of a phone names the years in the place of its count
+    expect(versus.pair).toBe('2026 gegenüber 2025');
+    expect(yearVersus(undefined, undefined).pair).toBeUndefined();
     expect(compareWord(300, versus, { band: 20 })).toBe('höher');
     expect(compareWord(-300, versus, { band: 20 })).toBe('tiefer');
     expect(compareWord(-5, versus, { band: 20 })).toBe('etwa gleich');

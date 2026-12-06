@@ -9,13 +9,14 @@ import { calculateYearMap } from '~~/lib/taxes/yearMap';
  * the municipalities of year B by recipient; the page shows a − b. Year A of a municipality that
  * merged since is the average of its predecessors weighted by their residents (`merged`).
  * Cost: one batch per year; the server keeps the batches, `batches` says how many it calculated.
+ * Only those are admitted (server/utils/mapAdmission.ts): 503 with Retry-After when busy.
  */
 export default defineEventHandler(async (event) => {
   // size capped by server/middleware/0.tax-map-body.ts; shape and types are validated (400)
   const body = await readBody<unknown>(event).catch(() => undefined);
   const start = performance.now();
   try {
-    const result = await calculateYearMap(body);
+    const result = await calculateYearMap(body, admitMapWork);
     const totalMs = performance.now() - start;
     setResponseHeader(
       event,
@@ -25,6 +26,9 @@ export default defineEventHandler(async (event) => {
     logYearCalculation(event, result, totalMs);
     return result;
   } catch (err) {
+    // more map calculations than the server takes at once: 503 with Retry-After
+    const busy = busyError(event, err);
+    if (busy) throw busy;
     if (err instanceof TaxInputError) {
       throw createError({ statusCode: 400, statusMessage: err.message });
     }

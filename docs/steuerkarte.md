@@ -935,11 +935,14 @@ against 2025); year A can be any year back to 2010.
 `lib/taxes/yearMapYears.ts` (`yearMapYearsOf`, no dependencies, tested with years that do not
 exist yet):
 
-- B: a year with map geometry (`taxMapGeometryYears`) **and** complete tax data
-  (`isCompleteTaxYear`) that has at least one year A. The default is the latest one.
+- B: a year with map geometry (`taxMapGeometryYears`), complete tax data (`isCompleteTaxYear`)
+  **and** the municipalities of its geometry in them (`current`: the own-year entry of its
+  continuity file has nothing moved and no stale record) that has at least one year A. The
+  default is the latest one.
 - A: a complete year before B that the continuity of B covers
   (`data/parsed/continuity/<B>.json`). The default is the latest one, the year before B.
-- 2027 today: the data are incomplete, so 2027 is neither B nor A, and the server rejects it
+- 2027 today: the data are incomplete and the ESTV list still has 23 records of municipalities
+  that have ended, so 2027 is neither B nor A, and the server rejects it
   (`400 Tax year 2027 is not supported`). When ESTV has published every canton and 2027 is added
   to `taxMapGeometryYears` (docs/tax-years.md, «Refresh procedure»), the page compares 2027 with
   2026 by default and offers 2026 to 2010 as year A. Nothing else changes:
@@ -973,27 +976,49 @@ year and a decision which one; it is left out rather than approximated.
   `MunicipalityContinuity.weights`; equal shares where no population is known). Nothing is
   interpolated between multipliers. The response flags per column: `merged` (how many
   predecessors), `partial` (received a part of another municipality: not in the average),
-  `stale` (the ESTV list of year A still had a municipality the BFS had ended), `suspect` (a
-  record of the source that is most likely wrong).
+  `stale` (the ESTV list of year A still had a municipality the BFS had ended).
 - A municipality without predecessor or without taxes is an error, not a gap: every from-year
   covers all 2110 municipalities (test).
+- A residence of an earlier year (`bfs` of a municipality that has merged since: stored on a
+  map that shows an earlier year, or an old link) is resolved to the municipality of B that
+  continues it (`resolveYearMunicipality`); the response names that one in `home`. The page shows
+  it and keeps the stored number for the other maps (`HomeAlias`, `lib/steuerkarte/years.ts`):
+  when B moves to 2027 while the other maps still show 2026, Reconvilier (703) stays the stored
+  residence and the year comparison shows its successor.
+- Admission (`lib/taxes/admission.ts`, `server/utils/mapAdmission.ts`): the calculations of all
+  four maps share two slots, eight more wait for at most two seconds, the rest gets `503` with
+  `Retry-After: 1` at once. The year comparison admits only batches it has to calculate. The
+  client asks once more after the named time (`fetchWhenBusy`), then shows the usual failure.
 - The client keeps the last 24 responses by request body (`createResponseCache`), so going back
   and forth between years paints at once. A response whose location list failed to load is
   dropped only if it is still the cached one (`drop(body, data)`; the same fix for `/heirat`).
 
-`POST /api/year-map/detail` (one municipality, a few calculations, 2 ms): the taxes of both
-years by recipient (the values of the map), the municipalities of year A with their shares, the
-year since which a merged municipality exists, and **why** the taxes changed
-(`YearMapDetailResult.drivers`, largest first, they add up to the change exactly
-(`roundToTotal`)):
+`POST /api/year-map/detail` (one municipality, 1 + 7 calculations per predecessor, 2 to 3 ms): the
+taxes of both years by recipient (the values of the map), the municipalities of year A with their
+shares, the first tax year with one record of a merged municipality (`since`), and **why** the
+taxes changed (`YearMapDetailResult.drivers`, largest first, they add up to the change exactly
+(`roundToTotal`)).
 
-| Driver       | What                                                                         | How it is isolated (C: the tax of year B on the taxable amounts of year A) |
-| ------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `deductions` | another taxable income or wealth (deductions, social security, pension fund) | tax B − C                                                                  |
-| `rate`       | multipliers (Steuerfuss) of canton, municipality, church                     | C × (rate B − rate A) / rate B, per level, income and wealth               |
-| `tariff`     | tariffs and rules on the tax amount: `tariff.bund` (indexation), `.local`    | the rest of C − tax A                                                      |
-| `personal`   | personal tax                                                                 | its difference                                                             |
-| `credit`     | tax credits per child                                                        | its difference                                                             |
+Three groups change between the years, and each is switched on its own through the real
+assessment (`AssessmentSwap` in `lib/taxes/income/index.ts`; nothing is divided by a multiplier
+or fed back as a synthetic taxable income, so caps, minimum taxes and rebates apply as the law
+of the year has them):
+
+| Driver       | What changes                                                                      | How it is switched                                              |
+| ------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `deductions` | the taxable amounts (deductions, social security, pension fund)                   | `bases`: the amounts of the other year, with net wealth, yields |
+| `tariff`     | tariffs and every rule on the tax amount (indexation, reductions per child, caps) | the year and municipality of the input                          |
+| `rate`       | multipliers (Steuerfuss) of canton, municipality, church                          | `factors`: the multipliers of the other year                    |
+| `personal`   | personal tax                                                                      | its difference                                                  |
+| `credit`     | cantonal tax credits per child (SH, TG)                                           | its difference                                                  |
+
+What a group changes depends on which of the others have changed before it (ZH, CHF 1 Mio,
+2010 to 2026: the multiplier alone is worth CHF 60 more or less depending on the order). The
+amount of a group is its average over every order (the Shapley value, eight assessments for
+three groups, `driversOf`): no order is preferred and the amounts add up. `tariff.bund` is the
+federal part of the tariff group (tariff, indexation and the reduction per child, which was 0 in
+2010), `tariff.local` the cantonal one. The page says «über alle Reihenfolgen gemittelt» behind
+the info button.
 
 A merged municipality: the drivers are the weighted average of the drivers of its predecessors;
 the multipliers are shown as a range («104–131 % → 102 %»). A municipality that changed its
@@ -1006,9 +1031,10 @@ BE → JU». `changes` lists the deductions that differ between the years (label
 `MapVersus.adjective`), `percentChange`, `rateText`, `driverLines` (label, amount, a few words
 each: «Kanton 98 % → 95 %», «Bund −3 · Kanton, Gemeinde −80», «Versicherungsprämien 2'600 →
 2'900»), `mainDriverText` (the line in the summary: «Vor allem Steuerfuss: Kanton 98 % → 95 %»,
-«Vor allem der Tarif»), `originNotes` («Seit 2019 fusioniert aus Wädenswil, Schönenberg (ZH) und
-Hütten. 2018: Mittel der 3 Gemeinden, nach Einwohnern gewichtet.», a change of canton, a
-received territory, a stale or suspect record).
+«Vor allem der Tarif»), `originNotes` («Ab Steuerjahr 2019 fusioniert aus Wädenswil, Schönenberg
+(ZH) und Hütten. 2018: Mittel der 3 Gemeinden, nach Einwohnern gewichtet.», a change of canton, a
+received territory, a stale record). The year of a merger is the first tax year with one record,
+named as a tax year: Bellinzona merged in April 2017 and is one municipality from tax year 2018.
 
 ### Page
 
@@ -1019,8 +1045,9 @@ received territory, a stale or suspect record).
   («Mehr Angaben», `KarteProfilePanel`) are reused unchanged.
 - Headline: the answer («Steuern in Zürich: CHF 226 tiefer als 2025», with a selected place «…,
   in Wädenswil CHF 1'020 tiefer»), without a residence the question «Zahlst du mehr Steuern als
-  2025?». Below it the picker («Vergleich mit»); on small screens the picker is a bar above the
-  map (one line at 390 px).
+  2025?». Below it the picker («Vergleich mit») and what is compared in one line («Deine Steuern
+  2026 bei gleichem Bruttolohn wie im Vergleichsjahr»); on small screens both are a bar above
+  the map (the picker in one line at 390 px).
 - Summary: the change at the residence, both totals, the main reason in one line with «Warum?»
   (jumps to the section below the map), the change in percent and how many municipalities are
   higher, about the same, lower.
@@ -1031,8 +1058,8 @@ received territory, a stale or suspect record).
 - «Was sich geändert hat in …» below the map: the same for the residence with more room, next
   to «Mehr Angaben».
 - Ranking: largest increase first, «tiefer zuerst» turns it; Kantone/Gemeinden, search, home pin
-  as on the other maps. A row whose value rests on a suspect record carries a «?»
-  (`MapVersusState.doubt`).
+  as on the other maps. The ranking sheet of small screens names the years in the place of its
+  count («2026 gegenüber 2013 · Median in CHF/Jahr», `MapVersus.pair`).
 - Masthead: four tabs. Small screens show short names (Einkommen, Kapital, Heirat, Jahre; the
   full name is the accessible name) so that the strip fits at 390 px; between 760 and 1280 px
   the links to Methodik and Datenschutz (also in the footer), the tab icons and the link to the
@@ -1041,14 +1068,17 @@ received territory, a stale or suspect record).
   (`heirat.css`, root class `cmpscale`), `assets/css/jahre.css` for the picker, the reasons and
   the section below the map.
 
-### A wrong record of the source
+### A wrong record of the source, corrected
 
-Hundwil AR 2013: ESTV has `IncomeRateCity` 43 (2012: 430, 2014: 470; the wealth multiplier of
-the same record is 430). The ESTV calculator uses it, and so does the engine (pinned spot
-check), so a comparison with 2013 shows Hundwil about CHF 6'800 too high for a salary of CHF
-100'000. The page does not correct the data: the summary, the detail, the ranking row and the
-methodology name it (`suspectRecords` in `yearMap.ts`, found by comparing every multiplier with
-the years before and after it; one case 2010 to 2026).
+Hundwil AR 2013: the ESTV export has `IncomeRateCity` 43 (2012: 430, 2014: 470; the wealth
+multiplier of the same record is 430). The Rechenschaftsbericht 2013 of the canton (p. 75) states
+4.30 units. `taxFactorCorrections` (`lib/taxes/factor/provider.ts`) applies 430 % when the factors
+are loaded, for every map and the calculator, and only while the export has 43; the export file
+is unchanged. The ESTV calculator returns a tenth of the municipal income tax: known deviation
+`AR-HUNDWIL-2013` (docs/estv-differences.md, 16d). 2026 against 2013 for a salary of CHF 100'000:
+CHF 105 lower, not CHF 6'765 higher. A scan of every multiplier series 2010 to 2026 for a jump
+by a factor of three or more against the years around it finds no other case, so the page has no
+marker for doubtful records.
 
 ### Usage log
 
@@ -1104,5 +1134,5 @@ in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `canton
 - `/api/year-map` (two tax years): 111 to 154 ms on the server for two batches (194 ms for the
   very first request including the load of both years), 80 to 85 ms for one (another year A),
   below 1 ms when both are kept; 85 to 90 KB JSON, 17 to 18 KB gzip. `/api/year-map/detail`:
-  2 ms, 1 KB
+  2 to 3 ms, 1 KB
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)

@@ -347,8 +347,20 @@ interface BatchStats {
   calcMs: number;
 }
 
-/** The taxes of a household in every municipality of a year, in the order of its locations */
-const columnsOfYear = (year: number, household: Household, stats: BatchStats) => {
+/** Runs a batch: at once, or when the server admits it (lib/taxes/admission.ts) */
+export type BatchGate = <T>(work: () => Promise<T>) => Promise<T>;
+const openGate: BatchGate = (work) => work();
+
+/**
+ * The taxes of a household in every municipality of a year, in the order of its locations. Only
+ * a batch that has to be calculated passes the gate; a refused one is not kept.
+ */
+const columnsOfYear = (
+  year: number,
+  household: Household,
+  stats: BatchStats,
+  gate: BatchGate = openGate
+) => {
   // the household carries its year: the same inputs are another household in another year
   const key = JSON.stringify(household.input);
   const kept = columnCache.get(key);
@@ -359,14 +371,14 @@ const columnsOfYear = (year: number, household: Household, stats: BatchStats) =>
     return kept;
   }
   stats.batches++;
-  const columns = (async () => {
+  const columns = gate(async () => {
     const locations = (await loadLocations(year)).list;
     const inputs = locations.map((location) => toTaxInput(household, location));
     const start = performance.now();
     const results = await calculateTaxesBatch(inputs);
     stats.calcMs += performance.now() - start;
     return columnsOf(results);
-  })();
+  });
   columnCache.set(key, columns);
   columns.catch(() => columnCache.delete(key));
   if (columnCache.size > COLUMN_CACHE_SIZE) {
@@ -401,9 +413,13 @@ export const resolveYearMunicipality = async (
 
 /**
  * Calculates the taxes of the household in every municipality for both years: two batches, less
- * where a batch is kept from an earlier request.
+ * where a batch is kept from an earlier request. `gate`: the admission of the server for the
+ * batches that have to be calculated.
  */
-export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult> => {
+export const calculateYearMap = async (
+  rawInput: unknown,
+  gate?: BatchGate
+): Promise<YearMapResult> => {
   const spec = await normalizeYearMapInput(rawInput);
   const { year, from, bfs } = spec;
   const [locations, mapping, households] = await Promise.all([
@@ -418,8 +434,8 @@ export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult
       : ((await resolveYearMunicipality(bfs, year, spec.fromYears)) ??
         fail(`Municipality ${bfs} does not exist in ${year}`));
   const stats: BatchStats = { batches: 0, calcMs: 0 };
-  const a = await columnsOfYear(year, households.to, stats);
-  const before = await columnsOfYear(from, households.from, stats);
+  const a = await columnsOfYear(year, households.to, stats, gate);
+  const before = await columnsOfYear(from, households.from, stats, gate);
   return {
     year,
     from,

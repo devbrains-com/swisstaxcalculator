@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
+import { AdmissionError } from '../admission';
 import { TaxColumns } from '../compareMap';
 import { loadContinuityFile, loadMunicipalityContinuity } from '../continuity';
 import { loadTaxFactors, taxFactorCorrections } from '../factor/provider';
@@ -8,6 +9,7 @@ import { calculateIncomeAndFortune } from '../income';
 import { loadLocations } from '../location';
 import { calculateTaxMap, getTaxMapLocations, TaxMapLocations } from '../taxMap';
 import {
+  BatchGate,
   calculateYearMap,
   calculateYearMapDetail,
   clearYearMapCache,
@@ -334,6 +336,29 @@ describe('year map', () => {
     const household = buildHousehold({ year, income, relationship, children, more });
     return toTaxInput(household, (await loadLocations(year)).byBfsId.get(bfs)!);
   };
+
+  test('only batches that have to be calculated pass the admission of the server', async () => {
+    clearYearMapCache();
+    const input = { income: 91000, from: 2019 };
+    const admitted: number[] = [];
+    const gate: BatchGate = (work) => {
+      admitted.push(admitted.length);
+      return work();
+    };
+    expect((await calculateYearMap(input, gate)).batches).toBe(2);
+    expect(admitted).toHaveLength(2);
+    // kept batches: nothing to admit, also when the server is busy
+    const busy: BatchGate = () => Promise.reject(new AdmissionError(1));
+    expect((await calculateYearMap(input, busy)).batches).toBe(0);
+    // a refused batch is an AdmissionError (503 in the route) and is not kept as a failure
+    const other = { income: 92000, from: 2019 };
+    await expect(calculateYearMap(other, busy)).rejects.toBeInstanceOf(AdmissionError);
+    expect((await calculateYearMap(other, gate)).batches).toBe(2);
+    // year B is kept from that request, year A is refused: the next try calculates only it
+    const third = { income: 92000, from: 2018 };
+    await expect(calculateYearMap(third, busy)).rejects.toBeInstanceOf(AdmissionError);
+    expect((await calculateYearMap(third)).batches).toBe(1);
+  });
 
   test('a batch is kept per year and household', async () => {
     clearYearMapCache();

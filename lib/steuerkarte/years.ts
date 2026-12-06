@@ -107,7 +107,9 @@ export const yearVersus = (to: number | undefined, from: number | undefined): Ma
   caption:
     to === undefined || from === undefined
       ? 'Steuern im Jahresvergleich, CHF pro Jahr'
-      : `Steuern ${to} gegenüber ${from}, CHF pro Jahr`
+      : `Steuern ${to} gegenüber ${from}, CHF pro Jahr`,
+  // the years are an input of the page: the ranking sheet names them (they are not in its rows)
+  ...(to === undefined || from === undefined ? {} : { pair: `${to} gegenüber ${from}` })
 });
 
 /** A change in percent of the earlier amount: "−1,9 %", "+12 %" (undefined: nothing to refer to) */
