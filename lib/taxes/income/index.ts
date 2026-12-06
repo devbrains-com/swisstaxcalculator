@@ -338,6 +338,7 @@ const getKnownWealthYield = (
   return (
     (rentalValueCanton ?? 0) -
     deducted('Custom_MaintenanceCostsRealEstate_EK') -
+    // no effect on a reform-map result today (the yield there is <= 0, capped at 0 in factor/)
     (hasFirstBuyerInterest(taxInput.ownHome) ? 0 : deducted('Custom_DeptInterest_EK'))
   );
 };

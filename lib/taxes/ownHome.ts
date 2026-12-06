@@ -30,6 +30,10 @@ import { TaxInput } from './typesClient';
  * (calculateCompareMap), a marked and an unmarked home can only be equal with an imputed rental
  * value of 0 (the reform side has none): the yield is then 0 with or without the interest, so
  * both give the same taxes.
+ *
+ * Today the mark changes no result of the reform map: the limit uses `Math.max(0, wealthYield)`
+ * (factor/index.ts) and the yield of the reform side is 0 or below either way. Only the engine
+ * test with a home that still has an imputed rental value observes it (reformMap.test.ts).
  */
 const firstBuyerInterestHomes = new WeakSet<object>();
 

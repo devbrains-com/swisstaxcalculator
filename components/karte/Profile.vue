@@ -449,13 +449,19 @@
                 required
                 @update:model-value="store.patchHome({ rentalValue: $event })"
               />
+              <!-- amounts without the imputed rental value are not sent: said in words, and
+                   the description of every waiting field -->
+              <p v-if="waits.size" id="sk-m-home-waits" class="hint">
+                Die übrigen Angaben zum Eigenheim zählen erst mit Eigenmietwert.
+              </p>
             </div>
             <div class="fl">
               <label for="sk-m-hzins">Hypothekarzinsen <em>im Jahr</em></label>
               <KarteAmount
                 id="sk-m-hzins"
                 :model-value="homeOf.interest"
-                :class="{ waits: homeWaits && homeOf.interest !== undefined }"
+                :class="{ waits: waits.has('interest') }"
+                :describedby="waitsId('interest')"
                 :max="limits.interest"
                 placeholder="0"
                 @update:model-value="store.patchHome({ interest: $event })"
@@ -467,7 +473,8 @@
                 <KarteAmount
                   id="sk-m-hwert"
                   :model-value="homeOf.value"
-                  :class="{ waits: homeWaits && homeOf.value !== undefined }"
+                  :class="{ waits: waits.has('value') }"
+                  :describedby="waitsId('value')"
                   :max="limits.homeValue"
                   placeholder="0"
                   @update:model-value="store.patchHome({ value: $event })"
@@ -478,7 +485,8 @@
                 <KarteAmount
                   id="sk-m-hypo"
                   :model-value="homeOf.mortgage"
-                  :class="{ waits: homeWaits && homeOf.mortgage !== undefined }"
+                  :class="{ waits: waits.has('mortgage') }"
+                  :describedby="waitsId('mortgage')"
                   :max="limits.homeValue"
                   placeholder="0"
                   @update:model-value="store.patchHome({ mortgage: $event })"
@@ -503,7 +511,10 @@
                   :max="limits.maintenance"
                   placeholder="Pauschale"
                   estimated
-                  describedby="sk-m-hunt-hint"
+                  :class="{ waits: waits.has('maintenance') }"
+                  :describedby="
+                    waits.has('maintenance') ? 'sk-m-hunt-hint sk-m-home-waits' : 'sk-m-hunt-hint'
+                  "
                   @update:model-value="store.patchHome({ maintenance: $event })"
                 />
                 <p id="sk-m-hunt-hint" class="hint">Die Pauschale gilt, wo sie höher ist.</p>
@@ -514,7 +525,10 @@
                     <label for="sk-m-hbau">Baujahr</label>
                     <span v-if="homeOf.built === undefined" class="src est tag">Annahme</span>
                   </div>
-                  <div class="inp est" :class="{ invalid: builtInvalid }">
+                  <div
+                    class="inp est"
+                    :class="{ invalid: builtInvalid, waits: waits.has('built') }"
+                  >
                     <input
                       id="sk-m-hbau"
                       type="text"
@@ -524,6 +538,7 @@
                       :value="builtText"
                       :placeholder="builtAssumed"
                       :aria-invalid="builtInvalid || undefined"
+                      :aria-describedby="waitsId('built')"
                       @input="onBuilt"
                       @blur="onBuiltBlur"
                     />
@@ -537,6 +552,8 @@
                     :max="limits.rentalValue"
                     placeholder="wie Kanton"
                     estimated
+                    :class="{ waits: waits.has('rentalValueBund') }"
+                    :describedby="waitsId('rentalValueBund')"
                     @update:model-value="store.patchHome({ rentalValueBund: $event })"
                   />
                 </div>
@@ -715,12 +732,13 @@
 <script setup lang="ts">
 import type { ExtraField, ProfileGroup } from '~/composables/useTaxMap';
 import { taxMapDefaults, taxMapLimits } from '~/lib/taxes/taxMapInput';
-import type { TaxMapConfession } from '~/lib/taxes/taxMapInput';
+import type { TaxMapConfession, TaxMapHomeInput } from '~/lib/taxes/taxMapInput';
 import { chf } from '~/lib/steuerkarte/format';
 import {
   builtYear as builtYearOf,
   CARE_BELOW_AGE,
-  EDUCATION_FROM_AGE
+  EDUCATION_FROM_AGE,
+  waitingHomeFields
 } from '~/lib/steuerkarte/more';
 import { defaultBuildingAge } from '~/lib/taxes/ownHome';
 
@@ -858,10 +876,13 @@ const premiumKidsEstimate = computed(() =>
 /* ───── own home ───── */
 const homeOf = computed(() => store.more.value.home ?? {});
 /**
- * Amounts of the home without its imputed rental value: no home is sent yet (fitHome), they
- * wait for it and are shown as waiting
+ * Amounts of the home entered without its imputed rental value: no home is sent yet (fitHome),
+ * they wait for it. Shown as waiting and described by the note below the imputed rental value
+ * (assistive technology reads it with the field, the colour is not the only sign)
  */
-const homeWaits = computed(() => homeOf.value.rentalValue === undefined);
+const waits = computed(() => waitingHomeFields(store.more.value.home));
+const waitsId = (field: keyof TaxMapHomeInput) =>
+  waits.value.has(field) ? 'sk-m-home-waits' : undefined;
 /** Other debts need a home: without one the field is empty (the amount is kept for the home) */
 const wealthShown = computed(() => {
   const wealth = store.more.value.wealth;

@@ -8,6 +8,7 @@ import {
   encodeMore,
   fitBuilt,
   fitMore,
+  waitingHomeFields,
   latestBuilt,
   patchHome,
   removeHome,
@@ -446,5 +447,30 @@ describe('Mehr Angaben: state, household and address', () => {
     expect(sanitizeHome({ rentalValue: 1e9, built: 2101, value: 1.5, roof: 1 })).toEqual({});
     expect(sanitizeHome('home')).toBeUndefined();
     expect(sanitizeHome(null)).toBeUndefined();
+  });
+
+  test('amounts of a home without its imputed rental value wait: exactly what is not sent', () => {
+    expect([...waitingHomeFields(undefined)]).toEqual([]);
+    expect([...waitingHomeFields({})]).toEqual([]);
+    const partial = {
+      interest: 15_000,
+      value: 900_000,
+      mortgage: 500_000,
+      maintenance: 6_000,
+      built: 2015,
+      rentalValueBund: 26_000
+    };
+    // every amount of the group, the ones behind «Unterhalt, Baujahr, Bund» too
+    expect([...waitingHomeFields(partial)].sort()).toEqual(Object.keys(partial).sort());
+    expect([...waitingHomeFields({ interest: 15_000, value: undefined })]).toEqual(['interest']);
+    // they wait because no home is sent without an imputed rental value
+    const household = { relationship: 's', children: 0 } as const;
+    expect(fitMore({ home: partial }, household).home).toBeUndefined();
+    // with one (0 too) the home is sent as entered and nothing waits
+    for (const rentalValue of [0, 24_000]) {
+      const home = { ...partial, rentalValue };
+      expect([...waitingHomeFields(home)]).toEqual([]);
+      expect(fitMore({ home }, household).home).toEqual(home);
+    }
   });
 });
