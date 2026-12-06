@@ -76,12 +76,14 @@ the rules of 2026 and the accepted deviations of `estvKnownDeviations.ts`. Crite
 agrees when every component of every case is equal to ESTV **or** within an accepted deviation
 rule; this is not exact agreement. By this criterion 24 of 26 cantons agree. Other cantons have
 small accepted differences as in 2026 (rounding, e.g. Hundwil AR ±2 CHF in an extreme case); the
-three differences specific to 2027 are:
+three differences to highlight in the 2027 comparison are:
 
 - TI (agrees only through a deviation rule): ESTV's 2027 export has a personal tax of 20 CHF in
-  all 100 municipalities (2026: 40), e.g. Verzasca, single without income: ESTV 20, here 40.
-  LT art. 290 (40 CHF per person from 18 since 2016) is applied here (correct); every TI case
-  with an adult differs by 20 CHF per adult, accepted as [TI-LT-290].
+  all 100 municipalities (2026 export: 40), e.g. Verzasca, single without income: ESTV 20, here
+  40. The export change is new; the calculator discrepancy is not (the ESTV calculator already
+  returned 20 for this case in 2026). LT art. 290 (40 CHF per person from 18 since 2016) is
+  applied here (correct); every TI case with an adult differs by 20 CHF per adult, accepted as
+  [TI-LT-290].
 - VS: ESTV uses a maximum family rebate of 4'900 (2025/2026), vs.ch publishes 4'970 for 2027:
   70 CHF lower canton and municipal tax for families above the maximum.
 - GE: cantonal fortune tax 1-4 CHF higher at ESTV (supplementary fortune tax: here the 2026 table
