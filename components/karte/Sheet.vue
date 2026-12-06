@@ -21,7 +21,7 @@
           <span class="bs-sub"
             ><b v-if="previous" class="prev">{{ previous }}</b
             ><template v-else>{{ subText }}</template
-            ><template v-if="store.versus">
+            ><template v-if="store.versus && store.ready.value">
               <button class="lsort" type="button" @click="store.versus.toggleOrder()">
                 {{ first }} zuerst<KarteIcon name="swap" />
               </button> </template
@@ -112,6 +112,8 @@ const unitText = computed(() => {
 });
 /** Below the title: the count, in compare mode what is compared (if it has words) and the unit */
 const subText = computed(() => {
+  if (store.unavailable.value) return 'derzeit nicht verfügbar';
+  if (!store.ready.value) return 'wird berechnet …';
   const versus = store.versus;
   if (!versus) return countText.value;
   return `${versus.words.pair ?? countText.value} · ${unitText.value}`;
@@ -123,6 +125,7 @@ const first = computed(() => {
   return versus.order.value === 'desc' ? versus.words.positive : versus.words.negative;
 });
 const dockText = computed(() => {
+  if (store.unavailable.value) return 'derzeit nicht verfügbar';
   if (!store.ready.value) return 'wird berechnet …';
   if (previous.value) return previous.value;
   const model = store.viewModel.value;

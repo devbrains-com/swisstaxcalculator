@@ -143,7 +143,8 @@
         </div>
       </aside>
     </div>
-    <div class="legendbar">
+    <!-- no result and none on its way: a scale without a map says nothing -->
+    <div v-if="!store.unavailable.value" class="legendbar">
       <KarteLegend />
     </div>
   </div>

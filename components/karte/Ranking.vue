@@ -32,7 +32,7 @@
       </label>
     </div>
     <div
-      v-show="store.view.value === 'g'"
+      v-show="store.view.value === 'g' && !store.unavailable.value"
       class="chips"
       role="group"
       aria-label="Nach Kanton filtern"
@@ -58,7 +58,7 @@
         {{ code }}
       </button>
     </div>
-    <div class="rowgrid colhead micro" aria-hidden="true">
+    <div v-show="!store.unavailable.value" class="rowgrid colhead micro" aria-hidden="true">
       <span>Rang</span>
       <span>{{ store.view.value === 'k' ? 'Kanton' : 'Gemeinde' }}</span>
       <span>{{ capital ? 'CHF' : 'CHF/Jahr' }}</span>
@@ -78,7 +78,11 @@
         @keydown="onKeydown"
         @pointerleave="store.hovered.value = null"
       >
-        <ul v-if="!store.ready.value" class="rows" aria-hidden="true">
+        <!-- no result and none on its way: no rows that look like loading -->
+        <p v-if="store.unavailable.value" class="empty">
+          Sobald die Berechnung wieder erreichbar ist, steht hier die Rangliste.
+        </p>
+        <ul v-else-if="!store.ready.value" class="rows" aria-hidden="true">
           <li v-for="n in 14" :key="n" class="row rowgrid skel">
             <span class="sk-line" style="width: 16px" />
             <span class="sk-line" :style="{ width: `${44 + ((n * 37) % 40)}%` }" />
@@ -249,6 +253,7 @@ const windowItems = computed(() => items.value.slice(start.value, end.value));
 
 const countText = computed(() => {
   const unit = store.view.value === 'k' ? 'Kantone' : 'Gemeinden';
+  if (store.unavailable.value) return 'derzeit nicht verfügbar';
   if (!store.ready.value) return 'wird berechnet …';
   const all = allItems.value.length;
   const shown = items.value.length;

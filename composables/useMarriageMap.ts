@@ -14,6 +14,7 @@ import {
 import type { CompareOrder } from '~/lib/steuerkarte/compare';
 import { cantonName } from '~/lib/steuerkarte/cantons';
 import { chf } from '~/lib/steuerkarte/format';
+import { residenceIn } from '~/lib/steuerkarte/model';
 import {
   defaultMarriageInputs,
   MARRIAGE_HISTORY_TAG,
@@ -315,9 +316,12 @@ const createMarriageMap = () => {
     watch([home, children, inputs, view, order], page.schedulePersist);
     // a state that came with a link is kept too
     page.schedulePersist();
-    // an unknown municipality in the address (other year, typo) is not a residence
+    // a residence of an earlier year goes on as the municipality that continues it; an unknown
+    // one in the address (later year, typo) is not a residence
     watch(locations, (list) => {
-      if (list && home.value !== null && !list.indexByBfs.has(home.value)) home.value = null;
+      if (!list) return;
+      const residence = residenceIn(list, home.value);
+      if (residence !== home.value) setHome(residence);
     });
 
     return () => {

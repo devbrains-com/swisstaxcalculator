@@ -7,7 +7,7 @@ import { STATE_PARAMS } from '../storage';
 import {
   driverLines,
   expectedYears,
-  homeAliasOf,
+  residenceAfter,
   mainDriverText,
   originNotes,
   percentChange,
@@ -103,8 +103,9 @@ describe('years of the page', () => {
 
   test('a residence of an earlier year: shown as the municipality that continues it, stored as it was', () => {
     // sent 703, the server answered for 718 (the map moved on to the year of the merger)
-    const alias = homeAliasOf(703, 718, 703);
-    expect(alias).toEqual({ stored: 703, shown: 718 });
+    const settled = residenceAfter(703, 718, 703);
+    expect(settled).toEqual({ home: 718, alias: { stored: 703, shown: 718 } });
+    const alias = settled?.alias;
     // the page shows 718, the storage and the other maps keep 703
     expect(storedHomeOf(718, alias)).toBe(703);
     // another residence chosen on the page is stored as chosen
@@ -112,11 +113,13 @@ describe('years of the page', () => {
     expect(storedHomeOf(null, alias)).toBeNull();
     expect(storedHomeOf(718, undefined)).toBe(718);
     // the usual case: the server answers for the municipality that was sent
-    expect(homeAliasOf(261, 261, 261)).toBeUndefined();
+    expect(residenceAfter(261, 261, 261)).toBeUndefined();
     // no residence, or it changed while the request was on its way
-    expect(homeAliasOf(undefined, null, null)).toBeUndefined();
-    expect(homeAliasOf(703, 718, 261)).toBeUndefined();
-    expect(homeAliasOf(703, null, 703)).toBeUndefined();
+    expect(residenceAfter(undefined, null, null)).toBeUndefined();
+    expect(residenceAfter(703, 718, 261)).toBeUndefined();
+    expect(residenceAfter(703, null, null)).toBeUndefined();
+    // a number year B does not know (a typo in a link): no residence
+    expect(residenceAfter(99999, null, 99999)).toEqual({ home: null });
   });
 
   test('words: the later year is scenario a, a positive difference is "höher"', () => {

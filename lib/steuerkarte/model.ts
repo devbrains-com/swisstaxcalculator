@@ -11,6 +11,8 @@ export interface PreparedLocations extends TaxMapLocations {
   /** Position of the municipality in the alphabetical order (tie breaker of the ranking) */
   nameRank: Uint16Array;
   indexByBfs: Map<number, number>;
+  /** Numbers of earlier years -> the municipality of the list that continues them */
+  continuedBy: Map<number, number>;
   /** Column indices of the municipalities per canton number (1..26) */
   byCanton: number[][];
   /** Canton number (1..26) per column index */
@@ -37,9 +39,43 @@ export const prepareLocations = (locations: TaxMapLocations): PreparedLocations 
     display,
     nameRank,
     indexByBfs: new Map(locations.bfs.map((bfs, index) => [bfs, index])),
+    continuedBy: new Map(locations.continues ?? []),
     byCanton,
     cantonNo
   };
+};
+
+/**
+ * The municipality of the list a stored number stands for: itself, the municipality that
+ * continues a number of an earlier year (Moutier 700 -> 6831 from 2026: a residence stored
+ * before the change, an old link), or null (a typo, a number of a later year).
+ */
+export const residenceIn = (
+  list: Pick<PreparedLocations, 'indexByBfs' | 'continuedBy'>,
+  bfs: number | null
+): number | null => {
+  if (bfs === null || list.indexByBfs.has(bfs)) return bfs;
+  const now = list.continuedBy.get(bfs);
+  return now !== undefined && list.indexByBfs.has(now) ? now : null;
+};
+
+/**
+ * Pinned municipalities in a list: each as `residenceIn`, without the unknown ones, the residence
+ * and repetitions (two numbers that merged). The same array if nothing changes.
+ */
+export const pinnedIn = (
+  list: Pick<PreparedLocations, 'indexByBfs' | 'continuedBy'>,
+  pinned: readonly number[],
+  home: number | null
+): readonly number[] => {
+  const known: number[] = [];
+  for (const bfs of pinned) {
+    const now = residenceIn(list, bfs);
+    if (now !== null && now !== home && !known.includes(now)) known.push(now);
+  }
+  return known.length === pinned.length && known.every((bfs, i) => bfs === pinned[i])
+    ? pinned
+    : known;
 };
 
 /** Symmetric class breaks in CHF: |diff| <= band is "about the same" */

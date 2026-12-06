@@ -1321,6 +1321,10 @@ body.sk-body {
     background-size: 300% 100%;
     animation: sk-shimmer 1.6s linear infinite;
   }
+  /* no result and none on its way (the alert says so): the placeholders rest */
+  .work.unavailable .sk-line {
+    animation: none;
+  }
 
   /* legend = histogram: bar height is the number of municipalities in the class */
   .legendbar {

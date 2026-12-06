@@ -113,6 +113,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     geometry.value && geometry.value.year === year.value ? geometry.value.topology : undefined
   );
   const ready = computed(() => model.value !== undefined);
+  /** No result to show and the calculation of the inputs failed (see useTaxMap) */
+  const unavailable = computed(() => !ready.value && failure.value !== undefined);
   const homeName = computed(() => {
     const index = model.value?.homeIndex ?? -1;
     return index < 0 ? undefined : locations.value?.display[index];
@@ -466,6 +468,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     model,
     viewModel,
     ready,
+    unavailable,
     stale,
     loading,
     error,

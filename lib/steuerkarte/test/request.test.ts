@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 import {
+  BUSY_RETRY_JITTER_MS,
   BUSY_RETRY_MAX_MS,
   createInputRequest,
   createResponseCache,
@@ -376,9 +377,20 @@ describe('a busy server', () => {
 
   test('a calculation that was not admitted is asked for once more, after the named time', async () => {
     const { request, wait, waits } = requests(response(503, '1'), response(200));
-    expect((await fetchWhenBusy(request, undefined, wait)).status).toBe(200);
+    expect((await fetchWhenBusy(request, undefined, wait, () => 0)).status).toBe(200);
     expect(request).toHaveBeenCalledTimes(2);
     expect(waits).toEqual([1000]);
+  });
+
+  test('the wait has a random part: pages refused together come back apart', async () => {
+    const waits: number[] = [];
+    for (const random of [0, 0.25, 0.999]) {
+      const one = requests(response(503, '1'), response(200));
+      await fetchWhenBusy(one.request, undefined, one.wait, () => random);
+      waits.push(...one.waits);
+    }
+    expect(waits).toEqual([1000, 1125, 1000 + Math.round(0.999 * BUSY_RETRY_JITTER_MS)]);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(1000 + BUSY_RETRY_JITTER_MS);
   });
 
   test('once: the second answer is the answer', async () => {
@@ -395,7 +407,7 @@ describe('a busy server', () => {
       expect(waits).toEqual([]);
     }
     const long = requests(response(503, '120'), response(200));
-    await fetchWhenBusy(long.request, undefined, long.wait);
+    await fetchWhenBusy(long.request, undefined, long.wait, () => 0);
     expect(long.waits).toEqual([BUSY_RETRY_MAX_MS]);
   });
 

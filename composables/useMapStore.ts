@@ -26,6 +26,7 @@ type SharedKey =
   | 'model'
   | 'viewModel'
   | 'ready'
+  | 'unavailable'
   | 'stale'
   | 'loading'
   | 'mounted'

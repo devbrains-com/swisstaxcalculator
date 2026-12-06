@@ -58,18 +58,24 @@ export interface HomeAlias {
 }
 
 /**
- * After a response: `sent` is the residence of the request, `answered` the one the response is
- * for, `home` the residence now. An alias where the server answered for another municipality and
- * the residence is still the one that was sent.
+ * After a response of the year comparison, what became of the residence: `sent` is the residence
+ * of the request, `answered` the one the response is for (the server resolves a number of an
+ * earlier year, null: no municipality of year B), `home` the residence now. The answer decides,
+ * not the list of municipalities that happens to be loaded (the first list can be of another year
+ * than the map, and it can arrive before or after the answer). undefined: nothing changes (the
+ * server answered for the municipality that was sent, there was none, or the residence changed
+ * while the request was on its way).
  */
-export const homeAliasOf = (
+export const residenceAfter = (
   sent: number | null | undefined,
   answered: number | null,
   home: number | null
-): HomeAlias | undefined =>
-  typeof sent === 'number' && answered !== null && answered !== sent && home === sent
-    ? { stored: sent, shown: answered }
-    : undefined;
+): { home: number | null; alias?: HomeAlias } | undefined => {
+  if (typeof sent !== 'number' || home !== sent || answered === sent) return undefined;
+  return answered === null
+    ? { home: null }
+    : { home: answered, alias: { stored: sent, shown: answered } };
+};
 
 /** The residence to store and to hand to the other maps: the stored number behind an alias */
 export const storedHomeOf = (home: number | null, alias: HomeAlias | undefined) =>

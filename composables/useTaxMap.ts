@@ -58,12 +58,12 @@ import type {
   SharedInputs,
   StoredState
 } from '~/lib/steuerkarte/storage';
-import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
+import { buildModel, pinnedIn, prepareLocations, residenceIn } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
 import { createLocationList } from '~/lib/steuerkarte/locationList';
 import { createInputRequest, createResponseCache, fetchWhenBusy } from '~/lib/steuerkarte/request';
-import { homeAliasOf, storedHomeOf } from '~/lib/steuerkarte/years';
+import { residenceAfter, storedHomeOf } from '~/lib/steuerkarte/years';
 import type { HomeAlias } from '~/lib/steuerkarte/years';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
@@ -753,14 +753,15 @@ const createTaxMap = (variant?: TaxMapVariant) => {
         // list and result are committed together: the model never sees one without the other
         locationList.show(shown);
         result.value = variant ? variant.commit(received) : (received as TaxMapResult);
-        // a residence of an earlier year: the page goes on with the municipality that continues
-        // it (before the list of the result is looked at: the old number is not in it)
-        const alias = variant
-          ? homeAliasOf((body as { bfs?: number }).bfs, result.value.home, home.value)
+        // the year comparison: the answer says what became of the residence that was sent. A
+        // number of an earlier year goes on as the municipality that continues it, a number
+        // year B does not know is no residence (residenceAfter, lib/steuerkarte/years.ts)
+        const settled = variant
+          ? residenceAfter((body as { bfs?: number }).bfs, result.value.home, home.value)
           : undefined;
-        if (alias) {
-          homeAlias.value = alias;
-          setHome(alias.shown);
+        if (settled) {
+          if (settled.alias) homeAlias.value = settled.alias;
+          setHome(settled.home);
         }
         timing.value = entry;
         timings.push(entry);
@@ -788,6 +789,12 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   const stale: Ref<boolean> = request.stale;
   /** A calculation is under way */
   const loading: Ref<boolean> = request.loading;
+  /**
+   * There is no result to show and the calculation of the inputs failed: nothing is on its way
+   * (the alert says so and offers to try again). The page stops waiting: no scale without a map,
+   * no rows that look like loading
+   */
+  const unavailable = computed(() => !ready.value && request.failure.value !== undefined);
   /**
    * The result on screen belongs to the current input. Values the page takes from the result (the
    * pillar 3a maximum, the estimated pension fund) are only valid while this is true.
@@ -1235,7 +1242,16 @@ const createTaxMap = (variant?: TaxMapVariant) => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(calculate, INCOME_DEBOUNCE_MS);
     });
-    watch([home, relationship, children], () => {
+    watch([home, relationship, children], ([residence], [before]) => {
+      // the year comparison settled the residence with the answer on screen (a number of an
+      // earlier year became the municipality that continues it): that answer is for it already
+      if (
+        variant &&
+        residence !== before &&
+        request.resultCurrent.value &&
+        result.value?.home === residence
+      )
+        return;
       clearTimeout(debounceTimer);
       calculate();
     });
@@ -1269,12 +1285,19 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     );
     // a state that came with a link is kept too
     schedulePersist();
-    // an unknown municipality in the address (other year, typo) is not a home
+    // the residence and the pinned municipalities in the list of the map: a number of an
+    // earlier year goes on as the municipality that continues it, an unknown one (typo, later
+    // year) is dropped. The year comparison leaves its residence to the answer of the server
+    // (commit): its first list can be of another year than its map, and the answer for a stored
+    // number must not be dropped because a list arrived first
     watch(locations, (list) => {
       if (!list) return;
-      if (home.value !== null && !list.indexByBfs.has(home.value)) home.value = null;
-      const known = compare.value.filter((bfs) => list.indexByBfs.has(bfs));
-      if (known.length !== compare.value.length) compare.value = known;
+      if (!variant) {
+        const residence = residenceIn(list, home.value);
+        if (residence !== home.value) setHome(residence);
+      }
+      const pinned = pinnedIn(list, compare.value, home.value);
+      if (pinned !== compare.value) compare.value = [...pinned];
     });
     watch(
       ledgerKey,
@@ -1444,6 +1467,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     model,
     viewModel,
     ready,
+    unavailable,
     stale,
     loading,
     previousText,

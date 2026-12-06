@@ -19,22 +19,27 @@ export const failureText = (failure: Pick<RequestFailure, 'previous'>) =>
 
 /** The longest the page waits before it asks a busy server again */
 export const BUSY_RETRY_MAX_MS = 3000;
+/** Added to that wait, at random: the pages refused together do not all come back together */
+export const BUSY_RETRY_JITTER_MS = 500;
 
 /**
  * A map calculation the server did not admit (503 with Retry-After: it takes a few at a time,
- * server/utils/mapAdmission.ts) is asked for once more after the time the server names; the
- * second answer is the answer, whatever it is. An aborted request does not wait.
+ * server/utils/mapAdmission.ts) is asked for once more after the time the server names plus a
+ * random part; the second answer is the answer, whatever it is. An aborted request does not wait.
  */
 export const fetchWhenBusy = async (
   request: () => Promise<Response>,
   signal?: AbortSignal,
-  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  random: () => number = Math.random
 ): Promise<Response> => {
   const response = await request();
   if (response.status !== 503) return response;
   const seconds = Number(response.headers.get('retry-after'));
   if (!Number.isFinite(seconds) || seconds <= 0) return response;
-  await wait(Math.min(seconds * 1000, BUSY_RETRY_MAX_MS));
+  await wait(
+    Math.min(seconds * 1000, BUSY_RETRY_MAX_MS) + Math.round(random() * BUSY_RETRY_JITTER_MS)
+  );
   if (signal?.aborted) return response;
   return request();
 };

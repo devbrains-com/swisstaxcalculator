@@ -7,14 +7,14 @@ production server has no Vue renderer) and only call the API on the client.
 
 ## Data flow
 
-| Request                      | When                                                                                                 | Payload                                                                                                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons and the published multipliers (`rateCanton`, `rateCity`) in the order of the result columns, about 60 KB (20 KB gzip)       |
-| `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children, more? }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)     |
-| `POST /api/tax-map/ledger`   | with every result, for the home municipality and the compared ones (debounced 120 ms)                | `{ bfs: number[] (max. 4), income, …, more? }` → the rows of the calculation table («Berechnung») with a column per municipality, about 3 KB            |
-| `POST /api/tax-map/detail`   | when the tax rate curve below the calculation table is opened                                        | `{ bfs: number[] (max. 4), income, …, more? }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB |
-| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry with population and label point per municipality, 442 KB (125 KB gzip; the label data adds 18 KB gzip)                                         |
-| `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                                     |
+| Request                      | When                                                                                                 | Payload                                                                                                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tax-map/locations` | once (cached 1 h, `version` = year + hash of the BFS numbers)                                        | BFS numbers, names, cantons and the published multipliers (`rateCanton`, `rateCity`) in the order of the result columns, and the numbers of earlier years with the municipality that continues each (`continues`), about 71 KB (22 KB gzip) |
+| `POST /api/tax-map`          | every input change (income debounced 250 ms, stale requests aborted, out-of-order responses ignored) | `{ bfs?, income, relationship, children, more? }` → integer columns `canton`, `city`, `church`, `personal`, `total` and `bund`, 44 KB (8.5 KB gzip)                                                                                         |
+| `POST /api/tax-map/ledger`   | with every result, for the home municipality and the compared ones (debounced 120 ms)                | `{ bfs: number[] (max. 4), income, …, more? }` → the rows of the calculation table («Berechnung») with a column per municipality, about 3 KB                                                                                                |
+| `POST /api/tax-map/detail`   | when the tax rate curve below the calculation table is opened                                        | `{ bfs: number[] (max. 4), income, …, more? }` → taxes at 48 gross incomes per municipality and the marginal rate at the income of the user, about 1 KB                                                                                     |
+| `/geo/ch-<year>.topo.json`   | once, static                                                                                         | geometry with population and label point per municipality, 442 KB (125 KB gzip; the label data adds 18 KB gzip)                                                                                                                             |
+| `/geo/plz-<year>.json`       | first use of the search                                                                              | postal codes, 121 KB (30 KB brotli)                                                                                                                                                                                                         |
 
 The home municipality is optional and does not change the taxes; it is only sent so the usage
 log knows it.
@@ -868,6 +868,13 @@ the cantonal ones do not exist yet.
   when they are calculated again. The mark of a previous result does not depend on it. What
   could not be loaded (the geometry, the list of municipalities) is named beside it, each until
   it is loaded: neither message hides the other (`lib/steuerkarte/alert.ts`).
+- **No result and none on its way** (`store.unavailable`: the first calculation failed, e.g. the
+  server refused it twice): the page stops waiting. The ranking says «derzeit nicht verfügbar»
+  (panel, dock and sheet) instead of «wird berechnet …», its rows, chips and column heads give
+  way to one line, the legend below the map is not shown (a scale without a map, with the words
+  of a comparison that was never answered) and the placeholders rest (`.work.unavailable`). A
+  stored residence has no answer to wait for: the headline is the question of the page and the
+  bar on small screens the search field, instead of an empty place for each. All four maps.
 - **The list of municipalities** (`lib/steuerkarte/locationList.ts`, all three maps) comes from
   two loads: the first one in parallel with the first calculation, and the one of a result, which
   is shown with the list of its data version (fetched again if the list on screen is another
@@ -936,9 +943,13 @@ against 2025); year A can be any year back to 2010.
 exist yet):
 
 - B: a year with map geometry (`taxMapGeometryYears`), complete tax data (`isCompleteTaxYear`)
-  **and** the municipalities of its geometry in them (`current`: the own-year entry of its
-  continuity file has nothing moved and no stale record) that has at least one year A. The
-  default is the latest one.
+  **and** exactly the municipalities of its geometry in them (`current`,
+  `listsTargetMunicipalities` in `lib/taxes/continuity.ts`: the own-year entry of its continuity
+  file has nothing moved and no stale record, **and** the BFS numbers of its tax data are the
+  set of municipalities the year before continues in, which `continuity.test.ts` compares with
+  the geometry file less the areas without taxes) that has at least one year A. A list that
+  misses a merged municipality has no stale record to show for it (the generator only notes
+  it), so the sets are compared. The default is the latest one.
 - A: a complete year before B that the continuity of B covers
   (`data/parsed/continuity/<B>.json`). The default is the latest one, the year before B.
 - 2027 today: the data are incomplete and the ESTV list still has 23 records of municipalities
@@ -981,18 +992,46 @@ year and a decision which one; it is left out rather than approximated.
   covers all 2110 municipalities (test).
 - A residence of an earlier year (`bfs` of a municipality that has merged since: stored on a
   map that shows an earlier year, or an old link) is resolved to the municipality of B that
-  continues it (`resolveYearMunicipality`); the response names that one in `home`. The page shows
-  it and keeps the stored number for the other maps (`HomeAlias`, `lib/steuerkarte/years.ts`):
-  when B moves to 2027 while the other maps still show 2026, Reconvilier (703) stays the stored
-  residence and the year comparison shows its successor.
+  continues it (`resolveYearMunicipality`, `getFormerMunicipalities`); the response names that
+  one in `home`. A number year B does not know is no residence (`home: null`), not an error: the
+  taxes do not depend on it. **The answer decides, not a list** (`residenceAfter`,
+  `lib/steuerkarte/years.ts`): the page keeps the residence it sent until the answer says what
+  became of it, whichever arrives first, the first list of municipalities or the answer. (The
+  first list can be of another year than the map, and a list that cleared the number started a
+  second request without residence and dropped the answer for the first.) The page shows the
+  municipality of the answer and keeps the stored number for the other maps (`HomeAlias`): when
+  B moves to 2027 while the other maps still show 2026, Reconvilier (703) stays the stored
+  residence and the year comparison shows its successor. Tests: both orders
+  (`lib/steuerkarte/test/residence.test.ts`).
+- The other three maps reject a number that is not a municipality of their year (`400`). Their
+  list of municipalities carries the earlier numbers with the municipality that continues each
+  (`continues`, 584 pairs for 2026, +7 KB / +2 KB gzip): a stored Moutier BE (700) becomes
+  Moutier JU (6831) when the list is there, in either order of list and rejection
+  (`residenceIn`, `pinnedIn` in `lib/steuerkarte/model.ts`; before, the list cleared the
+  residence). A number no year knows is dropped as before.
 - Admission (`lib/taxes/admission.ts`, `server/utils/mapAdmission.ts`): the calculations of all
-  four maps share two slots, eight more wait for at most two seconds, the rest gets `503` with
-  `Retry-After: 1` at once. The year comparison admits only batches it has to calculate. A batch
-  blocks the thread, so every job lets the event loop turn once before it starts (`turn`):
-  otherwise one batch ends before the next request is heard and a burst waits behind the event
-  loop instead of in the queue (measured: 40 distinct warm requests, all served, the last after
-  1.9 s). The client asks once more after the named time (`fetchWhenBusy`), then shows the usual
-  failure.
+  four maps and the large batches of `/api/taxes` (100 work units and more) share two slots,
+  sixteen more wait for at most two seconds, the rest gets `503` with `Retry-After: 1` at once.
+  A request of the year comparison passes once, with all the batches it has to calculate (none:
+  not admitted); a refused request has calculated nothing. A batch blocks the thread, so
+  - every job lets the event loop turn once before it starts (`turn`): otherwise one batch ends
+    before the next request is heard and a burst waits behind the event loop instead of in the
+    queue;
+  - the limit of the wait is checked again when a slot is handed over (a monotonic deadline):
+    the timer of a waiting job is late while the thread is busy, and a job whose time is up is
+    refused there instead of starting late.
+
+  The client asks once more after the named time plus up to 0.5 s at random (`fetchWhenBusy`:
+  the pages refused together do not come back together), then shows the usual failure.
+
+  Measured on a fresh server, distinct requests sent at once (nothing kept yet): 20 over the four
+  maps, 18 served within 1.7 s and 2 refused after 0.19 s; 100 of the year comparison, 56 served
+  (the thread is busy while they arrive, so they do not all meet the queue at once; the last
+  answer after 3.6 s on the client, at most 2 s of it in the queue) and 44 refused after 0.3 s; 60
+  batches of 2'000 inputs to `/api/taxes` (400 KB each), 19 served within 1.6 s and 41 refused
+  after 0.7 s (the time to read the bodies). The health check answered in 2 to 4 ms right after
+  each burst.
+
 - The client keeps the last 24 responses by request body (`createResponseCache`), so going back
   and forth between years paints at once. A response whose location list failed to load is
   dropped only if it is still the cached one (`drop(body, data)`; the same fix for `/heirat`).

@@ -19,6 +19,7 @@ import {
 } from '~/lib/steuerkarte/capital';
 import type { CapitalFields, CapitalInputs } from '~/lib/steuerkarte/capital';
 import { MAX_COMPARE, parseCompare } from '~/lib/steuerkarte/detail';
+import { pinnedIn, residenceIn } from '~/lib/steuerkarte/model';
 import type { MunicipalityDetail } from '~/lib/steuerkarte/detailOf';
 import {
   CAPITAL_STORAGE_KEY,
@@ -287,12 +288,14 @@ const createCapitalMap = () => {
     watch([home, relationship, children, inputs, view, compare], page.schedulePersist);
     // a state that came with a link is kept too
     page.schedulePersist();
-    // an unknown municipality in the address (other year, typo) is not a residence
+    // a residence or a pinned municipality of an earlier year goes on as the municipality that
+    // continues it; an unknown one in the address (later year, typo) is dropped
     watch(locations, (list) => {
       if (!list) return;
-      if (home.value !== null && !list.indexByBfs.has(home.value)) home.value = null;
-      const known = compare.value.filter((bfs) => list.indexByBfs.has(bfs));
-      if (known.length !== compare.value.length) compare.value = known;
+      const residence = residenceIn(list, home.value);
+      if (residence !== home.value) setHome(residence);
+      const pinned = pinnedIn(list, compare.value, home.value);
+      if (pinned !== compare.value) compare.value = [...pinned];
     });
 
     return () => {
