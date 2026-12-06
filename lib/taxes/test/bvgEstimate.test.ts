@@ -1,8 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import path from 'path';
-import { estimateBvgEmployeeContribution, getBvgLimits, isBvgInsured } from '../socialSecurity';
-import { EstvBvgFixtureFile, estvBvgMarriedJobs, getEstvBvgJobs } from '../estv/bvgFixtures';
+import {
+  estimateBvgEmployeeContribution,
+  getBvgLimits,
+  isBvgInsured,
+  isBvgInsuredAge
+} from '../socialSecurity';
+import {
+  EstvBvgCase,
+  EstvBvgFixtureFile,
+  estvBvgMarriedJobs,
+  getEstvBvgJobs
+} from '../estv/bvgFixtures';
 import { EstvDetailedFixtureFile } from '../estv/detailedFixtures';
 
 describe('estimate of the pension fund contribution (BVG)', () => {
@@ -55,6 +65,32 @@ describe('estimate of the pension fund contribution (BVG)', () => {
     expect(estimateBvgEmployeeContribution(salary, age, year)).toBe(expected);
   });
 
+  test.each([
+    // BVV 2 Art. 3a, 5 in the version of each year (BSV "Beträge gültig ab dem 1. Januar <year>"):
+    // [years, entry, coordination, upper, min]
+    [[2010], 20520, 23940, 82080, 3420],
+    [[2011, 2012], 20880, 24360, 83520, 3480],
+    [[2013, 2014], 21060, 24570, 84240, 3510],
+    [[2015, 2016, 2017, 2018], 21150, 24675, 84600, 3525],
+    [[2019, 2020], 21330, 24885, 85320, 3555],
+    [[2021, 2022], 21510, 25095, 86040, 3585],
+    [[2023, 2024], 22050, 25725, 88200, 3675],
+    [[2025, 2026], 22680, 26460, 90720, 3780],
+    // Federal Council 2.10.2026 (AHV/IV pensions 2027: maximum pension 2'560)
+    [[2027], 23040, 26880, 92160, 3840]
+  ])('official BVG limits %j', (years, entry, coordination, upper, min) => {
+    // 3/4, 7/8, 3 and 1/8 of the maximal yearly AHV pension (BVG Art. 2, 7, 8)
+    const maxPension = upper / 3;
+    expect([entry, coordination, min]).toEqual([
+      (maxPension * 3) / 4,
+      (maxPension * 7) / 8,
+      maxPension / 8
+    ]);
+    for (const year of years) {
+      expect(getBvgLimits(year)).toEqual({ entry, coordination, upper, min });
+    }
+  });
+
   /**
    * The ESTV calculator (data/fixtures/bvg/estv.json: 2010-2027, ages 17-70, salaries 20'000 to
    * 1'000'000 with the boundaries of every year, single and married) gives the same contribution
@@ -68,7 +104,11 @@ describe('estimate of the pension fund contribution (BVG)', () => {
   ) as EstvBvgFixtureFile;
 
   test('ESTV reference set is complete', () => {
-    expect(fixture.cases.length).toBe(getEstvBvgJobs().length + estvBvgMarriedJobs.length);
+    const key = (c: Omit<EstvBvgCase, 'bvg'>) => `${c.year} ${c.age} ${c.salary} ${c.married}`;
+    const expected = [...getEstvBvgJobs(), ...estvBvgMarriedJobs].map(key).sort();
+    const actual = fixture.cases.map(key).sort();
+    expect(new Set(actual).size).toBe(actual.length);
+    expect(actual).toEqual(expected);
   });
 
   /**
@@ -161,5 +201,30 @@ describe('insured in a pension fund (BVG)', () => {
     [0, 40, 2026, false]
   ])('insured: salary %i, age %i, year %i: %s', (salary, age, year, expected) => {
     expect(isBvgInsured(salary, age, year)).toBe(expected);
+  });
+
+  test.each([
+    // [age, year, sex, insured]: until the AHV reference age (AHV 21), the year in which it is
+    // reached counts as insured (age = year - birth year)
+    [65, 2026, undefined, true],
+    [66, 2026, undefined, false],
+    [65, 2026, 'male', true],
+    [66, 2026, 'male', false],
+    // women born 1959 / 1960: reference age 64
+    [64, 2024, 'female', true],
+    [65, 2024, 'female', false],
+    [65, 2025, 'female', false],
+    // born 1961: 64 1/4, reached in 2025 or 2026 depending on the birthday
+    [65, 2026, 'female', true],
+    [66, 2027, 'female', false],
+    // born 1963: 64 3/4; born 1964: 65 like men
+    [65, 2028, 'female', true],
+    [66, 2029, 'female', false],
+    [65, 2029, 'female', true],
+    [66, 2030, 'female', false]
+  ] as const)('insured age %i in %i (%s): %s', (age, year, sex, expected) => {
+    expect(isBvgInsuredAge(age, year, sex)).toBe(expected);
+    expect(isBvgInsured(100000, age, year, sex)).toBe(expected);
+    expect(estimateBvgEmployeeContribution(100000, age, year, sex) > 0).toBe(expected);
   });
 });

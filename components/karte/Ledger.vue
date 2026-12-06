@@ -429,8 +429,10 @@ const share = (part: number, gross: number) =>
   gross > 0 ? `${percent((part / gross) * 100)} %` : '';
 const pensionSource = (person: TaxMapLedgerPerson): TaxDeductionSource => {
   if (person.pensionSource !== 'none') return person.pensionSource;
-  // "none" is either chosen by the user or the law (salary below the entry threshold)
-  return store.more.value.persons?.[person.person - 1]?.pension === 'none' ? 'input' : 'law';
+  // "none" is chosen by the user, the law (salary below the entry threshold) or the default past
+  // the reference age (no continued insurance)
+  if (store.more.value.persons?.[person.person - 1]?.pension === 'none') return 'input';
+  return person.noPensionReason === 'referenceAge' ? 'estimate' : 'law';
 };
 
 /* ───── rows ───── */

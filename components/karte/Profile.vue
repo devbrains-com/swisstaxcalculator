@@ -60,8 +60,9 @@
                 <span :id="`sk-m-age-${index}`">Alter</span>
                 <span v-if="person(index).age === undefined" class="src est tag">Annahme</span>
                 <KarteInfo label="Erklärung: Alter">
-                  Bestimmt die angenommene Pensionskasse: Die Altersgutschrift steigt mit dem Alter.
-                  Sobald du das Alter änderst, gilt es als eingegeben.
+                  Bestimmt die angenommene Pensionskasse: Die Altersgutschrift steigt mit dem Alter,
+                  ab 66 nehmen wir keine Pensionskasse mehr an. Sobald du das Alter änderst, gilt es
+                  als eingegeben.
                 </KarteInfo>
               </div>
               <div class="stepper sm" role="group" :aria-labelledby="`sk-m-age-${index}`">
@@ -180,7 +181,16 @@
                 weniger abziehen.
               </p>
               <p>Deinen Beitrag findest du im Lohnausweis, Ziffer 10.1.</p>
-              <p>Ohne Pensionskasse steigt das Maximum der Säule 3a auf 20 % vom Lohn.</p>
+              <p>
+                Nach dem Pensionsalter nehmen wir an, dass du keine Pensionskasse mehr hast. Wir
+                rechnen mit 65, weil wir das Geschlecht nicht abfragen (Frauen der Jahrgänge bis
+                1963: früher). Bleibst du weiter versichert (bis 70 möglich), gib deinen Beitrag als
+                eigenen Betrag ein; bist du schon pensioniert, wähle «Keine Pensionskasse».
+              </p>
+              <p>
+                Ohne Pensionskasse darfst du in die Säule 3a bis 20 % des Erwerbseinkommens (Lohn
+                nach AHV- und ALV-Beiträgen) einzahlen, höchstens CHF 36’288 im Jahr (2026).
+              </p>
             </KarteInfo>
           </div>
           <template v-for="index in earners" :key="index">
@@ -785,7 +795,8 @@ const estimateOf = (index: number) => {
 };
 const estimateText = (index: number) => {
   const estimate = estimateOf(index);
-  return estimate === undefined ? '' : chf(estimate);
+  if (estimate === undefined) return facts(index)?.noPensionReason ? 'keine' : '';
+  return chf(estimate);
 };
 /** The amount typed before, kept while another option is chosen */
 const rememberedText = (index: number) => {
@@ -995,7 +1006,9 @@ const groups = computed<Group[]>(() => {
     if (mode === 'none') return `${prefix}keine`;
     if (mode === 'own') return `${prefix}CHF ${chf(ownPension(index) ?? 0)}`;
     const estimate = estimateOf(index);
-    if (facts(index)?.pensionSource === 'none') return `${prefix}keine (Lohn unter der Schwelle)`;
+    const reason = facts(index)?.noPensionReason;
+    if (reason === 'referenceAge') return `${prefix}keine (Annahme nach dem Pensionsalter)`;
+    if (reason === 'threshold') return `${prefix}keine (Lohn unter der Schwelle)`;
     return `${prefix}${estimate === undefined ? 'Schätzung' : `CHF ${chf(estimate)}`}`;
   });
   list.push({

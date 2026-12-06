@@ -193,8 +193,9 @@
           Pensionskassen versichern auch ihn. Die Hälfte davon zahlst du. Bei CHF 100’000 Lohn sind
           das CHF 3’538 im Jahr, bei CHF 150’000 CHF 5’288. Deine Kasse kann mehr oder weniger
           abziehen: Mit dem Betrag aus deinem Lohnausweis (Ziffer 10.1) wird die Rechnung genauer.
-          Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse. Einzahlungen in die
-          Säule 3a rechnen wir erst ein, wenn du sie angibst.
+          Bis zu einem Jahreslohn von CHF 22’680 rechnen wir ohne Pensionskasse, ebenso nach dem
+          Pensionsalter (wir fragen das Geschlecht nicht ab und rechnen mit 65), solange du keinen
+          Beitrag eingibst. Einzahlungen in die Säule 3a rechnen wir erst ein, wenn du sie angibst.
         </li>
         <li>
           Abzüge von Bund und Kanton: die Pauschale für Berufskosten, geschätzte

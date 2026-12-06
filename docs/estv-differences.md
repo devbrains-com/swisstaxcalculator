@@ -159,7 +159,7 @@ The maps (`/`, `/heirat`, `/jahresvergleich`) and `/rechner` from the map estima
 
 | Case | Ours | ESTV | Reason |
 | --- | --- | --- | --- |
-| Age under 18 or over 65 | no pension fund | contributions at any age | BVG Art. 2, 7 and 13 (entry in the year after the 17th birthday, reference age) |
+| Age under 18 or past the AHV reference age | no pension fund (default) | contributions at any age | BVG Art. 7 and 13: insured from the year after the 17th birthday to the reference age (`isBvgInsuredAge`; the year in which it is reached counts as insured). The map does not ask for the sex and uses the reference age of men (65; women born up to 1963 reach it earlier, AHV 21). Continued insurance up to 70 (BVG Art. 33b) depends on the regulations and is not assumed: an entered contribution («Eigener Betrag») records it, «Keine Pensionskasse» an earlier retirement |
 | Salary above 10 × the upper limit (2026: 907'200) | 3.5 % up to that salary | 3.5 % of the whole salary | BVG Art. 79c: the insurable salary is limited to ten times the upper limit |
 | 2012 | limits 2011/2012: 20'880 / 24'360 / 83'520 / 3'480 | limits of 2013 (21'060 / 24'570 / 84'240 / 3'510) | BVV 2 Art. 3a, 5: adjusted 1.1.2011 and 1.1.2013, not 2012 |
 | 2027 | 23'040 / 26'880 / 92'160 / 3'840 | limits of 2025/2026 (fixture of December 2026) | Federal Council 2.10.2026 (AHV/IV pension adjustment 2027) |
