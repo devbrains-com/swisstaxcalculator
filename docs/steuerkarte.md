@@ -1080,7 +1080,7 @@ multiplier of the same record is 430). The Rechenschaftsbericht 2013 of the cant
 are loaded, for every map and the calculator, and only while the export has 43; the export file
 is unchanged. The ESTV calculator returns a tenth of the municipal income tax: known deviation
 `AR-HUNDWIL-2013` (docs/estv-differences.md, 16d). 2026 against 2013 for a salary of CHF 100'000:
-CHF 105 lower, not CHF 6'765 higher. A scan of every multiplier series 2010 to 2026 for a jump
+CHF 52 lower, not CHF 6'764 higher. A scan of every multiplier series 2010 to 2026 for a jump
 by a factor of three or more against the years around it finds no other case, so the page has no
 marker for doubtful records.
 

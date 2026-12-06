@@ -323,7 +323,7 @@ describe('year map', () => {
     // year A: the engine with the same gross salary in the municipality of 2025
     const zurich2025 = await calculateTaxes(await calculateTaxMapInput(2025, ZURICH));
     expect(result.b.total[at(ZURICH)]).toBe(zurich2025.taxesTotalNet);
-    expect([result.b.total[at(ZURICH)], result.a.total[at(ZURICH)]]).toEqual([12151, 11925]);
+    expect([result.b.total[at(ZURICH)], result.a.total[at(ZURICH)]]).toEqual([12074, 11848]);
   });
 
   /** The engine input of the default household of the income map in a year and municipality */
@@ -473,21 +473,21 @@ describe('year map', () => {
     expect(detail.sources).toEqual([{ bfs: ZURICH, name: 'Zürich', canton: 'ZH', share: 1 }]);
     expect(detail.since).toBeUndefined();
     expect(detail.partial).toEqual([]);
-    expect(detail.taxes.from.total).toBe(12151);
-    expect(detail.taxes.to.total).toBe(11925);
+    expect(detail.taxes.from.total).toBe(12074);
+    expect(detail.taxes.to.total).toBe(11848);
     // canton 98 → 95 %, the city stays at 119 %
     expect(detail.rates.canton).toEqual({ from: 98, to: 95 });
     expect(detail.rates.city).toEqual({ from: 119, to: 119 });
     expect(detail.drivers).toEqual([
-      { key: 'rate', amount: -144 },
-      { key: 'tariff', amount: -82 }
+      { key: 'rate', amount: -142 },
+      { key: 'tariff', amount: -84 }
     ]);
     // the multiplier part lies between 3 points of the cantonal tax under the tariff of either
-    // year (it is their average): 4'698 × 3 / 98 and 4'519 × 3 / 95, give or take the rounding
+    // year (it is their average): 4'672 × 3 / 98 and 4'494 × 3 / 95, give or take the rounding
     const bounds = [(detail.taxes.from.canton * 3) / 98, (detail.taxes.to.canton * 3) / 95];
     expect(-detail.drivers[0].amount).toBeGreaterThanOrEqual(Math.floor(Math.min(...bounds)));
     expect(-detail.drivers[0].amount).toBeLessThanOrEqual(Math.ceil(Math.max(...bounds)));
-    expect(detail.tariff).toEqual({ bund: -3, local: -79 });
+    expect(detail.tariff).toEqual({ bund: -4, local: -80 });
     // the same salary and the same deductions in both years
     expect(detail.taxable.canton.from).toBe(detail.taxable.canton.to);
     expect(detail.changes).toEqual([]);
@@ -554,9 +554,9 @@ describe('year map', () => {
     // the engine calculates with 430 %: against 2013 the taxes of Hundwil are lower, not higher
     const detail = await calculateYearMapDetail({ income: 100000, from: 2013, bfs: HUNDWIL });
     expect(detail.rates.city).toEqual({ from: 430, to: 430 });
-    // ESTV: 763 (43 %); 430 % of the same simple tax
-    expect(detail.taxes.from.city).toBe(7633);
-    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-105);
+    // ESTV: 757 (43 %); 430 % of the same simple tax
+    expect(detail.taxes.from.city).toBe(7573);
+    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-52);
     expectDriversAddUp(detail, 'Hundwil');
     // the years around it are untouched
     const loaded = await loadTaxFactors(2012, 3);
@@ -574,18 +574,18 @@ describe('year map', () => {
     expect(detail.taxable.canton.from).toBe(detail.taxable.canton.to);
     expect(detail.taxable.bund.from).toBe(detail.taxable.bund.to);
     expect(detail.taxable.wealth.from).toBe(detail.taxable.wealth.to);
-    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-27);
-    expect(detail.drivers).toEqual([{ key: 'tariff', amount: -27 }]);
-    expect(detail.tariff).toEqual({ bund: -5, local: -22 });
+    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-28);
+    expect(detail.drivers).toEqual([{ key: 'tariff', amount: -28 }]);
+    expect(detail.tariff).toEqual({ bund: -6, local: -22 });
   });
 
   test('the parts do not depend on an order: every group through the real assessment', async () => {
     // a high income over a long span: multiplier, tariff and deductions all move
     const detail = await calculateYearMapDetail({ income: 1000000, from: 2010, bfs: ZURICH });
     expect(detail.drivers).toEqual([
-      { key: 'rate', amount: -5617 },
+      { key: 'rate', amount: -5439 },
       { key: 'tariff', amount: -2587 },
-      { key: 'deductions', amount: -1459 }
+      { key: 'deductions', amount: -2531 }
     ]);
     expectDriversAddUp(detail, 'Zürich 1 Mio');
     // the reduction of the federal tax per child (none in 2010, 263 in 2026) is a rule on the
@@ -624,13 +624,14 @@ describe('year map', () => {
     // the multipliers of 2025 (canton 98 instead of 95 %): the cantonal tax alone moves
     const factors = (await loadTaxFactors(2025, input2025.cantonId)).get(ZURICH)!;
     const rates = calculateIncomeAndFortune(input2026, { factors });
-    expect(rates.taxesIncomeCanton).toBe(Math.round((plain.taxesIncomeCanton * 98) / 95));
+    // (the simple tax is rounded after the multiplier: within a franc of the proportion)
+    expect(Math.abs(rates.taxesIncomeCanton - (plain.taxesIncomeCanton * 98) / 95)).toBeLessThan(1);
     expect(rates.taxesIncomeCity).toBe(plain.taxesIncomeCity);
     expect(rates.taxesIncomeBund).toBe(plain.taxesIncomeBund);
     // all three of 2025 in turn lead to the taxes of 2025
     const all = calculateIncomeAndFortune(input2025);
-    expect(all.taxesTotal).toBe(12151);
-    expect(plain.taxesTotal).toBe(11925);
+    expect(all.taxesTotal).toBe(12074);
+    expect(plain.taxesTotal).toBe(11848);
   });
 
   test('a residence of an earlier year: the municipality of year B that continues it', async () => {
@@ -708,81 +709,81 @@ describe('ESTV spot checks of the year comparison', () => {
     {
       name: 'Zürich 2025 → 2026',
       input: { income: 100000, bfs: ZURICH },
-      taxable: { from: [84388, 85488], to: [84388, 85488] },
-      to: [1721, 4519, 5661, 0, 24],
-      from: { [ZURICH]: [1724, 4698, 5705, 0, 24] }
+      taxable: { from: [84073, 85173], to: [84073, 85173] },
+      to: [1701, 4494, 5629, 0, 24],
+      from: { [ZURICH]: [1705, 4672, 5673, 0, 24] }
     },
     {
       name: 'Zürich 2010 → 2026',
       input: { income: 100000, bfs: ZURICH, from: 2010 },
-      taxable: { from: [85524, 86224], to: [84388, 85488] },
-      to: [1721, 4519, 5661, 0, 24],
-      from: { [ZURICH]: [2179, 5203, 6192, 0, 24] }
+      taxable: { from: [84916, 85616], to: [84073, 85173] },
+      to: [1701, 4494, 5629, 0, 24],
+      from: { [ZURICH]: [2140, 5149, 6127, 0, 24] }
     },
     {
       name: 'Bern 2020 → 2026',
       input: { income: 100000, bfs: BERN, from: 2020 },
-      taxable: { from: [77497, 85797], to: [77138, 85488] },
-      to: [1721, 9708, 5025, 0, 0],
-      from: { [BERN]: [1930, 10118, 5092, 0, 0] }
+      taxable: { from: [76999, 85299], to: [76823, 85173] },
+      to: [1701, 9663, 5002, 0, 0],
+      from: { [BERN]: [1897, 10041, 5054, 0, 0] }
     },
     {
       name: 'Genève 2015 → 2026',
       input: { income: 100000, bfs: GENEVE, from: 2015 },
-      taxable: { from: [84081, 85944], to: [83610, 85488] },
-      to: [1721, 10268, 3571, 0, 25],
-      from: { [GENEVE]: [1943, 11948, 4156, 0, 25] }
+      taxable: { from: [83542, 85421], to: [83285, 85173] },
+      to: [1701, 10208, 3550, 0, 25],
+      from: { [GENEVE]: [1910, 11839, 4118, 0, 25] }
     },
     {
       name: 'Zug 2018 → 2026, married, two children, roman catholic',
       input: { income: 150000, ...married, bfs: ZUG, from: 2018 },
-      taxable: { from: [70084, 112584], to: [37248, 111114] },
-      to: [1869, 761, 508, 58, 0],
-      from: { [ZUG]: [2182, 1977, 1398, 169, 0] }
+      taxable: { from: [67795, 110295], to: [35329, 109039] },
+      to: [1743, 709, 473, 54, 0],
+      from: { [ZUG]: [2044, 1873, 1325, 160, 0] }
     },
     {
       name: 'Basel 2019 → 2026, married, two children',
       input: { income: 120000, relationship: 'm', children: 2, bfs: BASEL, from: 2019 },
-      taxable: { from: [49628, 85258], to: [40027, 83869] },
-      to: [591, 4200, 4200, 0, 0],
-      from: { [BASEL]: [777, 5456, 5456, 0, 0] }
+      taxable: { from: [48414, 84080], to: [39002, 82874] },
+      to: [551, 4095, 4095, 0, 0],
+      from: { [BASEL]: [729, 5324, 5324, 0, 0] }
     },
     {
       name: 'Moutier 2025 (BE) → 2026 (JU)',
       input: { income: 100000, bfs: MOUTIER },
-      taxable: { from: [77138, 85488], to: [82487, 85488] },
-      to: [1721, 8593, 6935, 0, 0],
-      from: { [MOUTIER_BE]: [1724, 9713, 6334, 0, 0] }
+      taxable: { from: [76823, 85173], to: [82162, 85173] },
+      to: [1701, 8551, 6901, 0, 0],
+      from: { [MOUTIER_BE]: [1705, 9669, 6305, 0, 0] }
     },
     {
-      // ESTV returns a municipal tax of 763 for 2013: its export has the multiplier as 43 instead
+      // ESTV returns a municipal tax of 757 for 2013: its export has the multiplier as 43 instead
       // of 430 % (taxFactorCorrections, known deviation AR-HUNDWIL-2013). Expected: 430 % of the
-      // simple tax (5'326 at 300 %), ten times the ESTV amount before its rounding
+      // simple tax (5'284 at 300 %), ten times the ESTV amount before its rounding
       name: 'Hundwil 2013 → 2026',
       input: { income: 100000, bfs: HUNDWIL, from: 2013 },
-      taxable: { from: [85966, 85956], to: [84887, 85488] },
-      to: [1721, 5678, 7398, 0, 0],
-      from: { [HUNDWIL]: [1943, 5326, 7633, 0, 0] }
+      taxable: { from: [85415, 85421], to: [84562, 85173] },
+      to: [1701, 5651, 7363, 0, 0],
+      from: { [HUNDWIL]: [1910, 5284, 7573, 0, 0] }
     },
     {
       name: 'Wädenswil 2018 (Wädenswil, Schönenberg, Hütten) → 2026',
       input: { income: 100000, bfs: WAEDENSWIL, from: 2018 },
-      taxable: { from: [85068, 85968], to: [84388, 85488] },
-      to: [1721, 4519, 4852, 0, 24],
+      taxable: { from: [84545, 85445], to: [84073, 85173] },
+      to: [1701, 4494, 4825, 0, 24],
       from: {
-        142: [1943, 4946, 5144, 0, 24],
-        140: [1943, 4946, 5540, 0, 24],
-        134: [1943, 4946, 6479, 0, 24]
+        142: [1910, 4901, 5097, 0, 24],
+        140: [1910, 4901, 5489, 0, 24],
+        134: [1910, 4901, 6420, 0, 24]
       }
     },
     {
       name: 'Horgen 2017 (Horgen, Hirzel) → 2026',
       input: { income: 100000, bfs: HORGEN, from: 2017 },
-      taxable: { from: [85068, 85968], to: [84388, 85488] },
-      to: [1721, 4519, 4281, 0, 24],
+      taxable: { from: [84545, 85445], to: [84073, 85173] },
+      to: [1701, 4494, 4257, 0, 24],
       from: {
-        133: [1943, 4946, 4303, 0, 24],
-        132: [1943, 4946, 6430, 0, 24]
+        133: [1910, 4901, 4264, 0, 24],
+        132: [1910, 4901, 6371, 0, 24]
       }
     }
   ];
