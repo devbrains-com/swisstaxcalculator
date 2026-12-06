@@ -59,10 +59,10 @@ import type {
   StoredState
 } from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
-import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
+import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
 import { createLocationList } from '~/lib/steuerkarte/locationList';
-import { createInputRequest } from '~/lib/steuerkarte/request';
+import { createInputRequest, createResponseCache } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -108,7 +108,7 @@ const EXTRA_FIELDS: readonly string[] = [
 export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
 
 /** The map pages of the product (the tabs of the masthead) */
-export type MapKind = 'income' | 'capital' | 'marriage';
+export type MapKind = 'income' | 'capital' | 'marriage' | 'years';
 export type PageLink = { path: string; query?: Record<string, string> };
 /** Where the tabs lead from a page: the shared inputs go along where the browser stores nothing */
 export type PageLinks = Record<MapKind, PageLink>;
@@ -123,7 +123,40 @@ export interface Timing {
   modelMs?: number;
 }
 
-const createTaxMap = () => {
+/**
+ * Another map of the same household (the year comparison, useYearMap): the inputs, "Mehr
+ * Angaben", the stored state and the address of the income map, with another request and what
+ * that page adds to it. The calculation table and the tax rate curves are those of the income
+ * map only.
+ */
+export interface TaxMapVariant {
+  kind: MapKind;
+  /** The request of all municipalities: the body of POST /api/tax-map and `body()` */
+  url: string;
+  /** What the request depends on beside the household, as a text and as fields of the body */
+  key: () => string;
+  body: () => Record<string, unknown>;
+  /** Takes the response and returns it as the result the map model reads */
+  commit: (data: unknown) => TaxMapResult;
+  /** How the model reads the result (a comparison is centred on 0) */
+  model: () => ModelOptions;
+  /** Responses kept in the page (going back to inputs calculated before costs no request) */
+  cache: number;
+  /**
+   * The parameters of the address that belong to the page, not to the household: a link with
+   * only these is not a state of the household (the stored inputs still apply)
+   */
+  params: readonly string[];
+  readQuery: (query: URLSearchParams) => void;
+  /** The values of `params` for the address (undefined: not in the address) */
+  query: () => Record<string, string | undefined>;
+  /** What the result on screen was calculated for where it differs from the page ("2020") */
+  previous: () => string | undefined;
+  /** "Angaben löschen": the page's own state back to its defaults */
+  reset: () => void;
+}
+
+const createTaxMap = (variant?: TaxMapVariant) => {
   const router = useRouter();
 
   /* ───── input ───── */
@@ -310,7 +343,7 @@ const createTaxMap = () => {
     if (!result.value || !locations.value) return undefined;
     if (result.value.version !== locations.value.version) return undefined;
     const start = performance.now();
-    const built = buildModel(result.value, locations.value, home.value);
+    const built = buildModel(result.value, locations.value, home.value, variant?.model());
     lastModelMs = performance.now() - start;
     return built;
   });
@@ -423,7 +456,8 @@ const createTaxMap = () => {
   });
   const taxKey = () => `${income.value}|${relationship.value}|${children.value}|${moreKey.value}`;
   const ledgerKey = computed(() =>
-    ledgerIds.value.length && income.value !== undefined
+    // the calculation table is the one of the income map
+    !variant && ledgerIds.value.length && income.value !== undefined
       ? `${ledgerIds.value.join(',')}|${taxKey()}`
       : ''
   );
@@ -650,39 +684,56 @@ const createTaxMap = () => {
    * result is only shown for the inputs it was requested for, obsolete work is dropped whenever
    * they change.
    */
+  /** The request of all municipalities for the inputs (undefined: no valid income) */
+  const mapBody = () =>
+    income.value === undefined
+      ? undefined
+      : {
+          bfs: home.value ?? undefined,
+          income: income.value,
+          relationship: relationship.value,
+          children: children.value,
+          more: moreKey.value ? moreFitted.value : undefined,
+          ...variant?.body()
+        };
+  /** The last responses of a variant by request body (the income map asks the server) */
+  const responses = variant
+    ? createResponseCache<Pick<TaxMapResult, 'year' | 'version' | 'calcMs'>>(variant.cache)
+    : undefined;
   const request = createInputRequest({
     // the home municipality does not change the taxes: it is not part of the key
-    key: taxKey,
-    body: () =>
-      income.value === undefined
-        ? undefined
-        : {
-            bfs: home.value ?? undefined,
-            income: income.value,
-            relationship: relationship.value,
-            children: children.value,
-            more: moreKey.value ? moreFitted.value : undefined
-          },
+    key: () => (variant ? `${taxKey()}|${variant.key()}` : taxKey()),
+    body: () => mapBody(),
     has: () => result.value !== undefined,
     load: async (body, signal) => {
       const start = performance.now();
       lastRequestStart = start;
-      const response = await fetch('/api/tax-map', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-        signal
-      });
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-      const data = (await response.json()) as TaxMapResult;
+      const sent = JSON.stringify(body);
+      let data = responses?.get(sent);
+      if (!data) {
+        const response = await fetch(variant?.url ?? '/api/tax-map', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: sent,
+          signal
+        });
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        data = (await response.json()) as Pick<TaxMapResult, 'year' | 'version' | 'calcMs'>;
+        responses?.set(sent, data);
+      }
+      const received = data;
       // the list of municipalities of the data version of the result
-      const shown = await locationList.forResult(data);
+      const shown = await locationList.forResult(received).catch((err) => {
+        // a response that can not be shown is not kept: the next try asks the server again
+        responses?.drop(sent, received);
+        throw err;
+      });
       return () => {
-        const entry: Timing = { roundTripMs: performance.now() - start, calcMs: data.calcMs };
+        const entry: Timing = { roundTripMs: performance.now() - start, calcMs: received.calcMs };
         pendingRecolor = { start, timing: entry };
         // list and result are committed together: the model never sees one without the other
         locationList.show(shown);
-        result.value = data;
+        result.value = variant ? variant.commit(received) : (received as TaxMapResult);
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
@@ -727,6 +778,8 @@ const createTaxMap = () => {
     if (shown.income !== income.value) parts.push(`CHF\u00a0${chf(shown.income)}`);
     if (shown.relationship !== relationship.value) parts.push(relationshipText(shown.relationship));
     if (shown.children !== children.value) parts.push(childrenText(shown.children));
+    const own = variant?.previous();
+    if (own) parts.push(own);
     return parts.join(' · ');
   });
 
@@ -870,13 +923,17 @@ const createTaxMap = () => {
     // everything that is not part of the state stays (a campaign parameter)
     const query: LocationQueryRaw = {};
     for (const [name, value] of Object.entries(route.query)) {
-      if (!STATE_PARAMS.includes(name)) query[name] = value;
+      if (!STATE_PARAMS.includes(name) && !variant?.params.includes(name)) query[name] = value;
     }
     let inputs = false;
     state.forEach((value, name) => {
       query[name] = value;
       inputs = true;
     });
+    // what the page adds to the address is not an input of the household
+    for (const [name, value] of Object.entries(variant?.query() ?? {})) {
+      if (value !== undefined) query[name] = value;
+    }
     const tag = inputs ? ensureStorageId() : undefined;
     const to = { path: route.path, query, hash: route.hash };
     const target = `${router.resolve(to).fullPath}\n${tag ?? ''}`;
@@ -1041,6 +1098,8 @@ const createTaxMap = () => {
   const restore = () => {
     const stored = readStored(storageLimits);
     const query = new URLSearchParams(window.location.search);
+    // the page's own parameters: read from any address, they are not a state of the household
+    variant?.readQuery(query);
     const linked = STATE_PARAMS.some((name) => query.has(name));
     const deleted = linked && isDeletedOwnAddress(historyTag(), stored?.id, storageAvailable());
     if (linked && !deleted) {
@@ -1078,6 +1137,7 @@ const createTaxMap = () => {
   const forget = () => {
     clearTimeout(persistTimer);
     resetState();
+    variant?.reset();
     writeUrl();
   };
   /** "Angaben löschen": everything back to the first visit, nothing left in the browser */
@@ -1112,7 +1172,8 @@ const createTaxMap = () => {
       () =>
         document.documentElement.setAttribute(
           SUMMARY_ATTR,
-          summaryTokens(home.value !== null, compare.value.length > 0)
+          // the compared municipalities are a part of the summary of the income map only
+          summaryTokens(home.value !== null, !variant && compare.value.length > 0)
         ),
       { immediate: true }
     );
@@ -1155,6 +1216,14 @@ const createTaxMap = () => {
       debounceTimer = setTimeout(calculate, INCOME_DEBOUNCE_MS);
     });
     watch([home, income, relationship, children, view, compare, moreKey], writeUrl);
+    if (variant) {
+      // what the page adds to the request (a year): calculated at once, and part of the address
+      watch(variant.key, () => {
+        clearTimeout(debounceTimer);
+        calculate();
+      });
+      watch(() => JSON.stringify(variant.query()), writeUrl);
+    }
     watch(
       [
         home,
@@ -1283,16 +1352,22 @@ const createTaxMap = () => {
     }
     // the marriage map compares both civil statuses: it takes the residence and the children
     const { status: _status, ...couple } = query;
+    // the income map and the year comparison are maps of the same household: where the browser
+    // keeps nothing, all of its inputs go along
+    const household = canStore.value
+      ? undefined
+      : Object.fromEntries(stateQuery(new URLSearchParams()).entries());
     return {
-      income: { path: '/' },
+      income: { path: '/', ...(variant && household ? { query: household } : {}) },
       capital: { path: '/kapitalbezug', query },
-      marriage: { path: '/heirat', query: couple }
+      marriage: { path: '/heirat', query: couple },
+      years: { path: '/jahresvergleich', ...(!variant && household ? { query: household } : {}) }
     };
   });
 
   return {
     /** Which map page this is: the shared components word a few things differently */
-    kind: 'income' as MapKind,
+    kind: (variant?.kind ?? 'income') as MapKind,
     pageLinks,
     // input
     home,
@@ -1343,6 +1418,7 @@ const createTaxMap = () => {
     loading,
     previousText,
     resultCurrent,
+    mapBody,
     error,
     isMobile,
     reducedMotion,
@@ -1417,6 +1493,17 @@ export const provideTaxMap = () => {
   provide(storeKey, store);
   // the part of it the components share with the capital map
   provideMapStore(store);
+  return store;
+};
+
+/**
+ * The state of another map of the same household (see TaxMapVariant), provided to the input
+ * components of the income map (useTaxMapStore). The page provides the map store itself, with
+ * what it adds (provideMapStore).
+ */
+export const provideTaxMapVariant = (variant: TaxMapVariant) => {
+  const store = createTaxMap(variant);
+  provide(storeKey, store);
   return store;
 };
 

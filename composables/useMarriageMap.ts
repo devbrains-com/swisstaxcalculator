@@ -352,7 +352,8 @@ const createMarriageMap = () => {
     return {
       income: { path: '/', query },
       capital: { path: '/kapitalbezug', query },
-      marriage: { path: '/heirat', query: {} }
+      marriage: { path: '/heirat', query: {} },
+      years: { path: '/jahresvergleich', query }
     };
   });
 

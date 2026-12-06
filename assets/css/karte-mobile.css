@@ -9,16 +9,21 @@
 .sk {
   @media (max-width: 760px) {
     /* ───── header: the maps (with the brand and the theme), then the home input ───── */
+    /* four maps by their short names: each as wide as its name, the room between them shared */
     .mtabs.full {
-      grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
+      grid-template-columns: auto repeat(4, auto) auto;
+      justify-content: space-between;
       align-items: center;
       padding: 0 8px 0 16px;
       column-gap: 2px;
     }
+    .mtabs.full a:not(.mbrand) {
+      padding: 0 5px;
+    }
     .mtabs.full a {
       height: 50px;
     }
-    /* three maps side by side: their names without the icons */
+    /* the maps side by side: their names without the icons */
     .mtabs a:not(.mbrand) {
       font-size: 13.5px;
       letter-spacing: -0.005em;
@@ -28,8 +33,8 @@
       display: none;
     }
     .mtabs a[aria-current='page']::after {
-      left: 12%;
-      right: 12%;
+      left: 5px;
+      right: 5px;
     }
     .mtabs .mbrand::after {
       display: none;

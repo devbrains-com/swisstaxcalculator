@@ -11,9 +11,10 @@
       :key="tab.key"
       v-bind="tab.current ? { href: tab.to.path } : { to: tab.to }"
       :aria-current="tab.current ? 'page' : undefined"
+      :aria-label="tab.label"
       @click="onTab($event, tab.current)"
     >
-      <KarteIcon :name="tab.icon" />{{ tab.label }}
+      <KarteIcon :name="tab.icon" />{{ tab.short }}
     </component>
     <KarteThemeButton v-if="!slim" />
   </nav>
@@ -57,8 +58,9 @@ defineProps<{ slim?: boolean }>();
 
 /**
  * The masthead of the map pages and the text pages. The maps (income, capital withdrawal,
- * marriage penalty) are tabs right after the brand; the map page provides where they lead (text pages have no
- * store: the plain addresses).
+ * marriage penalty, year comparison) are tabs right after the brand; the map page provides where
+ * they lead (text pages have no store: the plain addresses). Small screens show their short
+ * names: four tabs next to the brand and the theme button at 390px.
  */
 const store = useOptionalMapStore();
 
@@ -68,6 +70,7 @@ const tabs = computed(() => {
     {
       key: 'income',
       label: 'Einkommen',
+      short: 'Einkommen',
       icon: 'wage',
       title: 'Zur Einkommenskarte: Wohnort und Zivilstand bleiben',
       to: links?.income ?? { path: '/' },
@@ -76,6 +79,7 @@ const tabs = computed(() => {
     {
       key: 'capital',
       label: 'Kapitalbezug',
+      short: 'Kapital',
       icon: 'nest',
       title: 'Zum Kapitalbezug: Wohnort und Zivilstand bleiben',
       to: links?.capital ?? { path: '/kapitalbezug' },
@@ -84,10 +88,20 @@ const tabs = computed(() => {
     {
       key: 'marriage',
       label: 'Heiratsstrafe',
+      short: 'Heirat',
       icon: 'rings',
       title: 'Zur Heiratsstrafe: Wohnort und Kinder bleiben',
       to: links?.marriage ?? { path: '/heirat' },
       current: store?.kind === 'marriage'
+    },
+    {
+      key: 'years',
+      label: 'Jahresvergleich',
+      short: 'Jahre',
+      icon: 'years',
+      title: 'Zum Jahresvergleich: Wohnort und Haushalt bleiben',
+      to: links?.years ?? { path: '/jahresvergleich' },
+      current: store?.kind === 'years'
     }
   ] as const;
 });

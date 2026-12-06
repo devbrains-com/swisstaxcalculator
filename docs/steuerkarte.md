@@ -923,6 +923,158 @@ confession are never stored.
 | `composables/useMarriageMap.ts`   | the store of the page                                                             |
 | `components/heirat/*.vue`         | inputs with the slider, «Mehr Angaben», summary, detail card, the note about 2032 |
 
+## Jahresvergleich (`/jahresvergleich`)
+
+The fourth map: what the same household pays in taxes in the tax year B and paid in the tax year
+A, in every municipality. The map shows B − A in the compare mode (scenario a = year B, b = year
+A; green: lower, plum: higher). Default: the latest complete year against the year before (2026
+against 2025); year A can be any year back to 2010.
+
+### Years: one rule, no year in the code
+
+`lib/taxes/yearMapYears.ts` (`yearMapYearsOf`, no dependencies, tested with years that do not
+exist yet):
+
+- B: a year with map geometry (`taxMapGeometryYears`) **and** complete tax data
+  (`isCompleteTaxYear`) that has at least one year A. The default is the latest one.
+- A: a complete year before B that the continuity of B covers
+  (`data/parsed/continuity/<B>.json`). The default is the latest one, the year before B.
+- 2027 today: the data are incomplete, so 2027 is neither B nor A, and the server rejects it
+  (`400 Tax year 2027 is not supported`). When ESTV has published every canton and 2027 is added
+  to `taxMapGeometryYears` (docs/tax-years.md, «Refresh procedure»), the page compares 2027 with
+  2026 by default and offers 2026 to 2010 as year A. Nothing else changes:
+  `yearMap.test.ts` («2027 complete and added to the geometry years: 2027 against 2026, nothing else») runs the rule with a complete 2027.
+- The client does not know the years: the response names them (`year`, `from`, `fromYears`).
+  Until the first response the page expects the latest geometry year and the years back to
+  `YEAR_MAP_FIRST_YEAR` (`expectedYears`, `lib/steuerkarte/years.ts`), so the picker is there
+  from the first paint; a year of the address the server does not offer falls back to the default.
+- Picker: the year before, every fifth year and the first one (`yearMapPresets`: 2025, 2020,
+  2015, 2010), every other year in a native select («Jahr»). Address: `?von=2015`; the default
+  year is not written. `?sort=tiefer` starts the ranking with the largest decrease.
+
+### Data flow
+
+`POST /api/year-map` takes the body of `/api/tax-map` with `from` and `to` instead of `year`
+(`lib/taxes/yearMap.ts`, `normalizeYearMapInput`: the validation of the income map, `year` and
+unknown fields are rejected, `from < to`, both from the lists above). The household is built
+once per year (`buildHousehold`): the same gross salary and the same entered amounts in both
+years, with the assumptions of each year (pension fund minimum, maximum of pillar 3a, flat
+deductions). The comparison is **nominal**: nothing is adjusted for inflation, and the page says
+so («gleicher Lohn in beiden Jahren»). A real-terms view would need a wage or price index per
+year and a decision which one; it is left out rather than approximated.
+
+- One batch per year (2110 municipalities of B, the municipalities of A in their own state, e.g.
+  2596 in 2010). The server keeps the last 48 batches by year and household (`columnsOfYear`,
+  about 100 KB each): another year A costs one batch, a year seen before none. `batches` in the
+  response and `Server-Timing: calc;desc="batch N"` say how many were calculated.
+- Year A on the municipalities of B (`createYearMapping`, cached per pair of years): a
+  municipality of B that continues several municipalities of A gets the average of the taxes
+  **calculated** in each of them, weighted by their residents (`yearShares`,
+  `MunicipalityContinuity.weights`; equal shares where no population is known). Nothing is
+  interpolated between multipliers. The response flags per column: `merged` (how many
+  predecessors), `partial` (received a part of another municipality: not in the average),
+  `stale` (the ESTV list of year A still had a municipality the BFS had ended), `suspect` (a
+  record of the source that is most likely wrong).
+- A municipality without predecessor or without taxes is an error, not a gap: every from-year
+  covers all 2110 municipalities (test).
+- The client keeps the last 24 responses by request body (`createResponseCache`), so going back
+  and forth between years paints at once. A response whose location list failed to load is
+  dropped only if it is still the cached one (`drop(body, data)`; the same fix for `/heirat`).
+
+`POST /api/year-map/detail` (one municipality, a few calculations, 2 ms): the taxes of both
+years by recipient (the values of the map), the municipalities of year A with their shares, the
+year since which a merged municipality exists, and **why** the taxes changed
+(`YearMapDetailResult.drivers`, largest first, they add up to the change exactly
+(`roundToTotal`)):
+
+| Driver       | What                                                                         | How it is isolated (C: the tax of year B on the taxable amounts of year A) |
+| ------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `deductions` | another taxable income or wealth (deductions, social security, pension fund) | tax B − C                                                                  |
+| `rate`       | multipliers (Steuerfuss) of canton, municipality, church                     | C × (rate B − rate A) / rate B, per level, income and wealth               |
+| `tariff`     | tariffs and rules on the tax amount: `tariff.bund` (indexation), `.local`    | the rest of C − tax A                                                      |
+| `personal`   | personal tax                                                                 | its difference                                                             |
+| `credit`     | tax credits per child                                                        | its difference                                                             |
+
+A merged municipality: the drivers are the weighted average of the drivers of its predecessors;
+the multipliers are shown as a range («104–131 % → 102 %»). A municipality that changed its
+canton (Moutier 2026) has no common multiplier: all of it is the tariff, named «Kantonswechsel
+BE → JU». `changes` lists the deductions that differ between the years (label, both amounts).
+
+### Words (`lib/steuerkarte/years.ts`)
+
+`yearVersus` (the words of the compare mode: «höher», «tiefer» as adjectives after the amount,
+`MapVersus.adjective`), `percentChange`, `rateText`, `driverLines` (label, amount, a few words
+each: «Kanton 98 % → 95 %», «Bund −3 · Kanton, Gemeinde −80», «Versicherungsprämien 2'600 →
+2'900»), `mainDriverText` (the line in the summary: «Vor allem Steuerfuss: Kanton 98 % → 95 %»,
+«Vor allem der Tarif»), `originNotes` («Seit 2019 fusioniert aus Wädenswil, Schönenberg (ZH) und
+Hütten. 2018: Mittel der 3 Gemeinden, nach Einwohnern gewichtet.», a change of canton, a
+received territory, a stale or suspect record).
+
+### Page
+
+- The inputs are the ones of the income map: `createTaxMap(variant)` (`TaxMapVariant` in
+  `composables/useTaxMap.ts`) runs the income store with another endpoint, request body, model
+  (centred on 0) and its own address parameters. Same storage key: what is entered on `/` is
+  there on `/jahresvergleich` and back. `KarteLocationSearch`, `KarteInputs`, `KarteProfile`
+  («Mehr Angaben», `KarteProfilePanel`) are reused unchanged.
+- Headline: the answer («Steuern in Zürich: CHF 226 tiefer als 2025», with a selected place «…,
+  in Wädenswil CHF 1'020 tiefer»), without a residence the question «Zahlst du mehr Steuern als
+  2025?». Below it the picker («Vergleich mit»); on small screens the picker is a bar above the
+  map (one line at 390 px).
+- Summary: the change at the residence, both totals, the main reason in one line with «Warum?»
+  (jumps to the section below the map), the change in percent and how many municipalities are
+  higher, about the same, lower.
+- Detail: a table by recipient (Bund «überall gleich», Kanton, Gemeinde, Kirche, Personalsteuer)
+  with the columns year A, year B, Differenz; then where the municipality comes from (merger,
+  canton, territory, records) and «Warum» with the drivers. A canton shows the median of its
+  municipalities, the range and the multiplier of the canton.
+- «Was sich geändert hat in …» below the map: the same for the residence with more room, next
+  to «Mehr Angaben».
+- Ranking: largest increase first, «tiefer zuerst» turns it; Kantone/Gemeinden, search, home pin
+  as on the other maps. A row whose value rests on a suspect record carries a «?»
+  (`MapVersusState.doubt`).
+- Masthead: four tabs. Small screens show short names (Einkommen, Kapital, Heirat, Jahre; the
+  full name is the accessible name) so that the strip fits at 390 px; between 760 and 1280 px
+  the links to Methodik and Datenschutz (also in the footer), the tab icons and the link to the
+  calculator give way in this order.
+- Frame and styles: the hero of the capital map (`kapital.css`), the compare styles
+  (`heirat.css`, root class `cmpscale`), `assets/css/jahre.css` for the picker, the reasons and
+  the section below the map.
+
+### A wrong record of the source
+
+Hundwil AR 2013: ESTV has `IncomeRateCity` 43 (2012: 430, 2014: 470; the wealth multiplier of
+the same record is 430). The ESTV calculator uses it, and so does the engine (pinned spot
+check), so a comparison with 2013 shows Hundwil about CHF 6'800 too high for a salary of CHF
+100'000. The page does not correct the data: the summary, the detail, the ranking row and the
+methodology name it (`suspectRecords` in `yearMap.ts`, found by comparing every multiplier with
+the years before and after it; one case 2010 to 2026).
+
+### Usage log
+
+`logYearCalculation` writes a row with `type = 'years'` (`migrations/008_year_comparison.sql`):
+the household like a row of the income map, the later year in `year`, the earlier one in the new
+column `year_from` (set exactly for this type).
+
+### Code
+
+| File                                 | Content                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `lib/taxes/yearMapYears.ts`          | which years can be compared, the defaults, the shortcuts of the picker   |
+| `lib/taxes/yearMap.ts`               | validation, mapping of year A onto B, batches and their cache, the why   |
+| `server/api/year-map.post.ts`        | the route (Server-Timing, usage log)                                     |
+| `server/api/year-map/detail.post.ts` | one municipality: recipients, origin, drivers                            |
+| `lib/steuerkarte/years.ts`           | address codec and words of the page                                      |
+| `lib/steuerkarte/request.ts`         | `createResponseCache` (client cache of a map page)                       |
+| `composables/useYearMap.ts`          | the store: the income store as a variant, the years, the detail requests |
+| `components/jahre/*.vue`             | picker, summary, detail card, table, «Warum», the section below the map  |
+| `pages/jahresvergleich.vue`          | the page                                                                 |
+
+Tests: `lib/taxes/test/yearMap.test.ts` (years incl. a complete 2027, mapping, weighting,
+validation, batch cache, drivers add up, ESTV spot checks of ten municipality-years queried
+from the ESTV calculator, Ticino left out because of TI-LT-35 and TI-LT-290),
+`lib/steuerkarte/test/years.test.ts` (address, picker, words).
+
 ## Static data (rebuild per year)
 
 ```bash
@@ -949,4 +1101,8 @@ in LV95, simplified to 10 %, objects `municipalities` (id = BFS number), `canton
 - `/api/marriage-map` (two scenarios, three batches): median 55 to 67 ms on the server, 17 to
   22 KB gzip; layout shift of a reload of `/heirat` with a stored residence: 0.000 (phone) and
   below 0.001 (1440 px)
+- `/api/year-map` (two tax years): 111 to 154 ms on the server for two batches (194 ms for the
+  very first request including the load of both years), 80 to 85 ms for one (another year A),
+  below 1 ms when both are kept; 85 to 90 KB JSON, 17 to 18 KB gzip. `/api/year-map/detail`:
+  2 ms, 1 KB
 - run: `yarn build && node .output/server/index.mjs` from the project root (data: `./data/parsed/`)

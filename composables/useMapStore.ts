@@ -90,6 +90,11 @@ export interface MapVersusState {
    * Tessin"); undefined or absent: the same everywhere
    */
   federalExcept?: ComputedRef<string | undefined>;
+  /**
+   * A municipality (BFS number) whose difference is in doubt, in a few words ("ESTV-Daten 2013
+   * vermutlich fehlerhaft"): the ranking marks its row. Absent: no value is in doubt
+   */
+  doubt?: (bfs: number) => string | undefined;
 }
 
 const storeKey: InjectionKey<MapStore> = Symbol('mapStore');

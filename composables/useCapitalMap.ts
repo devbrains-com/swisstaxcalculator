@@ -329,7 +329,8 @@ const createCapitalMap = () => {
     return {
       income: { path: '/', query },
       capital: { path: '/kapitalbezug', query: {} },
-      marriage: { path: '/heirat', query: couple }
+      marriage: { path: '/heirat', query: couple },
+      years: { path: '/jahresvergleich', query }
     };
   });
 

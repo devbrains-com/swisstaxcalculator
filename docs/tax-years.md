@@ -310,3 +310,8 @@ the BFS numbers mapped to 2027 (`build-plz.mjs`). Rebuild with the swiss-maps re
 lib/taxes/test/continuity.test.ts`.
 5. Geometry of a new map year: `scripts/geo/build-geometry.sh <year>` (labels included) and
    `node scripts/geo/build-plz.mjs <year>` (needs `unzip`).
+6. The year comparison (`/jahresvergleich`, docs/steuerkarte.md) follows by itself: once a year
+   is complete (`isCompleteTaxYear`) and in `taxMapGeometryYears`, it is the default year B and
+   the year before it the default year A. Check `lib/taxes/test/yearMap.test.ts` (it pins the
+   years on disk; `YEAR_MAP_FIRST_YEAR` when a year before 2010 is added) and look for suspect
+   multipliers of the new year (a value far from the years around it, like Hundwil 2013).

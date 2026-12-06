@@ -1,0 +1,392 @@
+/*
+ * Steuerkarte Schweiz, the year comparison (/jahresvergleich): the picker of the year to compare
+ * with, the main reason in the summary, the reasons of a change («Warum») in the detail card and
+ * below the map. The map is the compare mode (its scale and tables: heirat.css), the hero and the
+ * headline are those of the capital map (kapital.css). Scoped to .sk.
+ */
+.sk {
+  /* ───────── Headline: the answer, and the year below it ───────── */
+  .jhero {
+    align-items: center;
+  }
+  .jahre .kh1 {
+    transition: opacity 0.2s;
+  }
+  .jahre .kh1.old {
+    opacity: 0.42;
+  }
+  .jahre .kh1 em.same {
+    color: inherit;
+  }
+  .jahre .ysub {
+    min-height: 40px;
+    margin-top: 14px;
+  }
+  /* small screens: the picker above the map (the hero is a sheet there) */
+  .ybar {
+    display: none;
+  }
+
+  /* ───────── The year to compare with ───────── */
+  .ypick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ypick .yp-l {
+    white-space: nowrap;
+  }
+  .yp-seg {
+    min-width: 0;
+  }
+  .yp-seg button,
+  .yp-more {
+    height: 32px;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .yp-seg button {
+    padding: 0 11px;
+  }
+  /* every other year: a native list that looks like one more button */
+  .yp-more {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 8px;
+    font-weight: 500;
+    color: var(--ink-2);
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .yp-more:hover {
+    color: var(--ink);
+  }
+  .yp-more select {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 100%;
+    /* as wide with «Jahr» as with a year: nothing beside it moves */
+    width: 70px;
+    padding: 0 24px 0 11px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .yp-more select:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .yp-more option {
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .yp-more svg.ic {
+    position: absolute;
+    right: 8px;
+    width: 13px;
+    height: 13px;
+    pointer-events: none;
+  }
+  .yp-more.on,
+  .yp-more.on:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* ───────── Summary: the main reason in a line ───────── */
+  .yresult .rsub {
+    margin-bottom: 6px;
+  }
+  .yresult .ywhy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 20px;
+    margin: 0 0 11px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-2);
+    transition: opacity 0.2s;
+  }
+  .yresult .ywhy.old {
+    opacity: 0.5;
+  }
+  .yresult .ywhy.warn > span:first-child {
+    color: var(--warn-ink);
+  }
+  .yresult .ywhy > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .yresult .ywhy a {
+    flex: none;
+    margin-left: auto;
+    font-weight: 550;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 3px;
+  }
+  .yresult .ywhy a:hover {
+    text-decoration-color: currentColor;
+  }
+  .yresult .ywhy .sk-line {
+    width: 62%;
+    height: 11px;
+  }
+  .yresult .fact.rank b {
+    white-space: nowrap;
+  }
+
+  /* ───────── Both years by recipient: three equal columns of amounts ───────── */
+  .ytable thead td {
+    width: 31%;
+  }
+  .ytable thead th:nth-child(3) {
+    width: auto;
+  }
+
+  /* ───────── Why: the parts of the change ───────── */
+  .why {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ink);
+    transition: opacity 0.2s;
+  }
+  .why.old {
+    opacity: 0.5;
+  }
+  .why-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 18px;
+  }
+  .why-list,
+  .why-wait {
+    /* two reasons, each with a line of words: the usual case, there from the start */
+    min-height: 92px;
+  }
+  .why-list {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .why-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 10px;
+    padding: 6px 0 7px;
+    border-top: 1px solid var(--line-2);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .why-list li:first-child {
+    border-top: 0;
+  }
+  .why-list b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .why-list .num {
+    font-weight: 600;
+    text-align: right;
+    color: var(--ink);
+  }
+  .why-list .num.more {
+    color: var(--dear-ink);
+  }
+  .why-list .num.less {
+    color: var(--cheap-ink);
+  }
+  .why-list small {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .why-wait {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    padding-top: 12px;
+  }
+  .why-wait .sk-line {
+    height: 12px;
+  }
+  .why-none {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .why-none button {
+    color: var(--ink);
+    font-weight: 550;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* what to know about the municipality between the two years */
+  .why-notes {
+    margin: 8px 0 0;
+    padding: 8px 10px 9px;
+    list-style: none;
+    border-radius: 9px;
+    background: var(--sunken);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .why-notes li + li {
+    margin-top: 5px;
+  }
+  .why-notes.first {
+    margin: 0 0 12px;
+  }
+  /* in the card the notes come first: the line above the reasons follows them */
+  .why:has(> .why-notes.first) {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .why:has(> .why-notes.first) .why-head {
+    padding-top: 10px;
+    height: 28px;
+    border-top: 1px solid var(--ink);
+  }
+  .why-base {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  .ydetail .d-total {
+    margin-bottom: 4px;
+  }
+
+  /* ───────── Below the map: the residence in both years, next to «Mehr Angaben» ───────── */
+  .ycalc {
+    scroll-margin-top: 8px;
+  }
+  .ywhycard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 40px;
+    align-items: start;
+    padding: 22px 24px 24px;
+    transition: opacity 0.2s;
+  }
+  .ywhycard.old {
+    opacity: 0.6;
+  }
+  .ywhycard .htable {
+    margin-top: 0;
+    font-size: 14px;
+  }
+  .ywhycard .htable th,
+  .ywhycard .htable td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .ywhycard .htable thead th,
+  .ywhycard .htable thead td {
+    padding-top: 0;
+    font-size: 12px;
+  }
+  /* beside the table: the line of its heading is the line of the table's */
+  .ywhycard .why {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .ywhycard .why-list li {
+    font-size: 14px;
+    padding: 8px 0 9px;
+  }
+  .ywhycard .why-list small {
+    font-size: 12.5px;
+  }
+  .ywhycard .ledger-empty,
+  .ywhy-wait {
+    grid-column: 1 / -1;
+  }
+  .ywhycard .ledger-empty {
+    padding: 6px 0 4px;
+  }
+  .ywhy-wait {
+    display: grid;
+    gap: 16px;
+    min-height: 236px;
+    align-content: start;
+    padding-top: 4px;
+  }
+  .ywhy-wait .sk-line {
+    height: 12px;
+  }
+  .ywhy-wait .sk-line:nth-child(even) {
+    width: 70%;
+  }
+
+  @media (max-width: 1180px) {
+    .ywhycard {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ywhycard .why {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--ink);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .jahre .ysub {
+      display: none;
+    }
+    /* the picker above the map: one line, the years share its width */
+    .ybar {
+      display: block;
+      padding: 8px 16px 9px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ybar .yp-seg {
+      display: flex;
+      flex: 1;
+    }
+    .ybar .yp-seg button,
+    .ybar .yp-more {
+      flex: 1 1 0;
+      height: 38px;
+      padding: 0;
+    }
+    .ybar .yp-more select {
+      width: 100%;
+      padding: 0 18px 0 0;
+      text-align: center;
+      text-align-last: center;
+    }
+    .ybar .yp-more svg.ic {
+      right: 5px;
+    }
+    .ycalc {
+      scroll-margin-top: 76px;
+    }
+    /* a band at the gutter like the other sections of a phone: no card in the page */
+    .ywhycard {
+      padding: 4px 16px 8px;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: none;
+    }
+    .ywhycard .htable,
+    .ywhycard .why-list li {
+      font-size: 13.5px;
+    }
+  }
+}

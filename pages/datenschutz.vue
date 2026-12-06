@@ -33,6 +33,12 @@
         Bei der <NuxtLink to="/heirat">Heiratsstrafe</NuxtLink> gehen Wohngemeinde, die beiden
         Löhne, Anzahl Kinder, Vermögen und Konfession an den Server.
       </p>
+      <p>
+        Der <NuxtLink to="/jahresvergleich">Jahresvergleich</NuxtLink> schickt dieselben Angaben wie
+        die Einkommenskarte, dazu das Vergleichsjahr. Damit ein weiteres Jahr schneller rechnet,
+        behält der Server die Steuerbeträge der letzten Berechnungen für kurze Zeit im
+        Arbeitsspeicher: ohne Bezug zu dir, nicht auf der Festplatte und nicht im Protokoll.
+      </p>
 
       <h3>Was wir speichern</h3>
       <p>
@@ -49,7 +55,7 @@
         <tbody>
           <tr>
             <td>Karte</td>
-            <td>Einkommen, Kapitalbezug oder Heiratsstrafe</td>
+            <td>Einkommen, Kapitalbezug, Heiratsstrafe oder Jahresvergleich</td>
           </tr>
           <tr>
             <td>Gemeinde</td>
@@ -64,6 +70,10 @@
           <tr>
             <td>Jahre</td>
             <td>nur beim Kapitalbezug: auf wie viele Jahre er verteilt ist (1 bis 5)</td>
+          </tr>
+          <tr>
+            <td>Vergleichsjahr</td>
+            <td>nur beim Jahresvergleich: das frühere Steuerjahr (zum Beispiel 2025)</td>
           </tr>
           <tr>
             <td>Zivilstand</td>
@@ -398,6 +408,42 @@
           <b>Ab 2032</b> gilt die Individualbesteuerung (angenommen am 8. März 2026): Jede Person
           wird einzeln besteuert. Die Kantone legen ihre neuen Tarife noch fest; die Karte rechnet
           dazu nichts voraus.
+        </li>
+      </ul>
+
+      <h3 id="jahresvergleich">Jahresvergleich</h3>
+      <p>
+        Die Karte <NuxtLink to="/jahresvergleich">Jahresvergleich</NuxtLink> rechnet denselben
+        Haushalt in zwei Steuerjahren und zeigt die Differenz: über null zahlst du heute mehr, unter
+        null weniger. Verglichen wird das neuste vollständige Steuerjahr mit dem Vorjahr oder einem
+        früheren Jahr ab 2010.
+      </p>
+      <ul>
+        <li>
+          <b>Gleicher Haushalt:</b> derselbe Bruttolohn und dieselben Angaben in beiden Jahren. Die
+          Beträge sind Franken des jeweiligen Jahres, nicht teuerungsbereinigt. Was sich mit dem
+          Jahr ändert, ist eingerechnet: Sozialabgaben, das gesetzliche Minimum der Pensionskasse,
+          Pauschalen, Abzüge und Tarife.
+        </li>
+        <li>
+          <b>Fusionierte Gemeinden:</b> Die Karte zeigt die Gemeinden von heute. Ist eine Gemeinde
+          seither aus mehreren entstanden, gilt für das frühere Jahr das Mittel der Steuern in den
+          damaligen Gemeinden, gewichtet nach ihren Einwohnern. Wir rechnen dafür jede damalige
+          Gemeinde einzeln. Gebietsteile, die eine Gemeinde von einer anderen erhalten hat, sind
+          nicht eingerechnet; die Detailansicht weist darauf hin.
+        </li>
+        <li>
+          <b>Warum:</b> Die Differenz teilen wir in drei Teile. <b>Abzüge:</b> was sich ändert, weil
+          das steuerbare Einkommen bei gleichem Lohn anders ist. <b>Steuerfuss:</b> was die
+          Steuerfüsse von Kanton, Gemeinde und Kirche ausmachen. <b>Tarif:</b> der Rest, also eine
+          andere Steuer auf dasselbe steuerbare Einkommen. Dazu gehört der Ausgleich der kalten
+          Progression: Der Bund und viele Kantone passen ihre Tarife der Teuerung an. Die Teile
+          ergeben zusammen genau die Differenz.
+        </li>
+        <li>
+          <b>Daten:</b> Tarife, Abzüge und Steuerfüsse stammen für alle Jahre von der ESTV. Ein Wert
+          der Quelle, der offensichtlich nicht stimmt, bleibt in der Rechnung; die Detailansicht
+          nennt ihn (Hundwil 2013: Gemeindesteuerfuss 43 statt 430 Prozent).
         </li>
       </ul>
 

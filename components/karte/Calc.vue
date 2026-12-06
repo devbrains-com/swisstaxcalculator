@@ -40,64 +40,13 @@
       </div>
     </div>
     <div class="calc-grid">
-      <!-- small screens: the inputs open as a sheet -->
-      <button
-        class="pf-open"
-        type="button"
-        aria-haspopup="dialog"
-        :aria-expanded="store.profileOpen.value"
-        @click="store.profileOpen.value = true"
-      >
-        <span
-          ><b>Mehr Angaben</b
-          ><span>{{
-            store.adjusted.value ? adjustedText : 'Alter, Säule 3a, Pensionskasse …'
-          }}</span></span
-        >
-        <i>{{ store.adjusted.value ? 'Ändern' : 'Ergänzen' }}</i>
-      </button>
-      <KarteMove to="#sk-overlays" :active="store.isMobile.value">
-        <KarteBottomSheet
-          id="angaben-mehr"
-          tag="aside"
-          class="pf-wrap"
-          :class="{ isheet: store.isMobile.value }"
-          :open="store.profileOpen.value"
-          :sheet="store.isMobile.value"
-          label="Mehr Angaben"
-          close-label="Mehr Angaben schliessen"
-          :initial-focus="initialFocus"
-          :aria-labelledby="store.isMobile.value ? undefined : 'sk-more-title'"
-          @close="store.profileOpen.value = false"
-        >
-          <template #title>
-            <h2>Mehr Angaben</h2>
-            <KarteMoreInfo />
-          </template>
-          <KarteProfile :sheet="store.isMobile.value" />
-          <template v-if="store.isMobile.value" #foot>
-            <div class="done">
-              <div class="live" aria-live="polite">
-                {{
-                  store.homeName.value ? `Steuern in ${store.homeName.value}` : 'Schweizer Median'
-                }}
-                <b>CHF {{ chf(store.model.value?.reference ?? 0) }}</b>
-              </div>
-              <button class="btn pri" type="button" @click="store.profileOpen.value = false">
-                Fertig
-              </button>
-            </div>
-          </template>
-        </KarteBottomSheet>
-      </KarteMove>
+      <KarteProfilePanel />
       <KarteLedger />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { chf } from '~/lib/steuerkarte/format';
-
 /**
  * «Berechnung»: how the taxes of the home municipality and the compared municipalities come
  * about, next to the inputs that refine them ("Mehr Angaben").
@@ -111,10 +60,6 @@ const reference = computed(() => {
   const index = bfs === undefined ? undefined : locations?.indexByBfs.get(bfs);
   return index === undefined ? undefined : locations?.display[index];
 });
-const adjustedText = computed(() =>
-  store.adjusted.value === 1 ? '1 Angabe angepasst' : `${store.adjusted.value} Angaben angepasst`
-);
-
 // the height reserved for the table on a reload (ledgerBootScript) is for the first load only
 onMounted(() => {
   const release = () => document.documentElement.style.removeProperty('--sk-ledger-h');
@@ -125,8 +70,4 @@ onMounted(() => {
     { immediate: true }
   );
 });
-
-// small screens: the open group's first field, else the close button
-const initialFocus = (el: HTMLElement) =>
-  el.querySelector<HTMLElement>('.grp.open .body input, .bs-close');
 </script>

@@ -19,8 +19,10 @@ import {
  * The page the address names, as the scripts tell them apart: `c` the capital map, `h` the
  * marriage map, else the income map. Each page has its own parameters, stored inputs and note in
  * the session history; a parameter of another page is not a link here (`?sort=` on the income map).
+ * `j`: the year comparison, a map of the household of the income map (its parameters, stored
+ * inputs and note), without compared municipalities in its summary.
  */
-const pageOf = `c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname)`;
+const pageOf = `c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname),j=/^\\/jahresvergleich/.test(location.pathname)`;
 const paramsOf = `(c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:h?${JSON.stringify(MARRIAGE_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)})`;
 const storageKeyOf = `(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'${STORAGE_KEY}')`;
 
@@ -35,7 +37,7 @@ const storageKeyOf = `(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'$
  * a page the server rendered: a map that is mounted later (back from another page) sets the
  * attribute itself, from the restored inputs.
  */
-export const summaryBootScript = `(function(){try{var ${pageOf},q=new URLSearchParams(location.search),s=null,o=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'));if(c||h)o=JSON.parse(localStorage.getItem(${storageKeyOf}))}catch(e){ok=false}if(!s||s.v!==1)s=null;if(!c&&!h)o=s;var l=${paramsOf}.some(function(n){return q.has(n)});var t=(history.state||{})[c?'${CAPITAL_HISTORY_TAG}':h?'${MARRIAGE_HISTORY_TAG}':'${HISTORY_TAG}'];if(l&&ok&&typeof t==='string'&&t!==(o&&o.id))l=false;var m=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var v=!c&&!h&&(l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length));document.documentElement.setAttribute('${SUMMARY_ATTR}',(m?'home':'')+(v?' cmp':''))}catch(e){}})()`;
+export const summaryBootScript = `(function(){try{var ${pageOf},q=new URLSearchParams(location.search),s=null,o=null,ok=true;try{s=JSON.parse(localStorage.getItem('${STORAGE_KEY}'));if(c||h)o=JSON.parse(localStorage.getItem(${storageKeyOf}))}catch(e){ok=false}if(!s||s.v!==1)s=null;if(!c&&!h)o=s;var l=${paramsOf}.some(function(n){return q.has(n)});var t=(history.state||{})[c?'${CAPITAL_HISTORY_TAG}':h?'${MARRIAGE_HISTORY_TAG}':'${HISTORY_TAG}'];if(l&&ok&&typeof t==='string'&&t!==(o&&o.id))l=false;var m=l?/^[1-9]\\d*$/.test(q.get('bfs')||''):!!(s&&typeof s.home==='number');var v=!c&&!h&&!j&&(l?/\\d/.test(q.get('vs')||''):!!(s&&s.compare&&s.compare.length));document.documentElement.setAttribute('${SUMMARY_ATTR}',(m?'home':'')+(v?' cmp':''))}catch(e){}})()`;
 
 /** Attribute of <html>: the map view the page will show (g, k) until the page is mounted */
 export const VIEW_ATTR = 'data-sk-view';

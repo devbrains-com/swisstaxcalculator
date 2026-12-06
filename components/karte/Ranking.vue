@@ -124,7 +124,10 @@
             <span class="nm"
               >{{ item.name
               }}<span v-if="store.view.value === 'g'" class="kt">{{ item.canton }}</span
-              ><span v-if="item === homeItem" class="du">Du</span></span
+              ><span v-if="item === homeItem" class="du">Du</span
+              ><span v-if="doubtOf(item)" class="qm" :title="doubtOf(item)" aria-hidden="true"
+                >?</span
+              ></span
             >
             <span v-if="versus" class="df">{{ signed(item.value) }}</span>
             <span v-else class="val" :data-pc="capital ? share(item.value) : undefined">{{
@@ -274,6 +277,10 @@ const activeId = computed(() => {
     : undefined;
 });
 
+/** A value in doubt (a record of the source that is most likely wrong), in a few words */
+const doubtOf = (item: MapItem) =>
+  store.view.value === 'g' ? versus?.doubt?.(item.id) : undefined;
+
 const rowLabel = (item: MapItem) => {
   const where = store.view.value === 'g' ? `${item.name}, ${item.canton}` : item.name;
   if (versus) {
@@ -285,7 +292,8 @@ const rowLabel = (item: MapItem) => {
       : Math.round(item.value) === 0
         ? ''
         : ` ${chfAbs(item.value)} Franken`;
-    return `Rang ${item.rank}: ${where}, ${word}${amount}${item === homeItem.value ? ', dein Wohnort' : ''}`;
+    const doubt = doubtOf(item);
+    return `Rang ${item.rank}: ${where}, ${word}${amount}${item === homeItem.value ? ', dein Wohnort' : ''}${doubt ? `, ${doubt}` : ''}`;
   }
   const diff =
     item.diff === 0

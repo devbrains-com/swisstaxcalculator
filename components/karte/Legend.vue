@@ -118,7 +118,9 @@ const classText = (cls: number) => {
       `CHF ${chf(mid)} bis ${chf(outer)}`,
       `CHF ${chf(band)} bis ${chf(mid)}`
     ][cls < 4 ? cls : 8 - cls];
-    return cls === 4 ? compareNeutralText(breaks.value) : `${side} ${range}`;
+    if (cls === 4) return compareNeutralText(breaks.value);
+    // "Heiratsstrafe über CHF 3’000", "über CHF 3’000 höher"
+    return v.adjective ? `${range} ${side}` : `${side} ${range}`;
   }
   return [
     '',
