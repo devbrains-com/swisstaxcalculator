@@ -112,12 +112,7 @@ const createYearMap = () => {
     order,
     toggleOrder: () => {
       order.value = order.value === 'desc' ? 'asc' : 'desc';
-    },
-    // a record of the source that is most likely wrong: named where its value stands out
-    doubt: (bfs) =>
-      flagsOf(bfs)?.suspect && compared.value
-        ? `ESTV-Daten ${compared.value.from} vermutlich fehlerhaft`
-        : undefined
+    }
   };
 
   /* ───── one municipality ───── */
@@ -143,8 +138,7 @@ const createYearMap = () => {
     return {
       merged: data.merged[index] ?? 0,
       partial: data.partial.includes(index),
-      stale: data.stale.includes(index),
-      suspect: data.suspect.includes(index)
+      stale: data.stale.includes(index)
     };
   };
   /** The change of the federal tax: the same in every municipality */

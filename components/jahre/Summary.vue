@@ -74,7 +74,7 @@
         >
       </p>
       <!-- the main reason in a line (its room is there from the start) -->
-      <p class="ywhy" :class="{ old: detailOld, warn: suspect }">
+      <p class="ywhy" :class="{ old: detailOld }">
         <template v-if="reason"
           ><span>{{ reason }}</span> <a href="#warum" @click="toWhy">Warum?</a></template
         >
@@ -141,11 +141,8 @@ const percent = computed(() =>
 
 /* ───── the main reason ───── */
 const { detail, old: detailOld, failed } = useYearDetail(() => store.home.value);
-/** A value of the source of year A is most likely wrong: that is the reason to name */
-const suspect = computed(() => detail.value?.suspect !== undefined);
 const reason = computed(() => {
   if (!detail.value) return undefined;
-  if (suspect.value) return `ESTV-Daten ${detail.value.from} vermutlich fehlerhaft`;
   const lines = driverLines(detail.value, store.homeCanton.value);
   return mainDriverText(lines) ?? 'Gleiche Steuern in beiden Jahren';
 });

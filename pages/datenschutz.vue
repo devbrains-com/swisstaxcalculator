@@ -433,17 +433,19 @@
           nicht eingerechnet; die Detailansicht weist darauf hin.
         </li>
         <li>
-          <b>Warum:</b> Die Differenz teilen wir in drei Teile. <b>Abzüge:</b> was sich ändert, weil
-          das steuerbare Einkommen bei gleichem Lohn anders ist. <b>Steuerfuss:</b> was die
-          Steuerfüsse von Kanton, Gemeinde und Kirche ausmachen. <b>Tarif:</b> der Rest, also eine
-          andere Steuer auf dasselbe steuerbare Einkommen. Dazu gehört der Ausgleich der kalten
-          Progression: Der Bund und viele Kantone passen ihre Tarife der Teuerung an. Die Teile
-          ergeben zusammen genau die Differenz.
+          <b>Warum:</b> Die Differenz teilen wir in drei Teile. <b>Abzüge:</b> ein anderes
+          steuerbares Einkommen bei gleichem Lohn. <b>Steuerfuss:</b> die Steuerfüsse von Kanton,
+          Gemeinde und Kirche. <b>Tarif:</b> eine andere Steuer auf dasselbe steuerbare Einkommen,
+          also der Steuertarif mit dem Ausgleich der kalten Progression und die Regeln zum
+          Steuerbetrag, beim Bund etwa die Ermässigung pro Kind. Für jeden Teil rechnen wir die
+          Steuer neu, einmal mit dem Stand des einen und einmal mit dem des anderen Jahres. Weil
+          sich die Teile gegenseitig beeinflussen, ist jeder über alle Reihenfolgen gemittelt.
+          Zusammen ergeben sie genau die Differenz.
         </li>
         <li>
-          <b>Daten:</b> Tarife, Abzüge und Steuerfüsse stammen für alle Jahre von der ESTV. Ein Wert
-          der Quelle, der offensichtlich nicht stimmt, bleibt in der Rechnung; die Detailansicht
-          nennt ihn (Hundwil 2013: Gemeindesteuerfuss 43 statt 430 Prozent).
+          <b>Daten:</b> Tarife, Abzüge und Steuerfüsse stammen für alle Jahre von der ESTV. Einen
+          Wert haben wir korrigiert: Den Gemeindesteuerfuss von Hundwil 2013 führt die ESTV mit 43
+          statt 430 Prozent (Rechenschaftsbericht 2013 des Kantons Appenzell Ausserrhoden, S. 75).
         </li>
       </ul>
 

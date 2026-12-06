@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { calculateTaxes, TaxInputError } from '..';
 import { TaxColumns } from '../compareMap';
-import { loadMunicipalityContinuity } from '../continuity';
+import { loadContinuityFile, loadMunicipalityContinuity } from '../continuity';
+import { loadTaxFactors, taxFactorCorrections } from '../factor/provider';
+import { calculateIncomeAndFortune } from '../income';
 import { loadLocations } from '../location';
 import { calculateTaxMap, getTaxMapLocations, TaxMapLocations } from '../taxMap';
 import {
@@ -12,8 +15,8 @@ import {
   getYearMapYears,
   mapYearColumns,
   normalizeYearMapInput,
+  resolveYearMunicipality,
   roundToTotal,
-  suspectRecordOf,
   weightedTaxes,
   YearMapDetailResult,
   YearMapResult,
@@ -85,6 +88,22 @@ describe('years of the year comparison', () => {
     );
   });
 
+  test('a year whose tax data still list ended municipalities is not year B', () => {
+    const source = {
+      geometry: [2026, 2027],
+      complete: range(2010, 2027),
+      continuity: (to: number) => range(2010, to)
+    };
+    // complete files, but the list of 2027 is not the one of its geometry (a stale ESTV list)
+    const stale = yearMapYearsOf({ ...source, current: (to) => to !== 2027 });
+    expect(stale.to).toEqual([2026]);
+    expect(stale.latest).toBe(2026);
+    expect(stale.fromOf(2027)).toEqual([]);
+    // 2027 is no year A of 2026 either way (it is later)
+    expect(stale.fromOf(2026)).toEqual(range(2010, 2025));
+    expect(yearMapYearsOf({ ...source, current: () => true }).latest).toBe(2027);
+  });
+
   test('a year A needs complete data and a mapping onto year B', () => {
     const result = years([2026], [2012, 2014, 2025, 2026], { 2026: [2012, 2013, 2025, 2026] });
     expect(result.fromOf(2026)).toEqual([2012, 2025]);
@@ -106,8 +125,6 @@ describe('years of the year comparison', () => {
     expect(result.latest).toBe(2026);
     expect(result.defaultFromOf(2026)).toBe(2025);
     expect(result.fromOf(2026)).toEqual(range(2010, 2025));
-    // what the page offers before the first response
-    expect(result.fromOf(2026)[0]).toBe(YEAR_MAP_FIRST_YEAR);
   });
 });
 
@@ -178,10 +195,6 @@ describe('year A on the municipalities of year B', () => {
     expect(mapping.merged).toEqual({ 1: 2, 4: 2 });
     expect(mapping.partial).toEqual([2]);
     expect(mapping.stale).toEqual([3]);
-    expect(mapping.suspect).toEqual([]);
-    // a suspect record of a predecessor marks the municipality that continues it
-    const flagged = createYearMapping(continuity, fromIds, toIds, (id) => id === fromIds[2]);
-    expect(flagged.suspect).toEqual([1]);
   });
 
   test('a municipality without predecessor or without taxes is an error, not a gap', () => {
@@ -271,11 +284,11 @@ describe('year map input', () => {
     await expect(calculateYearMapDetail({ income: 100000, bfs: 'x' })).rejects.toThrow(
       'Invalid municipality'
     );
-    // Moutier BE ended in 2025
-    await expect(calculateYearMapDetail({ income: 100000, bfs: MOUTIER_BE })).rejects.toThrow(
+    // a number no year knows (a number of an earlier year is resolved: see below)
+    await expect(calculateYearMapDetail({ income: 100000, bfs: 99999 })).rejects.toThrow(
       'does not exist in 2026'
     );
-    await expect(calculateYearMap({ income: 100000, bfs: MOUTIER_BE })).rejects.toThrow(
+    await expect(calculateYearMap({ income: 100000, bfs: 99999 })).rejects.toThrow(
       'does not exist in 2026'
     );
   });
@@ -441,12 +454,15 @@ describe('year map', () => {
     expect(detail.rates.canton).toEqual({ from: 98, to: 95 });
     expect(detail.rates.city).toEqual({ from: 119, to: 119 });
     expect(detail.drivers).toEqual([
-      { key: 'rate', amount: -143 },
-      { key: 'tariff', amount: -83 }
+      { key: 'rate', amount: -144 },
+      { key: 'tariff', amount: -82 }
     ]);
-    // the multiplier part: the cantonal tax of 2026 at 95 %, measured against 98 %
-    expect(detail.drivers[0].amount).toBe(-Math.round((detail.taxes.to.canton * 3) / 95));
-    expect(detail.tariff).toEqual({ bund: -3, local: -80 });
+    // the multiplier part lies between 3 points of the cantonal tax under the tariff of either
+    // year (it is their average): 4'698 × 3 / 98 and 4'519 × 3 / 95, give or take the rounding
+    const bounds = [(detail.taxes.from.canton * 3) / 98, (detail.taxes.to.canton * 3) / 95];
+    expect(-detail.drivers[0].amount).toBeGreaterThanOrEqual(Math.floor(Math.min(...bounds)));
+    expect(-detail.drivers[0].amount).toBeLessThanOrEqual(Math.ceil(Math.max(...bounds)));
+    expect(detail.tariff).toEqual({ bund: -3, local: -79 });
     // the same salary and the same deductions in both years
     expect(detail.taxable.canton.from).toBe(detail.taxable.canton.to);
     expect(detail.changes).toEqual([]);
@@ -498,19 +514,125 @@ describe('year map', () => {
     expectDriversAddUp(detail, 'Moutier');
   });
 
-  test('a record that is most likely an error of the source is named', async () => {
-    expect(suspectRecordOf(2013, HUNDWIL)).toMatch(/43 %/);
-    expect(suspectRecordOf(2014, HUNDWIL)).toBeUndefined();
+  test('a multiplier that is wrong in the ESTV export is corrected, with its source', async () => {
+    const [fix] = taxFactorCorrections;
+    expect(taxFactorCorrections).toHaveLength(1);
+    expect(fix).toMatchObject({ year: 2013, bfs: HUNDWIL, field: 'IncomeRateCity', value: 430 });
+    expect(fix.source).toMatch(/Rechenschaftsbericht 2013, p\. 75/);
+    // the export is unchanged and still has the wrong value: when ESTV corrects it, this fails
+    // and the correction (factor/provider.ts) and its known deviation can go
+    const raw: { IncomeRateCity: number; FortuneRateCity: number; Location: { BfsID: number } }[] =
+      JSON.parse(readFileSync('data/parsed/2013/factors/3.json', 'utf8'));
+    const record = raw.find((entry) => entry.Location.BfsID === HUNDWIL);
+    expect([record?.IncomeRateCity, record?.FortuneRateCity]).toEqual([fix.estv, 430]);
+
+    // the engine calculates with 430 %: against 2013 the taxes of Hundwil are lower, not higher
     const detail = await calculateYearMapDetail({ income: 100000, from: 2013, bfs: HUNDWIL });
-    expect(detail.suspect).toMatch(/Fehler der Quelle/);
-    expect(detail.suspect).not.toMatch(/ß/);
-    const other = await calculateYearMapDetail({ income: 100000, from: 2014, bfs: HUNDWIL });
-    expect(other.suspect).toBeUndefined();
-    // the map marks its column: the ranking names it where it stands out
-    const map = await calculateYearMap({ income: 100000, from: 2013 });
-    const locations = await getTaxMapLocations(map.year);
-    expect(map.suspect.map((index) => locations.bfs[index])).toEqual([HUNDWIL]);
-    expect((await calculateYearMap({ income: 100000, from: 2014 })).suspect).toEqual([]);
+    expect(detail.rates.city).toEqual({ from: 430, to: 430 });
+    // ESTV: 763 (43 %); 430 % of the same simple tax
+    expect(detail.taxes.from.city).toBe(7633);
+    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-105);
+    expectDriversAddUp(detail, 'Hundwil');
+    // the years around it are untouched
+    const loaded = await loadTaxFactors(2012, 3);
+    expect(loaded.get(HUNDWIL)?.IncomeRateCity).toBe(430);
+  });
+
+  test('equal taxable amounts and equal multipliers: all of the change is the tariff', async () => {
+    // an own home without debts in Bern: the cap of the wealth tax reads the net wealth and its
+    // yield, not only the taxable amounts (the parts are measured through the whole assessment)
+    const detail = await calculateYearMapDetail({
+      income: 125000,
+      bfs: BERN,
+      more: { home: { rentalValue: 15000, value: 4000000 } }
+    });
+    expect(detail.taxable.canton.from).toBe(detail.taxable.canton.to);
+    expect(detail.taxable.bund.from).toBe(detail.taxable.bund.to);
+    expect(detail.taxable.wealth.from).toBe(detail.taxable.wealth.to);
+    expect(detail.taxes.to.total - detail.taxes.from.total).toBe(-27);
+    expect(detail.drivers).toEqual([{ key: 'tariff', amount: -27 }]);
+    expect(detail.tariff).toEqual({ bund: -5, local: -22 });
+  });
+
+  test('the parts do not depend on an order: every group through the real assessment', async () => {
+    // a high income over a long span: multiplier, tariff and deductions all move
+    const detail = await calculateYearMapDetail({ income: 1000000, from: 2010, bfs: ZURICH });
+    expect(detail.drivers).toEqual([
+      { key: 'rate', amount: -5617 },
+      { key: 'tariff', amount: -2587 },
+      { key: 'deductions', amount: -1459 }
+    ]);
+    expectDriversAddUp(detail, 'Zürich 1 Mio');
+    // the reduction of the federal tax per child (none in 2010, 263 in 2026) is a rule on the
+    // tax amount: part of the federal tariff, not a credit
+    const family = await calculateYearMapDetail({
+      income: 150000,
+      relationship: 'm',
+      children: 2,
+      from: 2010,
+      bfs: ZURICH
+    });
+    expect(family.drivers.map((driver) => driver.key)).toEqual(['tariff', 'deductions', 'rate']);
+    expect(family.tariff.bund).toBeLessThan(-2 * 263);
+    expectDriversAddUp(family, 'Zürich family');
+  });
+
+  test('a swapped assessment: the parts taken from another year, everything else the input', async () => {
+    const { buildHousehold, normalizeTaxMapInput, toTaxInput } = await import('../taxMap');
+    const { loadTaxDeductionTables } = await import('../deduction/provider');
+    const { income, relationship, children, more } = normalizeTaxMapInput({ income: 100000 });
+    const at = async (year: number) => {
+      await loadTaxDeductionTables(0, year);
+      const household = buildHousehold({ year, income, relationship, children, more });
+      const input = toTaxInput(household, (await loadLocations(year)).byBfsId.get(ZURICH)!);
+      // loads the data of the year
+      await calculateTaxes(input);
+      return input;
+    };
+    const [input2025, input2026] = [await at(2025), await at(2026)];
+    const plain = calculateIncomeAndFortune(input2026);
+    // nothing swapped, or swapped with itself: the assessment itself
+    expect(calculateIncomeAndFortune(input2026, {}).taxesTotal).toBe(plain.taxesTotal);
+    expect(calculateIncomeAndFortune(input2026, { bases: input2026 }).taxesTotal).toBe(
+      plain.taxesTotal
+    );
+    // the multipliers of 2025 (canton 98 instead of 95 %): the cantonal tax alone moves
+    const factors = (await loadTaxFactors(2025, input2025.cantonId)).get(ZURICH)!;
+    const rates = calculateIncomeAndFortune(input2026, { factors });
+    expect(rates.taxesIncomeCanton).toBe(Math.round((plain.taxesIncomeCanton * 98) / 95));
+    expect(rates.taxesIncomeCity).toBe(plain.taxesIncomeCity);
+    expect(rates.taxesIncomeBund).toBe(plain.taxesIncomeBund);
+    // all three of 2025 in turn lead to the taxes of 2025
+    const all = calculateIncomeAndFortune(input2025);
+    expect(all.taxesTotal).toBe(12151);
+    expect(plain.taxesTotal).toBe(11925);
+  });
+
+  test('a residence of an earlier year: the municipality of year B that continues it', async () => {
+    const fromYears = (await getYearMapYears()).fromOf(2026);
+    // Moutier left the canton of Bern (700) for the Jura (6831) on 1.1.2026
+    expect(await resolveYearMunicipality(MOUTIER_BE, 2026, fromYears)).toBe(MOUTIER);
+    expect(await resolveYearMunicipality(MOUTIER, 2026, fromYears)).toBe(MOUTIER);
+    // Hütten is part of Wädenswil since 2019
+    expect(await resolveYearMunicipality(134, 2026, fromYears)).toBe(WAEDENSWIL);
+    expect(await resolveYearMunicipality(99999, 2026, fromYears)).toBeUndefined();
+
+    // the map and the detail answer for that municipality instead of rejecting the number
+    const map = await calculateYearMap({ income: 100000, bfs: MOUTIER_BE });
+    expect(map.home).toBe(MOUTIER);
+    const detail = await calculateYearMapDetail({ income: 100000, bfs: MOUTIER_BE });
+    expect(detail.bfs).toBe(MOUTIER);
+    await expect(calculateYearMap({ income: 100000, bfs: 99999 })).rejects.toThrow(
+      'Municipality 99999 does not exist in 2026'
+    );
+  });
+
+  test('the year in preparation is held back by its list of municipalities too', async () => {
+    // 2027: the ESTV list still has municipalities that ended on 1.1.2026 and 1.1.2027
+    const file = await loadContinuityFile(2027);
+    expect(Object.keys(file.years['2027'].stale ?? {}).length).toBeGreaterThan(0);
+    const own = (await loadContinuityFile(2026)).years['2026'];
+    expect([Object.keys(own.moved).length, Object.keys(own.stale ?? {}).length]).toEqual([0, 0]);
   });
 
   test('a home built after year A counts as new in it', async () => {
@@ -608,12 +730,14 @@ describe('ESTV spot checks of the year comparison', () => {
       from: { [MOUTIER_BE]: [1724, 9713, 6334, 0, 0] }
     },
     {
-      // the record of 2013 with the municipal multiplier 43 %: ESTV calculates with it too
+      // ESTV returns a municipal tax of 763 for 2013: its export has the multiplier as 43 instead
+      // of 430 % (taxFactorCorrections, known deviation AR-HUNDWIL-2013). Expected: 430 % of the
+      // simple tax (5'326 at 300 %), ten times the ESTV amount before its rounding
       name: 'Hundwil 2013 → 2026',
       input: { income: 100000, bfs: HUNDWIL, from: 2013 },
       taxable: { from: [85966, 85956], to: [84887, 85488] },
       to: [1721, 5678, 7398, 0, 0],
-      from: { [HUNDWIL]: [1943, 5326, 763, 0, 0] }
+      from: { [HUNDWIL]: [1943, 5326, 7633, 0, 0] }
     },
     {
       name: 'Wädenswil 2018 (Wädenswil, Schönenberg, Hütten) → 2026',

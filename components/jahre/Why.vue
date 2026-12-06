@@ -13,15 +13,21 @@
           <dd>Kanton, Gemeinde oder Kirche haben ihren Steuerfuss geändert.</dd>
           <dt>Tarif</dt>
           <dd>
-            Andere Steuer auf dasselbe steuerbare Einkommen. Der Bund passt seinen Tarif der
-            Teuerung an (Ausgleich der kalten Progression), viele Kantone auch.
+            Andere Steuer auf dasselbe steuerbare Einkommen: der Steuertarif, sein Ausgleich der
+            kalten Progression und die Regeln zum Steuerbetrag, beim Bund etwa die Ermässigung pro
+            Kind.
           </dd>
           <dt>Abzüge</dt>
           <dd>
             Anderes steuerbares Einkommen bei gleichem Lohn: Abzüge, Sozialabgaben, Pensionskasse.
           </dd>
+          <dt>Kinder-Gutschrift</dt>
+          <dd>Gutschrift pro Kind in den Kantonen, die eine kennen.</dd>
         </dl>
-        <p style="margin-top: 8px">Die Teile ergeben zusammen die Differenz.</p>
+        <p style="margin-top: 8px">
+          Die Teile beeinflussen sich gegenseitig. Jeder ist über alle Reihenfolgen gemittelt,
+          zusammen ergeben sie die Differenz.
+        </p>
       </KarteInfo>
     </div>
     <ul v-if="detail && lines.length" class="why-list">

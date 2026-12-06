@@ -63,6 +63,8 @@ import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte
 import { createPageAlert } from '~/lib/steuerkarte/alert';
 import { createLocationList } from '~/lib/steuerkarte/locationList';
 import { createInputRequest, createResponseCache } from '~/lib/steuerkarte/request';
+import { homeAliasOf, storedHomeOf } from '~/lib/steuerkarte/years';
+import type { HomeAlias } from '~/lib/steuerkarte/years';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -657,6 +659,19 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     if (peek.value === bfs) peek.value = null;
   };
 
+  /**
+   * The residence is a number of an earlier year and the page shows the municipality that
+   * continues it (HomeAlias, lib/steuerkarte/years.ts): storage, the other tabs and the links to
+   * the other maps keep the stored number
+   */
+  const homeAlias = shallowRef<HomeAlias>();
+  const storedHome = () => storedHomeOf(home.value, homeAlias.value);
+  // the stored number comes back (the storage is read again, another tab): the same alias
+  watch(home, (value) => {
+    const alias = homeAlias.value;
+    if (alias && value === alias.stored) setHome(alias.shown);
+  });
+
   /* ───── requests ───── */
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let lastRequestStart = 0;
@@ -734,6 +749,15 @@ const createTaxMap = (variant?: TaxMapVariant) => {
         // list and result are committed together: the model never sees one without the other
         locationList.show(shown);
         result.value = variant ? variant.commit(received) : (received as TaxMapResult);
+        // a residence of an earlier year: the page goes on with the municipality that continues
+        // it (before the list of the result is looked at: the old number is not in it)
+        const alias = variant
+          ? homeAliasOf((body as { bfs?: number }).bfs, result.value.home, home.value)
+          : undefined;
+        if (alias) {
+          homeAlias.value = alias;
+          setHome(alias.shown);
+        }
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
@@ -959,7 +983,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   };
   const snapshot = (): Omit<StoredState, 'id'> => ({
     v: 1,
-    home: home.value,
+    home: storedHome(),
     income: income.value ?? null,
     relationship: relationship.value,
     children: children.value,
@@ -1005,7 +1029,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   /** Taking over what another tab changed is not an edit: nothing is written for it */
   let adopting = false;
   const sharedNow = (): SharedInputs => ({
-    home: home.value,
+    home: storedHome(),
     relationship: relationship.value,
     children: children.value
   });
@@ -1346,7 +1370,8 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   const pageLinks = computed((): PageLinks => {
     const query: Record<string, string> = {};
     if (!canStore.value) {
-      if (home.value !== null) query.bfs = String(home.value);
+      const stored = storedHome();
+      if (stored !== null) query.bfs = String(stored);
       if (relationship.value === 'm') query.status = 'm';
       if (children.value) query.kids = String(children.value);
     }
@@ -1357,6 +1382,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     const household = canStore.value
       ? undefined
       : Object.fromEntries(stateQuery(new URLSearchParams()).entries());
+    if (household?.bfs !== undefined && query.bfs !== undefined) household.bfs = query.bfs;
     return {
       income: { path: '/', ...(variant && household ? { query: household } : {}) },
       capital: { path: '/kapitalbezug', query },

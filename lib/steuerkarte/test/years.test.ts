@@ -7,12 +7,14 @@ import { STATE_PARAMS } from '../storage';
 import {
   driverLines,
   expectedYears,
+  homeAliasOf,
   mainDriverText,
   originNotes,
   percentChange,
   rateText,
   readYearFrom,
   readYearOrder,
+  storedHomeOf,
   YEAR_PARAMS,
   yearChoices,
   yearQuery,
@@ -97,6 +99,24 @@ describe('years of the page', () => {
     }
     // `cmp` reserves the room of the compared places of the income map: not on this page
     expect(summaryBootScript).toContain('var v=!c&&!h&&!j&&(');
+  });
+
+  test('a residence of an earlier year: shown as the municipality that continues it, stored as it was', () => {
+    // sent 703, the server answered for 718 (the map moved on to the year of the merger)
+    const alias = homeAliasOf(703, 718, 703);
+    expect(alias).toEqual({ stored: 703, shown: 718 });
+    // the page shows 718, the storage and the other maps keep 703
+    expect(storedHomeOf(718, alias)).toBe(703);
+    // another residence chosen on the page is stored as chosen
+    expect(storedHomeOf(261, alias)).toBe(261);
+    expect(storedHomeOf(null, alias)).toBeNull();
+    expect(storedHomeOf(718, undefined)).toBe(718);
+    // the usual case: the server answers for the municipality that was sent
+    expect(homeAliasOf(261, 261, 261)).toBeUndefined();
+    // no residence, or it changed while the request was on its way
+    expect(homeAliasOf(undefined, null, null)).toBeUndefined();
+    expect(homeAliasOf(703, 718, 261)).toBeUndefined();
+    expect(homeAliasOf(703, null, 703)).toBeUndefined();
   });
 
   test('words: the later year is scenario a, a positive difference is "höher"', () => {
@@ -259,7 +279,7 @@ describe('why, in words', () => {
         { name: 'Wädenswil', canton: 'ZH' }
       )
     ).toEqual([
-      'Seit 2019 fusioniert aus Wädenswil, Schönenberg (ZH) und Hütten. 2018: Mittel der 3 Gemeinden, nach Einwohnern gewichtet.'
+      'Ab Steuerjahr 2019 fusioniert aus Wädenswil, Schönenberg (ZH) und Hütten. 2018: Mittel der 3 Gemeinden, nach Einwohnern gewichtet.'
     ]);
     // many predecessors: the largest three by name
     const many = Array.from({ length: 13 }, (_, i) => ({
@@ -269,7 +289,7 @@ describe('why, in words', () => {
       share: 1 / 13
     }));
     expect(originNotes({ ...base, from: 2010, since: 2018, sources: many })[0]).toBe(
-      'Seit 2018 fusioniert aus Ort 1, Ort 2, Ort 3 und 10 weiteren. 2010: Mittel der 13 Gemeinden, nach Einwohnern gewichtet.'
+      'Ab Steuerjahr 2018 fusioniert aus Ort 1, Ort 2, Ort 3 und 10 weiteren. 2010: Mittel der 13 Gemeinden, nach Einwohnern gewichtet.'
     );
     expect(
       originNotes(
@@ -289,15 +309,13 @@ describe('why, in words', () => {
         ...base,
         from: 2013,
         partial: [{ bfs: 10, name: 'Nachbar', year: 2015 }],
-        stale: '2012-12-31',
-        suspect: 'Vermutlich ein Fehler der Quelle.'
+        stale: '2012-12-31'
       },
       { name: 'Zürich', canton: 'ZH' }
     );
     expect(flagged).toEqual([
       '2015 kam ein Gebietsteil von Nachbar dazu. Er ist nicht eingerechnet.',
-      'Die ESTV-Daten 2013 führen eine Gemeinde, die seit dem 31.12.2012 aufgehoben ist.',
-      'Vermutlich ein Fehler der Quelle.'
+      'Die ESTV-Daten 2013 führen eine Gemeinde, die seit dem 31.12.2012 aufgehoben ist.'
     ]);
     for (const note of flagged) expect(note).not.toMatch(/ß/);
   });

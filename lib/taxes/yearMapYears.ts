@@ -3,7 +3,8 @@
  * every municipality, on the map of year B). A module without dependencies: the rules are tested
  * with years that do not exist yet (yearMap.test.ts).
  *
- * - B (`to`): a year with map geometry and complete tax data that has at least one year A. The
+ * - B (`to`): a year with map geometry, complete tax data and the municipalities of its geometry
+ *   in them (`current`: no stale records of the source) that has at least one year A. The
  *   default is the **latest** one, also if it is the coming year: once the tax data of 2027 are
  *   complete and 2027 is added to `taxMapGeometryYears`, the page compares 2027 with 2026 without
  *   any other change. (The other maps show the latest year up to the current calendar year.)
@@ -24,6 +25,12 @@ export interface YearMapYearSource {
   complete: readonly number[];
   /** Tax years the continuity of a geometry year covers (empty: no continuity file) */
   continuity: (to: number) => readonly number[];
+  /**
+   * The municipalities in the tax data of a geometry year are the ones of its geometry: no
+   * record of a municipality that has ended or changed its number (a stale ESTV list, as for
+   * the year in preparation). Absent: every year
+   */
+  current?: (to: number) => boolean;
 }
 
 export interface YearMapYears {
@@ -41,6 +48,8 @@ export const yearMapYearsOf = (source: YearMapYearSource): YearMapYears => {
   const complete = new Set(source.complete);
   const fromOf = (to: number) => {
     if (!source.geometry.includes(to) || !complete.has(to)) return [];
+    // complete files are not enough: the list of municipalities has to be the one of the map
+    if (source.current && !source.current(to)) return [];
     const mapped = new Set(source.continuity(to));
     return [...complete].filter((year) => year < to && mapped.has(year)).sort((a, b) => a - b);
   };

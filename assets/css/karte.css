@@ -1818,20 +1818,6 @@ body.sk-body {
     margin-left: 6px;
     vertical-align: 1.5px;
   }
-  /* a value in doubt (compare mode: a record of the source that is most likely wrong) */
-  .row .qm {
-    display: inline-block;
-    font: 600 10px/1 var(--sans);
-    color: var(--ink-2);
-    border: 1px solid var(--ink-3);
-    border-radius: 50%;
-    width: 15px;
-    height: 15px;
-    line-height: 13px;
-    text-align: center;
-    margin-left: 6px;
-    vertical-align: 1.5px;
-  }
   .row.sel {
     background: var(--surface);
     box-shadow: inset 0 0 0 2px var(--ink);

@@ -117,9 +117,6 @@
   .yresult .ywhy.old {
     opacity: 0.5;
   }
-  .yresult .ywhy.warn > span:first-child {
-    color: var(--warn-ink);
-  }
   .yresult .ywhy > span:first-child {
     min-width: 0;
     overflow: hidden;

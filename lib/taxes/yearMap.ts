@@ -22,6 +22,9 @@ import {
   TaxMapSpec,
   toTaxInput
 } from './taxMap';
+import { TaxFactors } from './factor/types';
+import { getTaxFactors } from './factor/provider';
+import { calculateIncomeAndFortune } from './income';
 import { TaxInput, TaxResult } from './typesClient';
 import { yearMapYearsOf, YearMapYears } from './yearMapYears';
 import { calculateTaxesBatch, TaxInputError } from '.';
@@ -72,8 +75,6 @@ export interface YearMapResult extends CompareMapResult {
   partial: number[];
   /** Columns whose tax record of year A is one the BFS had ended before (a stale ESTV list) */
   stale: number[];
-  /** Columns whose tax record of year A is most likely an error of the source (suspectRecordOf) */
-  suspect: number[];
 }
 
 const fail = (message: string): never => {
@@ -98,7 +99,17 @@ export const getYearMapYears = () =>
     return yearMapYearsOf({
       geometry: taxMapGeometryYears,
       complete: getParsedTaxYears().filter(isCompleteTaxYear),
-      continuity: (to) => mapped.get(to) ?? []
+      continuity: (to) => mapped.get(to) ?? [],
+      // the tax data of the year list exactly the municipalities of its geometry: nothing that
+      // moved to another number and no record the BFS has ended (2027 today: 23 of them)
+      current: (to) => {
+        const own = files[targets.indexOf(to)]?.years[String(to)];
+        return (
+          own !== undefined &&
+          Object.keys(own.moved).length === 0 &&
+          Object.keys(own.stale ?? {}).length === 0
+        );
+      }
     });
   })());
 
@@ -221,13 +232,11 @@ export interface YearMapping {
   merged: Record<number, number>;
   partial: number[];
   stale: number[];
-  suspect: number[];
 }
 
 /**
  * The mapping of the municipalities `fromIds` of year A (in the order of their columns) onto the
- * municipalities `toIds` of year B. Every municipality of B needs a predecessor. `isSuspect`: the
- * tax record of a municipality of year A is most likely wrong.
+ * municipalities `toIds` of year B. Every municipality of B needs a predecessor.
  */
 export const createYearMapping = (
   continuity: Pick<
@@ -235,11 +244,10 @@ export const createYearMapping = (
     'predecessors' | 'weights' | 'partialTerritory' | 'staleSince'
   >,
   fromIds: readonly number[],
-  toIds: readonly number[],
-  isSuspect: (id: number) => boolean = () => false
+  toIds: readonly number[]
 ): YearMapping => {
   const columnOf = new Map(fromIds.map((id, index) => [id, index]));
-  const mapping: YearMapping = { sources: [], merged: {}, partial: [], stale: [], suspect: [] };
+  const mapping: YearMapping = { sources: [], merged: {}, partial: [], stale: [] };
   toIds.forEach((target, index) => {
     const shares = yearShares(continuity, target);
     if (!shares.length) throw new Error(`Municipality ${target} has no predecessor`);
@@ -253,7 +261,6 @@ export const createYearMapping = (
     if (shares.length > 1) mapping.merged[index] = shares.length;
     if (continuity.partialTerritory(target).length) mapping.partial.push(index);
     if (shares.some(([id]) => continuity.staleSince(id) !== undefined)) mapping.stale.push(index);
-    if (shares.some(([id]) => isSuspect(id))) mapping.suspect.push(index);
   });
   return mapping;
 };
@@ -316,8 +323,7 @@ const yearMappingOf = (from: number, to: number) => {
       return createYearMapping(
         continuity,
         sources.list.map((location) => location.BfsID),
-        targets.bfs,
-        (id) => suspectRecordOf(from, id) !== undefined
+        targets.bfs
       );
     })();
     mappings.set(key, mapping);
@@ -373,6 +379,27 @@ const columnsOfYear = (year: number, household: Household, stats: BatchStats) =>
 export const clearYearMapCache = () => columnCache.clear();
 
 /**
+ * The municipality of year B a BFS number stands for: itself, or the municipality of year B that
+ * continues it. A number of an earlier year reaches the map with a residence stored on another
+ * map (they can show an earlier year than this one) or with an old link: Reconvilier (703) is
+ * part of the municipality 718 from 2027. undefined: no municipality of year B.
+ */
+export const resolveYearMunicipality = async (
+  bfs: number,
+  year: number,
+  fromYears: readonly number[]
+) => {
+  const { bfs: ids } = await getTaxMapLocations(year);
+  if (ids.includes(bfs)) return bfs;
+  // the latest year that knows the number decides
+  for (const from of [...fromYears].sort((a, b) => b - a)) {
+    const target = (await loadMunicipalityContinuity(from, year)).toTarget(bfs);
+    if (target !== undefined) return ids.includes(target) ? target : undefined;
+  }
+  return undefined;
+};
+
+/**
  * Calculates the taxes of the household in every municipality for both years: two batches, less
  * where a batch is kept from an earlier request.
  */
@@ -384,9 +411,12 @@ export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult
     yearMappingOf(from, year),
     householdsOf(spec)
   ]);
-  if (bfs !== null && !locations.bfs.includes(bfs)) {
-    fail(`Municipality ${bfs} does not exist in ${year}`);
-  }
+  // the residence: a municipality of year B, or the one that continues an earlier number
+  const home =
+    bfs === null
+      ? null
+      : ((await resolveYearMunicipality(bfs, year, spec.fromYears)) ??
+        fail(`Municipality ${bfs} does not exist in ${year}`));
   const stats: BatchStats = { batches: 0, calcMs: 0 };
   const a = await columnsOfYear(year, households.to, stats);
   const before = await columnsOfYear(from, households.from, stats);
@@ -395,7 +425,7 @@ export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult
     from,
     fromYears: spec.fromYears,
     version: locations.version,
-    home: bfs,
+    home,
     income: spec.income,
     relationship: spec.relationship,
     children: spec.children,
@@ -406,7 +436,6 @@ export const calculateYearMap = async (rawInput: unknown): Promise<YearMapResult
     merged: mapping.merged,
     partial: mapping.partial,
     stale: mapping.stale,
-    suspect: mapping.suspect,
     batches: stats.batches,
     calcMs: Math.round(stats.calcMs * 10) / 10
   };
@@ -455,14 +484,15 @@ export interface YearMapDetailResult {
   bfs: number;
   /** The municipalities of year A, the largest share first (one: the municipality itself) */
   sources: YearMapSource[];
-  /** Merged: the year from which the municipality exists as it is in year B */
+  /**
+   * Merged: the first tax year with one tax record for the municipality as it is in year B. Not
+   * the date of the merger: a merger during a year is taxed as one from the next tax year
+   */
   since?: number;
   /** Territory received from other municipalities since year A (not part of the average) */
   partial: { bfs: number; name: string; year: number }[];
   /** A tax record of year A the BFS had ended before: the date of its end */
   stale?: string;
-  /** A value of the tax data of year A that is most likely an error of the source, in words */
-  suspect?: string;
   /** The taxes by recipient: of year A (the average of `sources`) and of year B */
   taxes: { from: YearTaxes; to: YearTaxes };
   /** The parts of the change, the largest first; without the ones that are 0 */
@@ -485,25 +515,6 @@ export interface YearMapDetailResult {
 
 const BASEL_BFS = 2701;
 
-/**
- * Values of the ESTV data that are most likely errors of the source. The engine calculates with
- * them (its taxes equal the ESTV calculator, which has the same value); the comparison names them
- * next to the municipality, because a change against such a year is not a change of the taxes.
- * Found by comparing every multiplier with the years before and after it (2010-2026): one case.
- */
-const suspectRecords: { year: number; bfs: number; text: string }[] = [
-  {
-    // IncomeRateCity 43, FortuneRateCity 430 in the same record; 430 in 2012, 470 in 2014
-    year: 2013,
-    bfs: 3002,
-    text: 'Die ESTV-Daten 2013 führen den Gemeindesteuerfuss mit 43 % (2012: 430 %, 2014: 470 %). Vermutlich ein Fehler der Quelle: Die Steuer 2013 ist zu tief, die Veränderung zu hoch.'
-  }
-];
-
-/** The note about a suspect record of a municipality of year A (undefined: none) */
-export const suspectRecordOf = (year: number, bfs: number) =>
-  suspectRecords.find((record) => record.year === year && record.bfs === bfs)?.text;
-
 const taxesOf = (result: TaxResult): Omit<YearTaxes, 'credit'> => ({
   bund: result.taxesIncomeBund,
   canton: result.taxesIncomeCanton + result.taxesFortuneCanton,
@@ -512,46 +523,6 @@ const taxesOf = (result: TaxResult): Omit<YearTaxes, 'credit'> => ({
   personal: result.taxesPersonnel,
   total: result.taxesTotalNet
 });
-
-/**
- * The household with a given taxable income and wealth instead of its salaries and deductions:
- * the taxes of a year on the taxable amounts of another one. The tariff of the household (civil
- * status, children, confession) stays.
- */
-const withTaxable = (
-  household: Household,
-  location: { BfsID: number; CantonID: number },
-  income: number,
-  wealth: number
-): TaxInput => {
-  const { ownHome: _home, deductions: _deductions, housing: _housing, ...input } = household.input;
-  return {
-    ...input,
-    fortune: wealth,
-    persons: input.persons.map((person, index) => ({
-      age: person.age,
-      confession: person.confession,
-      ...(person.sex ? { sex: person.sex } : {}),
-      incomeType: 'taxable' as const,
-      income: index === 0 ? income : 0
-    })),
-    locationId: location.BfsID,
-    cantonId: location.CantonID
-  };
-};
-
-type LocalLevel = 'canton' | 'city' | 'church';
-const levelKey = { canton: 'Canton', city: 'City', church: 'Church' } as const;
-
-/** The multiplier a level applied, in percent of its base (church: the average of the payers) */
-const appliedRate = (result: TaxResult, level: LocalLevel, type: 'income' | 'fortune') => {
-  const basis = result.details.basis;
-  if (!basis) return 0;
-  if (level !== 'church') return basis[level][type].rate;
-  const payers = basis.church.persons.filter((person) => person[type].rate > 0);
-  if (!payers.length) return basis.church[type].rate;
-  return payers.reduce((total, person) => total + person.share * person[type].rate, 0);
-};
 
 /** The multiplier of the church as people know it: the one of the persons who pay church tax */
 const churchRate = (result: TaxResult) => {
@@ -571,60 +542,93 @@ const publishedRates = (result: TaxResult) => {
 
 type DriverAmounts = Record<YearMapDriver['key'], number> & { tariffBund: number };
 
+/** The household in a municipality of one of the two years, with the multipliers in force there */
+interface YearSide {
+  input: TaxInput;
+  factors: TaxFactors;
+  result: TaxResult;
+}
+
+/** What the taxes depend on, as the groups that change between the two years */
+type DriverGroup = 'deductions' | 'tariff' | 'rate';
+
+const factorial = (n: number): number => (n <= 1 ? 1 : n * factorial(n - 1));
+const bitsOf = (mask: number) => mask.toString(2).replace(/0/g, '').length;
+
 /**
  * The change from the taxes of year A (`a`, in a municipality of that year) to the taxes of year
- * B (`b`) in parts. `canton` and `bund`: the taxes of year B on the taxable income and wealth of
- * year A (the cantonal and the federal one).
+ * B (`b`) in parts. Each group is switched from year A to year B on its own, through the real
+ * assessment (AssessmentSwap: nothing is assumed to be proportional, caps, minimum taxes and
+ * rebates apply as the law of the year has them):
  *
- * Per level: tax B − tax A = (tax B − C) + (C − tax A), C the tax of year B on the taxable
- * amounts of year A. The first part is what other taxable amounts change (deductions), the second
- * what the law of year B changes at the same amounts; of it, the part of a multiplier is
- * C × (rate B − rate A) / rate B (C is proportional to the multiplier), the rest is the tariff.
- * In another canton (a municipality that changed its canton) there is no common multiplier: all
- * of the second part is the tariff. The parts add up to the change exactly.
+ * - deductions: the taxable amounts of the other year, with the net wealth and the yields
+ *   behind them;
+ * - tariff: the year and the municipality of the input, that is the tariffs and every rule on
+ *   the tax amount (indexation, reductions per child, caps);
+ * - rate: the multipliers of the other year.
+ *
+ * What a group changes depends on which of the others have changed before it. The amount of a
+ * group is the average over every order (the Shapley value of the group): it does not depend on
+ * an order, and the amounts add up to the change exactly. In another canton (a municipality that
+ * changed its canton) the multipliers have no common meaning: they belong to the tariff.
  */
-const driversOf = (
-  a: TaxResult,
-  b: TaxResult,
-  canton: TaxResult,
-  bund: TaxResult,
-  sameCanton: boolean
-): DriverAmounts => {
-  const amounts: DriverAmounts = {
-    rate: 0,
-    tariff: 0,
-    deductions: 0,
-    personal: 0,
-    credit: 0,
-    tariffBund: 0
-  };
-  for (const level of ['canton', 'city', 'church'] as const) {
-    for (const type of ['income', 'fortune'] as const) {
-      const key = `taxes${type === 'income' ? 'Income' : 'Fortune'}${levelKey[level]}` as const;
-      const before = a[key];
-      const same = canton[key];
-      const rateA = appliedRate(a, level, type);
-      const rateB = appliedRate(b, level, type);
-      let rate = 0;
-      if (sameCanton && rateA !== rateB) {
-        // a tax that is not levied any more: all of it is the multiplier
-        rate = rateB > 0 ? (same * (rateB - rateA)) / rateB : -before;
-      }
-      amounts.rate += rate;
-      amounts.tariff += same - before - rate;
-      amounts.deductions += b[key] - same;
+const driversOf = (a: YearSide, b: YearSide, sameCanton: boolean): DriverAmounts => {
+  const groups: DriverGroup[] = sameCanton
+    ? ['deductions', 'tariff', 'rate']
+    : ['deductions', 'tariff'];
+  const count = groups.length;
+  const levels = new Map<number, { bund: number; local: number }>();
+  /** The taxes with the groups of `mask` from year B and the others from year A */
+  const levelsOf = (mask: number) => {
+    let value = levels.get(mask);
+    if (!value) {
+      const side = (group: DriverGroup) => (mask & (1 << groups.indexOf(group)) ? b : a);
+      const law = side('tariff');
+      const bases = side('deductions');
+      const rates = sameCanton ? side('rate') : law;
+      const result =
+        bases === law && rates === law
+          ? law.result
+          : calculateIncomeAndFortune(law.input, {
+              ...(bases !== law ? { bases: bases.input } : {}),
+              ...(rates !== law ? { factors: rates.factors } : {})
+            });
+      value = {
+        bund: result.taxesIncomeBund,
+        local:
+          result.taxesIncomeCanton +
+          result.taxesIncomeCity +
+          result.taxesIncomeChurch +
+          result.taxesFortuneCanton +
+          result.taxesFortuneCity +
+          result.taxesFortuneChurch
+      };
+      levels.set(mask, value);
     }
-  }
-  amounts.tariffBund = bund.taxesIncomeBund - a.taxesIncomeBund;
-  amounts.tariff += amounts.tariffBund;
-  amounts.deductions += b.taxesIncomeBund - bund.taxesIncomeBund;
-  amounts.personal = b.taxesPersonnel - a.taxesPersonnel;
+    return value;
+  };
+  const share = { deductions: 0, tariff: 0, rate: 0, tariffBund: 0 };
+  groups.forEach((group, index) => {
+    const bit = 1 << index;
+    for (let mask = 0; mask < 1 << count; mask++) {
+      if (mask & bit) continue;
+      const size = bitsOf(mask);
+      const weight = (factorial(size) * factorial(count - size - 1)) / factorial(count);
+      const without = levelsOf(mask);
+      const withGroup = levelsOf(mask | bit);
+      share[group] += weight * (withGroup.bund - without.bund + withGroup.local - without.local);
+      if (group === 'tariff') share.tariffBund += weight * (withGroup.bund - without.bund);
+    }
+  });
   const credit = (result: TaxResult) => {
     const taxes = taxesOf(result);
     return taxes.total - taxes.bund - taxes.canton - taxes.city - taxes.church - taxes.personal;
   };
-  amounts.credit = credit(b) - credit(a);
-  return amounts;
+  return {
+    ...share,
+    personal: b.result.taxesPersonnel - a.result.taxesPersonnel,
+    credit: credit(b.result) - credit(a.result)
+  };
 };
 
 /**
@@ -645,7 +649,7 @@ export const roundToTotal = <K extends string>(parts: Record<K, number>, total: 
   return rounded;
 };
 
-/** The year from which a merged municipality exists as it is in year B */
+/** The first tax year in which a merged municipality has one tax record (see `since`) */
 const mergedSince = async (bfs: number, from: number, to: number) => {
   for (let year = from + 1; year <= to; year++) {
     const continuity = await loadMunicipalityContinuity(year, to).catch(() => undefined);
@@ -658,8 +662,8 @@ const round4 = (value: number) => Math.round(value * 10000) / 10000;
 
 /**
  * One municipality of year B in both years, and why its taxes changed. Cost: one calculation for
- * year B and three per municipality of year A it continues (its taxes, and the taxes of year B on
- * its cantonal and federal taxable amounts).
+ * year B and seven per municipality of year A it continues (its taxes, and the six mixtures of
+ * the two years the parts of the change are measured with, driversOf).
  */
 export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMapDetailResult> => {
   if (!isPlainObject(rawInput)) fail('Invalid request body');
@@ -675,34 +679,25 @@ export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMap
     householdsOf(spec)
   ]);
   const target =
-    locationsTo.byBfsId.get(bfs as number) ?? fail(`Municipality ${bfs} does not exist in ${year}`);
+    locationsTo.byBfsId.get(
+      (await resolveYearMunicipality(bfs as number, year, spec.fromYears)) ?? -1
+    ) ?? fail(`Municipality ${bfs} does not exist in ${year}`);
   const shares = yearShares(continuity, target.BfsID).map(([id, share]) => ({
     location: locationsFrom.byBfsId.get(id) ?? fail(`Municipality ${id} has no taxes in ${from}`),
     share
   }));
   if (!shares.length) fail(`Municipality ${bfs} has no predecessor in ${from}`);
 
-  const [after, ...before] = await calculateTaxesBatch([
-    toTaxInput(households.to, target),
-    ...shares.map(({ location }) => toTaxInput(households.from, location))
-  ]);
-  // the taxes of year B on the taxable amounts of every municipality of year A
-  const same = await calculateTaxesBatch(
-    before.flatMap((result) => [
-      withTaxable(
-        households.to,
-        target,
-        result.details.taxableIncomeCanton,
-        result.details.taxableFortuneCanton
-      ),
-      withTaxable(
-        households.to,
-        target,
-        result.details.taxableIncomeBund,
-        result.details.taxableFortuneCanton
-      )
-    ])
-  );
+  const inputTo = toTaxInput(households.to, target);
+  const inputsFrom = shares.map(({ location }) => toTaxInput(households.from, location));
+  const [after, ...before] = await calculateTaxesBatch([inputTo, ...inputsFrom]);
+  // the data of both years are loaded: the multipliers in force
+  const sideOf = (input: TaxInput, result: TaxResult): YearSide => ({
+    input,
+    result,
+    factors: getTaxFactors(input)
+  });
+  const sideTo = sideOf(inputTo, after);
 
   const taxes = {
     from: weightedTaxes(
@@ -721,10 +716,8 @@ export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMap
   };
   before.forEach((result, i) => {
     const parts = driversOf(
-      result,
-      after,
-      same[2 * i],
-      same[2 * i + 1],
+      sideOf(inputsFrom[i], result),
+      sideTo,
       shares[i].location.CantonID === target.CantonID
     );
     for (const key of Object.keys(raw) as (keyof DriverAmounts)[]) {
@@ -805,9 +798,6 @@ export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMap
     .map(({ location }) => continuity.staleSince(location.BfsID))
     .find((date) => date !== undefined);
   const since = shares.length > 1 ? await mergedSince(target.BfsID, from, year) : undefined;
-  const suspect = shares
-    .map(({ location }) => suspectRecordOf(from, location.BfsID))
-    .find((text) => text !== undefined);
 
   return {
     year,
@@ -824,7 +814,6 @@ export const calculateYearMapDetail = async (rawInput: unknown): Promise<YearMap
     ...(since !== undefined ? { since } : {}),
     partial,
     ...(stale !== undefined ? { stale } : {}),
-    ...(suspect !== undefined ? { suspect } : {}),
     taxes,
     drivers,
     tariff: { bund: federal, local: amounts.tariff - federal },

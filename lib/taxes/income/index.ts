@@ -12,6 +12,7 @@ import { calculateTaxesPersonnel } from '../personnel';
 import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
 import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
+import { TaxFactors } from '../factor/types';
 import { assertTaxLocation } from '../location';
 import { isOwner, netFortuneOf, rentalValueOf } from '../ownHome';
 import { getChildAllocation } from '../jointChildren';
@@ -59,10 +60,28 @@ export const withDependentChildren = (taxInput: TaxInput): TaxInput => {
   };
 };
 
+/**
+ * Parts of an assessment taken from another one (the year comparison, lib/taxes/yearMap.ts: what
+ * one change between two tax years does on its own). Everything else is the input: its year and
+ * municipality (tariffs and rules), household, own home and wealth.
+ */
+export interface AssessmentSwap {
+  /**
+   * The taxable amounts as assessed for this input (the same household in another year or
+   * municipality), with what the rules on the tax amount read next to them: the income before
+   * the social deductions, the net wealth and the known yield of the wealth
+   */
+  bases?: TaxInput;
+  /** The multipliers (Steuerfüsse) instead of those of the municipality and year of the input */
+  factors?: TaxFactors;
+}
+
 /** Income and fortune taxes of a validated input (data loaded) */
-export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
+export const calculateIncomeAndFortune = (input: TaxInput, swap?: AssessmentSwap): TaxResult => {
   const taxInput = withDependentChildren(input);
   assertTaxLocation(taxInput);
+  // the assessment the taxable amounts come from: the input itself, unless swapped
+  const basesInput = swap?.bases ? withDependentChildren(swap.bases) : taxInput;
   const {
     taxableIncomeBund,
     taxableIncomeCanton,
@@ -74,17 +93,18 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     socialDeductionsCanton,
     rentalValueCanton,
     rentalValueBund
-  } = calculateTaxableAmount(taxInput);
+  } = calculateTaxableAmount(basesInput);
 
   const { taxesIncomeBund } = calculateTaxesBund(taxInput, taxableIncomeBund, true);
 
-  const wealthYield = getKnownWealthYield(taxInput, deductionsIncome, rentalValueCanton);
+  const wealthYield = getKnownWealthYield(basesInput, deductionsIncome, rentalValueCanton);
   const taxesBase = calculateTaxesBase(
     taxInput,
     taxableIncomeCanton,
     taxableFortuneCanton,
     incomeBeforeSocialDeductions,
-    wealthYield
+    wealthYield,
+    netFortuneOf(basesInput)
   );
 
   const {
@@ -95,7 +115,7 @@ export const calculateIncomeAndFortune = (input: TaxInput): TaxResult => {
     taxesFortuneCity,
     taxesFortuneChurch,
     basis
-  } = calculateTaxesCantonAndCity(taxInput, taxesBase);
+  } = calculateTaxesCantonAndCity(taxInput, taxesBase, swap?.factors);
 
   const taxesPersonnel = calculateTaxesPersonnel(taxInput, {
     // the yearly income before any deduction, where it is known: gross salaries (an entered net
@@ -322,7 +342,8 @@ const calculateTaxesBase = (
   taxableIncomeCanton: Chf,
   taxableFortuneCanton: Chf,
   incomeBeforeSocialDeductions: number | undefined,
-  wealthYield?: number
+  wealthYield?: number,
+  netFortune: number = netFortuneOf(taxInput)
 ): TaxesBase => {
   // the tariff of parents and its children: all the children of the taxpayer, or what the
   // canton gives a cohabiting parent of joint children (jointChildren.ts)
@@ -365,7 +386,7 @@ const calculateTaxesBase = (
     taxableFortune: taxableFortuneCanton,
     taxableFortuneExact,
     wealthYield,
-    netFortune: netFortuneOf(taxInput),
+    netFortune,
     incomeBeforeSocialDeductions
   };
 };

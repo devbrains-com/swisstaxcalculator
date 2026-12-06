@@ -260,6 +260,57 @@
   "taxesIncomeCity": -3,
   "taxesIncomeChurch": -1
  },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1911
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 10947
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 267
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 125775
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 9385
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 31423
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 30406
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 125775
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 9385
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 30406
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 1911
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 125775
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1911
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 125775
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 9385
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 30406
+ },
+ "2013 Hundwil (AR 3002 906400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 1911
+ },
  "2013 Härkingen (SO 2402 462400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
   "taxesPersonnel": 10
  },

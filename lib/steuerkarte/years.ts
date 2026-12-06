@@ -43,6 +43,38 @@ export const yearQuery = (from: number | null, order: CompareOrder) => ({
   sort: order === 'asc' ? 'tiefer' : undefined
 });
 
+/**
+ * A residence of an earlier year on the map of year B. The stored residence is shared with the
+ * other maps, which can show an earlier year (the year comparison moves to a new tax year as soon
+ * as its data are complete): a municipality that merges on 1 January is still one of theirs. The
+ * server answers for the municipality that continues it; the page shows that one and keeps the
+ * stored number as it is.
+ */
+export interface HomeAlias {
+  /** The residence as stored and as the other maps know it */
+  stored: number;
+  /** The municipality of year B that continues it: the residence of this page */
+  shown: number;
+}
+
+/**
+ * After a response: `sent` is the residence of the request, `answered` the one the response is
+ * for, `home` the residence now. An alias where the server answered for another municipality and
+ * the residence is still the one that was sent.
+ */
+export const homeAliasOf = (
+  sent: number | null | undefined,
+  answered: number | null,
+  home: number | null
+): HomeAlias | undefined =>
+  typeof sent === 'number' && answered !== null && answered !== sent && home === sent
+    ? { stored: sent, shown: answered }
+    : undefined;
+
+/** The residence to store and to hand to the other maps: the stored number behind an alias */
+export const storedHomeOf = (home: number | null, alias: HomeAlias | undefined) =>
+  alias && home === alias.shown ? alias.stored : home;
+
 /** A year of the picker */
 export interface YearChoice {
   year: number;
@@ -199,19 +231,21 @@ const dateText = (iso: string) => {
 /**
  * What to know about the municipality between the two years, in short sentences: a merger (the
  * value of year A is an average), territory it received (not in the average), a record of the
- * source that is out of date or most likely wrong.
+ * source that is out of date.
  */
 export const originNotes = (
-  detail: Pick<YearMapDetailResult, 'from' | 'sources' | 'since' | 'partial' | 'stale' | 'suspect'>,
+  detail: Pick<YearMapDetailResult, 'from' | 'sources' | 'since' | 'partial' | 'stale'>,
   target?: { name: string; canton: string },
   cantonName: (code: string) => string = (code) => code
 ): string[] => {
   const notes: string[] = [];
   const { sources, from } = detail;
   if (sources.length > 1) {
+    // `since` is the first tax year with one record, not the date of the merger (Bellinzona
+    // merged in April 2017 and is taxed as one municipality from 2018): named as a tax year
     const names = listNames(sources.map((source) => source.name));
     notes.push(
-      `${detail.since !== undefined ? `Seit ${detail.since} fusioniert` : 'Fusioniert'} aus ${names}. ${from}: Mittel der ${sources.length} Gemeinden, nach Einwohnern gewichtet.`
+      `${detail.since !== undefined ? `Ab Steuerjahr ${detail.since} fusioniert` : 'Fusioniert'} aus ${names}. ${from}: Mittel der ${sources.length} Gemeinden, nach Einwohnern gewichtet.`
     );
   } else if (sources.length === 1 && target) {
     const [source] = sources;
@@ -233,6 +267,5 @@ export const originNotes = (
       `Die ESTV-Daten ${from} führen eine Gemeinde, die seit dem ${dateText(detail.stale)} aufgehoben ist.`
     );
   }
-  if (detail.suspect !== undefined) notes.push(detail.suspect);
   return notes;
 };
