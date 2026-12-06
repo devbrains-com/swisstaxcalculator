@@ -1,6 +1,7 @@
 import { getHeader, type H3Event } from 'h3';
 import type { CapitalMapResult } from '../../lib/taxes/capitalMap';
 import type { MarriageMapResult } from '../../lib/taxes/marriageMap';
+import type { ReformMapResult } from '../../lib/taxes/reformMap';
 import type { TaxMapResult } from '../../lib/taxes/taxMap';
 import type { YearMapResult } from '../../lib/taxes/yearMap';
 import { database } from '../lib/database';
@@ -12,7 +13,7 @@ let retryAt = 0;
 
 /** A row of the usage log: what was calculated, never who calculated or the advanced inputs */
 interface CalculationLogEntry {
-  type: 'income' | 'capital' | 'marriage' | 'years';
+  type: 'income' | 'capital' | 'marriage' | 'years' | 'reform';
   year: number;
   bfs: number | null;
   /**
@@ -152,6 +153,28 @@ export function logYearCalculation(event: H3Event, result: YearMapResult, respon
       adjusted: result.adjusted,
       years: null,
       yearFrom: result.from
+    },
+    responseMs
+  );
+}
+
+/**
+ * A calculation of the map of the imputed rental value (/eigenmietwert): the household like the
+ * income map. The values of the home and the year of the first purchase are never stored, only
+ * how many inputs were adjusted.
+ */
+export function logReformCalculation(event: H3Event, result: ReformMapResult, responseMs: number) {
+  log(
+    event,
+    {
+      type: 'reform',
+      year: result.year,
+      bfs: result.home,
+      amount: result.income,
+      relationship: result.relationship,
+      children: result.children,
+      adjusted: result.adjusted,
+      years: null
     },
     responseMs
   );

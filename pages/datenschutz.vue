@@ -39,6 +39,11 @@
         behält der Server die Steuerbeträge der letzten Berechnungen für kurze Zeit im
         Arbeitsspeicher: ohne Bezug zu dir, nicht auf der Festplatte und nicht im Protokoll.
       </p>
+      <p>
+        Die Karte zum <NuxtLink to="/eigenmietwert">Eigenmietwert</NuxtLink> schickt dieselben
+        Angaben wie die Einkommenskarte mit den Beträgen deines Eigenheims, dazu das Jahr eines
+        Ersterwerbs. Die Beträge des Eigenheims und das Kaufjahr stehen nicht im Protokoll.
+      </p>
 
       <h3>Was wir speichern</h3>
       <p>
@@ -55,7 +60,7 @@
         <tbody>
           <tr>
             <td>Karte</td>
-            <td>Einkommen, Kapitalbezug, Heiratsstrafe oder Jahresvergleich</td>
+            <td>Einkommen, Kapitalbezug, Heiratsstrafe, Jahresvergleich oder Eigenmietwert</td>
           </tr>
           <tr>
             <td>Gemeinde</td>
@@ -408,6 +413,54 @@
           <b>Ab 2032</b> gilt die Individualbesteuerung (angenommen am 8. März 2026): Jede Person
           wird einzeln besteuert. Die Kantone legen ihre neuen Tarife noch fest; die Karte rechnet
           dazu nichts voraus.
+        </li>
+      </ul>
+
+      <h3 id="eigenmietwert">Eigenmietwert</h3>
+      <p>
+        Die Karte <NuxtLink to="/eigenmietwert">Eigenmietwert</NuxtLink> rechnet denselben Haushalt
+        mit Eigenheim zweimal: nach den heutigen Regeln und nach den Regeln, die ab dem Steuerjahr
+        2029 gelten (Bundesgesetz über den Systemwechsel bei der Wohneigentumsbesteuerung vom
+        20.12.2024, Volksabstimmung vom 28.9.2025, Inkrafttreten am 1.1.2029). Unter null zahlst du
+        nach der Reform weniger, über null mehr.
+      </p>
+      <ul>
+        <li>
+          <b>Gleiches Steuerjahr:</b> Beide Seiten rechnen mit Tarifen, Abzügen und Steuerfüssen des
+          neusten vollständigen Steuerjahrs. Die Tarife und Steuerfüsse von 2029 sind noch nicht
+          bekannt. Verschieden sind nur die Regeln zum Eigenheim.
+        </li>
+        <li>
+          <b>Ab 2029:</b> Der Eigenmietwert ist kein Einkommen mehr, Unterhalt ist nicht mehr
+          abziehbar. Schuldzinsen sind nur noch im Verhältnis der vermieteten oder verpachteten
+          Liegenschaften zum gesamten Vermögen abziehbar; mit dem Eigenheim allein ist das null. Die
+          Vermögenssteuer bleibt.
+        </li>
+        <li>
+          <b>Ersterwerb:</b> Wer zum ersten Mal ein Eigenheim kauft, zieht im ersten Steuerjahr nach
+          dem Kauf Schuldzinsen bis CHF 10’000 (Ehepaare) oder CHF 5’000 (übrige) ab, jedes Jahr 10
+          % des Höchstbetrags weniger. Die Karte zeigt den Abzug von 2029; für ein Kaufjahr von 2019
+          bis 2028 gelten die restlichen Jahre. Wie die zehn Jahre gezählt werden, regelt die
+          Verordnung, die erst im Entwurf vorliegt: Wir folgen dem Entwurf vom 18.11.2026. Bei
+          Ehepaaren nehmen wir an, dass beide zum ersten Mal kaufen.
+        </li>
+        <li>
+          <b>Dein Eigenheim:</b> Ohne eigene Angaben rechnet die Karte mit einem Beispiel:
+          Eigenmietwert CHF 24’000, Schuldzinsen CHF 9’000, Steuerwert CHF 800’000, Hypothek CHF
+          600’000, Unterhalt pauschal. Dieselben Beträge gelten in jeder Gemeinde, obwohl jeder
+          Kanton den Eigenmietwert anders schätzt.
+        </li>
+        <li>
+          <b>Kantonale Folgen:</b> Abzüge und Begrenzungen, die vom Einkommen abhängen, rechnen wir
+          nach heutigem kantonalem Recht mit dem neuen Einkommen. Im Kanton Bern sinkt deshalb mit
+          dem Ertrag des Vermögens auch die Vermögenssteuer (Vermögenssteuerbremse). Wie die Kantone
+          ihre Gesetze anpassen, ist offen.
+        </li>
+        <li>
+          <b>Nicht eingerechnet:</b> vermietete Liegenschaften und Zweitwohnungen; die
+          Liegenschaftssteuer, die Kantone neu auf überwiegend selbstgenutzten Zweitliegenschaften
+          erheben dürfen; Abzüge für Energiesparen, Umweltschutz, Denkmalpflege und Rückbau, die
+          Kantone weiter zulassen dürfen.
         </li>
       </ul>
 

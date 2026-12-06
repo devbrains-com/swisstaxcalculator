@@ -95,7 +95,7 @@ describe('years of the page', () => {
 
   test('the boot scripts know the page: the stored household, never the comparison of places', () => {
     for (const script of [summaryBootScript, viewBootScript]) {
-      expect(script).toContain('j=/^\\/jahresvergleich/.test(location.pathname)');
+      expect(script).toContain('j=/^\\/(jahresvergleich|eigenmietwert)/.test(location.pathname)');
     }
     // `cmp` reserves the room of the compared places of the income map: not on this page
     expect(summaryBootScript).toContain('var v=!c&&!h&&!j&&(');

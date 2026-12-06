@@ -165,3 +165,45 @@ ESTV behaviour found on the way (checked 2026-12-04): one imputed rental value f
 the federal tax; no cantonal reduction of it; the flat maintenance rate for a building "older than
 10 years" (VD "up to 20 years"); the higher of the entered costs and the flat rate (except VD
 canton); the VD art. 39 deduction only from the rent field, not from the imputed rental value.
+
+## The reform of 2029
+
+The map `/eigenmietwert` ([steuerkarte.md](steuerkarte.md#eigenmietwert-eigenmietwert)) compares
+today's rules with the ones of the tax year 2029. Rules in `lib/taxes/homeReform.ts`, reference
+ids in [legal-references.md](legal-references.md).
+
+| Topic                                              | Today                     | From 2029                                                                                                                                | Source                                                         |
+| -------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Imputed rental value                               | income                    | not taxed                                                                                                                                | DBG art. 21 al. 1 let. b and al. 2 repealed; StHG art. 7 al. 1 |
+| Maintenance, insurance, administration of the home | actual costs or flat rate | no deduction                                                                                                                             | DBG art. 32 (new); StHG art. 9 al. 3 (new)                     |
+| Monument preservation                              | deductible                | federal: deductible (DBG art. 32 al. 2); cantons may (StHG art. 9 al. 3). Not an input: not modelled                                     |                                                                |
+| Energy saving, environmental protection            | deductible                | federal: none; cantons may until 2050 at the latest (StHG art. 78h al. 2). Not modelled                                                  |                                                                |
+| Demolition for a replacement building              | deductible                | cantons may (StHG art. 9b al. 5 / 9a al. 2). Not modelled                                                                                |                                                                |
+| Private debt interest                              | wealth yield + 50'000     | share of the let or leased real estate in Switzerland (StHG: in the canton) in the total assets; 0 with an own home only                 | DBG art. 33 al. 1 let. a; StHG art. 9 al. 2 let. a             |
+| First-time buyers                                  | –                         | interest of the home up to 10'000 (married) / 5'000 (others) in the first tax year after the purchase, 10 % of the maximum less per year | DBG art. 33a, 205g; StHG art. 9b, 78h al. 1                    |
+| Wealth tax                                         | tax value less debts      | unchanged                                                                                                                                | –                                                              |
+| Second homes                                       | –                         | cantons may levy a property tax on mainly owner-used second homes                                                                        | BV art. 127 al. 2bis (BBl 2025 17). Out of scope               |
+
+Decisions and what is uncertain:
+
+- **Same tax year on both sides.** The tariffs of 2029 are unknown; the comparison isolates the
+  rules of the home.
+- **Counting of the ten years [UNCERTAIN].** The law says "im ersten Steuerjahr nach dem
+  Erwerb". The draft of the Liegenschaftskostenverordnung (consultation 18.11.2026 to 4.3.2027,
+  art. 10 al. 2) starts the deduction "im ersten Steuerjahr nach dem Kalenderjahr" of the
+  purchase, "während längstens zehn Jahren". Applied: bought in P, 100 % in P + 1, 10 % in
+  P + 10, nothing in P and from P + 11. For 2029 the purchase years 2019 to 2028 have a
+  deduction (DBG art. 205g: bought at most ten years before the entry into force). To review when
+  the ordinance is final.
+- **Married maximum.** The draft ordinance gives the married maximum only if both spouses are
+  first-time buyers; the map assumes that. The deduction exists "nur einmal im Leben" (EFD FAQ).
+- **Mechanical cantonal consequences.** The cantonal engine runs unchanged on the new income:
+  income-dependent deductions (VD art. 39 and 42, social deductions) and caps move with it, and
+  in Bern the art. 66 limit of the wealth tax (25 % of the wealth yield, at least 2.4 ‰) falls
+  with the yield that no longer contains the imputed rental value. Whether the cantons keep
+  these rules as they are is open.
+- **Quota of let property.** Not an input of the map: the quota is 0. The draft ordinance values
+  the assets gross, real estate at the tax values with the repartition factors of the SSK
+  (Kreisschreiben 22).
+- **One home for all municipalities.** The entered amounts apply everywhere, although the
+  cantons assess the imputed rental value differently.

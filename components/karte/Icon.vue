@@ -41,7 +41,9 @@ const paths = {
   swap: 'M8 5v14M4.5 15.5 8 19l3.5-3.5M16 19V5M12.5 8.5 16 5l3.5 3.5',
   kids: 'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 20a5.5 5.5 0 0 1 11 0',
   // the year comparison (masthead): a clock
-  years: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3.2 2'
+  years: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3.2 2',
+  // the map of the imputed rental value (masthead): a house
+  house: 'M3.5 11.5 12 4l8.5 7.5M6 9.6V20h12V9.6M10 20v-5.5h4V20'
 } as const;
 
 defineProps<{ name: keyof typeof paths }>();

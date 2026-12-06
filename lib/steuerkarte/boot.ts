@@ -19,10 +19,11 @@ import {
  * The page the address names, as the scripts tell them apart: `c` the capital map, `h` the
  * marriage map, else the income map. Each page has its own parameters, stored inputs and note in
  * the session history; a parameter of another page is not a link here (`?sort=` on the income map).
- * `j`: the year comparison, a map of the household of the income map (its parameters, stored
- * inputs and note), without compared municipalities in its summary.
+ * `j`: the year comparison and the map of the imputed rental value, maps of the household of the
+ * income map (its parameters, stored inputs and note), without compared municipalities in their
+ * summary.
  */
-const pageOf = `c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname),j=/^\\/jahresvergleich/.test(location.pathname)`;
+const pageOf = `c=/^\\/kapitalbezug/.test(location.pathname),h=/^\\/heirat/.test(location.pathname),j=/^\\/(jahresvergleich|eigenmietwert)/.test(location.pathname)`;
 const paramsOf = `(c?${JSON.stringify(CAPITAL_STATE_PARAMS)}:h?${JSON.stringify(MARRIAGE_STATE_PARAMS)}:${JSON.stringify(STATE_PARAMS)})`;
 const storageKeyOf = `(c?'${CAPITAL_STORAGE_KEY}':h?'${MARRIAGE_STORAGE_KEY}':'${STORAGE_KEY}')`;
 

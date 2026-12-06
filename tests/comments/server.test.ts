@@ -80,6 +80,7 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
         expect(applied).toContain('007_marriage_type.sql');
         // the year comparison: calculation_log.type 'years' and the earlier year
         expect(applied).toContain('008_year_comparison.sql');
+        expect(applied).toContain('009_reform_type.sql');
       },
       { timeout: 12000 }
     );
@@ -314,6 +315,47 @@ describe.skipIf(!url)('built Nitro server with a DML-only runtime role', () => {
     expect((await post('/api/year-map', { year: 2026 })).status).toBe(400);
     expect((await post('/api/year-map/detail', { bfs: 1711, from: 2020 })).status).toBe(200);
     expect((await post('/api/year-map', { pad: 'x'.repeat(5000) })).status).toBe(413);
+  });
+
+  it('logs a calculation of the imputed rental value map without the home, and rejects a wrong purchase year', async () => {
+    const home = { rentalValue: 24000, interest: 9000 };
+    const res = await post('/api/reform-map', {
+      bfs: 1711,
+      income: 91400,
+      more: { home },
+      firstBuyer: 2027
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('server-timing')).toMatch(/^calc;dur=[\d.]+;desc="batch \d",total;dur=/);
+    const body = await res.json();
+    expect([body.year, body.reformYear, body.firstBuyer]).toEqual([2026, 2029, 2027]);
+    await vi.waitFor(async () => {
+      const rows = (
+        await control.query(
+          "SELECT to_jsonb(calculation_log) - 'id' - 'created_at' - 'response_ms' AS row FROM calculation_log WHERE type = 'reform'"
+        )
+      ).rows;
+      expect(rows).toEqual([
+        {
+          row: {
+            year: 2026,
+            bfs: 1711,
+            income: 91000,
+            relationship: 's',
+            children: 0,
+            client_kind: 'desktop',
+            adjusted: 1,
+            type: 'reform',
+            years: null,
+            year_from: null
+          }
+        }
+      ]);
+    });
+    expect((await post('/api/reform-map', { bfs: 1711, income: 91400 })).status).toBe(400);
+    expect((await post('/api/reform-map', { more: { home }, firstBuyer: 2029 })).status).toBe(400);
+    expect((await post('/api/reform-map/detail', { bfs: 1711, more: { home } })).status).toBe(200);
+    expect((await post('/api/reform-map', { pad: 'x'.repeat(5000) })).status).toBe(413);
   });
 
   it('drops excess analytics while inserts are blocked', async () => {

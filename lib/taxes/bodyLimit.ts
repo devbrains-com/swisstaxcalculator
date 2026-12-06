@@ -51,7 +51,7 @@ export interface BodyLimit {
 }
 
 const mapRoutes =
-  /^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map|year-map(\/detail)?)\/?(\?|$)/;
+  /^\/api\/(tax-map(\/(detail|ledger))?|capital-map|marriage-map|year-map(\/detail)?|reform-map(\/detail)?)\/?(\?|$)/;
 const taxesRoute = /^\/api\/taxes\/?(\?|$)/;
 
 /** The routes that calculate: the maps with their detail routes, and /api/taxes */

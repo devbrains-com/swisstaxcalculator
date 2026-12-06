@@ -58,9 +58,9 @@ defineProps<{ slim?: boolean }>();
 
 /**
  * The masthead of the map pages and the text pages. The maps (income, capital withdrawal,
- * marriage penalty, year comparison) are tabs right after the brand; the map page provides where
- * they lead (text pages have no store: the plain addresses). Small screens show their short
- * names: four tabs next to the brand and the theme button at 390px.
+ * marriage penalty, year comparison, imputed rental value) are tabs right after the brand; the map
+ * page provides where they lead (text pages have no store: the plain addresses). Small screens
+ * show their short names: five tabs next to the brand and the theme button at 390px.
  */
 const store = useOptionalMapStore();
 
@@ -102,6 +102,15 @@ const tabs = computed(() => {
       title: 'Zum Jahresvergleich: Wohnort und Haushalt bleiben',
       to: links?.years ?? { path: '/jahresvergleich' },
       current: store?.kind === 'years'
+    },
+    {
+      key: 'reform',
+      label: 'Eigenmietwert',
+      short: 'Eigenheim',
+      icon: 'house',
+      title: 'Zum Eigenmietwert: Wohnort und Haushalt bleiben',
+      to: links?.reform ?? { path: '/eigenmietwert' },
+      current: store?.kind === 'reform'
     }
   ] as const;
 });

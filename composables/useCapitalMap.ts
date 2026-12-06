@@ -350,7 +350,8 @@ const createCapitalMap = () => {
       income: { path: '/', query },
       capital: { path: '/kapitalbezug', query: {} },
       marriage: { path: '/heirat', query: couple },
-      years: { path: '/jahresvergleich', query }
+      years: { path: '/jahresvergleich', query },
+      reform: { path: '/eigenmietwert', query }
     };
   });
 

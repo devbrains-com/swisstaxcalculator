@@ -9,7 +9,12 @@ import type {
   TaxMapResult
 } from '~/lib/taxes/taxMap';
 import { countAdjusted } from '~/lib/taxes/taxMapInput';
-import type { TaxMapChildInput, TaxMapHomeInput, TaxMapPersonInput } from '~/lib/taxes/taxMapInput';
+import type {
+  TaxMapChildInput,
+  TaxMapHomeInput,
+  TaxMapMoreInput,
+  TaxMapPersonInput
+} from '~/lib/taxes/taxMapInput';
 import { taxMapGeometryYears } from '~/lib/taxes/taxMapYears';
 import { cantonNumber } from '~/lib/steuerkarte/cantons';
 import {
@@ -111,7 +116,7 @@ const EXTRA_FIELDS: readonly string[] = [
 export type { CantonDetail, CantonPlace, Detail, MunicipalityDetail };
 
 /** The map pages of the product (the tabs of the masthead) */
-export type MapKind = 'income' | 'capital' | 'marriage' | 'years';
+export type MapKind = 'income' | 'capital' | 'marriage' | 'years' | 'reform';
 export type PageLink = { path: string; query?: Record<string, string> };
 /** Where the tabs lead from a page: the shared inputs go along where the browser stores nothing */
 export type PageLinks = Record<MapKind, PageLink>;
@@ -139,6 +144,11 @@ export interface TaxMapVariant {
   /** What the request depends on beside the household, as a text and as fields of the body */
   key: () => string;
   body: () => Record<string, unknown>;
+  /**
+   * "Mehr Angaben" as this map sends them (the map of the imputed rental value adds its example
+   * home while none is entered); absent: the inputs that apply to the household, if any
+   */
+  more?: (more: TaxMapMoreInput) => TaxMapMoreInput;
   /** Takes the response and returns it as the result the map model reads */
   commit: (data: unknown) => TaxMapResult;
   /** How the model reads the result (a comparison is centred on 0) */
@@ -726,7 +736,11 @@ const createTaxMap = (variant?: TaxMapVariant) => {
           income: income.value,
           relationship: relationship.value,
           children: children.value,
-          more: moreKey.value ? moreFitted.value : undefined,
+          more: variant?.more
+            ? variant.more(moreFitted.value)
+            : moreKey.value
+              ? moreFitted.value
+              : undefined,
           ...variant?.body()
         };
   /** The last responses of a variant by request body (the income map asks the server) */
@@ -1455,7 +1469,14 @@ const createTaxMap = (variant?: TaxMapVariant) => {
       income: { path: '/', ...(variant && household ? { query: household } : {}) },
       capital: { path: '/kapitalbezug', query },
       marriage: { path: '/heirat', query: couple },
-      years: { path: '/jahresvergleich', ...(!variant && household ? { query: household } : {}) }
+      years: {
+        path: '/jahresvergleich',
+        ...(variant?.kind !== 'years' && household ? { query: household } : {})
+      },
+      reform: {
+        path: '/eigenmietwert',
+        ...(variant?.kind !== 'reform' && household ? { query: household } : {})
+      }
     };
   });
 
