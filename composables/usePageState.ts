@@ -269,10 +269,17 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
     });
     if (storageKnown) syncedFields = options.fields();
   };
-  const schedulePersist = () => {
-    if (adopting) return;
+  /**
+   * Stores a change the page made itself, also while it takes over from another tab: the
+   * residence taken over was a number of an earlier year and the page replaced it by the
+   * municipality that continues it (lib/steuerkarte/residence.ts)
+   */
+  const persistOwn = () => {
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
+  };
+  const schedulePersist = () => {
+    if (!adopting) persistOwn();
   };
   /**
    * Restores the inputs. A link wins: an address with parameters of this page is a whole state
@@ -356,5 +363,5 @@ export const createPageState = <F extends object>(options: PageStateOptions<F>) 
     };
   };
 
-  return { restore, start, writeUrl, schedulePersist, clearAll, stateSearch };
+  return { restore, start, writeUrl, schedulePersist, persistOwn, clearAll, stateSearch };
 };

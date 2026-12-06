@@ -177,7 +177,12 @@ Marginal rate: the table and the curve vary the household income with the same f
   (and of `/api/capital-map`)
   itself, up to 4096 bytes (a body with every advanced input of a couple with nine children has
   about 1 KB), and answers 413 beyond that. It does not rely on `Content-Length`, chunked bodies
-  are cut off after the limit.
+  are cut off after the limit. The same middleware reads the body of `POST /api/taxes` up to
+  6 MB (`lib/taxes/bodyLimit.ts`): a usual input has about 200 bytes, the largest one the
+  calculator can describe 2'569, so a batch of 2'000 has 0.4 MB to 5.14 MB. The general limit
+  of the security module (2 MB, by `Content-Length` only) is raised to the same for that route
+  (`nuxt.config.ts`): before, a chunked body had no limit and the largest valid batches with a
+  `Content-Length` were refused.
 - Cost: `/api/tax-map` is one batch of all municipalities (about 20 ms, with every advanced
   input about 55 ms). `/api/tax-map/ledger` is at most 4 municipalities plus the federal tax and
   the marginal rates (a few ms). `/api/tax-map/detail` is at most 4 municipalities × 50 incomes =
@@ -874,7 +879,8 @@ the cantonal ones do not exist yet.
   way to one line, the legend below the map is not shown (a scale without a map, with the words
   of a comparison that was never answered) and the placeholders rest (`.work.unavailable`). A
   stored residence has no answer to wait for: the headline is the question of the page and the
-  bar on small screens the search field, instead of an empty place for each. All four maps.
+  bar on small screens the search field, instead of an empty place for each. The results are
+  not `aria-busy` any more: nothing is on its way. All four maps.
 - **The list of municipalities** (`lib/steuerkarte/locationList.ts`, all three maps) comes from
   two loads: the first one in parallel with the first calculation, and the one of a result, which
   is shown with the list of its data version (fetched again if the list on screen is another
@@ -1008,7 +1014,25 @@ year and a decision which one; it is left out rather than approximated.
   (`continues`, 584 pairs for 2026, +7 KB / +2 KB gzip): a stored Moutier BE (700) becomes
   Moutier JU (6831) when the list is there, in either order of list and rejection
   (`residenceIn`, `pinnedIn` in `lib/steuerkarte/model.ts`; before, the list cleared the
-  residence). A number no year knows is dropped as before.
+  residence). A number no year knows is dropped as before. One rule for the three stores
+  (`createResidence`, `lib/steuerkarte/residence.ts`):
+  - It is applied wherever a residence reaches the page, not only when the list changes: a
+    residence taken over from another tab (the year comparison keeps the stored number of an
+    earlier year) or from the storage is resolved in the list on screen before the server is
+    asked, and the municipality that continues it is stored (`persistOwn`: taking over is
+    otherwise not an edit and writes nothing). The year comparison then takes that number as
+    the stored one and ends its alias (`aliasAfterStored`), so the earlier number is not
+    written back.
+  - A list can only speak for the numbers it knows about. A list without `continues` (kept by
+    the browser from before the field: `max-age` 1 h, `stale-while-revalidate` 1 day) cannot
+    tell a number of an earlier year from an unknown one (`residenceIn` → `undefined`): the
+    residence stays, nothing is stored in its place, and the list is fetched again past the
+    cache, once (`locationList.refresh`). Only a list that names the earlier numbers drops a
+    number. If that list cannot be fetched the residence stays stored and the calculation
+    reports its failure.
+  - The first list is asked for with the build of the page in its address
+    (`locationsUrl(year, buildId)`: `?v=`), so the browser never answers it with a list of an
+    earlier build.
 - Admission (`lib/taxes/admission.ts`, `server/utils/mapAdmission.ts`): the calculations of all
   four maps and the large batches of `/api/taxes` (100 work units and more) share two slots,
   sixteen more wait for at most two seconds, the rest gets `503` with `Retry-After: 1` at once.

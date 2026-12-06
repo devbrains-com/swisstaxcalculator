@@ -196,7 +196,7 @@ The Nuxt server exposes three JSON endpoints. Base URL is the deployment root (e
 
 ### `POST /api/taxes` — calculate taxes
 
-The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch). A batch is limited to 2'000 inputs; an input with `includeProgression` counts 20 times (status 413 above). A batch of 100 such units or more shares the admission of the map calculations: when the server is busy it answers with status 503 and `Retry-After` (seconds), try again after that time. Invalid inputs return status 400 with the message (batch: `Input <index>: ...`). Taxable incomes can not be combined with gross / net incomes in one household.
+The body is a single `TaxInput` (response: `TaxResult`) or an array of inputs (response: array of results, processed as a batch). A batch is limited to 2'000 inputs; an input with `includeProgression` counts 20 times (status 413 above). A batch of 100 such units or more shares the admission of the map calculations: when the server is busy it answers with status 503 and `Retry-After` (seconds), try again after that time (the header is exposed to scripts of other origins: `Access-Control-Expose-Headers: Retry-After`). The body is limited to 6 MB (status 413 above; a batch of 2'000 of the largest inputs has about 5.1 MB). Invalid inputs return status 400 with the message (batch: `Input <index>: ...`). Taxable incomes can not be combined with gross / net incomes in one household.
 
 Request body (`TaxInput`):
 

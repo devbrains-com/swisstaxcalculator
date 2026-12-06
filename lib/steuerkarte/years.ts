@@ -77,6 +77,14 @@ export const residenceAfter = (
     : { home: answered, alias: { stored: sent, shown: answered } };
 };
 
+/**
+ * Another tab stored a residence (`stored`). If it is the municipality this page shows for an
+ * earlier number (another map resolved the same number and stored what continues it), that is
+ * the stored residence from now on: the alias ends, the earlier number is not written back.
+ */
+export const aliasAfterStored = (alias: HomeAlias | undefined, stored: number | null) =>
+  alias && stored === alias.shown ? undefined : alias;
+
 /** The residence to store and to hand to the other maps: the stored number behind an alias */
 export const storedHomeOf = (home: number | null, alias: HomeAlias | undefined) =>
   alias && home === alias.shown ? alias.stored : home;

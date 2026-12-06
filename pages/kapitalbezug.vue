@@ -170,7 +170,7 @@
           idle: !store.loading.value,
           unavailable: store.unavailable.value
         }"
-        :aria-busy="!store.ready.value || store.loading.value"
+        :aria-busy="!store.unavailable.value && (!store.ready.value || store.loading.value)"
         :inert="store.amountMissing.value || undefined"
       >
         <KarteMapView>

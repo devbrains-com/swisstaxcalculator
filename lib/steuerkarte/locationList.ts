@@ -10,7 +10,23 @@ export class LocationListUnavailable extends Error {
 
 interface Versioned {
   version: string;
+  /** The tax year of the list */
+  year?: number;
 }
+
+/**
+ * The address of the list of municipalities: of a tax year, or the latest one. `build`: the
+ * build of the page (its data version). A list the browser kept from an earlier build has
+ * another address, so the first list of a page is never older than the page (a list of before
+ * the earlier numbers were named cleared a stored residence).
+ */
+export const locationsUrl = (year?: number, build?: string) => {
+  const query = new URLSearchParams();
+  if (year !== undefined) query.set('year', String(year));
+  if (build) query.set('v', build);
+  const search = query.toString();
+  return `/api/tax-map/locations${search ? `?${search}` : ''}`;
+};
 
 export interface LocationListOptions<List extends Versioned> {
   /** The list of municipalities on screen */
@@ -90,6 +106,27 @@ export const createLocationList = <List extends Versioned>(options: LocationList
     options.missing(false);
   };
 
+  /** The list that was fetched again, and the one it replaced: neither is fetched again */
+  let refreshed: List | undefined;
+  /**
+   * The list on screen cannot say what it is asked (it does not name the numbers of earlier
+   * years: a list of an earlier build): fetched again past the cache of the browser, once. The
+   * new one is shown unless a result brought its own list meanwhile. A failure changes nothing:
+   * the page keeps the list it has.
+   */
+  const refresh = async () => {
+    const old = options.list.value;
+    if (!old || refreshed) return;
+    refreshed = old;
+    try {
+      const list = await options.fetch(old.year, true);
+      refreshed = list;
+      if (options.list.value === old) options.list.value = list;
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
   /** "Nochmals versuchen": loads the first list if none is there (the page calculates again) */
   const retry = () => {
     neededFailed = false;
@@ -97,5 +134,5 @@ export const createLocationList = <List extends Versioned>(options: LocationList
     if (!options.list.value) loadFirst();
   };
 
-  return { loadFirst, forResult, failed, show, retry };
+  return { loadFirst, forResult, failed, show, retry, refresh };
 };

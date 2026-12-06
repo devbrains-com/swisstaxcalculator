@@ -14,7 +14,7 @@ import {
 import type { CompareOrder } from '~/lib/steuerkarte/compare';
 import { cantonName } from '~/lib/steuerkarte/cantons';
 import { chf } from '~/lib/steuerkarte/format';
-import { residenceIn } from '~/lib/steuerkarte/model';
+import { createResidence } from '~/lib/steuerkarte/residence';
 import {
   defaultMarriageInputs,
   MARRIAGE_HISTORY_TAG,
@@ -211,6 +211,18 @@ const createMarriageMap = () => {
       core.pinView(true);
     }
   };
+  /**
+   * The residence in the list of the map (lib/steuerkarte/residence.ts): a number of an earlier
+   * year, stored or taken over from another tab, is the municipality that continues it before
+   * the server is asked
+   */
+  const residence = createResidence({
+    list: locations,
+    home,
+    setHome: (bfs) => setHome(bfs),
+    refresh: core.refreshLocations,
+    replaced: () => page.persistOwn()
+  });
   const page = createPageState<MarriageFields>({
     router,
     storageKey: MARRIAGE_STORAGE_KEY,
@@ -218,12 +230,12 @@ const createMarriageMap = () => {
     historyTag: MARRIAGE_HISTORY_TAG,
     shared: () => shared.value,
     setShared: (stored) => {
-      home.value = stored.home;
+      home.value = residence.incoming(stored.home);
       relationship.value = stored.relationship;
       children.value = stored.children;
     },
     applyShared: (change) => {
-      if (change.home !== undefined) setHome(change.home);
+      if (change.home !== undefined) setHome(residence.incoming(change.home));
       if (change.relationship !== undefined) relationship.value = change.relationship;
       if (change.children !== undefined) children.value = change.children;
     },
@@ -319,9 +331,7 @@ const createMarriageMap = () => {
     // a residence of an earlier year goes on as the municipality that continues it; an unknown
     // one in the address (later year, typo) is not a residence
     watch(locations, (list) => {
-      if (!list) return;
-      const residence = residenceIn(list, home.value);
-      if (residence !== home.value) setHome(residence);
+      if (list) residence.settle();
     });
 
     return () => {

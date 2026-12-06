@@ -58,12 +58,13 @@ import type {
   SharedInputs,
   StoredState
 } from '~/lib/steuerkarte/storage';
-import { buildModel, pinnedIn, prepareLocations, residenceIn } from '~/lib/steuerkarte/model';
+import { buildModel, pinnedIn, prepareLocations } from '~/lib/steuerkarte/model';
+import { createResidence } from '~/lib/steuerkarte/residence';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
-import { createLocationList } from '~/lib/steuerkarte/locationList';
+import { createLocationList, locationsUrl } from '~/lib/steuerkarte/locationList';
 import { createInputRequest, createResponseCache, fetchWhenBusy } from '~/lib/steuerkarte/request';
-import { residenceAfter, storedHomeOf } from '~/lib/steuerkarte/years';
+import { aliasAfterStored, residenceAfter, storedHomeOf } from '~/lib/steuerkarte/years';
 import type { HomeAlias } from '~/lib/steuerkarte/years';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
@@ -677,8 +678,10 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   let lastRequestStart = 0;
   let pendingRecolor: { start: number; timing: Timing } | undefined;
 
+  /** The build of the page: the first list of municipalities is never one of an earlier build */
+  const buildId = useRuntimeConfig().app.buildId;
   const fetchLocations = async (ofYear?: number, reload = false) => {
-    const response = await fetch(`/api/tax-map/locations${ofYear ? `?year=${ofYear}` : ''}`, {
+    const response = await fetch(locationsUrl(ofYear, buildId), {
       cache: reload ? 'reload' : 'default'
     });
     if (!response.ok) throw new Error(`Gemeinden: ${response.status}`);
@@ -693,6 +696,21 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     fetch: fetchLocations,
     missing: (missing) => (missing ? alert.failed('locations') : alert.loaded('locations'))
   });
+
+  /**
+   * The residence in the list of the map (lib/steuerkarte/residence.ts): a number of an earlier
+   * year, stored or taken over from another tab, is the municipality that continues it before
+   * the server is asked. Not the year comparison: the answer of its server decides.
+   */
+  const residence = createResidence({
+    list: locations,
+    home,
+    setHome: (bfs) => setHome(bfs),
+    refresh: () => locationList.refresh(),
+    replaced: () => persistOwn()
+  });
+  /** A residence from the storage or another tab, as this map takes it */
+  const incomingHome = (bfs: number | null) => (variant ? bfs : residence.incoming(bfs));
 
   /**
    * The request of all municipalities for the inputs on screen (lib/steuerkarte/request.ts): a
@@ -1052,7 +1070,11 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     const { adopt } = merged;
     if (!Object.keys(adopt).length) return false;
     adopting = true;
-    if (adopt.home !== undefined) setHome(adopt.home);
+    if (adopt.home !== undefined) {
+      // the year comparison: another map stored what continues the earlier number (aliasAfterStored)
+      homeAlias.value = aliasAfterStored(homeAlias.value, adopt.home);
+      setHome(incomingHome(adopt.home));
+    }
     if (adopt.relationship !== undefined) relationship.value = adopt.relationship;
     if (adopt.children !== undefined) children.value = adopt.children;
     // inputs the other page started: they are this page's stored inputs from now on
@@ -1067,7 +1089,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
   };
   /** Takes the stored inputs as the state of the page */
   const applyStored = (stored: StoredState) => {
-    home.value = stored.home;
+    home.value = incomingHome(stored.home);
     if (stored.income !== null) incomeText.value = chf(stored.income);
     relationship.value = stored.relationship;
     children.value = stored.children;
@@ -1117,10 +1139,17 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     storageKnown = writeStored({ ...state, id: ensureStorageId() });
     if (storageKnown) syncedShared = sharedNow();
   };
-  const schedulePersist = () => {
-    if (adopting) return;
+  /**
+   * Stores a change the page made itself, also while it takes over from another tab: the
+   * residence taken over was a number of an earlier year and the page replaced it by the
+   * municipality that continues it
+   */
+  const persistOwn = () => {
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, STORE_DEBOUNCE_MS);
+  };
+  const schedulePersist = () => {
+    if (!adopting) persistOwn();
   };
   /**
    * Restores the inputs. A link wins: an address with parameters of the calculation is a whole
@@ -1292,10 +1321,7 @@ const createTaxMap = (variant?: TaxMapVariant) => {
     // number must not be dropped because a list arrived first
     watch(locations, (list) => {
       if (!list) return;
-      if (!variant) {
-        const residence = residenceIn(list, home.value);
-        if (residence !== home.value) setHome(residence);
-      }
+      if (!variant) residence.settle();
       const pinned = pinnedIn(list, compare.value, home.value);
       if (pinned !== compare.value) compare.value = [...pinned];
     });

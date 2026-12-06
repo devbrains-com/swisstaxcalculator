@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref, shallowRef } from 'vue';
 import { createPageAlert } from '../alert';
-import { createLocationList, LocationListUnavailable } from '../locationList';
+import { createLocationList, LocationListUnavailable, locationsUrl } from '../locationList';
 import { createInputRequest } from '../request';
 
 const CALCULATION = 'Die Berechnung ist gerade nicht erreichbar.';
@@ -10,6 +10,7 @@ const LOCATIONS = 'Die Gemeindeliste konnte nicht geladen werden.';
 
 interface List {
   version: string;
+  year?: number;
 }
 interface Result {
   income: number;
@@ -273,6 +274,60 @@ describe('the list of municipalities of a map page', () => {
     await answer('v2');
     expect(lists).toHaveLength(2);
     expect(state()).toEqual({ alert: undefined, list: 'v2', shown: 140000, stale: false });
+  });
+
+  test('a list that cannot say is fetched again past the cache, once', async () => {
+    const { locationList, locations, lists, settle, state } = page();
+    locationList.loadFirst();
+    lists[0].resolve({ version: 'before', year: 2026 });
+    await settle();
+    locationList.refresh();
+    locationList.refresh();
+    expect(lists).toHaveLength(2);
+    expect(lists[1]).toMatchObject({ year: 2026, reload: true });
+    lists[1].resolve({ version: 'v1', year: 2026 });
+    await settle();
+    expect(state()).toMatchObject({ alert: undefined, list: 'v1' });
+    // the list that came back is not asked for again, whatever it says
+    locationList.refresh();
+    expect(lists).toHaveLength(2);
+    expect(locations.value?.version).toBe('v1');
+  });
+
+  test('a refresh never replaces the list a result brought meanwhile, and its failure names nothing', async () => {
+    const { locationList, request, lists, answer, settle, state } = page();
+    locationList.loadFirst();
+    request.calculate();
+    lists[0].resolve({ version: 'before', year: 2026 });
+    await settle();
+    locationList.refresh();
+    // the result is of another version: its own list is fetched and shown
+    await answer('v2');
+    lists[2].resolve({ version: 'v2', year: 2026 });
+    await settle();
+    expect(state()).toMatchObject({ list: 'v2', shown: 140000 });
+    lists[1].resolve({ version: 'v1', year: 2026 });
+    await settle();
+    expect(state()).toMatchObject({ list: 'v2', alert: undefined });
+
+    const failing = page();
+    failing.locationList.loadFirst();
+    failing.lists[0].resolve({ version: 'before', year: 2026 });
+    await failing.settle();
+    failing.locationList.refresh();
+    failing.lists[1].reject(new Error('Gemeinden: 503'));
+    await failing.settle();
+    // the page keeps the list it has and says nothing: no list is missing
+    expect(failing.state()).toMatchObject({ list: 'before', alert: undefined });
+  });
+
+  test('the address of the list carries the build of the page', () => {
+    expect(locationsUrl()).toBe('/api/tax-map/locations');
+    expect(locationsUrl(2026)).toBe('/api/tax-map/locations?year=2026');
+    expect(locationsUrl(undefined, 'b1')).toBe('/api/tax-map/locations?v=b1');
+    expect(locationsUrl(2026, 'b1')).toBe('/api/tax-map/locations?year=2026&v=b1');
+    // a list kept from another build has another address
+    expect(locationsUrl(undefined, 'b2')).not.toBe(locationsUrl(undefined, 'b1'));
   });
 
   test('a failed calculation is not a list failure', async () => {

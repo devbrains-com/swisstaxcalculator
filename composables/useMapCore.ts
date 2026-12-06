@@ -8,7 +8,7 @@ import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
 import { createPageAlert } from '~/lib/steuerkarte/alert';
-import { createLocationList } from '~/lib/steuerkarte/locationList';
+import { createLocationList, locationsUrl } from '~/lib/steuerkarte/locationList';
 import { createInputRequest, createResponseCache, fetchWhenBusy } from '~/lib/steuerkarte/request';
 import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
@@ -251,8 +251,10 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
 
   /* ───── static data: municipalities, geometry, postal codes ───── */
+  /** The build of the page: the first list of municipalities is never one of an earlier build */
+  const buildId = useRuntimeConfig().app.buildId;
   const fetchLocations = async (ofYear?: number, reload = false) => {
-    const response = await fetch(`/api/tax-map/locations${ofYear ? `?year=${ofYear}` : ''}`, {
+    const response = await fetch(locationsUrl(ofYear, buildId), {
       cache: reload ? 'reload' : 'default'
     });
     if (!response.ok) throw new Error(`Gemeinden: ${response.status}`);
@@ -463,6 +465,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     // data
     year,
     locations,
+    refreshLocations: locationList.refresh,
     topology,
     plz,
     model,
