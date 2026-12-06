@@ -14,7 +14,7 @@ import { calculateTaxProgression } from '../progression';
 import { TaxDeductionResultItem } from '../types';
 import { TaxFactors } from '../factor/types';
 import { assertTaxLocation } from '../location';
-import { isOwner, netFortuneOf, rentalValueOf } from '../ownHome';
+import { hasFirstBuyerInterest, isOwner, netFortuneOf, rentalValueOf } from '../ownHome';
 import { getChildAllocation } from '../jointChildren';
 import { TaxInput, TaxResult, TaxDeductionResultItemDisplay } from '../typesClient';
 
@@ -324,7 +324,8 @@ const calculateTaxableAmount = (taxInput: TaxInput) => {
  *
  * [BE-StG-66-REFORM] Under the rules from 2029 the first-time buyer deduction is no cost of the
  * yield (proposal of the Regierungsrat for art. 66 al. 3, Steuergesetzrevision 2029, chapter
- * 3.5: "Explizit nicht berücksichtigt ... Der Ersterwerberabzug"): it is not subtracted.
+ * 3.5: "Explizit nicht berücksichtigt ... Der Ersterwerberabzug"): it is not subtracted. Only
+ * for a home the reform map marked (ownHome.ts): no input field, a request can not ask for it.
  */
 const getKnownWealthYield = (
   taxInput: TaxInput,
@@ -337,7 +338,7 @@ const getKnownWealthYield = (
   return (
     (rentalValueCanton ?? 0) -
     deducted('Custom_MaintenanceCostsRealEstate_EK') -
-    (taxInput.ownHome.firstBuyerInterest ? 0 : deducted('Custom_DeptInterest_EK'))
+    (hasFirstBuyerInterest(taxInput.ownHome) ? 0 : deducted('Custom_DeptInterest_EK'))
   );
 };
 

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { TaxInputError } from '..';
+import { calculateTaxes, calculateTaxesBatch, TaxInputError } from '..';
+import { hasFirstBuyerInterest, markFirstBuyerInterest } from '../ownHome';
 import {
   calculateReformMap,
   calculateReformMapDetail,
@@ -338,12 +339,14 @@ describe('reform map', () => {
     const buyer = await calculateReformMapDetail({ ...only, bfs: 351, firstBuyer: 2028 });
     expect(buyer.interest).toEqual({ entered: 9000, limit: 10000, deducted: 9000 });
     expect(buyer.wealthTax).toEqual(bern.wealthTax);
-    const flagged = reformHouseholds(normalizeReformMapInput({ ...only, firstBuyer: 2028 }));
-    expect(flagged.after.input.ownHome?.firstBuyerInterest).toBe(true);
-    expect(flagged.today.input.ownHome?.firstBuyerInterest).toBeUndefined();
+    // the treatment is a mark on the home of the reform side, not a field of the input
+    const marked = reformHouseholds(normalizeReformMapInput({ ...only, firstBuyer: 2028 }));
+    expect(hasFirstBuyerInterest(marked.after.input.ownHome)).toBe(true);
+    expect(hasFirstBuyerInterest(marked.today.input.ownHome)).toBe(false);
+    expect(JSON.stringify(marked.after.input)).not.toContain('firstBuyer');
     expect(
-      reformHouseholds(normalizeReformMapInput(only)).after.input.ownHome?.firstBuyerInterest
-    ).toBeUndefined();
+      hasFirstBuyerInterest(reformHouseholds(normalizeReformMapInput(only)).after.input.ownHome)
+    ).toBe(false);
     // not with other wealth (its yield is not an input: the brake is not applied on either side)
     const other = await calculateReformMapDetail({
       ...only,
@@ -357,6 +360,50 @@ describe('reform map', () => {
       const detail = await calculateReformMapDetail({ ...only, bfs });
       expect(detail.wealthTax.after, canton).toBe(detail.wealthTax.today);
     }
+  });
+
+  test('the first-time buyer treatment of the Bern brake is internal: the public input rejects it', async () => {
+    // Bern 2026, the home as the only wealth: /api/taxes calculates the law of the tax year
+    const input = {
+      calculationType: 'incomeAndWealth',
+      relationship: 'm',
+      locationId: 351,
+      cantonId: 4,
+      year: 2026,
+      children: 0,
+      fortune: 0,
+      persons: [
+        { age: 40, confession: 'other', incomeType: 'gross', income: 150000 },
+        { age: 40, confession: 'other', incomeType: 'gross', income: 0 }
+      ],
+      ownHome: { rentalValue: 24000, taxValue: 800000 },
+      deductions: { debtInterest: 9000 }
+    } as unknown as Parameters<typeof calculateTaxes>[0];
+    const wealthTax = (result: Awaited<ReturnType<typeof calculateTaxes>>) =>
+      Math.round(result.taxesFortuneCanton + result.taxesFortuneCity + result.taxesFortuneChurch);
+    const plain = wealthTax(await calculateTaxes(input));
+    // a request that names the flag is refused (strict validation: 400 on /api/taxes), single
+    // and in a batch: a tax year before 2029 is never calculated with the proposal
+    const flagged = {
+      ...input,
+      ownHome: { ...input.ownHome, firstBuyerInterest: true }
+    } as typeof input;
+    await expect(calculateTaxes(flagged)).rejects.toThrow(TaxInputError);
+    await expect(calculateTaxes(flagged)).rejects.toThrow(
+      'Unknown field ownHome.firstBuyerInterest'
+    );
+    await expect(calculateTaxesBatch([input, flagged])).rejects.toThrow(
+      'Input 1: Unknown field ownHome.firstBuyerInterest'
+    );
+    // the same input again: nothing of the refused request stays
+    expect(wealthTax(await calculateTaxes(input))).toBe(plain);
+    // only the mark of the reform map reaches the engine (here on a home that still has an
+    // imputed rental value, to see it: the interest is no cost of the yield)
+    const internal = { ...input, ownHome: markFirstBuyerInterest({ ...input.ownHome! }) };
+    expect(wealthTax(await calculateTaxes(internal))).toBeGreaterThan(plain);
+    // a copy of the marked home, as a request body would be, is not marked
+    const copy = { ...input, ownHome: JSON.parse(JSON.stringify(internal.ownHome)) };
+    expect(wealthTax(await calculateTaxes(copy))).toBe(plain);
   });
 
   test('deductions that depend on the income follow (VD)', async () => {

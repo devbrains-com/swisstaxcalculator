@@ -1283,7 +1283,7 @@ a winner, above zero (plum) a loser. Rules, sources and what is uncertain:
   (`pendingHome`, `pendingHomeText`); nothing of the example is stored.
 - **Wealth tax**: tax value and mortgage count as today. In Bern the limit of art. 66 (25 % of
   the wealth yield, at least 2.4 ‰ of the wealth) moves with the yield; the first-time buyer
-  deduction is no cost of the yield (proposal of the Regierungsrat, `ownHome.firstBuyerInterest`).
+  deduction is no cost of the yield (proposal of the Regierungsrat, `markFirstBuyerInterest`, internal).
   The engine knows the yield only if the home is the only wealth; otherwise the limit is not
   calculated on either side and the detail says so (`wealthBrake: 'unknown'`, «nicht berechnet,
   Ertrag unbekannt») instead of calling the wealth tax unchanged.

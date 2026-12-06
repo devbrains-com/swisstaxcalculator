@@ -70,8 +70,9 @@
       <span class="sk-line" style="width: 72%" />
       <span class="sk-line" style="width: 86%" />
     </div>
-    <p v-if="detail && lines.length > 1" class="why-base">
-      <template v-if="wide"
+    <!-- the wealth tax and the brake of Bern: whenever there is a detail, whatever rows changed -->
+    <p v-if="detail" class="why-base">
+      <template v-if="wide && lines.length > 1"
         >Beträge des Kantons; wo der Bund andere hat, stehen sie darunter.
       </template>
       {{ wealthText }}.

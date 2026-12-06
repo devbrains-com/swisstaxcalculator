@@ -121,9 +121,12 @@ export const pendingHome = (home: Partial<TaxMapHomeInput> | undefined) =>
   home.rentalValue === undefined &&
   Object.values(home).some((value) => value !== undefined);
 
-/** The note of a pending home: which example amounts the map calculates meanwhile */
+/**
+ * The note of a pending home: every example amount the map calculates meanwhile (the tax value
+ * and the mortgage too: they are what the wealth tax of the example comes from)
+ */
 export const pendingHomeText = () =>
-  `Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (${homeText(exampleHome)}). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.`;
+  `Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (${homeText(exampleHome)} · Steuerwert CHF ${chf(exampleHome.value ?? 0)} · Hypothek CHF ${chf(exampleHome.mortgage ?? 0)}). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.`;
 
 /** The deduction of every remaining year: [{ year: 2029, limit: 6000, deducted: 6000 }, …] */
 export const firstBuyerRows = (relationship: 's' | 'm', occupancyYear: number, interest: number) =>

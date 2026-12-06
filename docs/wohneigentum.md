@@ -210,7 +210,9 @@ Decisions and what is uncertain:
   wealth tax can fall (home only, 800'000 debt-free: 2'550 → 1'876). The Regierungsrat proposes
   for art. 66 al. 3 that the first-time buyer deduction is not a cost of the yield
   (Steuergesetzrevision 2029, Vortrag chapter 3.5); the reform side follows that proposal
-  (`ownHome.firstBuyerInterest`, [BE-StG-66-REFORM]). It is a proposal, not law; with a home as
+  (`markFirstBuyerInterest`, internal, [BE-StG-66-REFORM]). It is a proposal, not law, and no input field: the reform map marks the home of its
+  reform scenario by identity (`lib/taxes/ownHome.ts`), `/api/taxes` rejects a field of that name
+  with 400 like any unknown field; with a home as
   the only wealth it does not change a result, because the yield is 0 with or without it. The
   engine applies the limit only where the yield is known (the home is the only wealth). With
   other wealth or debts it is not calculated on either side; the page says «nicht berechnet,

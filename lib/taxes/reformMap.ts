@@ -8,6 +8,7 @@ import {
   reformHome
 } from './homeReform';
 import { loadLocations } from './location';
+import { markFirstBuyerInterest } from './ownHome';
 import {
   buildHousehold,
   Household,
@@ -145,7 +146,7 @@ export const reformHouseholds = (
   // what is left of the debt interest is the first-time buyer deduction: no cost of a wealth
   // yield in Bern ([BE-StG-66-REFORM], a proposal)
   if (after.input.ownHome && after.input.deductions?.debtInterest) {
-    after.input.ownHome = { ...after.input.ownHome, firstBuyerInterest: true };
+    markFirstBuyerInterest(after.input.ownHome);
   }
   return { today: buildHousehold({ ...household, more }), after };
 };

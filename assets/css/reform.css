@@ -33,8 +33,9 @@
     opacity: 1;
   }
 
-  /* amounts entered without the imputed rental value: they wait for it */
-  .rhome .inp.waits input {
+  /* amounts of a home entered without its imputed rental value: no home is sent yet, they wait
+     for it (the hero of this page and the group «Eigenheim» of "Mehr Angaben") */
+  .inp.waits input {
     color: var(--ink-3);
   }
   .rhome-pending {

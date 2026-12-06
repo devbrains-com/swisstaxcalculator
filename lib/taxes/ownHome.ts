@@ -19,6 +19,30 @@
 import { TaxInput } from './typesClient';
 
 /**
+ * [BE-StG-66-REFORM] Homes whose deducted debt interest is the first-time buyer deduction of the
+ * rules from 2029 ([DBG-33a-REFORM]): no cost of a wealth yield in Bern (a proposal of the
+ * Regierungsrat). Kept by identity of the `ownHome` object, outside the input: the map of the
+ * imputed rental value marks the home of its reform scenario (lib/taxes/reformMap.ts); a request
+ * can not set it, and the input validation knows no field for it (a tax year before 2029 must
+ * never be calculated with a rule proposed for 2029).
+ *
+ * The mark is not part of the JSON of an input. Where inputs are compared by their JSON
+ * (calculateCompareMap), a marked and an unmarked home can only be equal with an imputed rental
+ * value of 0 (the reform side has none): the yield is then 0 with or without the interest, so
+ * both give the same taxes.
+ */
+const firstBuyerInterestHomes = new WeakSet<object>();
+
+/** Marks the home (the object itself, not its copies) and returns it */
+export const markFirstBuyerInterest = <T extends object>(home: T): T => {
+  firstBuyerInterestHomes.add(home);
+  return home;
+};
+
+export const hasFirstBuyerInterest = (home: object | undefined) =>
+  home !== undefined && firstBuyerInterestHomes.has(home);
+
+/**
  * Age of the building without a year of construction: the assumption of the ESTV calculator (see
  * constructionYear)
  */

@@ -57,7 +57,7 @@
               ><span
                 >Schuldzinsen des ersten Eigenheims, einmal im Leben: im ersten Steuerjahr nach dem
                 Bezug höchstens CHF 10’000 (Ehepaare) oder CHF 5’000 (übrige); der Höchstbetrag
-                sinkt jedes Jahr um 10 %, zehn Jahre lang</span
+                sinkt jedes Jahr um 10 % des ursprünglichen Höchstbetrags, zehn Jahre lang</span
               >
             </td>
           </tr>

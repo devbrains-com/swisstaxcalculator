@@ -117,7 +117,7 @@ describe('the words of the map of the imputed rental value', () => {
     expect(pendingHome({ rentalValue: 0, interest: 15_000 })).toBe(false);
     expect(pendingHome({ rentalValue: 20_000 })).toBe(false);
     expect(pendingHomeText()).toBe(
-      'Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (Eigenmietwert CHF 24’000 · Schuldzinsen CHF 9’000). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.'
+      'Eigenmietwert fehlt: Die Karte rechnet noch mit dem Beispiel (Eigenmietwert CHF 24’000 · Schuldzinsen CHF 9’000 · Steuerwert CHF 800’000 · Hypothek CHF 600’000). Deine Angaben zählen, sobald der Eigenmietwert eingetragen ist.'
     );
     // what is sent meanwhile is the whole example, never a mix with the entered amounts
     expect(withExampleHome({}).more.home).toEqual({ ...exampleHome });

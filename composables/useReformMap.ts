@@ -22,8 +22,8 @@ import type { MapVersusState } from './useMapStore';
  * income map (TaxMapVariant), like the year comparison: the same inputs, "Mehr Angaben" with the
  * own home, stored state and address, so the household is the same on these pages.
  *
- * The page adds the year of the first purchase (`erst` in the address: the first-time buyer
- * deduction), the order of the ranking, an example home while none is entered and, per
+ * The page adds the year the first home could be lived in (`erst` in the address, the name of
+ * the first version: the first-time buyer deduction), the order of the ranking, an example home while none is entered and, per
  * municipality, the rows that change (POST /api/reform-map/detail).
  */
 
@@ -32,7 +32,7 @@ const DETAIL_CACHE_SIZE = 60;
 
 const createReformMap = () => {
   /* ───── input ───── */
-  /** Year of the first purchase (null: no first-time buyer) */
+  /** Year the first home could first be lived in (null: no first-time buyer) */
   const firstBuyer = ref<number | null>(null);
   /** The ranking starts with the largest increase ('desc') or with the largest decrease */
   const order = ref<CompareOrder>('desc');

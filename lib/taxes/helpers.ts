@@ -158,14 +158,7 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     const home = taxInput.ownHome as unknown;
     if (typeof home !== 'object' || home === null || Array.isArray(home)) fail('Invalid ownHome');
     const h = home as Record<string, unknown>;
-    const allowed = [
-      'rentalValue',
-      'rentalValueBund',
-      'constructionYear',
-      'taxValue',
-      'mortgage',
-      'firstBuyerInterest'
-    ];
+    const allowed = ['rentalValue', 'rentalValueBund', 'constructionYear', 'taxValue', 'mortgage'];
     for (const key of Object.keys(h)) {
       if (!allowed.includes(key)) fail(`Unknown field ownHome.${key}`);
     }
@@ -175,9 +168,6 @@ export const validateTaxInput = (taxInput: TaxInput) => {
       if (value !== undefined && (!isFiniteNumber(value) || value < 0)) {
         fail(`Invalid ownHome.${key}`);
       }
-    }
-    if (h.firstBuyerInterest !== undefined && typeof h.firstBuyerInterest !== 'boolean') {
-      fail('Invalid ownHome.firstBuyerInterest');
     }
     // a year after the tax year counts as new
     if (h.constructionYear !== undefined && !isNonNegativeInteger(h.constructionYear)) {
