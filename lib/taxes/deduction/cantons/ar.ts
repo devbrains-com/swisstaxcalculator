@@ -10,6 +10,7 @@ import {
   childRule,
   defaultInsuranceMaximum,
   fortuneRules,
+  hasItem,
   insuranceRule
 } from '../rules';
 
@@ -40,10 +41,17 @@ export const ar: CantonDeductionRules = {
       // Volljährigkeit sowie für jedes volljährige Kind in der beruflichen oder schulischen
       // Ausbildung bis zur Vollendung des 26. Altersjahres (11 600.–)". Law applied: under 4,
       // 4 to 14, from 15 (ESTV: under 5, 5 to 15, over 15)
+      // Until 2019 two amounts (ESTV items SozKinderAlterUnter7_EK 5'000, SozKinderAlterUeber6_EK
+      // 6'000, also for adult children in education; version of the law not found: ages as the
+      // ESTV items, verified with the ESTV gross income sets 2010-2019)
       childRule((age, index, ctx) =>
         !hasChildDeduction(ctx, index)
           ? undefined
-          : age < 4
+          : hasItem(ctx, 'SozKinderAlterUnter7_EK')
+            ? age < 7
+              ? 'SozKinderAlterUnter7_EK'
+              : 'SozKinderAlterUeber6_EK'
+            : age < 4
             ? 'SozKinderAlterUnter5_EK'
             : age < 15
               ? 'SozKinderAlterZwischen5und15_EK'

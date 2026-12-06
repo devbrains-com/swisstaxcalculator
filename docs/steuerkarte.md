@@ -24,14 +24,15 @@ log knows it.
 The server decides the tax year: the latest year that is **complete** (`getTaxMapYears()` in
 `lib/taxes/taxMap.ts`: locations, personal taxes, tarifs, deductions and factors of all cantons)
 **and has map geometry** (`taxMapGeometryYears` in `lib/taxes/taxMapYears.ts`). Any other year
-answers with 400: municipalities and BFS numbers change every year (Moutier 2027), taxes of one
+answers with 400: municipalities and BFS numbers change every year (Moutier 2026), taxes of one
 year are never shown on the borders of another. The page takes the year from the result
 (`store.year`) and uses it for everything: geometry and postal code files, masthead, footer,
 summary, the link to the calculator. The geometry of the latest year with map data is fetched in
 parallel with the first calculation and only used if it is the year of the result.
 
 A new year: add the tax data, build the two files of the year (below) and add the year to
-`taxMapGeometryYears` (a test checks that the files exist).
+`taxMapGeometryYears` (a test checks that the files exist). Older tax years (2010-2021), the state of
+2027 and the mapping of municipalities between years: [tax-years.md](tax-years.md).
 
 ### Simple case and pension fund
 
@@ -526,6 +527,8 @@ municipality and the canton card carry a note with the explanation (`PROVISIONAL
 scripts/geo/build-geometry.sh 2026      # public/geo/ch-2026.topo.json (swiss-maps 4.7.0 + mapshaper 0.8.17)
 node scripts/geo/build-labels.mjs 2026  # population + label point per municipality (BFS PxWeb; build-geometry runs it)
 node scripts/geo/build-plz.mjs 2026     # public/geo/plz-2026.json (swisstopo, Amtliches Ortschaftenverzeichnis)
+node scripts/geo/build-continuity.mjs 2026,2027  # data/parsed/continuity/<G>.json (BFS mutations, docs/tax-years.md)
+scripts/geo/build-geometry.sh 2027      # not in swiss-maps yet: 2026 boundaries, merged by the continuity of 2027
 node scripts/geo/fetch-wappen.mjs       # public/wappen/*.svg (Wikimedia Commons, public domain, see SOURCES.md)
 ```
 

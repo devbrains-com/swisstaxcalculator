@@ -18,13 +18,17 @@ Detailed research notes with validations against the ESTV calculator: `docs/tax-
 
 - DBG Art. 36 Abs. 2bis: the tax amount of the parents' tarif is reduced per child; DBG Art. 36
   Abs. 3: amounts below CHF 25 are not levied.
-- Amounts (indexed by the ordinances on the cold progression): 2022: 251 (ESTV Kreisschreiben
+- Amounts (indexed by the ordinances on the cold progression): none in 2010 (parents' tarif from
+  2011), 2011: 250 (Bundesgesetz über die steuerliche Entlastung von Familien mit Kindern, AS 2010
+  455), 2012-2022: 251 (AS 2011 4503; 2022: ESTV Kreisschreiben
   Nr. 30), 2023: 255 (AS 2022 575), 2024: 259 (AS 2023 493), 2025 and 2026: 263 (AS 2024 479),
   2027: 264 (ordinance of 11.9.2026, SR 642.119.2 version 2027).
 - https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de#art_36
 - https://www.fedlex.admin.ch/eli/oc/2022/575/de, https://www.fedlex.admin.ch/eli/oc/2023/493/de,
   https://www.fedlex.admin.ch/eli/oc/2024/479/de, https://www.fedlex.admin.ch/eli/cc/2026/486/de
-- Code: `lib/taxes/income/index.ts` (`bundTaxReductionPerChild`)
+- Abs. 3 is applied to every year ("Steuerbeträge unter 25 Franken werden nicht erhoben"; the ESTV
+  results have no federal tax between 1 and 24 CHF).
+- Code: `lib/taxes/income/index.ts` (`bundTaxReductionPerChild`, `federalMinimumTax`)
 
 ### [FED-DEPENDENT-CHILD] Children who count for the parent tariff and the child credits
 
@@ -202,7 +206,9 @@ in 25 of 26 cantons (exception UR). Details and sources: `docs/tax-rules/roundin
 - § 62 Abs. 2: fortune taxes max. 3,0 Promille of the taxable fortune; § 259c: 3,5 Promille in the
   tax years 2020–2023.
 - https://srl.lu.ch/app/de/texts_of_law/620
-- ESTV calculator deviation: the fortune cap (Abs. 2) is not applied.
+- ESTV calculator deviation: the fortune cap (Abs. 2) is not applied (2022-2026). The ESTV
+  calculator applies 3,0 Promille in the years before 2020 (coverage sets 2010-2019), also applied
+  here.
 - Code: `lib/taxes/cantonRules.ts` (`getMaximumIncomeTaxBurden`, `getMaximumFortuneTaxBurden`)
 
 ### [SH-StG-38] SH tarif above 210'100
@@ -617,7 +623,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [AR-StG-35] [AR-StG-38] [AR-StG-51] [AR-StV-18] AR deductions
 
-- 700 + 10 % max. 2'400 (Art. 18 StV); insurance 5'400/2'700 + 1'000 per child (Art. 35 lit. g); 2nd earner 10 % 2'500–5'200 (lit. h); child <4 5'300, 4–14 7'400, ≥15 11'600, adults in education until the 26th birthday (Art. 38, law ages); insurance child supplement only for children with a child deduction; fortune 150'000/75'000 + 25'000 per minor (Art. 51)
+- 700 + 10 % max. 2'400 (Art. 18 StV); insurance 5'400/2'700 + 1'000 per child (Art. 35 lit. g); 2nd earner 10 % 2'500–5'200 (lit. h); child <4 5'300, 4–14 7'400, ≥15 11'600, adults in education until the 26th birthday (Art. 38, law ages); until 2019: 5'000 under 7, 6'000 from 7 (ESTV items SozKinderAlterUnter7_EK / Ueber6_EK, law text of these years not found); insurance child supplement only for children with a child deduction; fortune 150'000/75'000 + 25'000 per minor (Art. 51)
 - Source: https://www.estv2.admin.ch/stp/kb/ar-de.pdf
 
 ### [BE-StG-38] [BE-StG-40] [BE-StG-64] BE deductions
@@ -637,7 +643,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [FR-LICD-61] [FR-OFP-6] [FR-OPAMA-1] FR deductions
 
-- 3 % (art. 6 OFP); health premiums as flat amounts 4'810 adult (spouses 9'620) / 4'210 young adult in training / 1'140 child, less premium subsidies, not limited by the premiums (art. 34 g LICD "forfaitairement", art. 1 OPAMA, code 4.110); 2nd earner 500 (art. 34 al. 2); child 8'600/9'600 − 100 per started 1'000 above 62'700 + 10'100 per further child (2022: 62'000 + 10'000; 2027: 66'000 + 10'600), min. 7'100/8'100 (art. 36 al. 1 a); low income 4'100/20'300, 5'100/24'300 with dependants (2022: 4'000/20'000, 5'000/24'000; 2027: 4'300/21'400, 5'400/25'600), −200 per started 1'000, income after the child deductions (art. 36 al. 2); fortune 105'000 up to 125'000 −20'000 per started 35'000 (2027: 110'600 up to 131'600), others 55'000/75'000 −10'000 per 25'000 (art. 61)
+- 3 % (art. 6 OFP); health premiums as flat amounts 4'810 adult (spouses 9'620) / 4'210 young adult in training / 1'140 child, less premium subsidies, not limited by the premiums (art. 34 g LICD "forfaitairement", art. 1 OPAMA, code 4.110); 2nd earner 500 (art. 34 al. 2); child 8'600/9'600 − 100 per started 1'000 above 62'700 + 10'100 per further child (2022: 62'000 + 10'000; 2027: 66'000 + 10'600), min. 7'100/8'100 (art. 36 al. 1 a); low income 4'100/20'300, 5'100/24'300 with dependants (2022: 4'000/20'000, 5'000/24'000; 2027: 4'300/21'400, 5'400/25'600), −200 per started 1'000, income after the child deductions (art. 36 al. 2); fortune 105'000 up to 125'000 −20'000 per started 35'000 (2027: 110'600 up to 131'600), others 55'000/75'000 −10'000 per 25'000 (art. 61; 2010-2020: 70'000 / 35'000 with the same limits and steps, derived from the ESTV calculator, law text of these years not found)
 - Source: https://www.estv2.admin.ch/stp/kb/fr-fr.pdf, https://bdlf.fr.ch
 
 ### [GE-LIPP-32] [GE-LIPP-36] [GE-LIPP-39] [GE-LIPP-58] [GE-RCEPF-6] GE deductions
@@ -662,7 +668,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [LU-StG-40] [LU-StG-42] [LU-StG-52] [LU-StV-11] LU deductions
 
-- 3 %; insurance 5'200/2'600 +1'500/700 without, +700/child (§ 40 g); 2nd earner 5'000 (§ 40 Abs. 2, § 13 StV); child 8'100 (§ 42 a; until 2024 two amounts, the lower one until the 6th birthday); own childcare 2'000 per child <14 without third-party costs (§ 42 b); childcare max. 20'200 per child (2026, § 40); low income 14 % × (50'400 / 80'700 − Reineinkommen) (§ 42 e/f); fortune 125'000/62'500 + 12'500 per child (§ 52)
+- 3 %; insurance 5'200/2'600 +1'500/700 without, +700/child (§ 40 g); 2nd earner 5'000 (§ 40 Abs. 2, § 13 StV); child 8'100 (§ 42 a; until 2024 two amounts, the lower one until the 6th birthday; ESTV: under 7); own childcare 2'000 per child <14 without third-party costs (§ 42 b); childcare max. 20'200 per child (2026, § 40); low income 14 % × (50'400 / 80'700 − Reineinkommen) (§ 42 e/f); fortune 125'000/62'500 + 12'500 per child (§ 52)
 - Source: https://srl.lu.ch/app/de/texts_of_law/620, https://www.estv2.admin.ch/stp/kb/lu-de.pdf
 
 ### [NE-LCdir-36] [NE-LCdir-38] [NE-LCdir-39d] [NE-RELCdir-29] NE deductions
@@ -677,7 +683,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [OW-ABBerufskosten-3] [OW-StG-35] [OW-StG-37] [OW-StG-54] OW deductions
 
-- 3 %; insurance 3'300/1'700 +50 % without, +700/child (Art. 35 g); 2nd earner 3'400; married / single parent living alone with children 20 % of Reineinkommen 4'300–10'000 (Art. 37 a); child 6'200 (b); 10'000 for everyone (e); low income 10 % × (100'000 with children / 75'000 married / 50'000 − Reineinkommen) (f); fortune 50'000/25'000 + 10'000 per child (Art. 54)
+- 3 %; insurance 3'300/1'700 +50 % without, +700/child (Art. 35 g); 2nd earner 3'400; married / single parent living alone with children 20 % of Reineinkommen 4'300–10'000 (Art. 37 a); child 6'200 (b); 10'000 for everyone (e); low income 10 % × (100'000 with children / 75'000 married / 50'000 − Reineinkommen) (f; from 2012, the ESTV calculator 2010–2011 does not grant it); fortune 50'000/25'000 + 10'000 per child (Art. 54)
 - Source: https://www.estv2.admin.ch/stp/kb/ow-de.pdf
 
 ### [SG-StG-45] [SG-StG-48] [SG-StG-64] [SG-StV-21] SG deductions
@@ -697,7 +703,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [SZ-StG-28] [SZ-StG-33] [SZ-StG-35] [SZ-StG-47] SZ deductions
 
-- 20 % max. 6'900 (§ 28 Abs. 2); insurance 8'400/4'200 +50 % without, +500/child (§ 33 g); 2nd earner 2'100; 8'400 married / 4'200 others (§ 35 a/b); child 10'000 minor, 12'000 adult until the 28th birthday (c/d); single parent 7'800 while a child is a minor, to the parent receiving the child deduction, also cohabiting (e, Wegleitung § 6.1), 2015–2025 increased for employed single parents with a child under 14 by the earned income up to 3'200 less childcare costs (Merkblatt N 44–45); Entlastungsabzug 30 % × (70'000/35'000 + 25'000 per child − Reineinkommen − 10 % of the fortune) (§ 35 Abs. 1a); fortune 250'000/125'000 + 30'000 per child (§ 47)
+- 20 % max. 6'900 (§ 28 Abs. 2); insurance 8'400/4'200 +50 % without, +500/child (§ 33 g); 2nd earner 2'100; 8'400 married / 4'200 others (§ 35 a/b); child 10'000 minor, 12'000 adult until the 28th birthday (c/d); single parent 7'800 while a child is a minor, to the parent receiving the child deduction, also cohabiting (e, Wegleitung § 6.1), 2015–2025 increased for employed single parents with a child under 14 by the earned income up to 3'200 less childcare costs (Merkblatt N 44–45; the ESTV calculator 2010–2025 deducts only 6'300 «Abzug Alleinstehende mit Kindern» for single parents: neither the single deduction nor the increase); Entlastungsabzug 30 % × (70'000/35'000 + 25'000 per child − Reineinkommen − 10 % of the fortune) (§ 35 Abs. 1a); fortune 250'000/125'000 + 30'000 per child (§ 47)
 - Source: https://www.estv2.admin.ch/stp/kb/sz-de.pdf
 
 ### [TG-BKV-4a] [TG-StG-34] [TG-StG-36] [TG-StG-53] TG deductions
@@ -727,7 +733,7 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [ZG-StG-30] [ZG-StG-33] [ZG-StG-44] ZG deductions
 
-- 3 %; insurance 9'200/4'600 +50 % without, +1'600/child (§ 30 g); 2nd earner 4'600 (h); 24'000 married and persons with children / 12'000 others (§ 33 Ziff. 1); child 12'600, from 15 24'800 (Ziff. 2); own care 12'200 per child <15 without third-party costs (§ 33 Abs. 2); rent 30 % max. 10'800, tenants only (§ 33 Ziff. 5 a); fortune 408'000/204'000 + 102'000 per minor (§ 44)
+- 3 %; insurance 9'200/4'600 +50 % without, +1'600/child (§ 30 g); 2nd earner 4'600 (h); 24'000 married and persons with children / 12'000 others (§ 33 Ziff. 1); child 12'600, from 15 24'800 (Ziff. 2); own care 12'200 per child <15 without third-party costs (§ 33 Abs. 2); rent 30 % max. 10'800, tenants only (§ 33 Ziff. 5 a); until 2020 (version before the revision accepted on 7.3.2021, https://kr-geschaefte.zug.ch/dokumente/8727/3091-2-16308_Steuergesetz.pdf): 20 % of the rent max. (7'900) up to a Reineinkommen of 70'000, or 4'000 (married, persons with children) / 2'000 (others) up to 180'000 / 90'000, the higher one (lump sums from 2012 in the ESTV data); own care until 2011 only up to a Reineinkommen of 70'000 (ESTV calculator 2011, law text not found); fortune 408'000/204'000 + 102'000 per minor (§ 44)
 - Source: https://www.estv2.admin.ch/stp/kb/zg-de.pdf
 
 ### [ZH-StG-31] [ZH-StG-34] ZH deductions

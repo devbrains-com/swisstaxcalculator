@@ -25,14 +25,39 @@ const FILE = resolve(ROOT, `public/geo/ch-${YEAR}.topo.json`);
 const TABLE = 'https://www.pxweb.bfs.admin.ch/api/v1/de/px-x-0102010000_101/px-x-0102010000_101.px';
 
 /**
- * Municipalities of the map year that are newer than the population table: the sum of their
- * predecessors (BFS mutations). Extend when a new year is added.
+ * Municipalities of the map year that are newer than the population table, or that absorbed
+ * others after it: the sum of all municipalities of the table that continue in them (BFS
+ * mutations, data/parsed/continuity/<year>.json of scripts/geo/build-continuity.mjs). Without
+ * that file: the fixed list below (2026).
  */
 const MERGED = {
   2026: {
     2056: [2016, 2027], // Fétigny-Ménières = Fétigny + Ménières
     6831: [700] // Moutier (JU) = Moutier (BE)
   }
+};
+
+/** Population per municipality of the map year from the population of the table state */
+const populationOfMapYear = (population, tableYear, ids) => {
+  const file = resolve(ROOT, `data/parsed/continuity/${YEAR}.json`);
+  let moved;
+  try {
+    moved = JSON.parse(readFileSync(file, 'utf8')).years[String(tableYear)]?.moved;
+  } catch {
+    moved = undefined;
+  }
+  if (!moved) {
+    const merged = MERGED[YEAR] ?? {};
+    return (id) =>
+      population.get(id) ??
+      merged[id]?.reduce((sum, predecessor) => sum + (population.get(predecessor) ?? 0), 0);
+  }
+  const sums = new Map();
+  for (const [id, value] of population) {
+    const to = moved[id] ?? id;
+    if (ids.has(to)) sums.set(to, (sums.get(to) ?? 0) + value);
+  }
+  return (id) => sums.get(id);
 };
 
 const loadPopulation = async () => {
@@ -183,7 +208,6 @@ const polylabel = (polygon, lakes, precision) => {
 
 const topology = JSON.parse(readFileSync(FILE, 'utf8'));
 const { population, year } = await loadPopulation();
-const merged = MERGED[YEAR] ?? {};
 const lakes = feature(topology, topology.objects.lakes).features.flatMap((lake) =>
   (lake.geometry.type === 'Polygon' ? [lake.geometry.coordinates] : lake.geometry.coordinates).map(
     (polygon) => ({ polygon, box: bboxOf(polygon) })
@@ -196,13 +220,16 @@ const quantize = ([x, y]) => [
 ];
 
 const municipalities = feature(topology, topology.objects.municipalities).features;
+const populationOf = populationOfMapYear(
+  population,
+  Number(year),
+  new Set(municipalities.map((municipality) => Number(municipality.id)))
+);
 const missing = [];
 const started = Date.now();
 municipalities.forEach((municipality, i) => {
   const id = Number(municipality.id);
-  const p =
-    population.get(id) ??
-    merged[id]?.reduce((sum, predecessor) => sum + (population.get(predecessor) ?? 0), 0);
+  const p = populationOf(id);
   if (p === undefined) missing.push(id);
   const { type, coordinates } = municipality.geometry;
   const polygons = type === 'Polygon' ? [coordinates] : coordinates;

@@ -6,7 +6,10 @@
 //
 // Output: { year, source, rows: [[plz, locality, bfs], ...] } sorted by postal code; a postal
 // code that spans several municipalities has one row per municipality (largest share of
-// addresses first). Only municipalities of the tax year are kept (no Liechtenstein).
+// addresses first). Only municipalities of the map year are kept (no Liechtenstein): the
+// municipalities of public/geo/ch-<year>.topo.json. The directory is in the state of its
+// publication; numbers of municipalities that merge on 1 January of the map year (built before
+// the merger) are mapped to their successor with data/parsed/continuity/<year>.json.
 //
 // Usage: node scripts/geo/build-plz.mjs [year]   (needs unzip)
 import { execFileSync } from 'node:child_process';
@@ -23,9 +26,18 @@ const out = join(root, 'public', 'geo', `plz-${year}.json`);
 
 const known = new Set(
   JSON.parse(
-    readFileSync(join(root, 'data', 'parsed', String(year), 'locations.json'), 'utf8')
-  ).map((location) => location.BfsID)
+    readFileSync(join(root, 'public', 'geo', `ch-${year}.topo.json`), 'utf8')
+  ).objects.municipalities.geometries.map((geometry) => Number(geometry.id))
 );
+let moved = {};
+try {
+  const continuity = JSON.parse(
+    readFileSync(join(root, 'data', 'parsed', 'continuity', `${year}.json`), 'utf8')
+  );
+  moved = continuity.years[String(year - 1)]?.moved ?? {};
+} catch {
+  // no continuity file: the directory is in the state of the map year
+}
 
 const work = mkdtempSync(join(tmpdir(), 'plz-'));
 let csv;
@@ -56,21 +68,25 @@ const unknown = new Set();
 for (const line of lines) {
   const fields = line.split(';');
   const plz = Number(fields[cPlz]);
-  const bfs = Number(fields[cBfs]);
+  const listed = Number(fields[cBfs]);
+  const bfs = known.has(listed) ? listed : moved[listed];
   if (!known.has(bfs)) {
-    unknown.add(bfs);
+    unknown.add(listed);
     continue;
   }
   const share = Number.parseFloat(fields[cShare]);
   // "Lausanne 25" (post office numbers) -> "Lausanne"
   const locality = fields[cName].replace(/ \d+$/, '');
-  const key = `${plz}/${bfs}`;
+  // per listed municipality: a merged municipality keeps the localities of its predecessors
+  const key = `${plz}/${listed}`;
   const row = byKey.get(key);
   if (!row || share > row.share) byKey.set(key, { plz, locality, bfs, share });
 }
 const rows = [...byKey.values()]
   .sort((a, b) => a.plz - b.plz || b.share - a.share || a.bfs - b.bfs)
-  .map((row) => [row.plz, row.locality, row.bfs]);
+  .map((row) => [row.plz, row.locality, row.bfs])
+  // the same locality of two predecessors of a merged municipality once
+  .filter((row, i, all) => all.findIndex((r) => r.join('/') === row.join('/')) === i);
 
 const covered = new Set(rows.map((row) => row[2]));
 const missing = [...known].filter((bfs) => !covered.has(bfs));

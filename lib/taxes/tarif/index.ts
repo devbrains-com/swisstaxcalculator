@@ -25,6 +25,7 @@ import {
   isTopRateThresholdInclusive,
   getTaxableAmountRounding,
   isSteppedRateScale,
+  getSteppedScaleFamilyShare,
   getMinimumSimpleIncomeTax,
   isTopRateAppliedToWholeIncome
 } from '../cantonRules';
@@ -282,7 +283,7 @@ export const calculateTaxesForTarif = (
     const ratePercent = getSteppedScaleRate(
       singleTarif,
       income,
-      isGroupEligableForSplitting(tarifGroupUsed)
+      isGroupEligableForSplitting(tarifGroupUsed) ? getSteppedScaleFamilyShare(year) : undefined
     );
     const taxes = (income * ratePercent) / 100;
     // FR barème 2014-2022: minimum tax below the tax threshold (as the ESTV calculator)
@@ -370,9 +371,10 @@ export const calculateTaxesForTarif = (
 /**
  * [FR-LICD-37] Rate (percent) of the stepped scale for the income rounded down to 100: within a
  * band [b, next b) the rate is r(b) + floor((x - b) / 100) * step, step = linear increase per
- * 100 CHF rounded up to 4 decimals. Families: rate of 50 % of the income, at least the minimal rate.
+ * 100 CHF rounded up to 4 decimals. Families: rate of the family share (50 %, 2010: 56 %) of the
+ * income, at least the minimal rate.
  */
-const getSteppedScaleRate = (singleTarif: TaxTarif, amount: number, family: boolean) => {
+const getSteppedScaleRate = (singleTarif: TaxTarif, amount: number, familyShare?: number) => {
   // Bands start at the first row with a rate (rows with equal rates at the start are merged)
   const bands: { amount: number; percent: number }[] = [];
   for (const row of singleTarif.table.filter((r) => r.percent > 0)) {
@@ -398,11 +400,16 @@ const getSteppedScaleRate = (singleTarif: TaxTarif, amount: number, family: bool
     return bands[bands.length - 1].percent;
   };
 
-  if (!family) return rateOf(amount);
+  if (familyShare === undefined) return rateOf(amount);
   const x = Math.floor(amount / 100) * 100;
-  if (x >= bands[0].amount && x < 2 * bands[0].amount) return bands[0].percent;
-  return rateOf(Math.floor(x / 2 / 100) * 100);
+  const shared = steppedScaleShare(x, familyShare);
+  if (x >= bands[0].amount && shared < bands[0].amount) return bands[0].percent;
+  return rateOf(shared);
 };
+
+/** Family share of the income rounded down to 100 (without floating point residues) */
+const steppedScaleShare = (x: number, familyShare: number) =>
+  Math.floor(Math.round(x * familyShare * 100) / 100 / 100) * 100;
 
 /**
  * Start and rate of the open top bracket of a tarif: BUND tables: first row of the trailing rows
@@ -467,14 +474,14 @@ export const getRateDeterminingIncome = (
   const roundForCalc = (amount: number) => (isFormula ? amount : floor100(amount));
 
   if (isSteppedRateScale(cantonId, tarifType)) {
-    // [FR-LICD-37] rate of the single tarif; families: rate of 50 % of the income (rounded down
-    // to 100), at least the minimal rate from the first band (getSteppedScaleRate)
+    // [FR-LICD-37] rate of the single tarif; families: rate of the family share of the income
+    // (rounded down to 100), at least the minimal rate from the first band (getSteppedScaleRate)
     const x = Math.floor(income / 100) * 100;
     if (!isGroupEligableForSplitting(tarifGroupUsed)) return x;
     const [singleTarif] = getTaxTarifTable(cantonId, year, tarifType, ['LEDIG_ALLEINE']);
     const firstBand = singleTarif.table.find((r) => r.percent > 0)?.amount ?? 0;
-    const half = Math.floor(x / 2 / 100) * 100;
-    return x >= firstBand ? Math.max(firstBand, half) : half;
+    const shared = steppedScaleShare(x, getSteppedScaleFamilyShare(year));
+    return x >= firstBand ? Math.max(firstBand, shared) : shared;
   }
   const indexation =
     tarifType === 'EINKOMMENSSTEUER' && options.locationId !== undefined

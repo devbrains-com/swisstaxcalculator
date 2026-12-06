@@ -103,7 +103,7 @@ const percentOf = (amount: Chf, percent: number) => multiplyPercent(amount, perc
 export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase) => {
   const { cantonId, year, children } = taxInput;
   const factor = getTaxFactors(taxInput);
-  const childReduction = getChildTaxReduction(cantonId);
+  const childReduction = getChildTaxReduction(cantonId, year);
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
   // rules of the canton that change an amount after base x multiplier (display only)
@@ -249,7 +249,7 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     });
 
   // [LU-StG-62] [VD-LICom-8] maximum burden of the income taxes
-  const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily);
+  const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily, year);
   if (maximumBurden) {
     const taxableIncome = Math.floor(base.taxableIncome / 100) * 100;
     const cap = (taxableIncome * maximumBurden.percent) / 100;

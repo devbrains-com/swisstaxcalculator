@@ -6,7 +6,10 @@ import { TaxRelationship, TaxConfession } from '../../typesClient';
 describe('taxes', () => {
   test.each<{ relationship: TaxRelationship; income: number; expected: number }>([
     { relationship: 's', income: 14500, expected: 0 },
-    { relationship: 's', income: 14600, expected: 1 },
+    // DBG Art. 36 Abs. 3: amounts under 25 CHF are not levied (14'600 and 17'600: under 25)
+    { relationship: 's', income: 14600, expected: 0 },
+    { relationship: 's', income: 17600, expected: 0 },
+    { relationship: 's', income: 17700, expected: 25 },
     { relationship: 's', income: 17800, expected: 25 },
     { relationship: 's', income: 17899, expected: 25 },
     { relationship: 's', income: 17900, expected: 26 },

@@ -9,7 +9,9 @@
  */
 import {
   vsCommunalIndexation,
-  vsCommunalIndexationFirstYear
+  vsCommunalIndexationFirstYear,
+  vsCommunalIndexationHistory,
+  vsCommunalIndexationHistoryFirstYear
 } from './cantonData/vsCommunalIndexation';
 import { TaxConfession } from './typesClient';
 
@@ -148,6 +150,13 @@ export const isSteppedRateScale = (cantonId: number, taxType: string) =>
   cantonId === CANTON.FR && taxType === 'EINKOMMENSSTEUER';
 
 /**
+ * [FR-LICD-37] FR al. 3: share of the income whose rate applies to married couples and taxpayers
+ * with children: 50 %; 2010: 56 % (ESTV calculator 2010: 56 % reproduces the cantonal income tax
+ * of the coverage set within 1 CHF; law version of 2010 not found)
+ */
+export const getSteppedScaleFamilyShare = (year: number) => (year <= 2010 ? 0.56 : 0.5);
+
+/**
  * FR barème 2011-2022: "Dès 2014, si, par l'effet des déductions sociales, le revenu imposable est
  * inférieur au seuil d'imposition de 5'100.-, un impôt minimal de 50.- s'applique" (abolished,
  * decision of the Tribunal cantonal of 23.01.2024). For gross / net incomes it applies only if the
@@ -178,13 +187,14 @@ export const getAdditionalSplittingPerChild = (cantonId: number) =>
  * parts per child is limited. Above the threshold L(n) = first + step * (n - 1) the rate
  * determining income is income / base - round(L(n) * (1 / base - 1 / (base + 0.5 n))), rounded
  * down to 100. Values of the VD "Instructions générales" (code 820) of each year:
- * 2022: 201'100 / 22'300, 2023: 206'600 / 22'900, 2024: 210'100 / 23'300, 2025: 212'900 / 23'600
+ * 2021 and 2022: 201'100 / 22'300, 2023: 206'600 / 22'900, 2024: 210'100 / 23'300, 2025: 212'900 / 23'600
  * (https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_<year>.pdf).
  * 2026 / 2027: instructions not published yet, provisionally the 2025 values.
  * (The ESTV calculator applies 200'900 + 22'300 per child in 2025 and 2026.)
  */
 const vdQuotientChildCaps: Record<number, { first: number; step: number }> = {
-  2022: { first: 201100, step: 22300 },
+  2010: { first: 200900, step: 22300 },
+  2021: { first: 201100, step: 22300 },
   2023: { first: 206600, step: 22900 },
   2024: { first: 210100, step: 23300 },
   2025: { first: 212900, step: 23600 }
@@ -202,7 +212,9 @@ export const getQuotientChildCapThreshold = (cantonId: number, year: number, chi
  * indexation per municipality: cantonData/vsCommunalIndexation.ts.
  */
 const vsCantonalIndexation: Record<number, number> = {
-  2022: 160,
+  // vs.ch "Déductions forfaitaires" 2018-2022: "Barème de l'impôt cantonal ... indexation de 160 %".
+  // 2010-2016: ESTV calculator (Sion, taxable income 20'000-300'000) gives the same canton tax as 2017.
+  2010: 160,
   2023: 164,
   2024: 167,
   2025: 173
@@ -216,6 +228,10 @@ export const getIncomeIndexation = (
 ): number | undefined => {
   if (cantonId !== CANTON.VS) return undefined;
   if (target === 'KANTON') return byYear(vsCantonalIndexation, year);
+  if (year < vsCommunalIndexationFirstYear) {
+    const history = vsCommunalIndexationHistory[locationId];
+    return history?.[year - vsCommunalIndexationHistoryFirstYear] ?? undefined;
+  }
   const values = vsCommunalIndexation[locationId];
   if (!values) return undefined;
   const index = Math.min(Math.max(year - vsCommunalIndexationFirstYear, 0), values.length - 1);
@@ -262,7 +278,8 @@ const vdCantonalFortuneFactors: Record<number, number> = { 2022: 1, 2027: 0.88 }
 // factors); art. 1 LDIRPP: reduction of 12% of the income tax. The cantonal tax administration
 // calculates 1.475 x 0.88 + 0.01 = 1.308 x simple tax (PL 12247-A, annexe 2,
 // https://ge.ch/grandconseil/data/texte/PL12247A.pdf), as the ESTV calculator.
-const geIncomeTaxReduction: Record<number, number> = { 2022: 0.12 };
+// LDIRPP art. 1 (in force since 2001): the reduction applies to all tax years of the data (2010-)
+const geIncomeTaxReduction: Record<number, number> = { 2010: 0.12 };
 const geCentimeAideADomicile = 1;
 
 /** Effective cantonal income tax rate in percent of the simple tax */
@@ -292,11 +309,51 @@ export const getCantonFortuneTaxRate = (cantonId: number, year: number, rateCant
 /**
  * [GE-LIPP-59] GE art. 59 al. 2 LIPP "impôt supplémentaire sur la fortune" (no centimes additionnels),
  * indexed yearly (RCEPF): [lower bound, per mille rate, cumulated tax at the lower bound].
- * 2024 and 2026: official RCEPF tables; 2022, 2023, 2025: derived from the legal rates and the
+ * 2024 and 2026: official RCEPF tables; 2010-2023, 2025: derived from the legal rates and the
  * indexed bounds of the fortune tarif (same method reproduces the official 2024/2026 tables).
  * 2027 uses the 2026 table until the 2027 regulation is published.
  */
+const geSupplementaryRatesUntil2024 = [0.1125, 0.1375, 0.3, 0.325, 0.525, 0.5625, 0.8, 0.85, 1.125, 1.35];
+
+/**
+ * Lower bounds of the brackets 2010-2021: the bounds of the GE fortune tarif of the year (ESTV
+ * export) minus 1, the last one doubled (as in the official tables 2024 and 2026)
+ */
+const geSupplementaryBounds: Record<number, number[]> = {
+  2010: [111275, 222549, 333824, 445097, 667647, 890196, 1112745, 1335293, 1669117, 3338234],
+  2011: [111922, 223844, 335766, 447688, 671533, 895376, 1119220, 1343064, 1678830, 3357660],
+  2012: [112462, 224923, 337385, 449846, 674770, 899694, 1124617, 1349540, 1686925, 3373850],
+  2013: [111921, 223843, 335765, 447687, 671532, 895375, 1119219, 1343063, 1678829, 3357658],
+  2014: [112030, 224060, 336090, 448119, 672180, 896240, 1120300, 1344359, 1680449, 3360898],
+  2015: [112138, 224276, 336414, 448551, 672828, 897103, 1121379, 1345654, 1682068, 3364136],
+  2016: [111383, 222765, 334147, 445529, 668295, 891059, 1113824, 1336588, 1670736, 3341472],
+  2017: [110843, 221685, 332528, 443371, 665057, 886742, 1108427, 1330113, 1662641, 3325282],
+  2018: [111167, 222333, 333500, 444666, 667000, 889332, 1111665, 1333998, 1667498, 3334996],
+  2019: [112462, 224923, 337385, 449846, 674770, 899694, 1124617, 1349540, 1686925, 3373850],
+  2020: [113326, 226650, 339976, 453300, 679951, 906601, 1133251, 1359901, 1699877, 3399754],
+  2021: [112678, 225355, 338033, 450710, 676066, 901420, 1126775, 1352130, 1690163, 3380326]
+};
+
+/** Table from the bounds and rates: the cumulated tax at each bound rounded to 5 Rappen */
+const deriveGeSupplementaryTable = (bounds: number[], rates: number[]) => {
+  const rows: [number, number, number][] = [[0, 0, 0]];
+  let cumulated = 0;
+  bounds.forEach((bound, i) => {
+    if (i > 0) {
+      cumulated = Math.round(((bound - bounds[i - 1]) * rates[i - 1]) / 50 + cumulated * 20) / 20;
+    }
+    rows.push([bound, rates[i], cumulated]);
+  });
+  return rows;
+};
+
 const geSupplementaryFortuneTax: Record<number, [number, number, number][]> = {
+  ...Object.fromEntries(
+    Object.entries(geSupplementaryBounds).map(([year, bounds]) => [
+      year,
+      deriveGeSupplementaryTable(bounds, geSupplementaryRatesUntil2024)
+    ])
+  ),
   2022: [
     [0, 0.0, 0.0],
     [112354, 0.1125, 0.0],
@@ -390,7 +447,15 @@ const childTaxReductions: Record<number, { target: 'simple' | 'canton'; amount: 
   [CANTON.VS]: { target: 'canton', amount: 300 }
 };
 
-export const getChildTaxReduction = (cantonId: number) => childTaxReductions[cantonId];
+/**
+ * First year of a reduction. [NE-LCdir-40] NE: the ESTV calculator grants it from 2014 (coverage
+ * sets 2010 and 2013: cantonal income tax 200 per child higher; 2014-2021 with the reduction; law
+ * history not verified)
+ */
+const childTaxReductionFirstYears: Record<number, number> = { [CANTON.NE]: 2014 };
+
+export const getChildTaxReduction = (cantonId: number, year: number) =>
+  year >= (childTaxReductionFirstYears[cantonId] ?? 0) ? childTaxReductions[cantonId] : undefined;
 
 /**
  * [VS-LF] VS family rebate (art. 32 al. 3 lit. a / art. 178 al. 3 lit. a LF): the cantonal and the
@@ -398,7 +463,9 @@ export const getChildTaxReduction = (cantonId: number) => childTaxReductions[can
  * are reduced by 35%, with a minimum and maximum amount indexed yearly (art. 236 LF).
  */
 const vsFamilyRebates: Record<number, { percent: number; min: number; max: number }> = {
-  2022: { percent: 35, min: 650, max: 4680 },
+  // vs.ch "Déductions forfaitaires" 2018 (columns 2017 and 2018) to 2022: 650 / 4'680.
+  // 2010-2016: ESTV calculator (Sion, married with and without children) gives the same amounts as 2017.
+  2010: { percent: 35, min: 650, max: 4680 },
   2023: { percent: 35, min: 670, max: 4790 },
   2024: { percent: 35, min: 680, max: 4870 },
   2025: { percent: 35, min: 680, max: 4900 },
@@ -424,10 +491,13 @@ export const getMinimumCantonIncomeTax = (cantonId: number) => (cantonId === CAN
  * reduced proportionally (rounded to the franc before and after, as ESTV does).
  * - [LU-StG-62] § 62 Abs. 1 StG: canton + municipality + church max. 22.8% (single tarif) / 22.4%
  *   (married or with children).
+ *   2010: 23% for all households (ESTV calculator, coverage set 2010: 287'500 of 1'250'000 for
+ *   single, married and cohabiting persons; law version of 2010 not verified).
  * - [VD-LICom-8] art. 8 al. 1 LICom: canton + municipality max. 30%.
  */
-export const getMaximumIncomeTaxBurden = (cantonId: number, isFamily: boolean) => {
-  if (cantonId === CANTON.LU) return { percent: isFamily ? 22.4 : 22.8, includesChurch: true };
+export const getMaximumIncomeTaxBurden = (cantonId: number, isFamily: boolean, year: number) => {
+  if (cantonId === CANTON.LU)
+    return { percent: year <= 2010 ? 23 : isFamily ? 22.4 : 22.8, includesChurch: true };
   if (cantonId === CANTON.VD) return { percent: 30, includesChurch: false };
   return undefined;
 };
@@ -435,9 +505,10 @@ export const getMaximumIncomeTaxBurden = (cantonId: number, isFamily: boolean) =
 /**
  * [LU-StG-62] § 62 Abs. 2 StG: the fortune taxes of canton, municipality and church may not exceed
  * 3.0 per mille of the taxable fortune (§ 259c: 3.5 per mille in 2020-2023). The components are
- * reduced proportionally. (Not applied by the ESTV calculator.)
+ * reduced proportionally. (Not applied by the ESTV calculator 2022-2026; applied with 3.0 per mille
+ * by the ESTV calculator before 2020, ESTV coverage sets 2010-2019.)
  */
-const luFortuneTaxCaps: Record<number, number> = { 2020: 3.5, 2024: 3.0 };
+const luFortuneTaxCaps: Record<number, number> = { 2010: 3.0, 2020: 3.5, 2024: 3.0 };
 
 export const getMaximumFortuneTaxBurden = (cantonId: number, year: number) => {
   if (cantonId !== CANTON.LU) return undefined;

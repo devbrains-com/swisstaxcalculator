@@ -1225,11 +1225,11 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
   /** A rule of the canton on the income tax in words, with its amounts */
   const ruleText = (rule: TaxBasisRule, cantonId: number) => {
     const rebate = getFamilyTaxRebate(cantonId, year);
-    const burden = getMaximumIncomeTaxBurden(cantonId, isFamily);
+    const burden = getMaximumIncomeTaxBurden(cantonId, isFamily, year);
     if (rule === 'familyRebate' && rebate)
       return `${rebate.percent} % Familienrabatt (mindestens ${chfText(rebate.min)}, höchstens ${chfText(rebate.max)} Franken)`;
     if (rule === 'childReduction')
-      return `${chfText(getChildTaxReduction(cantonId)?.amount ?? 0)} Franken Abzug je Kind`;
+      return `${chfText(getChildTaxReduction(cantonId, year)?.amount ?? 0)} Franken Abzug je Kind`;
     if (rule === 'minimum')
       return `Mindeststeuer von ${chfText(getMinimumCantonIncomeTax(cantonId))} Franken`;
     if (rule === 'maximumBurden' && burden)
@@ -1342,11 +1342,11 @@ export const calculateTaxMapLedger = async (rawInput: unknown): Promise<TaxMapLe
       locations
         .filter(
           (location) =>
-            kids.length > 0 && getChildTaxReduction(location.CantonID)?.target === 'simple'
+            kids.length > 0 && getChildTaxReduction(location.CantonID, year)?.target === 'simple'
         )
         .map(
           (location) =>
-            `${location.Canton}: nach Abzug von ${chfText(getChildTaxReduction(location.CantonID)!.amount)} Franken je Kind.`
+            `${location.Canton}: nach Abzug von ${chfText(getChildTaxReduction(location.CantonID, year)!.amount)} Franken je Kind.`
         )
     )
   ];

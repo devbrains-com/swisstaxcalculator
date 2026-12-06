@@ -90,13 +90,14 @@ describe('tax map', () => {
       return map.total[locations.bfs.indexOf(261)];
     };
 
-    test('Zürich, CHF 22’000, single: no pension fund, CHF 378', async () => {
-      expect(await totalOf(22000)).toBe(378);
+    // federal tax under 25 CHF not levied (DBG Art. 36 Abs. 3)
+    test('Zürich, CHF 22’000, single: no pension fund, CHF 373', async () => {
+      expect(await totalOf(22000)).toBe(373);
       const without = await calculateTaxes(zurich(22000, { pensionFund: false, pkDeduction: 0 }));
-      expect(without.taxesTotalNet).toBe(378);
+      expect(without.taxesTotalNet).toBe(373);
       // as a member of a pension fund (without contributions) it would be more
       const member = await calculateTaxes(zurich(22000, { pensionFund: true, pkDeduction: 0 }));
-      expect(member.taxesTotalNet).toBe(482);
+      expect(member.taxesTotalNet).toBe(470);
     });
 
     test.each([
@@ -116,7 +117,7 @@ describe('tax map', () => {
     test('curve: samples below the threshold are without pension fund too', async () => {
       const detail = await calculateTaxMapDetail({ year: 2026, bfs: [261], income: 22000 });
       const [series] = detail.series;
-      expect(series.at).toBe(378);
+      expect(series.at).toBe(373);
       for (const income of [20000, 25000]) {
         const insured = income > 22680;
         const single = await calculateTaxes(
@@ -129,7 +130,7 @@ describe('tax map', () => {
       }
       // the marginal rate at the income of the user: CHF 1'000 more crosses the threshold
       const next = await totalOf(23000);
-      expect(series.marginal).toBeCloseTo((next - 378) / 10, 1);
+      expect(series.marginal).toBeCloseTo((next - 373) / 10, 1);
     });
 
     test('married: the partner without income has no pension fund (same taxes as before)', async () => {

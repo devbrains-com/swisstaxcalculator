@@ -50,8 +50,8 @@ describe('input validation', () => {
   });
 
   test('unsupported years are rejected', async () => {
-    await expect(calculateTaxes(input({ year: 2019 }))).rejects.toThrow(
-      'Tax year 2019 is not supported'
+    await expect(calculateTaxes(input({ year: 2009 }))).rejects.toThrow(
+      'Tax year 2009 is not supported'
     );
   });
 
@@ -80,8 +80,8 @@ describe('input validation', () => {
   });
 
   test('batch errors name the failing input', async () => {
-    await expect(calculateTaxesBatch([input({}), input({ year: 2019 })])).rejects.toThrow(
-      'Input 1: Tax year 2019 is not supported'
+    await expect(calculateTaxesBatch([input({}), input({ year: 2009 })])).rejects.toThrow(
+      'Input 1: Tax year 2009 is not supported'
     );
   });
 
