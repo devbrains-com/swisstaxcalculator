@@ -987,8 +987,12 @@ year and a decision which one; it is left out rather than approximated.
   residence and the year comparison shows its successor.
 - Admission (`lib/taxes/admission.ts`, `server/utils/mapAdmission.ts`): the calculations of all
   four maps share two slots, eight more wait for at most two seconds, the rest gets `503` with
-  `Retry-After: 1` at once. The year comparison admits only batches it has to calculate. The
-  client asks once more after the named time (`fetchWhenBusy`), then shows the usual failure.
+  `Retry-After: 1` at once. The year comparison admits only batches it has to calculate. A batch
+  blocks the thread, so every job lets the event loop turn once before it starts (`turn`):
+  otherwise one batch ends before the next request is heard and a burst waits behind the event
+  loop instead of in the queue (measured: 40 distinct warm requests, all served, the last after
+  1.9 s). The client asks once more after the named time (`fetchWhenBusy`), then shows the usual
+  failure.
 - The client keeps the last 24 responses by request body (`createResponseCache`), so going back
   and forth between years paints at once. A response whose location list failed to load is
   dropped only if it is still the cached one (`drop(body, data)`; the same fix for `/heirat`).

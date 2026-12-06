@@ -8,8 +8,18 @@ import { AdmissionError, createAdmission } from '~~/lib/taxes/admission';
  * of queueing behind the event loop (health checks and the other routes stay responsive).
  * The year comparison admits only the batches it has to calculate: a request served from its
  * kept batches is not counted.
+ *
+ * `turn`: a batch blocks the thread, so every job lets the event loop turn once before it
+ * starts. The requests that arrived meanwhile are then in the queue (or refused) instead of
+ * waiting unseen behind the batch.
  */
-const admission = createAdmission({ concurrent: 2, queue: 8, waitMs: 2000, retryAfter: 1 });
+const admission = createAdmission({
+  concurrent: 2,
+  queue: 8,
+  waitMs: 2000,
+  retryAfter: 1,
+  turn: () => new Promise((resolve) => setImmediate(resolve))
+});
 
 /** Runs the calculation of a map when a slot is free; rejects with AdmissionError when busy */
 export const admitMapWork = <T>(work: () => Promise<T> | T) => admission.run(work);

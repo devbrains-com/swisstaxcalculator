@@ -116,3 +116,40 @@ describe('admission of expensive work', () => {
     expect(admission.stats()).toMatchObject({ running: 0, waiting: 0 });
   });
 });
+
+describe('admission of work that blocks the thread', () => {
+  /** Callers that arrive in separate tasks of one turn of the event loop, like requests */
+  const arrive = async (admission: ReturnType<typeof createAdmission>, count: number) => {
+    const outcomes: Promise<string>[] = [];
+    await new Promise<void>((resolve) => {
+      for (let index = 0; index < count; index++) {
+        setTimeout(() => {
+          outcomes.push(
+            admission
+              .run(() => 'done')
+              .catch((err) => (err instanceof AdmissionError ? 'refused' : 'failed'))
+          );
+          if (outcomes.length === count) resolve();
+        }, 0);
+      }
+    });
+    const all = await Promise.all(outcomes);
+    return { done: all.filter((one) => one === 'done').length, refused: admission.stats().refused };
+  };
+
+  test('without a turn every caller is served: they queue where nothing counts them', async () => {
+    const admission = createAdmission({ concurrent: 2, queue: 8, waitMs: 2000 });
+    expect(await arrive(admission, 40)).toEqual({ done: 40, refused: 0 });
+  });
+
+  test('with a turn of the event loop the callers reach the queue, the rest is refused', async () => {
+    const admission = createAdmission({
+      concurrent: 2,
+      queue: 8,
+      waitMs: 2000,
+      turn: () => new Promise((resolve) => setImmediate(resolve))
+    });
+    expect(await arrive(admission, 40)).toEqual({ done: 10, refused: 30 });
+    expect(admission.stats()).toMatchObject({ running: 0, waiting: 0 });
+  });
+});

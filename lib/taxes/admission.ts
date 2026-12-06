@@ -27,6 +27,13 @@ export interface AdmissionOptions {
   waitMs: number;
   /** Seconds a refused caller is told to wait (Retry-After) */
   retryAfter?: number;
+  /**
+   * A turn of the event loop between the slot and the work. Needed where the work blocks the
+   * thread: without it one job ends before the next caller is even heard, so the callers queue
+   * behind the event loop, where nothing counts or refuses them. With it they all reach the
+   * queue first, and what does not fit is refused.
+   */
+  turn?: () => Promise<void>;
 }
 
 export interface Admission {
@@ -80,6 +87,7 @@ export const createAdmission = (options: AdmissionOptions): Admission => {
     run: async (work) => {
       await acquire();
       try {
+        if (options.turn) await options.turn();
         return await work();
       } finally {
         release();
