@@ -20,6 +20,7 @@ import {
   getLowIncomeFortuneTaxReduction,
   getFortuneTaxYieldLimit,
   getMaximumFortuneTaxBurden,
+  getCombinedBurdenRelief,
   getMaximumIncomeTaxBurden,
   isFamilyTaxRebateEligible,
   isSimpleIncomeTaxRoundedDownToFranc,
@@ -70,6 +71,10 @@ export interface TaxesBase {
    * (getFortuneTaxYieldLimit), else undefined
    */
   wealthYield?: number;
+  /** Net wealth before the tax-free amounts (the fortune entered, with the own home) */
+  netFortune?: number;
+  /** Reineinkommen: the income before the social deductions (gross / net incomes only) */
+  incomeBeforeSocialDeductions?: number;
 }
 
 /**
@@ -103,7 +108,7 @@ const percentOf = (amount: Chf, percent: number) => multiplyPercent(amount, perc
 export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase) => {
   const { cantonId, year, children } = taxInput;
   const factor = getTaxFactors(taxInput);
-  const childReduction = getChildTaxReduction(cantonId);
+  const childReduction = getChildTaxReduction(cantonId, year);
   const isFamily = ['m', 'rp'].includes(taxInput.relationship) || children > 0;
 
   // rules of the canton that change an amount after base x multiplier (display only)
@@ -249,7 +254,7 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
     });
 
   // [LU-StG-62] [VD-LICom-8] maximum burden of the income taxes
-  const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily);
+  const maximumBurden = getMaximumIncomeTaxBurden(cantonId, isFamily, year);
   if (maximumBurden) {
     const taxableIncome = Math.floor(base.taxableIncome / 100) * 100;
     const cap = (taxableIncome * maximumBurden.percent) / 100;
@@ -269,8 +274,10 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
   // [LU-StG-62] maximum burden of the fortune taxes: whole francs that never exceed the cap
   // (proportional shares rounded down, remaining francs by the largest remainder)
   const maximumFortuneBurden = getMaximumFortuneTaxBurden(cantonId, year);
-  if (maximumFortuneBurden) {
-    const cap = Math.floor((base.taxableFortune * maximumFortuneBurden.perMille) / 1000);
+  const capFortune =
+    maximumFortuneBurden?.of === 'netFortune' ? (base.netFortune ?? 0) : base.taxableFortune;
+  if (maximumFortuneBurden && capFortune > maximumFortuneBurden.aboveNetFortune) {
+    const cap = Math.floor((capFortune * maximumFortuneBurden.perMille) / 1000);
     const before = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
     [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = reduceToCap(before, cap);
     mark('maximumBurden', [rules.fortuneCanton, rules.fortuneCity, rules.fortuneChurch], before, [
@@ -278,6 +285,54 @@ export const calculateTaxesCantonAndCity = (taxInput: TaxInput, base: TaxesBase)
       taxesFortuneCity,
       taxesFortuneChurch
     ]);
+  }
+
+  // [LU-StG-62] 2010: relief of the combined income and fortune taxes above 30 % of the
+  // Reineinkommen (where it is known)
+  const relief = getCombinedBurdenRelief(cantonId, year);
+  const netIncome = base.incomeBeforeSocialDeductions;
+  if (relief && netIncome !== undefined) {
+    const before = [
+      taxesIncomeCanton,
+      taxesIncomeCity,
+      taxesIncomeChurch,
+      taxesFortuneCanton,
+      taxesFortuneCity,
+      taxesFortuneChurch
+    ];
+    const total = before.reduce((acc, v) => acc + v, 0);
+    const threshold = (netIncome * relief.percentOfNetIncome) / 100;
+    if (total > threshold) {
+      const relieved = Math.min(
+        total - (total - threshold) * relief.reduction,
+        (netIncome * relief.maximumPercent) / 100
+      );
+      const cap = Math.floor(
+        Math.max(relieved, (base.taxableFortune * relief.minimumPerMille) / 1000)
+      );
+      const after = reduceToCap(before, cap);
+      [
+        taxesIncomeCanton,
+        taxesIncomeCity,
+        taxesIncomeChurch,
+        taxesFortuneCanton,
+        taxesFortuneCity,
+        taxesFortuneChurch
+      ] = after;
+      mark(
+        'maximumBurden',
+        [
+          rules.incomeCanton,
+          rules.incomeCity,
+          rules.incomeChurch,
+          rules.fortuneCanton,
+          rules.fortuneCity,
+          rules.fortuneChurch
+        ],
+        before,
+        after
+      );
+    }
   }
 
   // [BE-StG-66] fortune taxes at most 25 % of the net wealth yield, at least 2.4 per mille of the

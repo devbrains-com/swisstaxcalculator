@@ -528,6 +528,19 @@ function vsDefinition(familyReductionMax: number): PensionCapitalDefinition {
   };
 }
 
+/** First tax year with pension capital taxes of the confederation and every canton */
+export const pensionCapitalFirstYear = Math.max(
+  ...Object.values(definitions).map((byYearDefs) =>
+    Math.min(...Object.keys(byYearDefs).map(Number))
+  )
+);
+
+/** The pension capital taxes of the confederation and the canton are defined for the year */
+export const isPensionCapitalSupported = (cantonId: number, year: number) =>
+  [0, cantonId].every(
+    (id) => definitions[id] !== undefined && byYear(definitions[id], year) !== undefined
+  );
+
 /** Definition of the pension capital taxes of a canton (0: Bund) and year */
 export const getPensionCapitalDefinition = (cantonId: number, year: number) => {
   const byCanton = definitions[cantonId];

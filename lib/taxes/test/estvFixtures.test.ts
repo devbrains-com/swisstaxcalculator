@@ -91,8 +91,10 @@ const compareCase = async (
 };
 
 // The generated reference sets that must exist (a deleted file must not remove its tests)
+// coverage set of every released tax year (2010-2021: docs/tax-years.md)
+const verifiedYears = Array.from({ length: 2026 - 2010 + 1 }, (_, i) => 2010 + i);
 const expectedFixtureFiles = [
-  ...[2022, 2023, 2024, 2025, 2026].map((year) => `${year}-coverage.json`),
+  ...verifiedYears.map((year) => `${year}-coverage.json`),
   '2026.json',
   '2026-targeted.json'
 ];

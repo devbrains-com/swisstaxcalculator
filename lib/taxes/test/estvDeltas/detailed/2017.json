@@ -1,0 +1,416 @@
+{
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -2105,
+  "taxesIncomeCanton": -262,
+  "taxesIncomeCity": -114
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -6405,
+  "taxesIncomeCanton": -793,
+  "taxesIncomeCity": -346
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -354,
+  "taxesIncomeCity": -155
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1696,
+  "taxesIncomeCanton": -148,
+  "taxesIncomeCity": -64
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -6405,
+  "taxesIncomeCanton": -793,
+  "taxesIncomeCity": -346
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1801,
+  "taxesIncomeCanton": -80,
+  "taxesIncomeCity": -36
+ },
+ "2017 Aigle (VD 5401 186000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1097,
+  "taxesIncomeCanton": -85,
+  "taxesIncomeCity": -37
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -6,
+  "taxesIncomeCity": -7
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -6,
+  "taxesIncomeCity": -5
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -2
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesFortuneCanton": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -2,
+  "taxesIncomeCity": -2
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -3
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": -1,
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -5,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1,
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Altdorf (UR) (UR 1201 646000000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -6,
+  "taxesIncomeCity": -5,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Arbedo-Castione (TI 5001 651700000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Arbon (TG 4401 932000000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 1000,
+  "taxesIncomeCanton": 70,
+  "taxesIncomeCity": 110
+ },
+ "2017 Arbon (TG 4401 932000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Arbon (TG 4401 932000000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Bevaix (NE 6402 202200000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1600,
+  "taxesIncomeCanton": -241,
+  "taxesIncomeCity": -140
+ },
+ "2017 Bevaix (NE 6402 202200000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -467,
+  "taxesIncomeCity": -270,
+  "taxesIncomeChurch": -41
+ },
+ "2017 Bevaix (NE 6402 202200000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -3400,
+  "taxesIncomeCanton": -341,
+  "taxesIncomeCity": -198
+ },
+ "2017 Bevaix (NE 6402 202200000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -467,
+  "taxesIncomeCity": -270
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 733,
+  "taxesIncomeCity": 514,
+  "taxesIncomeChurch": 59
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 634,
+  "taxesIncomeCity": 445
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 399,
+  "taxesIncomeCity": 280
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 733,
+  "taxesIncomeCity": 515
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1700,
+  "taxesIncomeCanton": 85,
+  "taxesIncomeCity": 60
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1700,
+  "taxesIncomeCanton": 284,
+  "taxesIncomeCity": 199
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1700,
+  "taxesIncomeCanton": 161,
+  "taxesIncomeCity": 113
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"rp\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 733,
+  "taxesIncomeCity": 514
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": 5100,
+  "taxesIncomeCanton": 875,
+  "taxesIncomeCity": 614,
+  "taxesIncomeChurch": 71
+ },
+ "2017 Boécourt (JU 6702 285600000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 1700,
+  "taxesIncomeCanton": 252,
+  "taxesIncomeCity": 176,
+  "taxesIncomeChurch": 20
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 650,
+  "taxesIncomeCity": 650
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 650,
+  "taxesIncomeCity": 649
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1050
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -4375,
+  "taxesIncomeCanton": -76,
+  "taxesIncomeCity": -90
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Brig-Glis (VS 6002 390000000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -11350,
+  "taxesIncomeCanton": -499,
+  "taxesIncomeCity": -490
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -200,
+  "taxesIncomeCanton": -17,
+  "taxesIncomeCity": -11
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -1600,
+  "taxesIncomeCanton": -114,
+  "taxesIncomeCity": -74,
+  "taxesIncomeChurch": -9
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[19,22],\"confession1\":\"roman\",\"confession2\":\"roman\",\"fortune\":300000,\"gross1\":100000,\"gross2\":60000,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1800,
+  "taxesIncomeCanton": -117,
+  "taxesIncomeCity": -76
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -1600,
+  "taxesIncomeCanton": -114,
+  "taxesIncomeCity": -74
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1200,
+  "taxesIncomeCanton": -46,
+  "taxesIncomeCity": -30
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[8,12],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":90000,\"gross2\":40000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1700,
+  "taxesIncomeCanton": -75,
+  "taxesIncomeCity": -49
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":200000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Châtillon (FR) (FR 2008 147302000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -3100,
+  "taxesIncomeCanton": -227,
+  "taxesIncomeCity": -148
+ },
+ "2017 Doppleschwand (LU 1001 611200000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -500,
+  "taxesIncomeCanton": -20,
+  "taxesIncomeCity": -30
+ },
+ "2017 Egerkingen (SO 2401 462200000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 40000,
+  "taxesFortuneCanton": 42,
+  "taxesFortuneCity": 42,
+  "taxesFortuneChurch": 8
+ },
+ "2017 Egerkingen (SO 2401 462200000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 40000,
+  "taxesFortuneCanton": 42,
+  "taxesFortuneCity": 42
+ },
+ "2017 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -176,
+  "taxesIncomeCity": -260
+ },
+ "2017 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -163,
+  "taxesIncomeCity": -240,
+  "taxesIncomeChurch": -27
+ },
+ "2017 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -145,
+  "taxesIncomeCity": -213
+ },
+ "2017 Einsiedeln (SZ 1301 883600000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3200,
+  "taxesIncomeCanton": -163,
+  "taxesIncomeCity": -240
+ },
+ "2017 Glarus Nord (GL 1630 886500000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 75000,
+  "taxesFortuneCanton": 124,
+  "taxesFortuneCity": 142,
+  "taxesFortuneChurch": 20
+ },
+ "2017 Glarus Nord (GL 1630 886500000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableFortuneCanton": 75000,
+  "taxesFortuneCanton": 124,
+  "taxesFortuneCity": 142
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[10],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":70000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 400,
+  "taxesIncomeCanton": 27,
+  "taxesIncomeCity": 27
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": 1500,
+  "taxesIncomeCanton": 105,
+  "taxesIncomeCity": 101,
+  "taxesIncomeChurch": 15
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": 2600,
+  "taxesIncomeCanton": 146,
+  "taxesIncomeCity": 142
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": 1500,
+  "taxesIncomeCanton": 105,
+  "taxesIncomeCity": 101
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -1650,
+  "taxesIncomeCanton": -79,
+  "taxesIncomeCity": -77
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":20000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -1175,
+  "taxesIncomeCanton": -55,
+  "taxesIncomeCity": -54
+ },
+ "2017 Gächlingen (SH 2901 821400000) {\"childrenAges\":[],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":30000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxableIncomeCanton": -675,
+  "taxesIncomeCanton": -42,
+  "taxesIncomeCity": -40
+ },
+ "2017 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[5],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxableIncomeCanton": -3000,
+  "taxesIncomeCanton": -207,
+  "taxesIncomeCity": -237
+ },
+ "2017 Häggenschwil (SG 3201 930800000) {\"childrenAges\":[6],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":45000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxableIncomeCanton": -3000,
+  "taxesIncomeCanton": -138,
+  "taxesIncomeCity": -158
+ },
+ "2017 Mutten (GR 3503 743101000) {\"childrenAges\":[12],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":60000,\"gross2\":0,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Mutten (GR 3503 743101000) {\"childrenAges\":[2,8,15,17],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":120000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesFortuneCity": 1
+ },
+ "2017 Mutten (GR 3503 743101000) {\"childrenAges\":[3],\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":50000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Mutten (GR 3503 743101000) {\"childrenAges\":[],\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"fortune\":300000,\"gross1\":250000,\"gross2\":0,\"relationship\":\"m\"}": {
+  "taxesIncomeChurch": 1
+ },
+ "2017 Mutten (GR 3503 743101000) {\"childrenAges\":[],\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":300000,\"gross1\":80000,\"gross2\":0,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ }
+}

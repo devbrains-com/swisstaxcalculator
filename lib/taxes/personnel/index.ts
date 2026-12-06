@@ -18,12 +18,14 @@ const getChurchPart = (item: PersonnelTaxItem, confession: TaxConfession, canton
 };
 
 export const calculateTaxesPersonnel = (taxInput: TaxInput) => {
+  // [TI-LT-290] statutory amounts override the personal taxes probed from the ESTV calculator
+  const statutory = getStatutoryPersonalTax(taxInput.cantonId, taxInput.year);
+
   // The personal tax is due by adults only
-  const adults = taxInput.persons.filter((person) => person.age >= personalTaxMinimumAge);
+  const minimumAge = statutory?.minimumAge ?? personalTaxMinimumAge;
+  const adults = taxInput.persons.filter((person) => person.age >= minimumAge);
   if (adults.length === 0) return chf(0);
 
-  // [TI-LT-290] statutory amounts override the personal taxes probed from the ESTV calculator
-  const statutory = getStatutoryPersonalTax(taxInput.cantonId);
   if (statutory) {
     return chf(statutory.amount * (statutory.perPerson ? adults.length : 1));
   }

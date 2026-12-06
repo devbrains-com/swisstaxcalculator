@@ -1,0 +1,682 @@
+{
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": 30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": -30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneChurch": -1,
+  "taxesPersonnel": 30
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -4
+ },
+ "2017 Andermatt (UR 1202 649000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Bad Zurzach (AG 4323 843700000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Bellinzona (TI 5002 650000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Boudry (NE 6404 201500000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesFortuneChurch": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Cheiry (FR 2009 152900000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Dozwil (TG 4406 858004000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Eggerberg (VS 6004 393900000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4680,
+  "taxesIncomeCity": 4680
+ },
+ "2017 Eggerberg (VS 6004 393900000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 950,
+  "taxesIncomeCity": 1444
+ },
+ "2017 Eggerberg (VS 6004 393900000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4680,
+  "taxesIncomeCity": 4680
+ },
+ "2017 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesFortuneCity": -1
+ },
+ "2017 Entlebuch (LU 1002 616200000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Entlebuch (LU 1002 616200000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesFortuneChurch": 1
+ },
+ "2017 Entlebuch (LU 1002 616200000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Entlebuch (LU 1002 616200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":0,\"income\":0,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":0,\"income\":0,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesPersonnel": 20
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gambarogno (TI 5398 657100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 40
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 2
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Gersau (SZ 1311 644200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2017 Härkingen (SO 2402 462400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 10
+ },
+ "2017 Härkingen (SO 2402 462400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 10
+ },
+ "2017 Härkingen (SO 2402 462400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 10
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesFortuneCity": -1
+ },
+ "2017 La Verrerie (FR 2338 161100000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Löhningen (SH 2903 822400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2
+ },
+ "2017 Löhningen (SH 2903 822400000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "2017 Löhningen (SH 2903 822400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 1
+ },
+ "2017 Löhningen (SH 2903 822400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2
+ },
+ "2017 Löhningen (SH 2903 822400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2
+ },
+ "2017 Obersaxen Mundaun (GR 3988 713700000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "2017 Obersaxen Mundaun (GR 3988 713700000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "2017 Obersaxen Mundaun (GR 3988 713700000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "2017 Obersaxen Mundaun (GR 3988 713700000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": 1,
+  "taxesFortuneCity": 1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 2
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Unteriberg (SZ 1375 884200000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2017 Val-de-Travers (NE 6512 210300000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesFortuneCity": -1
+ },
+ "2017 Val-de-Travers (NE 6512 210300000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesFortuneCity": -1
+ },
+ "2017 Val-de-Travers (NE 6512 210300000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": 1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": 1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": 1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": 1
+ },
+ "2017 Vaz/Obervaz (GR 3506 707700000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":0,\"income\":0,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1,
+  "taxesPersonnel": 30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3,
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesPersonnel": -30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesPersonnel": 30
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesIncomeChurch": -1
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2017 Wassen (UR 1220 648400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -4,
+  "taxesIncomeCity": -4,
+  "taxesFortuneCity": -1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2017 Wigoltingen (TG 4951 855400000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2017 Wilchingen (SH 2974 821700000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3
+ },
+ "2017 Wilchingen (SH 2974 821700000) {\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "2017 Wilchingen (SH 2974 821700000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 1
+ },
+ "2017 Wilchingen (SH 2974 821700000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3
+ },
+ "2017 Wilchingen (SH 2974 821700000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 3
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":654321,\"income\":47350,\"relationship\":\"m\"}": {
+  "taxesFortuneCity": -1
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"c\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -1,
+  "taxesFortuneChurch": -1
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"christ\",\"fortune\":3300000,\"income\":312345,\"relationship\":\"rp\"}": {
+  "taxesFortuneChurch": 1
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":1,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":77777,\"income\":14000,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1,
+  "taxesFortuneCity": -2
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":3,\"confession1\":\"protestant\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"s\"}": {
+  "taxesFortuneCanton": -1
+ },
+ "2017 Willisau (LU 1151 613000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"protestant\",\"fortune\":654321,\"income\":47350,\"relationship\":\"rp\"}": {
+  "taxesFortuneCanton": -1
+ },
+ "2017 Zermatt (VS 6300 392000000) {\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"s\"}": {
+  "taxesIncomeCity": -1
+ },
+ "2017 Zermatt (VS 6300 392000000) {\"children\":1,\"confession1\":\"christ\",\"confession2\":\"other\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4680,
+  "taxesIncomeCity": 4680
+ },
+ "2017 Zermatt (VS 6300 392000000) {\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"fortune\":654321,\"income\":47350,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 950,
+  "taxesIncomeCity": 910
+ },
+ "2017 Zermatt (VS 6300 392000000) {\"children\":3,\"confession1\":\"roman\",\"confession2\":\"other\",\"fortune\":250000,\"income\":123456,\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4680,
+  "taxesIncomeCity": 3863
+ },
+ "2017 Zullwil (SO 2622 423400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":15000000,\"income\":1250000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 10
+ },
+ "2017 Zullwil (SO 2622 423400000) {\"children\":0,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":250000,\"income\":123456,\"relationship\":\"rp\"}": {
+  "taxesPersonnel": 10
+ },
+ "2017 Zullwil (SO 2622 423400000) {\"children\":3,\"confession1\":\"other\",\"confession2\":\"roman\",\"fortune\":77777,\"income\":14000,\"relationship\":\"m\"}": {
+  "taxesPersonnel": 10
+ }
+}

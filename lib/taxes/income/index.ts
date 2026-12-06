@@ -345,15 +345,21 @@ const calculateTaxesBase = (
     taxableIncome: taxableIncomeCanton,
     taxableFortune: taxableFortuneCanton,
     taxableFortuneExact,
-    wealthYield
+    wealthYield,
+    netFortune: netFortuneOf(taxInput),
+    incomeBeforeSocialDeductions
   };
 };
 
 // [FED-DBG-36-2BIS] Federal tax reduction per child (art. 36 para. 2bis DBG), indexed by the
 // ordinances on the compensation of the cold progression (2023: AS 2022 575, 2024: AS 2023 493,
-// 2025: AS 2024 479, 2027: ordinance of 11.9.2026). 2022: ESTV Kreisschreiben Nr. 30.
+// 2025: AS 2024 479, 2027: ordinance of 11.9.2026). 2022: ESTV Kreisschreiben Nr. 30. Introduced
+// 2011 with 250 (Bundesgesetz über die steuerliche Entlastung von Familien mit Kindern, AS 2010
+// 455), 251 from 2012 (AS 2011 4503); none in 2010.
 const bundTaxReductionPerChild: Record<number, number> = {
-  2022: 251,
+  2010: 0,
+  2011: 250,
+  2012: 251,
   2023: 255,
   2024: 259,
   2025: 263,
@@ -361,7 +367,9 @@ const bundTaxReductionPerChild: Record<number, number> = {
 };
 
 export const getBundTaxReductionPerChild = (year: number) =>
-  byYear(bundTaxReductionPerChild, year) ?? bundTaxReductionPerChild[2022];
+  byYear(bundTaxReductionPerChild, year) ?? 0;
+
+const federalMinimumTax = 25;
 
 const calculateTaxesBund = (
   taxInput: TaxInput,
@@ -369,17 +377,31 @@ const calculateTaxesBund = (
   includeChildrenDeduction: boolean
 ) => {
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, taxInput.children);
-  let taxesIncomeBund = roundChf(
-    calculateTaxesForTarif(0, taxInput.year, tarifGroup, 'EINKOMMENSSTEUER', taxableIncomeBund)
+  // the tarif amount in francs and cents (rounded to the franc only at the end)
+  let taxesIncomeBund = calculateTaxesForTarif(
+    0,
+    taxInput.year,
+    tarifGroup,
+    'EINKOMMENSSTEUER',
+    taxableIncomeBund
   );
 
   if (includeChildrenDeduction && taxInput.children > 0) {
     // Elterntarif: reduction of the tax amount per child (art. 36 para. 2bis DBG),
     // the tax cannot become negative
-    taxesIncomeBund = roundChfMin0(
-      subtract(taxesIncomeBund, chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children))
+    taxesIncomeBund = chf(
+      Math.max(
+        subtract(
+          taxesIncomeBund,
+          chf(getBundTaxReductionPerChild(taxInput.year) * taxInput.children)
+        ),
+        0
+      )
     );
   }
+  // [FED-DBG-36-3] art. 36 para. 3 DBG: "Steuerbeträge unter 25 Franken werden nicht erhoben":
+  // applied to the final amount before rounding (24.64 is not levied, ESTV: 0)
+  if (taxesIncomeBund < federalMinimumTax) taxesIncomeBund = chf(0);
 
-  return { taxesIncomeBund };
+  return { taxesIncomeBund: roundChf(taxesIncomeBund) };
 };

@@ -7,6 +7,12 @@
 #   municipalities (id = BFS number), cantons (id = canton number 1..26), lakes, country.
 # Municipality polygons include the lake surface, the page draws the lakes on top.
 #
+# A year swiss-maps does not contain yet (the BFS publishes the boundaries of a year in its first
+# months) is derived from the previous year: the polygons of the municipalities that merge on
+# 1 January are dissolved into their successor, from the BFS mutations in
+# data/parsed/continuity/<year>.json (scripts/geo/build-continuity.mjs). Exact as long as the year
+# only has mergers and incorporations of whole municipalities (no territory exchanges).
+#
 # Usage: scripts/geo/build-geometry.sh [year] [swiss-maps version] [simplify %]
 # Needs: node/npx (mapshaper is fetched with npx), tar.
 set -euo pipefail
@@ -21,11 +27,28 @@ trap 'rm -rf "$WORK"' EXIT
 
 cd "$WORK"
 npm pack "swiss-maps@$VERSION" --silent >/dev/null
-tar -xzf swiss-maps-*.tgz "package/$YEAR"
-G="package/$YEAR"
+SOURCE="$YEAR"
+DERIVE=()
+if ! tar -tzf swiss-maps-*.tgz "package/$YEAR/municipalities.shp" >/dev/null 2>&1; then
+  SOURCE=$((YEAR - 1))
+  CONTINUITY="$ROOT/data/parsed/continuity/$YEAR.json"
+  test -f "$CONTINUITY" || { echo "$CONTINUITY missing: node scripts/geo/build-continuity.mjs $YEAR" >&2; exit 1; }
+  MOVED="$(node -e '
+    const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const year = c.years[process.argv[2]];
+    if (!year) throw new Error("no tax year " + process.argv[2] + " in " + process.argv[1]);
+    process.stdout.write(JSON.stringify(year.moved));
+  ' "$CONTINUITY" "$SOURCE")"
+  echo "swiss-maps $VERSION has no $YEAR: derived from $SOURCE, merged: $MOVED"
+  DERIVE=(-each "id=($MOVED)[+id]||+id" target=municipalities
+    -dissolve id copy-fields=KTNR target=municipalities)
+fi
+tar -xzf swiss-maps-*.tgz "package/$SOURCE"
+G="package/$SOURCE"
 
 npx -y mapshaper@0.8.17 -i "$G/municipalities.shp" "$G/lakes.shp" combine-files snap \
   -rename-layers municipalities,lakes \
+  "${DERIVE[@]}" \
   -simplify "${SIMPLIFY}%" weighted keep-shapes target=municipalities,lakes \
   -clean target=municipalities \
   -each 'id=+id, canton=+KTNR' target=municipalities \

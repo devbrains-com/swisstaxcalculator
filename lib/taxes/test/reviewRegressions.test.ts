@@ -1,5 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { calculateTaxes, calculateTaxesBatch, isTaxDataPreloaded, preloadTaxData } from '..';
+import {
+  calculateTaxes,
+  calculateTaxesBatch,
+  isTaxDataPreloaded,
+  preloadTaxData,
+  TaxInputError
+} from '..';
 import { EstvFixtureCase } from '../estv/fixtures';
 import { calculateTaxesForTarif, getRateDeterminingIncome, getTaxTarifGroup } from '../tarif';
 import { getTaxTarifTable, hasMunicipalTarif, loadTaxTarifs } from '../tarif/provider';
@@ -50,8 +56,8 @@ describe('input validation', () => {
   });
 
   test('unsupported years are rejected', async () => {
-    await expect(calculateTaxes(input({ year: 2019 }))).rejects.toThrow(
-      'Tax year 2019 is not supported'
+    await expect(calculateTaxes(input({ year: 2009 }))).rejects.toThrow(
+      'Tax year 2009 is not supported'
     );
   });
 
@@ -80,9 +86,40 @@ describe('input validation', () => {
   });
 
   test('batch errors name the failing input', async () => {
-    await expect(calculateTaxesBatch([input({}), input({ year: 2019 })])).rejects.toThrow(
-      'Input 1: Tax year 2019 is not supported'
+    await expect(calculateTaxesBatch([input({}), input({ year: 2009 })])).rejects.toThrow(
+      'Input 1: Tax year 2009 is not supported'
     );
+  });
+
+  // PR #32 review: unsupported combinations of year and calculation type are invalid inputs
+  // (HTTP 400, with the batch index), checked before any data is loaded
+  test('pension capital before 2022 is an invalid input with its batch index', async () => {
+    const capital = (year: number) =>
+      input({
+        calculationType: 'capital',
+        locationId: 261,
+        year,
+        fortune: 100000,
+        persons: [person(0)]
+      });
+    for (const year of [2010, 2021]) {
+      await expect(calculateTaxes(capital(year))).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxesBatch([input({}), capital(year)])).rejects.toThrow(
+        `Input 1: Pension capital taxes are not available for the tax year ${year} (supported from 2022)`
+      );
+    }
+    expect((await calculateTaxes(capital(2022))).taxesTotal).toBeGreaterThan(0);
+  });
+
+  test('2027: gross incomes only where ESTV published the deductions', async () => {
+    const gross2027 = (cantonId: number, locationId: number, incomeType: 'gross' | 'taxable') =>
+      input({ year: 2027, cantonId, locationId, persons: [person(80000, incomeType)] });
+    await expect(calculateTaxesBatch([gross2027(26, 261, 'gross')])).rejects.toThrow(
+      'Input 0: Deductions for tax year 2027 (canton 26) are not available'
+    );
+    await expect(calculateTaxes(gross2027(26, 261, 'gross'))).rejects.toThrow(TaxInputError);
+    expect((await calculateTaxes(gross2027(26, 261, 'taxable'))).taxesTotal).toBeGreaterThan(0);
+    expect((await calculateTaxes(gross2027(12, 1061, 'gross'))).taxesTotal).toBeGreaterThan(0);
   });
 
   test('pension capital does not require personal taxes', async () => {

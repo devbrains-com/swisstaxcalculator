@@ -25,7 +25,8 @@ interface KnownDeviation {
 
 const income = ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'];
 const fortune = ['taxesFortuneCanton', 'taxesFortuneCity', 'taxesFortuneChurch'];
-const allYears = [2022, 2023, 2024, 2025, 2026, 2027];
+// all tax years with ESTV reference data (data/fixtures/<year>-coverage.json)
+const allYears = Array.from({ length: 2027 - 2010 + 1 }, (_, i) => 2010 + i);
 
 const isFamily = (f: EstvFixtureCase) =>
   ['m', 'rp'].includes(f.scenario.relationship) || f.scenario.children > 0;
@@ -33,9 +34,19 @@ const isMarried = (f: EstvFixtureCase) => ['m', 'rp'].includes(f.scenario.relati
 const fortuneTaxes = (f: EstvFixtureCase) =>
   f.estv.taxesFortuneCanton + f.estv.taxesFortuneCity + f.estv.taxesFortuneChurch;
 
-/** [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, 3.0 per mille since 2024 */
-const luFortuneTaxCap = (f: EstvFixtureCase) =>
-  (Math.floor(f.scenario.fortune / 1000) * 1000 * ((f.year ?? 0) <= 2023 ? 3.5 : 3.0)) / 1000;
+/**
+ * [LU-StG-62] cap of the fortune taxes: 3.5 per mille 2020-2023, else 3.0 per mille of the taxable
+ * fortune; 2010: 3.3 per mille of a net wealth above 200'000 (the fortune entered)
+ */
+const luFortuneTaxCap = (f: EstvFixtureCase) => {
+  const year = f.year ?? 0;
+  if (year <= 2010)
+    return f.scenario.fortune > 200000 ? (f.scenario.fortune * 3.3) / 1000 : Infinity;
+  return (
+    (Math.floor(f.scenario.fortune / 1000) * 1000 * (year >= 2020 && year <= 2023 ? 3.5 : 3.0)) /
+    1000
+  );
+};
 
 /** Start of the top bracket of the income tarif (the data of the year is loaded by the test) */
 const topRateThreshold = (cantonId: number, year: number, f: EstvFixtureCase) => {
@@ -50,8 +61,9 @@ const rateIncomeAbove = (f: EstvFixtureCase, threshold: number, divisor: number)
 
 const deviations: KnownDeviation[] = [
   {
+    // 40 per person from 2016 (until 2015 20, as ESTV)
     id: 'TI-LT-290 (single: 40 instead of 20)',
-    years: allYears,
+    years: allYears.filter((year) => year >= 2016),
     canton: 'TI',
     components: ['taxesPersonnel'],
     applies: (f) => !isMarried(f),
@@ -60,7 +72,7 @@ const deviations: KnownDeviation[] = [
   },
   {
     id: 'TI-LT-290 (married: 2 x 40 instead of 2 x 20)',
-    years: allYears,
+    years: allYears.filter((year) => year >= 2016),
     canton: 'TI',
     components: ['taxesPersonnel'],
     applies: isMarried,
@@ -127,6 +139,41 @@ const deviations: KnownDeviation[] = [
     max: 50
   },
   {
+    // ESTV 2013 Zullwil (BfsID 2622): single 40 (church members 50), married 2 x 30 plus 10 per
+    // church member; the export of the probe (MarriedRoman 80) is read as one amount per household
+    id: 'PERS (SO 2013 Zullwil: married couples 2 x 30)',
+    years: [2013],
+    canton: 'SO',
+    components: ['taxesPersonnel'],
+    applies: (f) => f.location.BfsID === 2622 && isMarried(f),
+    min: -30,
+    max: -20
+  },
+  {
+    // ESTV 2010: the church fortune tax is 4/3 of the cantonal simple fortune tax times the church
+    // rate (church income tax and cantonal fortune tax as here); 2011: as here
+    id: 'ESTV 2010 UR (church fortune tax 4/3)',
+    years: [2010],
+    canton: 'UR',
+    components: ['taxesFortuneChurch'],
+    applies: () => true,
+    min: -Infinity,
+    max: 0,
+    validate: (f, ours) =>
+      Math.abs((ours.taxesFortuneChurch * 4) / 3 - f.estv.taxesFortuneChurch) <= 3
+  },
+  {
+    // ESTV 2010: the 23 % limit of the income taxes on the unrounded taxable income (312'345:
+    // 71'839), ours on the income rounded down to 100 (71'829, shared proportionally)
+    id: 'LU 2010 (limit of the income taxes on the unrounded income)',
+    years: [2010],
+    canton: 'LU',
+    components: income,
+    applies: (f) => f.scenario.income % 100 !== 0,
+    min: -6,
+    max: 0
+  },
+  {
     id: 'LU-StG-62 (income: rounding of the proportional reduction, 1 CHF)',
     years: allYears,
     canton: 'LU',
@@ -153,6 +200,19 @@ const deviations: KnownDeviation[] = [
         (ours[c] ?? 0) -
           ((f.estv as unknown as Record<string, number>)[c] * luFortuneTaxCap(f)) / fortuneTaxes(f)
       ) <= 1
+  },
+  {
+    // ESTV applies the cap too (2020-2021: sum 1 CHF below it): our sum is the cap
+    id: 'LU-StG-62 (fortune: rounding of the proportional reduction, 1 CHF)',
+    years: allYears,
+    canton: 'LU',
+    components: fortune,
+    applies: (f) =>
+      fortuneTaxes(f) >= luFortuneTaxCap(f) - 1 && fortuneTaxes(f) <= luFortuneTaxCap(f),
+    min: -1,
+    max: 1,
+    validate: (f, ours) =>
+      Math.abs(fortune.reduce((acc, k) => acc + (ours[k] ?? 0), 0) - luFortuneTaxCap(f)) <= 1
   },
   {
     id: 'SH-StG-38',
@@ -215,6 +275,31 @@ const deviations: KnownDeviation[] = [
     max: 2
   },
   {
+    // until 2014 the tarif ends with 3.9 % before the 3.65 % on the whole income (canton and
+    // municipalities): ESTV continues the tarif, ours applies 3.65 % to the whole income (ESTV 2014,
+    // single, 1'250'000: 54'736, ours 54'750)
+    id: 'SZ-StG-36 (until 2014)',
+    years: allYears.filter((year) => year <= 2014),
+    canton: 'SZ',
+    components: income,
+    // (the threshold 225'800 in 2014; up to about 26 CHF per 100 % of the tax rate)
+    applies: (f) => f.scenario.income > 200000,
+    min: 0,
+    max: 60
+  },
+  {
+    // ESTV until 2014: the rate determining income of households with the divisor 1.9 is not
+    // rounded down to 100 (ESTV 2014, married, 47'350: 1'226, ours with 24'800: 1'224); from 2015
+    // ESTV rounds as here
+    id: 'SZ (rate determining income not rounded, until 2014)',
+    years: allYears.filter((year) => year <= 2014),
+    canton: 'SZ',
+    components: income,
+    applies: isFamily,
+    min: -8,
+    max: 0
+  },
+  {
     id: 'SO-StG-44',
     years: [2026, 2027],
     canton: 'SO',
@@ -233,13 +318,44 @@ const deviations: KnownDeviation[] = [
     max: 2
   },
   {
-    id: 'GR (rounding of the splitting and of the church tax of mixed confessions, 1 CHF, 2022)',
-    years: [2022],
+    id: 'GR (rounding of the splitting and of the church tax, 1 CHF, until 2022)',
+    years: allYears.filter((year) => year <= 2022),
     canton: 'GR',
     components: [...income, 'taxesFortuneChurch'],
-    applies: isFamily,
+    applies: (f) => isFamily(f) || (f.year ?? 0) < 2022,
     min: -1,
     max: 1
+  },
+  {
+    // ESTV 2015, Vaz/Obervaz, fortune 250'000: municipal fortune tax 1 CHF lower
+    id: 'GR (rounding of the municipal fortune tax, 1 CHF, until 2015)',
+    years: allYears.filter((year) => year <= 2015),
+    canton: 'GR',
+    components: ['taxesFortuneCity'],
+    applies: () => true,
+    min: 0,
+    max: 1
+  },
+  {
+    id: 'SZ (rounding of the municipal tax of low incomes, 1 CHF, until 2019)',
+    years: allYears.filter((year) => year <= 2019),
+    canton: 'SZ',
+    components: ['taxesIncomeCity'],
+    applies: (f) => f.scenario.income < 20000,
+    min: -1,
+    max: 0
+  },
+  {
+    // ESTV 2019 Riehen (BfsID 2703): the municipal rates implied by ESTV vary with the amount
+    // (fortune 42.95-47.11 %, income 40 % up to 200'000 and less above); 2018 and 2020 constant as
+    // the published rates (income 40 %, fortune 47 % / 46 %). Ours: the published rates.
+    id: 'ESTV 2019 Riehen (inconsistent municipal rates)',
+    years: [2019],
+    canton: 'BS',
+    components: ['taxesIncomeCity', 'taxesFortuneCity'],
+    applies: (f) => f.location.BfsID === 2703,
+    min: -100,
+    max: 2000
   },
   {
     id: 'AG-StGV-29',
@@ -278,6 +394,15 @@ const deviations: KnownDeviation[] = [
     max: 10
   },
   {
+    id: 'ROUND (FR: fortune rounded down to 1000; ESTV until 2020: not rounded)',
+    years: allYears.filter((year) => year <= 2020),
+    canton: 'FR',
+    components: fortune,
+    applies: (f) => f.scenario.fortune % 1000 !== 0,
+    min: -2,
+    max: 0
+  },
+  {
     id: 'VS-LF (cohabiting couples: no family rebate)',
     years: allYears,
     canton: 'VS',
@@ -311,12 +436,31 @@ const deviations: KnownDeviation[] = [
     max: 1
   },
   {
-    id: 'ROUND (NE: fortune rounded down to 1000, LCdir art. 53 al. 4; ESTV 2022-2024: not rounded)',
-    years: [2022, 2023, 2024],
+    id: 'ROUND (NE: fortune rounded down to 1000, LCdir art. 53 al. 4; ESTV until 2024: not rounded)',
+    years: allYears.filter((year) => year <= 2024),
     canton: 'NE',
     components: fortune,
     applies: (f) => f.scenario.fortune % 1000 !== 0,
     min: -2,
+    max: 0
+  },
+  {
+    id: 'NE (rounding of the municipal and church fortune tax, 1 CHF, until 2020)',
+    years: allYears.filter((year) => year <= 2020),
+    canton: 'NE',
+    components: ['taxesFortuneCity', 'taxesFortuneChurch'],
+    applies: () => true,
+    min: -1,
+    max: 0
+  },
+  {
+    // ESTV 2016: single parent with 3 children, 1'250'000 (top rate): church income tax 1 CHF higher
+    id: 'NE (rounding of the church income tax at the top rate, 1 CHF, until 2016)',
+    years: allYears.filter((year) => year <= 2016),
+    canton: 'NE',
+    components: ['taxesIncomeChurch'],
+    applies: (f) => f.scenario.income >= 1000000,
+    min: -1,
     max: 0
   },
   {

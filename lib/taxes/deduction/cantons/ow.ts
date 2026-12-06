@@ -24,7 +24,10 @@ import {
  * the archived 2022 version has the same limits https://gdb.ow.ch/api/de/versions/1725/pdf_file
  */
 const lowIncomeLimits: Record<number, { children: number; married: number; others: number }> = {
-  2022: { children: 100000, married: 75000, others: 50000 }
+  // not before 2012: the ESTV calculator grants it from 2012 (gross income sets 2010-2014; the same
+  // limits 2012-2021)
+  2010: { children: 0, married: 0, others: 0 },
+  2012: { children: 100000, married: 75000, others: 50000 }
 };
 
 /** Reineinkommen of art. 37: net income less the deductions of art. 28-35 */

@@ -1,6 +1,8 @@
 import { readdirSync } from 'fs';
 import path from 'path';
 import { dataParsedBasePath } from './constants';
+import { dataFileExists } from './data/loader';
+import { isPensionCapitalSupported, pensionCapitalFirstYear } from './pensionCapital/provider';
 import { TaxInput } from './typesClient';
 
 export const isMarried = (taxInput: TaxInput) =>
@@ -233,6 +235,29 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   // the imputed rental value and the deductions of the home are part of a taxable income
   if (taxable > 0 && taxInput.ownHome !== undefined) {
     fail('ownHome requires gross or net incomes');
+  }
+
+  // Combinations of year, canton and calculation type without data (checked before any data is
+  // loaded): pension capital taxes are defined from 2022; gross / net incomes need the deductions
+  // of the confederation and the canton (2027: published by ESTV for a few cantons only)
+  if (
+    taxInput.calculationType === 'capital' &&
+    !isPensionCapitalSupported(taxInput.cantonId, taxInput.year)
+  ) {
+    fail(
+      `Pension capital taxes are not available for the tax year ${taxInput.year} ` +
+        `(supported from ${pensionCapitalFirstYear})`
+    );
+  }
+  if (
+    taxInput.calculationType === 'incomeAndWealth' &&
+    taxable === 0 &&
+    [0, taxInput.cantonId].some((id) => !dataFileExists(`${taxInput.year}/deductions/${id}.json`))
+  ) {
+    fail(
+      `Deductions for tax year ${taxInput.year} (canton ${taxInput.cantonId}) are not available. ` +
+        'Use incomeType "taxable" or a tax year released by ESTV.'
+    );
   }
 };
 

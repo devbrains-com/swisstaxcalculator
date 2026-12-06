@@ -339,17 +339,21 @@ export const childcareMaxAge = 14;
 /**
  * Third-party childcare costs per child: the entered costs per child (childrenChildcareCosts), else
  * [assumption, DOCUMENT ONLY] the entered total split equally between the children under 14; 0 for
- * children of 14 and older (not deductible)
+ * children of 14 and older (not deductible). maxAge: a cantonal age limit of former law (ZG until
+ * 2011: under 16)
  */
-export const childcareCostsPerChild = (ctx: DeductionContext): number[] => {
+export const childcareCostsPerChild = (
+  ctx: DeductionContext,
+  maxAge = childcareMaxAge
+): number[] => {
   const { input, household } = ctx;
   const ages = household.childrenAges;
   const perChild = input.childrenChildcareCosts;
-  if (perChild) return ages.map((age, i) => (age < childcareMaxAge ? perChild[i] : 0));
+  if (perChild) return ages.map((age, i) => (age < maxAge ? perChild[i] : 0));
   const total = input.deductions?.childcareCosts ?? 0;
   let eligible = 0;
-  for (const age of ages) if (age < childcareMaxAge) eligible++;
-  return ages.map((age) => (total > 0 && age < childcareMaxAge ? total / eligible : 0));
+  for (const age of ages) if (age < maxAge) eligible++;
+  return ages.map((age) => (total > 0 && age < maxAge ? total / eligible : 0));
 };
 
 /**
@@ -358,10 +362,10 @@ export const childcareCostsPerChild = (ctx: DeductionContext): number[] => {
  * cumulative; [convention] LU, NW, ZG: same per-child reading, the laws grant both deductions per
  * child)
  */
-export const ownChildcareRule = (maxAge: number): DeductionRule => ({
+export const ownChildcareRule = (maxAge: number, costsMaxAge = childcareMaxAge): DeductionRule => ({
   id: 'EigenBetr_EK',
   apply: (ctx) => {
-    const costs = childcareCostsPerChild(ctx);
+    const costs = childcareCostsPerChild(ctx, costsMaxAge);
     return ctx.household.childrenAges.map((age, index) => ({
       target: `K${index + 1}`,
       amount: age < maxAge && !(costs[index] > 0) ? tableValue(ctx, 'EigenBetr_EK') : 0

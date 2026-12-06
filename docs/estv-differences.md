@@ -67,6 +67,13 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 | SZ, ZG, SO | Church tax of mixed-confession families (§ 9 Abs. 4 / § 169 Abs. 2 / § 249 Abs. 3) | children's confession |
 | BL | Income and wealth tax: share of the children in the church tax of a mixed-confession family ([agreement § 1](https://www.ref-bl.ch/rechtstext/5.16): one third, half with a single parent). Applied to pension capital with `childrenConfessions`; the income and wealth tax shares between the persons only (children following their parents) | children's confession |
 
+## Tax years 2010-2021
+
+The older years are verified with one coverage set and one gross income set per year (2010-2021).
+Their year-specific rules (ESTV behaviour of those years, law history) and the accepted
+differences are listed in [tax-years.md](tax-years.md#verification-of-the-older-years); the tests
+use the same deviation rules and delta pins as 2022-2026.
+
 ## Gross incomes: deductions (2026)
 
 Reference: ESTV detailed calculator (`API_calculateDetailedTaxes`), [`data/fixtures/detailed/2026.json`](../data/fixtures/detailed/2026.json): first municipality per canton, 14 households per canton (single 20'000 / 30'000 / 80'000 / 200'000, single parents, married with 2 or 4 children of different ages, adult children in education, single and two earners, registered partners, cohabiting with children), gross salaries, fortune 300'000; pension fund contributions (BVG) of ESTV used as input. Rules: [legal register](legal-references.md#income-and-fortune-tax-deductions-employed-persons), code `lib/taxes/deduction/cantons/`. Test: [`estvDetailedFixtures.test.ts`](../lib/taxes/test/estvDetailedFixtures.test.ts), every difference pinned per case in [`estvDeltas/detailed/`](../lib/taxes/test/estvDeltas/detailed/).

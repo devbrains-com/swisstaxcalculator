@@ -33,8 +33,41 @@ export const isPillar3aAgeEligible = (person: TaxInputPerson, year: number) =>
 const ahvAllowancePastReferenceAge = 16800;
 
 /**
- * Employee contributions to AHV/IV/EO (5.3 %), ALV (1.1 % up to the maximum salary; 2022: plus
- * 0.5 % solidarity contribution above it) and NBU (0.4 % up to the maximum salary).
+ * Employee shares of the payroll contributions per year (from the year of the entry on):
+ * - [AHV] AHV/IV/EO: 2010 5.05 %, 2011 5.15 % (EO 0.5 % total), 2016 5.125 % (EO 0.45 % total),
+ *   2020 5.275 % (AHV +0.3 % total, STAF), 2021 5.3 % (EO 0.5 % total)
+ * - [ALV] ALV up to the maximum insured salary: 2010 1.0 %, from 2011 1.1 %; maximum salary
+ *   126'000, from 2016 148'200 (also the maximum of the NBU); solidarity contribution 0.5 % of the
+ *   salary above the maximum 2011-2022 (2011-2013 up to 2.5 times the maximum, 315'000; abolished
+ *   2023)
+ * Source: BSV / SECO, "Beitragssätze" of each year (https://www.ahv-iv.ch, Merkblatt 2.01).
+ */
+const payrollRates: [
+  fromYear: number,
+  ahvIvEo: number,
+  alv: number,
+  maxSalary: number,
+  solidarity: number,
+  solidarityCap: number
+][] = [
+  [2023, 5.3, 1.1, maxSalaryNbuAlv, 0, 0],
+  [2021, 5.3, 1.1, maxSalaryNbuAlv, 0.5, Infinity],
+  [2020, 5.275, 1.1, maxSalaryNbuAlv, 0.5, Infinity],
+  [2016, 5.125, 1.1, maxSalaryNbuAlv, 0.5, Infinity],
+  [2014, 5.15, 1.1, 126000, 0.5, Infinity],
+  [2011, 5.15, 1.1, 126000, 0.5, 315000],
+  [2010, 5.05, 1.0, 126000, 0, 0]
+];
+
+const payrollRatesOf = (year: number) =>
+  payrollRates.find(([fromYear]) => year >= fromYear) ?? payrollRates[payrollRates.length - 1];
+
+/** Maximum insured salary of the ALV and NBU of a year */
+export const getMaxInsuredSalary = (year: number) => payrollRatesOf(year)[3];
+
+/**
+ * Employee contributions to AHV/IV/EO, ALV (up to the maximum salary, solidarity contribution
+ * above it, see payrollRates) and NBU (0.4 % up to the maximum salary).
  * Approximation without `payrollContributions`: one employer for the whole year, the age at the end
  * of the year decides about the reference age (whole year past it: no ALV, AHV allowance, the
  * allowance is not waived). Actual amounts can be given with `payrollContributions`.
@@ -42,8 +75,9 @@ const ahvAllowancePastReferenceAge = 16800;
  */
 export const getEmployeeContributions = (person: TaxInputPerson, year: number, exact = false) => {
   const round = (amount: number) => (exact ? chf(amount) : roundChf(amount));
+  const [, ahvRate, alvRate, maxSalary, solidarityRate, solidarityCap] = payrollRatesOf(year);
   const gross = chf(person.income);
-  const insured = Math.min(gross, chf(maxSalaryNbuAlv));
+  const insured = Math.min(gross, chf(maxSalary));
   const actual = person.payrollContributions;
   if (actual) {
     return {
@@ -54,11 +88,13 @@ export const getEmployeeContributions = (person: TaxInputPerson, year: number, e
   }
   const pastReferenceAge = isPastAhvReferenceAge(person, year);
   const ahvBase = pastReferenceAge ? Math.max(0, gross - ahvAllowancePastReferenceAge) : gross;
-  // [ALV] 2022: solidarity contribution 0.5 % of the salary above the maximum (abolished 2023)
-  const solidarity = year === 2022 ? multiplyPercent(Math.max(0, gross - insured), 0.5, 1) : 0;
+  const solidarity =
+    solidarityRate > 0
+      ? multiplyPercent(Math.max(0, Math.min(gross, solidarityCap) - insured), solidarityRate, 1)
+      : 0;
   return {
-    ahvIvEo: round(multiplyPercent(ahvBase, 5.3, 1)),
-    alv: pastReferenceAge ? 0 : round(multiplyPercent(insured, 1.1, 1) + solidarity),
+    ahvIvEo: round(multiplyPercent(ahvBase, ahvRate, 3)),
+    alv: pastReferenceAge ? 0 : round(multiplyPercent(insured, alvRate, 3) + solidarity),
     nbu: round(multiplyPercent(insured, 0.4, 1))
   };
 };
@@ -78,7 +114,11 @@ const bvgLimits: [
   [2025, 22680, 26460, 90720, 3780],
   [2023, 22050, 25725, 88200, 3675],
   [2021, 21510, 25095, 86040, 3585],
-  [2019, 21330, 24885, 85320, 3555]
+  [2019, 21330, 24885, 85320, 3555],
+  [2015, 21150, 24675, 84600, 3525],
+  [2013, 21060, 24570, 84240, 3510],
+  [2011, 20880, 24360, 83520, 3480],
+  [2009, 20520, 23940, 82080, 3420]
 ];
 
 const bvgLimitsOf = (year: number) =>

@@ -6,7 +6,7 @@ import {
 } from './capitalMapInput';
 import type { CapitalMapConfession, CapitalMapInput, CapitalMapSex } from './capitalMapInput';
 import { loadLocations } from './location';
-import { getPensionCapitalDefinition } from './pensionCapital/provider';
+import { getPensionCapitalDefinition, pensionCapitalFirstYear } from './pensionCapital/provider';
 import { getTaxMapDefaultYear, getTaxMapLocations, getTaxMapYears } from './taxMap';
 import { TaxInput, TaxInputPerson, TaxResult } from './typesClient';
 import { calculateTaxesBatch, TaxInputError } from '.';
@@ -112,6 +112,11 @@ export const normalizeCapitalMapInput = (input: unknown) => {
 
   const year = optionalInteger(body.year, 'tax year', 0, 9999) ?? getTaxMapDefaultYear();
   if (!getTaxMapYears().includes(year)) fail(`Tax year ${year} is not supported`);
+  if (year < pensionCapitalFirstYear) {
+    fail(
+      `Pension capital taxes are not available for the tax year ${year} (supported from ${pensionCapitalFirstYear})`
+    );
+  }
   const bfs = optionalInteger(body.bfs, 'municipality', 1, 99999) ?? null;
   const amount =
     optionalInteger(body.amount, 'amount', 0, capitalMapLimits.amount) ?? capitalMapDefaults.amount;
