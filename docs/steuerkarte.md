@@ -55,7 +55,7 @@ Past the AHV reference age (`isBvgInsuredAge`, the year in which it is reached s
 insured) the default is no pension fund as well: continued insurance up to 70 (BVG Art. 33b) is
 possible only where the regulations allow it and on request. The map does not ask for the sex and
 uses the reference age of men (65, so from age 66; women born up to 1963 reach it earlier under
-AHV 21 and can choose «Keine Pensionskasse»). The age is the only input (year - birth year, no
+AHV 21; without active coverage they choose «Keine Pensionskasse»). The age is the only input (year - birth year, no
 birthday), so the engine approximates per year, the same for the BVG, the payroll contributions
 (no ALV, AHV allowance) and pillar 3a (`isPastAhvReferenceAge`, `isPillar3aAgeEligible`): a year
 counts as past the reference age only if the age minus one has reached it, i.e. coverage is kept
