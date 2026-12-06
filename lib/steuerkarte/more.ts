@@ -151,6 +151,30 @@ const fitHome = (
   });
 };
 
+/**
+ * The amounts of a home that wait: entered, but not sent, because the home has no imputed rental
+ * value yet (fitHome sends no home without one). Empty with an imputed rental value, 0 included.
+ * The fields show them as waiting and say so (class and description, not by colour alone).
+ */
+export const waitingHomeFields = (
+  home: Partial<TaxMapHomeInput> | undefined
+): ReadonlySet<keyof TaxMapHomeInput> => {
+  const waiting = new Set<keyof TaxMapHomeInput>();
+  if (!home || home.rentalValue !== undefined) return waiting;
+  for (const key of HOME_FIELDS) if (home[key] !== undefined) waiting.add(key);
+  return waiting;
+};
+
+/** Every amount of a home but the imputed rental value it needs */
+const HOME_FIELDS = [
+  'rentalValueBund',
+  'interest',
+  'maintenance',
+  'built',
+  'value',
+  'mortgage'
+] as const satisfies readonly (keyof TaxMapHomeInput)[];
+
 /* ───── own home: the switch «Eigenes Haus», its amounts ───── */
 
 /** The inputs and what is kept of an own home while its switch is off */

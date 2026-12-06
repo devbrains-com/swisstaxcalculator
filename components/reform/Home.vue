@@ -42,6 +42,7 @@
           :placeholder="store.example.value ? chf(exampleHome.interest ?? 0) : '0'"
           :estimated="store.example.value && !pending"
           :class="{ waits: pending && entered.interest !== undefined }"
+          :describedby="pending && entered.interest !== undefined ? 'sk-rhome-pending' : undefined"
           @update:model-value="store.patchHome({ interest: $event })"
         />
       </div>
