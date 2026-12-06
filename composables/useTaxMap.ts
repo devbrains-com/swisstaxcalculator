@@ -60,7 +60,7 @@ import type {
 } from '~/lib/steuerkarte/storage';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, PreparedLocations } from '~/lib/steuerkarte/model';
-import { createInputRequest } from '~/lib/steuerkarte/request';
+import { createInputRequest, failureText } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 
 /**
@@ -297,7 +297,8 @@ const createTaxMap = () => {
   const result = shallowRef<TaxMapResult>();
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
-  const error = ref<string>();
+  /** The list of municipalities or the geometry could not be loaded */
+  const staticError = ref<string>();
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -688,22 +689,22 @@ const createTaxMap = () => {
         // list and result are committed together: the model never sees one without the other
         if (shown !== locations.value) locations.value = shown;
         result.value = data;
-        error.value = undefined;
+        staticError.value = undefined;
         timing.value = entry;
         timings.push(entry);
         if (timings.length > 50) timings.shift();
       };
     },
-    failed: (err, previous) => {
-      // the result that stays on screen belongs to other inputs: it is marked as the previous
-      // one until a calculation of the inputs succeeds
-      error.value = previous
-        ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
-        : 'Die Berechnung ist gerade nicht erreichbar.';
-      console.error(err);
-    }
+    failed: (err) => console.error(err)
   });
   const { calculate } = request;
+  /**
+   * The alert of the page. A failed calculation is named while the inputs are the ones it was
+   * made for: with other inputs (also the ones of the result on screen) it is not about them
+   */
+  const error = computed(() =>
+    request.failure.value ? failureText(request.failure.value) : staticError.value
+  );
   /**
    * What is on screen is a previous result, not the one of the inputs: their calculation takes
    * longer than 300 ms or failed, or they are not valid (dimmed and named until a result of the
@@ -757,7 +758,7 @@ const createTaxMap = () => {
     }
   };
   const geometryFailed = (err: unknown) => {
-    error.value = 'Die Karte konnte nicht geladen werden.';
+    staticError.value = 'Die Karte konnte nicht geladen werden.';
     console.error(err);
   };
 
@@ -1129,7 +1130,7 @@ const createTaxMap = () => {
     });
 
     loadFirstLocations().catch((err) => {
-      error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
+      staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.';
       console.error(err);
     });
     loadGeometry(EXPECTED_YEAR).catch(geometryFailed);
@@ -1249,10 +1250,10 @@ const createTaxMap = () => {
   };
 
   const retry = () => {
-    error.value = undefined;
+    staticError.value = undefined;
     if (!locations.value)
       loadFirstLocations().catch(
-        () => (error.value = 'Die Gemeindeliste konnte nicht geladen werden.')
+        () => (staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.')
       );
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
     calculate();

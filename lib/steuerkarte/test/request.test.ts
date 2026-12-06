@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { createInputRequest, STALE_AFTER_MS } from '../request';
+import { createInputRequest, failureText, STALE_AFTER_MS } from '../request';
 
 /** A page with one input (an income, undefined: not valid) and the result it shows */
 const page = () => {
@@ -161,6 +161,107 @@ describe('the request of the inputs on screen', () => {
     await settle();
     expect(state()).toEqual({ shown: 150000, current: true, stale: false, loading: false });
     expect(errors).toHaveLength(1);
+  });
+
+  test('a cleared field: the result is a previous one 300 ms later, the debounce does not add to it', async () => {
+    const DEBOUNCE_MS = 250;
+    /** The page calculates a moment after the last change of the field */
+    const typing = ({ income, request }: ReturnType<typeof page>) => {
+      let debounce: ReturnType<typeof setTimeout> | undefined;
+      return (value: number | undefined) => {
+        income.value = value;
+        clearTimeout(debounce);
+        debounce = setTimeout(request.calculate, DEBOUNCE_MS);
+      };
+    };
+
+    const idle = page();
+    await idle.start();
+    typing(idle)(undefined);
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    // the debounced calculation ran and found nothing to calculate: the moment of the change
+    // still counts
+    expect(vi.getTimerCount()).toBe(1);
+    expect(idle.loads).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(STALE_AFTER_MS - DEBOUNCE_MS - 1);
+    expect(idle.state()).toMatchObject({ shown: 140000, stale: false });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(idle.state()).toEqual({ shown: 140000, current: false, stale: true, loading: false });
+
+    // the same while a request is under way: counted from the moment the field was cleared
+    const busy = page();
+    await busy.start();
+    const type = typing(busy);
+    type(150000);
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    expect(busy.loads).toHaveLength(2);
+    expect(busy.state()).toMatchObject({ loading: true, stale: false });
+    type(undefined);
+    expect(busy.loads[1].signal.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(STALE_AFTER_MS - 1);
+    expect(busy.state()).toMatchObject({ stale: false, loading: false });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(busy.state()).toEqual({ shown: 140000, current: false, stale: true, loading: false });
+    expect(busy.loads).toHaveLength(2);
+  });
+
+  test('the alert of a failure is about the inputs it was calculated for, and goes with them', async () => {
+    const { income, home, request, loads, start, settle, state } = page();
+    await start();
+    expect(request.failure.value).toBeUndefined();
+    income.value = 150000;
+    request.calculate();
+    loads[1].reject(new Error('503'));
+    await settle();
+    expect(request.failure.value).toEqual({ previous: true });
+    expect(failureText(request.failure.value!)).toBe(
+      'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
+    );
+    expect(state()).toMatchObject({ shown: 140000, stale: true });
+    // back at the inputs of the result: it is current, and nothing says it is the last one
+    income.value = 140000;
+    expect(request.failure.value).toBeUndefined();
+    expect(state()).toEqual({ shown: 140000, current: true, stale: false, loading: false });
+    // other inputs: the result is a previous one (the mark does not need the alert), and no
+    // calculation of these inputs has failed
+    income.value = 160000;
+    expect(request.failure.value).toBeUndefined();
+    expect(state()).toMatchObject({ shown: 140000, stale: true });
+    // not valid: the same
+    income.value = undefined;
+    expect(request.failure.value).toBeUndefined();
+    expect(state()).toMatchObject({ shown: 140000, stale: true });
+    // the inputs that failed, again: no alert before their calculation fails again
+    income.value = 150000;
+    expect(request.failure.value).toBeUndefined();
+    request.calculate();
+    loads[2].reject(new Error('503'));
+    await settle();
+    expect(request.failure.value).toEqual({ previous: true });
+    // "Nochmals versuchen": the alert goes while it is calculated again, and with the result
+    request.calculate();
+    expect(request.failure.value).toBeUndefined();
+    expect(state()).toMatchObject({ stale: true, loading: true });
+    loads[3].resolve();
+    await settle();
+    expect(request.failure.value).toBeUndefined();
+    expect(state()).toEqual({ shown: 150000, current: true, stale: false, loading: false });
+
+    // a failure for the inputs of the result (the residence is not part of the key)
+    home.value = 351;
+    request.calculate();
+    loads[4].reject(new Error('503'));
+    await settle();
+    expect(request.failure.value).toEqual({ previous: false });
+    expect(failureText(request.failure.value!)).toBe('Die Berechnung ist gerade nicht erreichbar.');
+    expect(state()).toMatchObject({ current: true, stale: false });
+    // a failure that arrives for inputs that are not on screen any more is not shown
+    income.value = 170000;
+    request.calculate();
+    income.value = 150000;
+    loads[5].reject(new Error('503'));
+    await settle();
+    expect(request.failure.value).toBeUndefined();
   });
 
   test('a failure for the inputs of the result on screen is an error, not a previous result', async () => {

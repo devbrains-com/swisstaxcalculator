@@ -818,13 +818,17 @@ the cantonal ones do not exist yet.
   was requested for; whenever the key changes, also to inputs that are not valid, the work under
   way is aborted and can neither show its result nor report its failure; `stale` is derived from
   the live key. `loading` (a request is under way) drives `aria-busy` and the progress line. Map,
-  numbers and headline are dimmed, the error line says «Karte und Zahlen zeigen die letzte
-  Berechnung», and the heads of the ranking (card, sheet and dock), of the summary and of the
+  numbers and headline are dimmed, and the heads of the ranking (card, sheet and dock), of the summary and of the
   detail say what the numbers belong to: «Letzte Berechnung · 60/40» (`usePreviousResult`; the
   marriage map names the inputs that differ from the ones entered, `previousHouseholdText`, the
   other maps say «Letzte Berechnung»). The label takes the place of a line that is there
   anyway (the count, the tax year, the eyebrow), so nothing moves; the sheets of small screens
-  are outside `.work` and are dimmed by their own class.
+  are outside `.work` and are dimmed by their own class. An emptied amount is a previous result
+  300 ms after the change (the debounced calculation does not start the time again).
+- **The alert of a failed calculation** («Die Berechnung ist gerade nicht erreichbar. Karte und
+  Zahlen zeigen die letzte Berechnung.») belongs to the inputs that were calculated (`failure` of
+  the request): it goes when they change, also back to the ones of the result on screen, and
+  when they are calculated again. The mark of a previous result does not depend on it.
 
 ### Page
 

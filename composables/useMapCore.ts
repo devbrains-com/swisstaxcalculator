@@ -7,7 +7,8 @@ import { detailOf as detailOfModel } from '~/lib/steuerkarte/detailOf';
 import type { Detail } from '~/lib/steuerkarte/detailOf';
 import { buildModel, prepareLocations } from '~/lib/steuerkarte/model';
 import type { MapView, ModelOptions, PreparedLocations } from '~/lib/steuerkarte/model';
-import { createInputRequest } from '~/lib/steuerkarte/request';
+import { createInputRequest, failureText } from '~/lib/steuerkarte/request';
+import type { RequestFailure } from '~/lib/steuerkarte/request';
 import type { PlzIndex } from '~/lib/steuerkarte/search';
 import type { Timing } from './useTaxMap';
 
@@ -80,7 +81,8 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const locations = shallowRef<PreparedLocations>();
   const geometry = shallowRef<{ year: number; topology: Topology }>();
   const plz = shallowRef<PlzIndex>();
-  const error = ref<string>();
+  /** The list of municipalities or the geometry could not be loaded */
+  const staticError = ref<string>();
   const isMobile = ref(false);
   const isMobileNow = () => isMobile.value;
   const reducedMotion = ref(false);
@@ -252,7 +254,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     if (!locations.value) locations.value = list;
   };
   const locationsFailed = (err: unknown) => {
-    error.value = 'Die Gemeindeliste konnte nicht geladen werden.';
+    staticError.value = 'Die Gemeindeliste konnte nicht geladen werden.';
     console.error(err);
   };
 
@@ -272,7 +274,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
     }
   };
   const geometryFailed = (err: unknown) => {
-    error.value = 'Die Karte konnte nicht geladen werden.';
+    staticError.value = 'Die Karte konnte nicht geladen werden.';
     console.error(err);
   };
 
@@ -305,6 +307,10 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   const stale = ref(false);
   /** A calculation is under way */
   const loading = ref(false);
+  /** The calculation of the inputs on screen failed (it goes with these inputs) */
+  const failure = ref<RequestFailure>();
+  /** The alert of the page */
+  const error = computed(() => (failure.value ? failureText(failure.value) : staticError.value));
   const timing = shallowRef<Timing>();
   const timings: Timing[] = [];
   let pendingRecolor: { start: number; timing: Timing } | undefined;
@@ -366,24 +372,18 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
           // list and result are committed together: the model never sees one without the other
           if (shown !== locations.value) locations.value = shown;
           options.commit(response);
-          error.value = undefined;
+          staticError.value = undefined;
           timing.value = entry;
           timings.push(entry);
           if (timings.length > 50) timings.shift();
         };
       },
-      failed: (err, previous) => {
-        // the result that stays on screen belongs to other inputs: it is marked as the previous
-        // one until a calculation of the inputs succeeds
-        error.value = previous
-          ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
-          : 'Die Berechnung ist gerade nicht erreichbar.';
-        console.error(err);
-      }
+      failed: (err) => console.error(err)
     });
     const stopState = watchSyncEffect(() => {
       stale.value = request.stale.value;
       loading.value = request.loading.value;
+      failure.value = request.failure.value;
     });
     const dispose = () => {
       stopState();
@@ -437,7 +437,7 @@ export const createMapCore = ({ home, result, model: modelOptions }: MapCoreOpti
   };
   /** After an error: loads again what is missing (the page then calculates again) */
   const retryStatic = () => {
-    error.value = undefined;
+    staticError.value = undefined;
     if (!locations.value) loadFirstLocations().catch(locationsFailed);
     if (!topology.value) loadGeometry(year.value ?? EXPECTED_YEAR).catch(geometryFailed);
   };

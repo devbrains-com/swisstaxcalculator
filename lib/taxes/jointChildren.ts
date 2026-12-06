@@ -467,10 +467,16 @@ type ParentIncomes = Record<Jurisdiction, ParentIncome>;
 type ParentIncomeCache = WeakMap<TaxInputPerson, Map<string, ParentIncomes>>;
 const requestCaches = new WeakMap<object, ParentIncomeCache>();
 
-const deepFreeze = (value: unknown) => {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return;
+/**
+ * Freezes a value with everything in it. An object that is frozen already may still hold ones
+ * that are not (a shallow freeze), so its content is walked all the same; `seen` ends the walk
+ * at objects that are shared or contain themselves.
+ */
+const deepFreeze = (value: unknown, seen: WeakSet<object>) => {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return;
+  seen.add(value);
   Object.freeze(value);
-  for (const child of Object.values(value)) deepFreeze(child);
+  for (const child of Object.values(value)) deepFreeze(child, seen);
 };
 
 /**
@@ -482,10 +488,11 @@ const deepFreeze = (value: unknown) => {
  */
 export const keepParentIncomes = (inputs: Pick<TaxInput, 'persons' | 'jointChildren'>[]) => {
   const cache: ParentIncomeCache = new WeakMap();
+  const seen = new WeakSet<object>();
   for (const input of inputs) {
     if (!input.jointChildren) continue;
-    deepFreeze(input.persons);
-    deepFreeze(input.jointChildren);
+    deepFreeze(input.persons, seen);
+    deepFreeze(input.jointChildren, seen);
     requestCaches.set(input.jointChildren, cache);
   }
 };

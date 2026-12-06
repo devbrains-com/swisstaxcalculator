@@ -3,6 +3,18 @@ import { computed, ref, watch } from 'vue';
 /** A recalculation that takes longer dims what is on screen */
 export const STALE_AFTER_MS = 300;
 
+/** The calculation of the inputs on screen failed */
+export interface RequestFailure {
+  /** A result of other inputs stays on screen (it is marked as the previous one) */
+  previous: boolean;
+}
+
+/** The alert of a failed calculation */
+export const failureText = (failure: RequestFailure) =>
+  failure.previous
+    ? 'Die Berechnung ist gerade nicht erreichbar. Karte und Zahlen zeigen die letzte Berechnung.'
+    : 'Die Berechnung ist gerade nicht erreichbar.';
+
 export interface InputRequestOptions<Body> {
   /** What the result depends on, as a text. Reactive: it follows the inputs on screen */
   key: () => string;
@@ -20,10 +32,10 @@ export interface InputRequestOptions<Body> {
    */
   load: (body: Body, signal: AbortSignal) => Promise<() => void>;
   /**
-   * The calculation of the inputs on screen failed. previous: a result of other inputs stays on
-   * screen (it is marked as the previous one)
+   * The calculation of the inputs on screen failed (to be logged; what the page shows is
+   * `failure`). previous: a result of other inputs stays on screen
    */
-  failed: (error: unknown, previous: boolean) => void;
+  failed?: (error: unknown, previous: boolean) => void;
   staleAfterMs?: number;
 }
 
@@ -42,6 +54,10 @@ export interface InputRequestOptions<Body> {
  * entered, and either the new calculation takes long, or it failed, or there is none because the
  * inputs are not valid. Back at the inputs of the result it is current again, whatever happened
  * in between.
+ *
+ * `failure` is the failed calculation of the inputs on screen, and of these only: it goes when
+ * they change or are calculated again. It says nothing about what is marked as previous, and
+ * the mark does not depend on it.
  */
 export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => {
   const staleAfterMs = options.staleAfterMs ?? STALE_AFTER_MS;
@@ -62,6 +78,8 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
    * not valid. Until the next result is shown.
    */
   const overdue = ref(false);
+  /** The calculation of the inputs on screen failed: the alert of the page */
+  const failure = ref<RequestFailure>();
   /** What is on screen is a previous result: to be dimmed and named as such */
   const stale = computed(() => options.has() && !resultCurrent.value && overdue.value);
 
@@ -93,19 +111,25 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
     liveKey,
     (key) => {
       cancel();
+      // what failed was the calculation of the inputs before
+      failure.value = undefined;
       if (key === undefined) wait();
     },
     { flush: 'sync' }
   );
 
   const calculate = async () => {
-    cancel();
     const key = liveKey.value;
     const body = options.body();
     if (key === undefined || body === undefined) {
+      // nothing to calculate, and nothing under way (the change of the key dropped it). The
+      // moment after which the result on screen is a previous one runs since that change: a
+      // calculation that is called later (debounced) does not start it again
       wait();
       return;
     }
+    cancel();
+    failure.value = undefined;
     const current = sequence;
     controller = new AbortController();
     loading.value = true;
@@ -125,7 +149,8 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
       loading.value = false;
       const previous = options.has() && key !== resultKey.value;
       overdue.value = previous;
-      options.failed(error, previous);
+      failure.value = { previous };
+      options.failed?.(error, previous);
     }
   };
 
@@ -134,5 +159,5 @@ export const createInputRequest = <Body>(options: InputRequestOptions<Body>) => 
     cancel();
   };
 
-  return { calculate, resultKey, resultCurrent, stale, loading, dispose };
+  return { calculate, resultKey, resultCurrent, stale, loading, failure, dispose };
 };

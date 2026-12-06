@@ -757,5 +757,37 @@ describe('joint children of cohabiting parents', () => {
       expect(getChildAllocation(first, 'canton').deduction).toBe(1);
       expect(getChildAllocation(first, 'canton').deduction).toBe(1);
     });
+
+    test('inputs handed over are frozen with everything in them, also inside a frozen object', () => {
+      // a partner frozen at the surface only: its deductions could still change behind the cache
+      const shared = { otherDeductions: 0 };
+      const own: { otherDeductions: number; self?: unknown } = { otherDeductions: 0 };
+      // an object that contains itself ends the walk
+      own.self = own;
+      const partner = Object.freeze({ ...person(20000, 'gross'), deductions: shared });
+      const kept = {
+        ...input(CANTON.TI, 80000),
+        children: 1,
+        childrenAges: [10],
+        persons: Object.freeze([Object.freeze({ ...person(80000, 'gross'), deductions: own })]),
+        jointChildren: Object.freeze({ role: 'main' as const, partner })
+      } as unknown as TaxInput;
+      // the other side of the couple: the same two persons, reached through frozen objects only
+      const second = {
+        persons: Object.freeze([partner]) as unknown as TaxInput['persons'],
+        jointChildren: { role: 'other' as const, partner: kept.persons[0] }
+      };
+      expect(Object.isFrozen(shared)).toBe(false);
+      expect(Object.isFrozen(own)).toBe(false);
+      keepParentIncomes([kept, second]);
+      for (const inside of [shared, own, second.jointChildren]) {
+        expect(Object.isFrozen(inside)).toBe(true);
+      }
+      expect(() => (shared.otherDeductions = 7000)).toThrow(TypeError);
+      expect(() => (own.otherDeductions = 7000)).toThrow(TypeError);
+      // so what is kept for the request is what the inputs say
+      expect(getChildAllocation(kept, 'canton').deduction).toBe(0.5);
+      expect(getChildAllocation(kept, 'canton').deduction).toBe(0.5);
+    });
   });
 });
