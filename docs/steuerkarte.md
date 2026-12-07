@@ -189,9 +189,8 @@ Marginal rate: the table and the curve vary the household income with the same f
   - at most two large bodies per process at once: every body but one whose `Content-Length` says
     at most 16 KiB (a body without `Content-Length`, chunked, counts whatever its size). A body
     that finds no place is refused unread with `503` and `Retry-After: 1`. The places are not
-    shared out per client: on venus the app is expected not to see the client's address
-    ([`deploy.md`](deploy.md), "Ingress"), a share per address would then be one share for
-    everyone.
+    shared out per client: they bound the memory of the process, whoever sends the bodies
+    ([`deploy.md`](deploy.md), "Ingress").
     Slow uploads are kept away by Traefik instead, which hands a body over complete. A place is
     held from the first byte until the response is over **and** the work on the body has settled
     (`createUploadBudget`: `close`, `hold`): when the client disconnects, a job that waits for

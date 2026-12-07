@@ -14,9 +14,9 @@
 # 2'000'000 bytes is the limit of the app; a larger body gets 413 here. Up to 1 MiB (Traefik's
 # default) is kept in memory, the rest of a body or a response in a file under Traefik's /tmp.
 #
-# No limit per client address here: Traefik on venus does not see the client's address (its
-# Service has externalTrafficPolicy Cluster, docs/deploy.md), so such a limit would be one limit
-# for everyone. What bounds the load is the app's own, for all clients together.
+# No limit per client address here: what bounds the load is the app's own, for all clients
+# together (admission, upload places, body size). The app's rate limits count per address
+# (Traefik keeps it: externalTrafficPolicy Local, docs/deploy.md).
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

@@ -90,25 +90,21 @@ kept everyone else's batches out. Now a slow upload waits at Traefik and reaches
 a slow reader of a result waits there too. The limits of the app stay as they are (they also hold for a
 request that does not come through Traefik): [`steuerkarte.md`](steuerkarte.md), "Body size".
 
-**If requests share one forwarded address, every limit is global; the design assumes that.** Traefik's
-Service (`kube-system/traefik`) is a `LoadBalancer` with `externalTrafficPolicy: Cluster` (k3s
-ServiceLB; checked 2026-12-06), which makes it likely: with that policy the source address of a
-connection can be rewritten on its way to Traefik, and requests then reach Traefik, and through its
-`X-Forwarded-For` the app, with an address of the cluster instead of the client's. It was not measured
-from the app: which address the app sees on venus is not known. Nothing here relies on telling clients
-apart:
+**Traefik sees the client's address; the rate limits count per visitor.** Traefik's Service
+(`kube-system/traefik`) is a `LoadBalancer` with `externalTrafficPolicy: Local`, set by the
+`HelmChartConfig` `kube-system/traefik` (k3s ServiceLB keeps the source address with that policy). Measured on 2026-12-07 with the `x-ratelimit-remaining` of
+`/api/year-map`: requests from a laptop and from inside the cluster each got a count of their own.
+The load bounds below still do not rely on telling clients apart:
 
 - No limit per address at Traefik (an `inFlightReq` by source address would be one limit for all
   visitors), and none per client in the app for large bodies. What bounds the load holds for everyone
   together: two calculations at once and sixteen waiting, two large bodies at once, 2 MB per body, 10 s
   per upload.
-- **The rate limits of the security module would then count all visitors as one.** They are kept
+- **The rate limits of the security module count per visitor.** They are kept
   per address (the first entry of `X-Forwarded-For`, which Traefik sets to the address it sees) and
   per rule of `routeRules` in `nuxt.config.ts`: a request counts in the most specific rule that
-  matches it, and the routes of one rule share its count. If requests share one forwarded address,
-  each row below is one count for all visitors together, and a refused visitor waits until the
-  interval ends (up to 5 minutes); if the app sees the client's address, each row is a count per
-  visitor:
+  matches it, and the routes of one rule share its count. Each row below is a count per visitor
+  (address); a refused visitor waits until the interval ends (up to 5 minutes):
 
   | Rule (one count each) | Tokens per 5 minutes (configured) | Routes |
   | --- | --- | --- |
@@ -137,12 +133,10 @@ apart:
   and exactly the number passes (150, the 151st is refused).
 
   Prerendered pages and static files are served before the rate limiter and are not counted. The
-  numbers were chosen per visitor (the maps recalculate while typing); as counts for everyone they
-  would be low: about 150 calculations in 5 minutes on `/api/taxes` for all visitors of the
-  calculator. This is a question of the cluster (the client's address at Traefik:
-  `externalTrafficPolicy`, the infrastructure repo's), not of these numbers; they are left as they
-  are. To see it: two visitors on different networks who exhaust one count together share an
-  address.
+  numbers are chosen per visitor (the maps recalculate while typing). They rely on
+  `externalTrafficPolicy: Local`: with `Cluster` the source address can be rewritten on its way to
+  Traefik, and every row would become one count for all visitors together. To check it again:
+  compare `x-ratelimit-remaining` of requests from two networks; each must count down on its own.
 
 Tried on a laptop with the Traefik binaries 3.3.6 and 2.11.24 and the same middleware options in front
 of the build (2026-12-06): a stalled upload never reaches the app; a 2 MB batch with its 11 MB answer
