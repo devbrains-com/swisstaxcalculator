@@ -10,6 +10,7 @@ import {
   childRule,
   defaultInsuranceMaximum,
   fortuneRules,
+  hasItem,
   insuranceRule
 } from '../rules';
 
@@ -40,17 +41,33 @@ export const ar: CantonDeductionRules = {
       // Volljährigkeit sowie für jedes volljährige Kind in der beruflichen oder schulischen
       // Ausbildung bis zur Vollendung des 26. Altersjahres (11 600.–)". Law applied: under 4,
       // 4 to 14, from 15 (ESTV: under 5, 5 to 15, over 15)
-      childRule((age, index, ctx) =>
-        !hasChildDeduction(ctx, index)
-          ? undefined
-          : age < 4
-            ? 'SozKinderAlterUnter5_EK'
-            : age < 15
-              ? 'SozKinderAlterZwischen5und15_EK'
-              : age < 18
-                ? 'SozKinderAlterUeber15_EK'
-                : 'SozvolljKinder_EK'
-      )
+      // Until 2019 (version 1.1.2011, https://ar.clex.ch/api/de/versions/554/pdf_file#page=20,
+      // unchanged 2019, versions/1625): "1. für jedes minderjährige Kind ... Fr. 5 000.–; 2. für
+      // jedes Kind ... oder für volljährige Kinder, die in der beruflichen oder schulischen
+      // Ausbildung stehen Fr. 6 000.–" (FamAR report 2011, p. 24: "minderjährig 5'000, in
+      // Ausbildung / volljährig 6'000"). Weisung der Staatssteuerkommission «Kinderabzug» 2010,
+      // § 2.5: "Als schulische Ausbildung gilt bereits der Eintritt in den (allenfalls)
+      // zweijährigen Kindergarten"
+      // https://ar.ch/fileadmin/user_upload/Departement_Finanzen/Steuerverwaltung/Bibliothek/Staatssteuerkommission/Kinderabzug_2010.pdf#page=5
+      // Law applied: 6'000 for a child in kindergarten or at school (entered school stage) or of
+      // age; preschool 5'000. [approximation] without a school stage the ESTV items by age: under
+      // 7 (SozKinderAlterUnter7_EK) 5'000, from 7 (SozKinderAlterUeber6_EK) 6'000 (verified with
+      // the ESTV gross income sets 2010-2019)
+      childRule((age, index, ctx) => {
+        if (!hasChildDeduction(ctx, index)) return undefined;
+        if (hasItem(ctx, 'SozKinderAlterUnter7_EK')) {
+          const stage = ctx.household.childrenSchoolStage[index];
+          const inEducation = age >= 18 || (stage ? stage !== 'preschool' : age >= 7);
+          return inEducation ? 'SozKinderAlterUeber6_EK' : 'SozKinderAlterUnter7_EK';
+        }
+        return age < 4
+          ? 'SozKinderAlterUnter5_EK'
+          : age < 15
+            ? 'SozKinderAlterZwischen5und15_EK'
+            : age < 18
+              ? 'SozKinderAlterUeber15_EK'
+              : 'SozvolljKinder_EK';
+      })
     ]
   }),
   // [AR-StG-51] Art. 51 Abs. 1: married 150'000, others 75'000, "c) zusätzlich für jedes

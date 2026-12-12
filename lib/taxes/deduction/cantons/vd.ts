@@ -7,6 +7,7 @@ import { cantonIncomeRules } from '../common';
 import {
   CantonDeductionRules,
   DeductionRule,
+  childCount,
   fullSteps,
   insuranceRule,
   lawAmount,
@@ -36,17 +37,39 @@ const insurance = insuranceRule(
 export const estvAssumedRentShare = 0.25;
 
 export const rentExpenses = (ctx: Parameters<DeductionRule['apply']>[0]) =>
-  ctx.input.deductions?.rentExpenses ?? estvAssumedRentShare * ctx.household.netIncome;
+  ctx.input.deductions?.rentExpenses ??
+  ctx.input.ownHome?.rentalValue ??
+  estvAssumedRentShare * ctx.household.netIncome;
+
+/** Marker of the rent deductions: the rent (or the imputed rental value) was entered or estimated */
+export const rentSource = (ctx: Parameters<DeductionRule['apply']>[0]) =>
+  ctx.input.deductions?.rentExpenses === undefined && ctx.input.ownHome === undefined
+    ? ('estimate' as const)
+    : ('input' as const);
 
 /**
  * [VD-LI-39] Art. 39 LI: "La valeur locative ou le loyer net ... qui excède 20% de son revenu
  * net, peut être déduit jusqu'à concurrence de (6'800) francs au maximum"; the rent can not exceed
  * (11'100) francs for single persons, (13'700) for married persons and single parents (art. 43
- * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK)
+ * al. 2 let. c), "augmentés de (3'700) francs pour chaque enfant" (AbzMiete*_EK, MaxAbzMiete_EK).
+ * An owner (ownHome) deducts with the imputed rental value (the "valeur locative" of the law;
+ * the ESTV calculator only uses its rent field, enter the rental value there to compare).
+ * Joint children of cohabiting parents (jointChildren.ts): no supplement per child. The law
+ * gives it "pour chaque enfant mineur, en apprentissage ou aux études, dont le contribuable
+ * assume l'entretien complet" (art. 39 al. 2; instructions 2025, code 660: "par enfant dont
+ * l'entretien complet est assuré par la personne contribuable"), and the regulation that shares
+ * the part of the quotient between the parents extends the sharing to the insurance deduction,
+ * the deduction of art. 42 and the one of art. 42a only (RIFam art. 1 let. c, art. 12): a parent
+ * who shares the maintenance does not bear it completely, the ceiling is the one of a single
+ * person for both
  */
+/** The children are joint children the taxpayer has a part of (not all of) */
+const sharesChildren = (ctx: Parameters<DeductionRule['apply']>[0]) => (ctx.childShare ?? 1) < 1;
+
 const rent: DeductionRule = {
   id: 'AbzMiete_EK',
   name: 'Déduction pour frais de logement',
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
     const maximumRent =
@@ -54,11 +77,14 @@ const rent: DeductionRule = {
         ctx,
         h.married || h.singleParent ? 'AbzMietePauschalVerheiratet_EK' : 'AbzMietePauschalLedig_EK'
       ) +
-      h.children * tableValue(ctx, 'AbzMietePauschalKind_EK');
+      (sharesChildren(ctx) ? 0 : h.children) * tableValue(ctx, 'AbzMietePauschalKind_EK');
     const excess = Math.min(rentExpenses(ctx), maximumRent) - 0.2 * reineinkommen(ctx);
     // no rounding of the deduction itself: an instruction to round it to the franc (ESTV) was
     // NOT FOUND (law audit 2026); the taxable income is rounded by the tarif
-    return { amount: Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK')) };
+    return {
+      amount: Math.min(Math.max(0, excess), tableValue(ctx, 'MaxAbzMiete_EK')),
+      source: rentSource(ctx)
+    };
   }
 };
 
@@ -71,11 +97,15 @@ const rent: DeductionRule = {
  * 100 francs pour chaque tranche de revenu de 200 francs dépassant les limites". Law applied: the
  * income after the rent deduction of art. 39, the single parent amount only for single persons
  * living alone with children (ESTV: income before the rent deduction, also cohabiting persons).
- * Amounts: ESTV items SozBeschEK*_EK (SozBeschEKAlleinerzMitK_EK: single parent with one child)
+ * Amounts: ESTV items SozBeschEK*_EK (SozBeschEKAlleinerzMitK_EK: single parent with one child).
+ * Joint children: the amount per child by the share of the children, inside the limit and the
+ * reduction (RIFam art. 12: "la déduction pour contribuable modeste concernant l'enfant (art. 42,
+ * al. 2 LI)" is shared like the part of the quotient)
  */
 const lowIncome: DeductionRule = {
   id: 'SozBeschEK_EK',
   name: 'Déduction pour contribuable modeste',
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
     const single = tableValue(ctx, 'SozBeschEKledig_EK');
@@ -84,7 +114,7 @@ const lowIncome: DeductionRule = {
       single +
       (h.married ? tableValue(ctx, 'SozBeschEKverheiratet_EK') - single : 0) +
       (h.singleParent ? tableValue(ctx, 'SozBeschEKAlleinerzMitK_EK') - single - perChild : 0) +
-      h.children * perChild;
+      childCount(ctx) * perChild;
     const steps = startedSteps(reineinkommen(ctx), amount + 99, 200);
     return { amount: Math.max(0, amount - 100 * steps) };
   }
@@ -118,13 +148,17 @@ const familyStep: Record<number, number> = { 2022: 2000, 2023: 2100 };
 const family: DeductionRule = {
   id: 'SozFamAbzug_EK',
   name: 'Déduction pour couples mariés et familles monoparentales',
+  // joint children: the 1'000 per child by the share of the quotient, before the reduction
+  // (RIFam art. 12: "la déduction supplémentaire pour enfant (art. 42a, al. 2 LI)")
+  ownChildShare: true,
   apply: (ctx) => {
     const h = ctx.household;
-    if (!h.married && !h.singleParent && !(h.cohabiting && h.children > 0)) return undefined;
+    const children = childCount(ctx);
+    if (!h.married && !h.singleParent && !(h.cohabiting && children > 0)) return undefined;
     const amount =
       (h.married ? tableValue(ctx, 'SozVerheiratet_EK') : 0) +
       (h.singleParent ? tableValue(ctx, 'SozKindAlleinerzieher_EK') : 0) +
-      h.children * tableValue(ctx, 'SozminderjKinder_EK');
+      children * tableValue(ctx, 'SozminderjKinder_EK');
     const income = reineinkommen(ctx) + previousAmount(ctx, 'AbzMiete_EK');
     const limit1 = tableValue(ctx, 'SozFamAbzugSchwellwertAus1_EK');
     const limit2 = tableValue(ctx, 'SozFamAbzugSchwellwertAus2_EK');

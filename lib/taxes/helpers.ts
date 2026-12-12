@@ -1,7 +1,10 @@
 import { readdirSync } from 'fs';
 import path from 'path';
 import { dataParsedBasePath } from './constants';
-import { TaxInput } from './typesClient';
+import { dataFileExists } from './data/loader';
+import { isPensionCapitalSupported, pensionCapitalFirstYear } from './pensionCapital/provider';
+import { jointChildrenYears } from './cantonRules';
+import { TaxInput, TaxInputPerson } from './typesClient';
 
 export const isMarried = (taxInput: TaxInput) =>
   taxInput.relationship === 'm' || taxInput.relationship === 'rp';
@@ -67,7 +70,13 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   if (!getParsedTaxYears().includes(taxInput.year)) {
     fail(`Tax year ${taxInput.year} is not supported`);
   }
-  if (!isFiniteNumber(taxInput.fortune) || taxInput.fortune < 0) fail('Invalid fortune');
+  // negative only with an own home: other debts above the other assets, netted with the home
+  if (
+    !isFiniteNumber(taxInput.fortune) ||
+    (taxInput.fortune < 0 && taxInput.ownHome === undefined)
+  ) {
+    fail('Invalid fortune');
+  }
   if (!isNonNegativeInteger(taxInput.children)) fail('Invalid number of children');
   if (
     taxInput.childrenUnder18 !== undefined &&
@@ -104,6 +113,11 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   perChild(taxInput.childrenSchoolStage, 'childrenSchoolStage', (v) =>
     ['preschool', 'kindergarten', 'school'].includes(v)
   );
+  perChild(taxInput.childrenConfessions, 'childrenConfessions', (v) => confessions.includes(v));
+  // the income and wealth tax shares the church tax between the persons only
+  if (taxInput.childrenConfessions !== undefined && taxInput.calculationType !== 'capital') {
+    fail('childrenConfessions requires the calculation type capital');
+  }
   perChild(
     taxInput.childrenChildcareCosts,
     'childrenChildcareCosts',
@@ -115,8 +129,58 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   ) {
     fail('childrenChildcareCosts can not be combined with deductions.childcareCosts');
   }
+  if (taxInput.jointChildren !== undefined) {
+    const joint = taxInput.jointChildren as unknown;
+    if (typeof joint !== 'object' || joint === null || Array.isArray(joint)) {
+      fail('Invalid jointChildren');
+    }
+    const j = joint as Record<string, unknown>;
+    if (j.role !== 'main' && j.role !== 'other') fail('Invalid jointChildren.role');
+    if (taxInput.relationship !== 'c') fail('jointChildren requires the relationship c');
+    if (taxInput.calculationType !== 'incomeAndWealth') {
+      fail('jointChildren requires the calculation type incomeAndWealth');
+    }
+    // the rules of jointChildren.ts: read for these tax years and for minor children
+    if (!jointChildrenYears.includes(taxInput.year)) {
+      fail(`jointChildren is not supported for the tax year ${taxInput.year}`);
+    }
+    if (
+      taxInput.childrenAges?.some((age) => age >= 18) ||
+      (taxInput.childrenUnder18 !== undefined && taxInput.childrenUnder18 < taxInput.children)
+    ) {
+      fail('jointChildren requires minor children');
+    }
+  }
   if (taxInput.housing !== undefined && !['tenant', 'owner'].includes(taxInput.housing)) {
     fail('Invalid housing');
+  }
+  if (taxInput.ownHome !== undefined) {
+    const home = taxInput.ownHome as unknown;
+    if (typeof home !== 'object' || home === null || Array.isArray(home)) fail('Invalid ownHome');
+    const h = home as Record<string, unknown>;
+    const allowed = ['rentalValue', 'rentalValueBund', 'constructionYear', 'taxValue', 'mortgage'];
+    for (const key of Object.keys(h)) {
+      if (!allowed.includes(key)) fail(`Unknown field ownHome.${key}`);
+    }
+    if (!isFiniteNumber(h.rentalValue) || h.rentalValue < 0) fail('Invalid ownHome.rentalValue');
+    for (const key of ['rentalValueBund', 'taxValue', 'mortgage']) {
+      const value = h[key];
+      if (value !== undefined && (!isFiniteNumber(value) || value < 0)) {
+        fail(`Invalid ownHome.${key}`);
+      }
+    }
+    // a year after the tax year counts as new
+    if (h.constructionYear !== undefined && !isNonNegativeInteger(h.constructionYear)) {
+      fail('Invalid ownHome.constructionYear');
+    }
+    // the rent deductions of an owner follow from the home (VD: the imputed rental value)
+    if (taxInput.deductions?.rentExpenses !== undefined) {
+      fail('ownHome can not be combined with deductions.rentExpenses');
+    }
+    if (taxInput.housing === 'tenant') fail('ownHome can not be combined with housing tenant');
+    if (taxInput.calculationType !== 'incomeAndWealth') {
+      fail('ownHome requires the calculation type incomeAndWealth');
+    }
   }
   if (!Array.isArray(taxInput.persons)) fail('Invalid persons');
   const personsCount = taxInput.persons.length;
@@ -127,9 +191,10 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   if (personsCount === 2 && ['s', 'c'].includes(taxInput.relationship)) {
     fail('Invalid relationship for two persons');
   }
-  taxInput.persons.forEach((person, index) => {
-    const name = `person ${index + 1}`;
-    if (typeof person !== 'object' || person === null) fail(`Invalid ${name}`);
+  const validatePerson = (person: TaxInputPerson, name: string) => {
+    if (typeof person !== 'object' || person === null || Array.isArray(person)) {
+      fail(`Invalid ${name}`);
+    }
     // age in completed years at the end of the tax year
     if (!isNonNegativeInteger(person.age)) fail(`Invalid age of ${name}`);
     if (!confessions.includes(person.confession)) fail(`Invalid confession of ${name}`);
@@ -161,7 +226,12 @@ export const validateTaxInput = (taxInput: TaxInput) => {
     ) {
       fail(`Invalid pension fund deduction of ${name}`);
     }
-  });
+  };
+  taxInput.persons.forEach((person, index) => validatePerson(person, `person ${index + 1}`));
+  if (taxInput.jointChildren !== undefined) {
+    validatePerson(taxInput.jointChildren.partner, 'the partner of jointChildren');
+    validateAmounts(taxInput.jointChildren.partner.deductions, 'deductions of the partner');
+  }
 
   // Pension capital per beneficiary: the amounts of the persons add up to the total (fortune)
   if (
@@ -190,6 +260,33 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   const taxable = taxInput.persons.filter((person) => person.incomeType === 'taxable').length;
   if (taxInput.calculationType === 'incomeAndWealth' && taxable > 0 && taxable < personsCount) {
     fail('Taxable incomes can not be combined with gross or net incomes');
+  }
+  // the imputed rental value and the deductions of the home are part of a taxable income
+  if (taxable > 0 && taxInput.ownHome !== undefined) {
+    fail('ownHome requires gross or net incomes');
+  }
+
+  // Combinations of year, canton and calculation type without data (checked before any data is
+  // loaded): pension capital taxes are defined from 2022; gross / net incomes need the deductions
+  // of the confederation and the canton (2027: published by ESTV for a few cantons only)
+  if (
+    taxInput.calculationType === 'capital' &&
+    !isPensionCapitalSupported(taxInput.cantonId, taxInput.year)
+  ) {
+    fail(
+      `Pension capital taxes are not available for the tax year ${taxInput.year} ` +
+        `(supported from ${pensionCapitalFirstYear})`
+    );
+  }
+  if (
+    taxInput.calculationType === 'incomeAndWealth' &&
+    taxable === 0 &&
+    [0, taxInput.cantonId].some((id) => !dataFileExists(`${taxInput.year}/deductions/${id}.json`))
+  ) {
+    fail(
+      `Deductions for tax year ${taxInput.year} (canton ${taxInput.cantonId}) are not available. ` +
+        'Use incomeType "taxable" or a tax year released by ESTV.'
+    );
   }
 };
 

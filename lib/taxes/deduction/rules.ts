@@ -10,12 +10,21 @@
  */
 import { chf, multiplyPercent } from '~/lib/utils/money';
 import { byYear } from '../cantonRules';
-import { TaxGrossNetDetail, TaxInput } from '../typesClient';
+import type { ChildAllocation } from '../jointChildren';
+import { TaxDeductionSource, TaxGrossNetDetail, TaxInput } from '../typesClient';
 import { taxDeductionsPerson } from './constants';
 import { Household, isDependentChild } from './household';
 import { TaxDeductionTableExtended, TaxDeductionTableItem } from './types';
 
 export type Jurisdiction = 'canton' | 'bund';
+
+/**
+ * Where the amount of a deduction comes from (a marker for the display, never used by the
+ * calculation): 'input' = an amount the user entered, 'estimate' = an assumption used because
+ * nothing was entered (ESTV premiums, estimated rent), 'flat' = a statutory flat rate instead of
+ * the actual costs, 'law' = a fixed deduction of the law (default)
+ */
+export type DeductionSource = TaxDeductionSource;
 
 /** A calculated deduction of one jurisdiction */
 export interface DeductionAmount {
@@ -23,6 +32,7 @@ export interface DeductionAmount {
   name: string;
   target: string;
   amount: number;
+  source: DeductionSource;
 }
 
 export interface DeductionContext {
@@ -37,7 +47,24 @@ export interface DeductionContext {
   previous: DeductionAmount[];
   /** Taxable fortune of the canton (income rules, e.g. BE low income deduction) */
   taxableFortune: number;
+  /**
+   * Joint children of cohabiting parents (jointChildren.ts): what this taxpayer gets for the
+   * children in this jurisdiction; undefined for children of the taxpayer alone
+   */
+  joint?: ChildAllocation;
+  /**
+   * Joint children: the share of the children a rule with ownChildShare counts (see childCount);
+   * 1 otherwise
+   */
+  childShare?: number;
 }
+
+/**
+ * The children a rule counts in its formula: all of them, or the share of this taxpayer in joint
+ * children of cohabiting parents (a fraction: two joint children shared by halves count as one).
+ * For rules with caps, thresholds or reductions (DeductionRule.ownChildShare).
+ */
+export const childCount = (ctx: DeductionContext) => ctx.household.children * (ctx.childShare ?? 1);
 
 export interface RuleResult {
   target?: string;
@@ -46,6 +73,8 @@ export interface RuleResult {
   name?: string;
   /** Table item for the display name */
   tableId?: string;
+  /** Origin of the amount (default: source of the rule) */
+  source?: DeductionSource;
 }
 
 export interface DeductionRule {
@@ -54,6 +83,15 @@ export interface DeductionRule {
   /** Display name (default: name of the table item) */
   name?: string;
   tableId?: string;
+  /** Origin of the amounts of this rule (default: 'law') */
+  source?: DeductionSource;
+  /**
+   * Joint children of cohabiting parents: the rule counts the share of the children itself
+   * (childCount), inside its caps, thresholds and reductions. Other rules are evaluated with
+   * and without the children and the taxpayer gets its share of the difference, which is the
+   * same for amounts per child.
+   */
+  ownChildShare?: boolean;
   apply: (ctx: DeductionContext) => RuleResult[] | RuleResult | undefined;
 }
 
@@ -176,7 +214,13 @@ export const insurancePremiums = (ctx: DeductionContext) => {
   let total = 0;
   for (const p of adults) total += p;
   for (const p of children) total += p;
-  return { adults, children, total };
+  // marker: a premium was not entered and the ESTV assumption is used instead
+  const estimated =
+    input.persons
+      .slice(0, household.adults)
+      .some((p) => p.deductions?.insurancePremiums === undefined) ||
+    (household.children > 0 && kidsTotal === undefined);
+  return { adults, children, total, estimated };
 };
 
 /**
@@ -190,7 +234,13 @@ export const insuranceRule = (
 ): DeductionRule => ({
   id: 'KKSpar_EK',
   name: taxDeductionsPerson.insurancePremiums.label.de,
-  apply: (ctx) => ({ amount: Math.min(insurancePremiums(ctx).total, maximum(ctx)) })
+  apply: (ctx) => {
+    const premiums = insurancePremiums(ctx);
+    return {
+      amount: Math.min(premiums.total, maximum(ctx)),
+      source: premiums.estimated ? 'estimate' : 'input'
+    };
+  }
 });
 
 /**
@@ -203,6 +253,7 @@ export const flatInsuranceRule = (
 ): DeductionRule => ({
   id: 'KKSpar_EK',
   name: taxDeductionsPerson.insurancePremiums.label.de,
+  source: 'flat',
   apply: (ctx) => ({ amount: Math.max(0, amount(ctx)) })
 });
 
@@ -313,17 +364,21 @@ export const childcareMaxAge = 14;
 /**
  * Third-party childcare costs per child: the entered costs per child (childrenChildcareCosts), else
  * [assumption, DOCUMENT ONLY] the entered total split equally between the children under 14; 0 for
- * children of 14 and older (not deductible)
+ * children of 14 and older (not deductible). maxAge: a cantonal age limit of former law (ZG until
+ * 2011: under 16)
  */
-export const childcareCostsPerChild = (ctx: DeductionContext): number[] => {
+export const childcareCostsPerChild = (
+  ctx: DeductionContext,
+  maxAge = childcareMaxAge
+): number[] => {
   const { input, household } = ctx;
   const ages = household.childrenAges;
   const perChild = input.childrenChildcareCosts;
-  if (perChild) return ages.map((age, i) => (age < childcareMaxAge ? perChild[i] : 0));
+  if (perChild) return ages.map((age, i) => (age < maxAge ? perChild[i] : 0));
   const total = input.deductions?.childcareCosts ?? 0;
   let eligible = 0;
-  for (const age of ages) if (age < childcareMaxAge) eligible++;
-  return ages.map((age) => (total > 0 && age < childcareMaxAge ? total / eligible : 0));
+  for (const age of ages) if (age < maxAge) eligible++;
+  return ages.map((age) => (total > 0 && age < maxAge ? total / eligible : 0));
 };
 
 /**
@@ -332,10 +387,10 @@ export const childcareCostsPerChild = (ctx: DeductionContext): number[] => {
  * cumulative; [convention] LU, NW, ZG: same per-child reading, the laws grant both deductions per
  * child)
  */
-export const ownChildcareRule = (maxAge: number): DeductionRule => ({
+export const ownChildcareRule = (maxAge: number, costsMaxAge = childcareMaxAge): DeductionRule => ({
   id: 'EigenBetr_EK',
   apply: (ctx) => {
-    const costs = childcareCostsPerChild(ctx);
+    const costs = childcareCostsPerChild(ctx, costsMaxAge);
     return ctx.household.childrenAges.map((age, index) => ({
       target: `K${index + 1}`,
       amount: age < maxAge && !(costs[index] > 0) ? tableValue(ctx, 'EigenBetr_EK') : 0
@@ -351,13 +406,13 @@ export const ownChildcareRule = (maxAge: number): DeductionRule => ({
  * Social deductions on the fortune of the ESTV items:
  * - married: SozVerheiratet_VM
  * - others: SozLedigMitOhneKinder_VM, or SozLedigOhneKinder_VM / SozAlleinerzieher_VM (persons
- *   with children: singleParent 'withChildren' also cohabiting persons, 'withMinors' single or
- *   cohabiting persons with a minor child, 'singleOnly' only single persons living alone with
+ *   with children: singleParent 'withChildren' also cohabiting persons, 'singleWithMinors' single
+ *   persons living alone with a minor child, 'singleOnly' only single persons living alone with
  *   children); parentAmount can change the amount of a parent (VS cohabiting persons)
  * - per child: SozKind_VM for all children, minors only or the children counted by a function
  */
 export const fortuneRules = (options: {
-  singleParent: 'withChildren' | 'withMinors' | 'singleOnly';
+  singleParent: 'withChildren' | 'singleWithMinors' | 'singleOnly';
   children: 'all' | 'minors' | ((ctx: DeductionContext) => number);
   parentAmount?: (ctx: DeductionContext, amount: number) => number;
 }): DeductionRule[] => [
@@ -376,8 +431,8 @@ export const fortuneRules = (options: {
       const parent =
         options.singleParent === 'withChildren'
           ? h.unmarriedWithChildren
-          : options.singleParent === 'withMinors'
-            ? h.minors > 0
+          : options.singleParent === 'singleWithMinors'
+            ? h.single && h.minors > 0
             : h.singleParent;
       if (!parent) {
         return {

@@ -4,6 +4,7 @@ import {
   getPersonalTaxChurches,
   isPersonalTaxChurchPartForAnySpouse,
   getStatutoryPersonalTax,
+  isPersonalTaxExempt,
   personalTaxMinimumAge
 } from '../cantonRules';
 import { PersonnelTaxItem } from './types';
@@ -17,13 +18,23 @@ const getChurchPart = (item: PersonnelTaxItem, confession: TaxConfession, canton
   return item.church?.[confession] ?? 0;
 };
 
-export const calculateTaxesPersonnel = (taxInput: TaxInput) => {
-  // The personal tax is due by adults only
-  const adults = taxInput.persons.filter((person) => person.age >= personalTaxMinimumAge);
-  if (adults.length === 0) return chf(0);
-
+/**
+ * Personal taxes of the taxpayer. assessed: the yearly income before deductions (undefined: not
+ * known), whether there is any wealth, and the tariff of the assessment, for the exemptions that depend on them (GE)
+ */
+export const calculateTaxesPersonnel = (
+  taxInput: TaxInput,
+  assessed?: { income: number | undefined; wealth: boolean; splitting: boolean }
+) => {
   // [TI-LT-290] statutory amounts override the personal taxes probed from the ESTV calculator
-  const statutory = getStatutoryPersonalTax(taxInput.cantonId);
+  const statutory = getStatutoryPersonalTax(taxInput.cantonId, taxInput.year);
+
+  // The personal tax is due by adults only
+  const minimumAge = statutory?.minimumAge ?? personalTaxMinimumAge;
+  const adults = taxInput.persons.filter((person) => person.age >= minimumAge);
+  if (adults.length === 0) return chf(0);
+  if (assessed && isPersonalTaxExempt(taxInput.cantonId, assessed)) return chf(0);
+
   if (statutory) {
     return chf(statutory.amount * (statutory.perPerson ? adults.length : 1));
   }

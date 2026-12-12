@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { calculateTaxesIncomeAndFortune } from '..';
 import { getTaxInputForTest } from '../../test/helpers';
-import { TaxRelationship, TaxConfession } from '../../typesClient';
+import { TaxRelationship, TaxConfession, TaxInput } from '../../typesClient';
 
 describe('taxes', () => {
   test.each<{ relationship: TaxRelationship; income: number; expected: number }>([
     { relationship: 's', income: 14500, expected: 0 },
-    { relationship: 's', income: 14600, expected: 1 },
+    // DBG Art. 36 Abs. 3: amounts under 25 CHF are not levied (17'700: 24.64, ESTV 0)
+    { relationship: 's', income: 14600, expected: 0 },
+    { relationship: 's', income: 17600, expected: 0 },
+    { relationship: 's', income: 17700, expected: 0 },
     { relationship: 's', income: 17800, expected: 25 },
     { relationship: 's', income: 17899, expected: 25 },
     { relationship: 's', income: 17900, expected: 26 },
@@ -24,6 +27,47 @@ describe('taxes', () => {
         await getTaxInputForTest({ cityId: 66, relationship, income, incomeType: 'taxable' })
       );
 
+      expect(result.taxesIncomeBund).toEqual(expected);
+    }
+  );
+
+  // [FED-DBG-36-3] the cutoff applies to the exact amount after the child reduction, before the
+  // rounding to the franc; values: ESTV calculator (API_calculateSimpleTaxes, Zürich)
+  test.each<{
+    year: number;
+    relationship: TaxRelationship;
+    children: number;
+    income: number;
+    expected: number;
+  }>([
+    { year: 2022, relationship: 's', children: 0, income: 17700, expected: 0 },
+    { year: 2022, relationship: 's', children: 0, income: 17800, expected: 25 },
+    { year: 2023, relationship: 's', children: 0, income: 18000, expected: 0 },
+    { year: 2023, relationship: 's', children: 0, income: 18100, expected: 25 },
+    { year: 2024, relationship: 's', children: 0, income: 18200, expected: 0 },
+    { year: 2024, relationship: 's', children: 0, income: 18300, expected: 25 },
+    { year: 2025, relationship: 's', children: 0, income: 18400, expected: 0 },
+    { year: 2025, relationship: 's', children: 0, income: 18500, expected: 25 },
+    { year: 2026, relationship: 's', children: 0, income: 18400, expected: 0 },
+    { year: 2026, relationship: 's', children: 0, income: 18500, expected: 25 },
+    // parents: tarif less 263 per child (2026: 55'900 → 24.x, not levied; 56'000 → 289 − 263)
+    { year: 2026, relationship: 'm', children: 1, income: 55900, expected: 0 },
+    { year: 2026, relationship: 'm', children: 1, income: 56000, expected: 26 }
+  ])(
+    'federal minimum: $year $relationship children=$children $income -> $expected',
+    async ({ year, relationship, children, income, expected }) => {
+      const input = await getTaxInputForTest({
+        cityId: 261,
+        relationship,
+        children,
+        income,
+        incomeType: 'taxable'
+      });
+      const result = await calculateTaxesIncomeAndFortune({
+        ...input,
+        year,
+        childrenAges: Array(children).fill(10)
+      } as TaxInput);
       expect(result.taxesIncomeBund).toEqual(expected);
     }
   );
@@ -220,6 +264,9 @@ describe('taxes', () => {
       taxesFortuneCity: 551,
       taxesFortuneChurch: 66
     },
+    // City of Basel: no municipal tax is levied (StG BS § 2 Abs. 3), the canton levies 100 % of the
+    // cantonal tax. Like the ESTV data (factors 50 / 50) and calculator, the engine shows it as a
+    // canton and a city half (docs/estv-differences.md); the sums 21'750 / 2'800 are the full tax.
     {
       cityId: 2701,
       cityName: 'Basel (BS)',
@@ -227,11 +274,11 @@ describe('taxes', () => {
       confession: 'protestant',
       fortune: 500000,
       income: 100000,
-      taxesIncomeCanton: 21750,
-      taxesIncomeCity: 0,
+      taxesIncomeCanton: 10875,
+      taxesIncomeCity: 10875,
       taxesIncomeChurch: 1740,
-      taxesFortuneCanton: 2800,
-      taxesFortuneCity: 0,
+      taxesFortuneCanton: 1400,
+      taxesFortuneCity: 1400,
       taxesFortuneChurch: 0
     },
     {
@@ -308,7 +355,7 @@ describe('taxes', () => {
     }
   );
 
-  test.only.each<{
+  test.each<{
     cityId: number;
     cityName: string;
     relationship: TaxRelationship;

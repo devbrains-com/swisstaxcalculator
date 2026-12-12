@@ -12,7 +12,7 @@ Examples: tax year 2026, taxable income / taxable fortune in CHF, values measure
 | 2 | TI | Income tarif thresholds 2026 / 2027 | [LT Art. 35](https://m3.ti.ch/CAN/RLeggi/public/index.php/raccolta-leggi/legge/num/580), [TI calculator](https://www4.ti.ch/dfe/dc/sportello/calcolatori-dimposta/iors) · [TI-LT-35](legal-references.md#ti-lt-35-ti-income-tarif-2026--2027) | thresholds of Art. 35 LT | thresholds +100 | Arbedo-Castione, single, 120'000, cantonal tax | 11'334 | 11'321 | `getTarifThresholdCorrection` |
 | 3 | FR | Income tax scale | [LICD Art. 37](https://bdlf.fr.ch/app/fr/texts_of_law/631.1), [barème](https://www.fr.ch/document/491766) · [FR-LICD-37](legal-references.md#fr-licd-37-fr-income-tax-scale) | stepped rate per 100 CHF, minimal rate 1 % for families | linear rate | Châtillon, married, 25'000, cantonal tax | 694 | 691 | `isSteppedRateScale`, `getSteppedScaleRate` |
 | 3b | FR | Rounding of the taxable income | [LICD Art. 37 al. 4](https://bdlf.fr.ch/app/fr/texts_of_law/631.1) · [ROUND](legal-references.md#round-rounding-before-applying-the-tarif) | ↓100 | not rounded | Cugy 2023, single, protestant, 3 children, 47'350, cantonal tax | 2'303 | 2'305 | `getTaxableAmountRounding` |
-| 5 | VS | Family rebate for cohabiting couples | [LF Art. 32 al. 3 lit. c](https://lex.vs.ch/app/fr/texts_of_law/642.1) · [VS-LF](legal-references.md#vs-lf-vs-income-tax) | no rebate | rebate 35 % (680–4'900) | Brig-Glis, cohabiting, 2 children, 80'000, cantonal tax | 5'304 | 3'238 | `isFamilyTaxRebateEligible` |
+| 5 | VS | Family rebate for cohabiting couples | [LF Art. 32 al. 3 lit. c](https://lex.vs.ch/app/fr/texts_of_law/642.1) · [VS-LF](legal-references.md#vs-lf-vs-income-tax) | no rebate; half of it each for the joint children of cohabiting parents (art. 32 al. 3 let. a, SCC «Tabelle explicative» case 14.8) | rebate 35 % (680–4'900) | Brig-Glis, cohabiting, 2 children, 80'000, cantonal tax | 5'304 | 3'238 | `getFamilyTaxRebateShare` |
 | 6 | VS | Indexed tarif: calculation method | [Calcul IC](https://www.vs.ch/documents/508074/628286/Calcul_IC_site_FR.pdf/1b3253e2-8f6c-9115-a982-4b0c1fa4a2d8), [Calcul COM](https://www.vs.ch/documents/508074/628286/Calcul_COM_site_FR.pdf/22b1b25c-608c-2163-17a2-4d616b786ab0) · [VS-LF](legal-references.md#vs-lf-vs-income-tax) | truncate per 10 % step, rate 4 decimals | exact division, rate not rounded | Brig-Glis, single, 2 children, 80'000, cantonal tax | 3'237 | 3'238 | `getIndexedRateIncome` |
 | 7 | VD | Child cap of the quotient familial | [LI Art. 43](https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/21001_2025.pdf) (Instructions générales, code 820) · [VD-LI-43](legal-references.md#vd-li-43-vd-quotient-familial) | threshold per year: 2022 201'100 + 22'300, 2023 206'600 + 22'900, 2024 210'100 + 23'300, 2025–2027 212'900 + 23'600 per child | 200'900 + 22'300 per child | Aigle, single, 2 children, 250'000, cantonal tax | 33'452 | 33'922 | `getQuotientChildCapThreshold` |
 | 8 | LU | Maximum fortune tax burden | [StG § 62 Abs. 2, § 259c](https://srl.lu.ch/app/de/texts_of_law/620) · [LU-StG-62](legal-references.md#lu-stg-62-lu-maximum-burden-höchstbelastung) | canton + municipality + church ≤ 3.0 ‰ (2020–2023: 3.5 ‰) | not applied | Doppleschwand, single, roman catholic, 200'000 fortune, fortune taxes | 600 | 623 | `getMaximumFortuneTaxBurden` |
@@ -32,11 +32,14 @@ Examples: tax year 2026, taxable income / taxable fortune in CHF, values measure
 | 16a | SO | Personal tax Däniken | [SO list 2026](https://so.ch/fileadmin/internet/vwd/vwd-agem/pdf/Gemeindefinanzen/Statistik/2026/Statistische_Mitteilung_Steuern_und_Gebuehren_2026_V3.0.pdf) · [PERS-ESTV](legal-references.md#pers-estv-estv-brochure-personalsteuer--kopfsteuer) | 30 + 20 | 60 | Däniken, single, personal tax | 50 | 60 | `data/raw/2026/personalTaxes.json` |
 | 16b | VS | Personal tax Evolène | [Bulletin communal 12/2025](https://www.commune-evolene.ch/data/documents/actualites/AP/CommuneEvolene_bulletininfo_dcembre2025_PROD.pdf) · [PERS-ESTV](legal-references.md#pers-estv-estv-brochure-personalsteuer--kopfsteuer) | 20 | 24 | Evolène, single, personal tax | 20 | 24 | `data/raw/2026/personalTaxes.json` |
 | 16c | SO | Church personal tax of married couples | [StG § 73, VVStG § 37](https://bgs.so.ch/app/de/texts_of_law/614.11) · [PERS-ESTV](legal-references.md#pers-estv-estv-brochure-personalsteuer--kopfsteuer) | per person with the own church parish amount | confession of the first person for both | Zullwil 2022, married (none / roman catholic), personal tax | 140 | 120 | `calculateTaxesPersonnel` |
+| 16d | AR | Municipal multiplier of Hundwil 2013 | [Rechenschaftsbericht 2013 AR, p. 75](https://ar.ch/fileadmin/user_upload/Regierungsrat/Rechenschaftsberichte/RechenschaftsBericht2013.pdf) · [AR-HUNDWIL-2013](legal-references.md#ar-hundwil-2013-hundwil-ar-municipal-multiplier-2013) | 4.30 units (430 %) | 43 % in the export (`IncomeRateCity`; the wealth multiplier of the same record is 430) | Hundwil 2013, single, 123'456, municipal tax | 12'163 | 1'216 | `taxFactorCorrections` |
 | 17 | TG | Rate for married couples / single parents | [StG § 37 Abs. 2](https://www.rechtsbuch.tg.ch/app/de/texts_of_law/640.1), [StP 37 Nr. 1](https://steuerpraxis.tg.ch/steuerpraxis/2026-09/stp-37-nr-1-berechnung-einkommenssteuer) · [TG-StP-37](legal-references.md#tg-stp-37-tg-rate-for-married-couples-and-single-parents) | rate of income / 2 rounded to 4 decimals, tax rounded to 5 Rappen | rate not rounded | Arbon, married, 1'200'000, municipal tax | 159'113 | 159'114 | `getSplittingRateDecimals` |
 | 18 | NE | Rounding of the taxable fortune 2022–2024 | [LCdir art. 53 al. 4](https://rsn.ne.ch/DATA/program/books/rsne/pdf/631.0.pdf) · [ROUND](legal-references.md#round-rounding-before-applying-the-tarif) | ↓1'000 | not rounded (2022–2024) | Cortaillod 2024, single, 654'321 fortune, cantonal fortune tax | 2'428 | 2'429 | `getTaxableAmountRounding` |
 | 19 | LU | Maximum income tax burden: rounding of the proportional reduction | [StG § 62 Abs. 1](https://srl.lu.ch/app/de/texts_of_law/620) · [LU-StG-62](legal-references.md#lu-stg-62-lu-maximum-burden-höchstbelastung) | reduction per component, each rounded | other rounding (±1) | Willisau 2022, single, roman catholic, 3 children, 1'250'000, municipal tax | 145'906 | 145'905 | `getMaximumIncomeTaxBurden` |
 | 20 | GR | Rounding of the splitting 2022 | – (rounding) | divided income not rounded | other rounding (±1, 2022 only) | Lantsch/Lenz 2022, single, 1 child, 312'345, municipal tax | 21'840 | 21'839 | `getSplittingMethod` |
 | 21 | BL | Church tax of married couples with mixed confessions | [KirchG § 8a](https://bl.clex.ch/app/de/texts_of_law/191) · [BL-KirchG-8a](legal-references.md#bl-kirchg-8a-bl-church-taxes) | half of the tax per spouse, each rounded | other rounding (±1) | Allschwil 2025, married (roman / reformed), 3 children, 312'345, church tax | 2'447 | 2'446 | `calculateTaxesCantonAndCity` |
+| 22 | GE | Wealth allowance of a cohabiting parent | [LIPP art. 58](https://silgeneve.ch/legis/data/rsg_d3_08.htm), ATA/560/2021 (the double amount needs a household kept alone) | 87'872 + 43'936 per child | 175'743 + 43'936 per child | Aire-la-Ville 2026, cohabiting, 1 child, wealth 300'000: taxable wealth | ESTV + 87'871 | – | `lib/taxes/deduction/cantons/ge.ts` (`singleParent: 'singleWithMinors'`) |
+| 23 | GE | Personal tax: exemption | [LCP art. 377 let. c](https://silgeneve.ch/legis/data/rsg_d3_05.htm) · [GE-LCP-377](legal-references.md#ge-lipp-41-ge-lcp-377-ge-cohabiting-persons-personal-tax) | none without wealth and with a yearly income before deductions up to 3'400 (5'000 with the splitting); applied to gross salaries | 25 | Aire-la-Ville 2026, single, gross salary 3'000, no wealth | 0 | 25 | `isPersonalTaxExempt` |
 Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tarif/index.ts`](../lib/taxes/tarif/index.ts), [`lib/taxes/tarif/provider.ts`](../lib/taxes/tarif/provider.ts), [`lib/taxes/factor/index.ts`](../lib/taxes/factor/index.ts), [`lib/taxes/income/index.ts`](../lib/taxes/income/index.ts), [`lib/taxes/personnel/`](../lib/taxes/personnel/).
 
 ## ESTV behavior applied (no legal source found)
@@ -59,12 +62,20 @@ Code: [`lib/taxes/cantonRules.ts`](../lib/taxes/cantonRules.ts), [`lib/taxes/tar
 
 | Canton | Rule | Missing input |
 | --- | --- | --- |
-| BE | Art. 66 fortune tax limit | wealth yield |
-| BS | § 52 fortune tax limit | wealth yield |
+| BE | Art. 66 fortune tax limit | wealth yield (ESTV's detailed calculator applies it with the yield of its budget, 0 if none is entered; its simple calculator does not). Applied here where the full yield is known: an own home as the only wealth, no other assets or debts ([BE-StG-66](legal-references.md#be-stg-66-be-fortune-tax-limit-vermögenssteuerbremse)) |
+| BS | § 52 fortune tax limit | wealth yield (as BE) |
 | AG | § 56 limit to 70 % of the net income | net income |
 | TI | Art. 49a wealth tax brake (on request) | wealth yield, request |
 | NW, OW | Real estate minimum taxes | real estate |
 | SZ, ZG, SO | Church tax of mixed-confession families (§ 9 Abs. 4 / § 169 Abs. 2 / § 249 Abs. 3) | children's confession |
+| BL | Income and wealth tax: share of the children in the church tax of a mixed-confession family ([agreement § 1](https://www.ref-bl.ch/rechtstext/5.16): one third, half with a single parent). Applied to pension capital with `childrenConfessions`; the income and wealth tax shares between the persons only (children following their parents) | children's confession |
+
+## Tax years 2010-2021
+
+The older years are verified with one coverage set and one gross income set per year (2010-2021).
+Their year-specific rules (ESTV behaviour of those years, law history) and the accepted
+differences are listed in [tax-years.md](tax-years.md#verification-of-the-older-years); the tests
+use the same deviation rules and delta pins as 2022-2026.
 
 ## Gross incomes: deductions (2026)
 
@@ -143,6 +154,29 @@ Year coverage of law amounts (`lawAmount`: a key applies until the next key): NO
 
 Not modeled: incapacity for work of adult children, education away from home, support and AHV/IV pensioner deductions, FR / VD / GE life insurance and savings interest parts, GE half charges, VS income and fortune conditions of supported children (directive 7.09), SZ assessment of the pending capital tax appeal (pension capital section).
 
+### Pension fund estimate
+
+Without an entered contribution (`pkDeduction`), the engine can estimate the employee's pension fund contribution from the gross salary (`estimateBvgEmployeeContribution` in `lib/taxes/socialSecurity.ts`) with the formula of the ESTV calculator: half of the BVG retirement credit of the age (7 / 10 / 15 / 18 %) on the coordinated salary, plus 3.5 % of the salary above the BVG upper limit at any age, rounded to the franc. Reference: [`data/fixtures/bvg/estv.json`](../data/fixtures/bvg/estv.json) (3'538 cases: 2010-2027, ages 17-70, salaries 20'000 to 1'000'000 with the limits of every year, single and married), generator `lib/taxes/estv/bvgFixtures.ts`, test [`bvgEstimate.test.ts`](../lib/taxes/test/bvgEstimate.test.ts), which also checks every person of the detailed sets above. Equal to ESTV except:
+
+| Case | Ours | ESTV | Reason |
+| --- | --- | --- | --- |
+| Age under 18 or past the AHV reference age | no pension fund (default) | contributions at any age | BVG Art. 7 and 13: insured from the year after the 17th birthday to the reference age (`isBvgInsuredAge`; the year in which it is reached counts as insured). Without a sex it uses the reference age of men (65; women born up to 1963 reach it earlier, AHV 21). Continued insurance up to 70 (BVG Art. 33b) depends on the regulations and is not assumed: an entered contribution («Eigener Betrag», also CHF 0) records active coverage, «Keine Pensionskasse» no active coverage (ESTV circular 18a, 5.7 f) |
+| Salary above 10 × the upper limit (2026: 907'200) | 3.5 % up to that salary | 3.5 % of the whole salary | BVG Art. 79c: the insurable salary is limited to ten times the upper limit |
+| 2012 | limits 2011/2012: 20'880 / 24'360 / 83'520 / 3'480 | limits of 2013 (21'060 / 24'570 / 84'240 / 3'510) | BVV 2 Art. 3a, 5: adjusted 1.1.2011 and 1.1.2013, not 2012 |
+| 2027 | 23'040 / 26'880 / 92'160 / 3'840 | limits of 2025/2026 (fixture of December 2026) | Federal Council 2.10.2026 (AHV/IV pension adjustment 2027) |
+
+## Own home (2026)
+
+Reference: ESTV detailed calculator with the budget entries for the imputed rental value, debt interest and maintenance, [`data/fixtures/home/2026.json`](../data/fixtures/home/2026.json): Zürich, Bern, Luzern, Zug, Lausanne, Genève, 5 households each. Test: [`estvHomeFixtures.test.ts`](../lib/taxes/test/estvHomeFixtures.test.ts), every difference pinned per case.
+
+| Item | Result |
+| --- | --- |
+| All components | equal in 24 of 30 cases (ZH, LU, ZG, GE: all cases) |
+| BE 250'000 | fortune taxes: ESTV applies the art. 66 limit with the yield of the home; not applied here, the other wealth (500'000) has a yield that is not an input |
+| BE 200'000 (home only) | art. 66 applied: canton and municipality equal (the minimum of 2.4 ‰); ESTV shows a church fortune tax of 1 franc without a confession, ours 0 |
+| VD 250'000 | maintenance: flat rate 7'200 > entered 2'000 deducted (ESTV: the entered costs for the canton) |
+| VD 140'000 + 50'000, VD 200'000, VD 45'000 | the VD art. 42a / art. 42 differences of the gross income set |
+
 ## Pension capital (2026)
 
 Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 22 cases per canton (single / married, capital 10'000 to 5'000'000, church members, children, registered partners, cohabiting). Rules: [legal register](legal-references.md#pension-capital-kapitalleistungen-aus-vorsorge), code `lib/taxes/pensionCapital/provider.ts`. Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/).
@@ -177,6 +211,7 @@ Law applied, not measured against ESTV (no comparable fixture case; official exa
 | TI | Each payment converted with its beneficiary's coefficient (federal table by age and sex), annuities summed, rounded once (Circolare 3/2009) | 700 000 man 51 + 300 000 woman 44 → annuity 34 217 (ESTV would use 5.06 % of 1 000 000 = 50 600) |
 | VS | Federal table by age and sex of each beneficiary (SCC calculator) | Agarn 500 567, canton: man 65 16 402.40, woman 65 15 459.95, man 60 14 831.80, woman 60 14 159.15 (output in whole francs: 16 402, 15 460, 14 832, 14 159); city 20 020 (500 567), 49 380 (1 234 567); 10 099: canton 200, city 260 |
 | BS, BL | Payments of the spouses taxed separately (BS § 39, BL § 36) | two payments of 100 000 = 2 × the tax of one payment of 100 000 |
+| BL | Church tax of a family of more than one confession: the spouses and the children as a group one third each, a single parent and the children half each, the children's share by the number of children per confession ([agreement of the churches of 23 May 2000 § 1](https://www.ref-bl.ch/rechtstext/5.16), [BL-KirchG-8a]). Input `childrenConfessions`; ESTV has no confession of the children and returns the tax without a share of the children | Aesch, m, 500 000, reformed spouse, spouse and 2 children without confession: church 233 (ESTV 350); single reformed parent, 2 children without confession: 350 (ESTV 700) |
 | GR | Annual amount 1/15 not rounded (Art. 40a) | Chur, s, 350 000: canton 6 061 (with the CHF 100 floor: 6 030) |
 | FR 2022 | Art. 39 version 2022 (40k 2 %, 40k 3 %, 50k 4 %, 60k 5 %, rest 6 %, family deduction 5 000, exempt below 5 000, fixed rates) | 100 000 single: canton 2 800 |
 | VD 2022–2025 | Art. 49: one fifth of the rates since 1.1.2022 (former definition: 0.33 of the ordinary tax) | – |
@@ -184,4 +219,4 @@ Law applied, not measured against ESTV (no comparable fixture case; official exa
 
 Conventions (law and official practice silent, ESTV behaviour kept): capital rounded down to 100 in TG; no rounding of the capital in SO, SG, BL, GE; amount after the family divisor rounded down to 100 in NW, SH, SZ; SZ annual amount rounded down to 100 and maximum of the unrounded capital; AI minimum on the capital as paid; TI individual annuities truncated to the franc; payable amounts output in whole francs (official: CHF 0.05 in ZH, VS, NE). Supported by general statutory rounding rules (cited in the code): capital floors in AR, AI, LU, NW, ZG, JU, FR, VD, SZ, ZH, VS, UR. SZ: the cap of 1.5 % (§ 38, version of 21.5.2025) is applied; the cantonal tax administration assesses with the former 2.5 % while an appeal is pending at the Federal Supreme Court.
 
-Assumptions (DOCUMENT ONLY): without `persons[].capital` the whole capital is received by person 1; without `sex` the male column of the conversion table is used (TI, VS); the age is the age at the end of the tax year (not the age at receipt); ages above 104 use the value of 104; NE: the cumulated amounts of the earlier tranches are those of the ESTV tarif data (whole francs), only the last tranche is rounded down to CHF 0.05.
+Assumptions (DOCUMENT ONLY): without `childrenConfessions` the children follow their parents (BL: the children of a couple of two confessions half each, so the couple pays half per spouse, as ESTV; the agreement names no default); without `persons[].capital` the whole capital is received by person 1; without `sex` the male column of the conversion table is used (TI, VS); the age is the age at the end of the tax year (not the age at receipt); ages above 104 use the value of 104; NE: the cumulated amounts of the earlier tranches are those of the ESTV tarif data (whole francs), only the last tranche is rounded down to CHF 0.05.

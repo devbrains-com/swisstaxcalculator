@@ -72,14 +72,71 @@ export interface TaxInput {
    */
   childrenChildcareCosts?: number[];
   /**
+   * Per child: its confession. Only where the church tax of a family is shared with the children
+   * (BL: one third for the children of a couple, half for those of a single parent) and only for
+   * calculationType 'capital'. Default: the children follow the parents (the children of a couple
+   * of two confessions half each), which is the same as no share of the children.
+   */
+  childrenConfessions?: TaxConfession[];
+  /**
+   * The children are joint children of this taxpayer and the partner the taxpayer lives with
+   * (relationship 'c' only): joint parental custody, no maintenance payments between the parents,
+   * the children live with both. Both parents are calculated with all the children; what each of
+   * them gets (tariff of parents, child deductions in halves or with one parent) follows the law
+   * of the jurisdiction: lib/taxes/jointChildren.ts.
+   * - partner: the other parent as a person of the engine (salary, pension fund). The parent who
+   *   bears most of the maintenance is the one with the higher net income of the jurisdiction
+   *   (isMainParent); some cantons give the whole child deduction to one parent where the other
+   *   has no income to bear its half (BE, FR, OW, TI, GE)
+   * - role: who of the two is that parent if both have the same net income ('main': this
+   *   taxpayer, 'other': the partner)
+   * Minor children and the tax years of jointChildrenYears only (validateTaxInput).
+   * Without this field the children of a cohabiting person are all its own (as the ESTV
+   * calculator).
+   */
+  jointChildren?: { role: 'main' | 'other'; partner: TaxInputPerson };
+  /**
    * Tenure of the own home: 'owner' gets no tenant rent deduction (ZG); default: tenant (the rent
    * deductions of VD and ZG apply, with the entered or estimated rent)
    */
   housing?: 'tenant' | 'owner';
+  /**
+   * Owner-occupied home at the place of residence (Wohneigentum): the imputed rental value is
+   * income, the flat or actual maintenance costs (deductions.maintenanceCostsRealEstate) and the
+   * debt interest (deductions.debtInterest) are deducted, the tax value and the mortgage are part
+   * of the wealth. Implies housing 'owner'. The system of the imputed rental value applies until
+   * the tax year 2028 (its abolition, accepted on 28.9.2025, takes effect on 1.1.2029).
+   */
+  ownHome?: TaxOwnHomeInput;
+  /**
+   * Net wealth without the own home and its mortgage (see ownHome). With an own home it may be
+   * negative (other debts above the other assets): the total net wealth is not below 0.
+   */
   fortune: number;
   persons: TaxInputPerson[];
   deductions?: TaxDeductionGeneralInput;
   includeProgression?: boolean;
+}
+
+export interface TaxOwnHomeInput {
+  /** Imputed rental value (Eigenmietwert) of the canton per year, as assessed by the canton */
+  rentalValue: number;
+  /**
+   * Imputed rental value of the federal tax (default: rentalValue). Some cantons assess a higher
+   * federal value (the federal tax requires at least 70 % of the market rent, the cantons 60 %).
+   */
+  rentalValueBund?: number;
+  /**
+   * Year of completion of the building (flat maintenance rate: up to 10 years old or older; VD up
+   * to 20 years or older). The age is taken at the start of the tax period for the federal tax and
+   * most cantons, at its end in AR. Default: the tax year less 15, the assumption of the ESTV
+   * calculator (the rate "older than 10 years", VD "up to 20 years").
+   */
+  constructionYear?: number;
+  /** Tax value (Steuerwert) of the home for the wealth tax, as assessed by the canton */
+  taxValue?: number;
+  /** Mortgage and other debts secured by the home at the end of the year */
+  mortgage?: number;
 }
 
 export interface ProgressionBracket {
@@ -117,18 +174,111 @@ export interface TaxGrossNetDetail {
   netIncome: number;
 }
 
+/**
+ * Where the amount of a deduction comes from (display only): 'input' = entered by the user,
+ * 'estimate' = an assumption used because nothing was entered, 'flat' = a statutory flat rate
+ * instead of the actual costs, 'law' = a fixed deduction of the law
+ */
+export type TaxDeductionSource = 'input' | 'estimate' | 'flat' | 'law';
+
 export interface TaxDeductionResultItemDisplay {
   id: string;
   name: string;
   target: string;
   amountCanton: number;
   amountBund: number;
+  /** Origin of the cantonal amount (undefined: no cantonal deduction) */
+  source?: TaxDeductionSource;
+  /** Origin of the federal amount (undefined: no federal deduction) */
+  sourceBund?: TaxDeductionSource;
+}
+
+/**
+ * A rule of the canton that changes a tax after base x multiplier:
+ * - familyRebate (VS), childReduction (NE, VS: an amount per child off the cantonal tax),
+ *   minimum (VS: minimum cantonal tax), maximumBurden (LU, VD: income; LU: wealth)
+ * - lowIncomeReduction (BS), supplement (GE: additional wealth tax), yieldLimit (BE): wealth
+ */
+export type TaxBasisRule =
+  | 'familyRebate'
+  | 'childReduction'
+  | 'minimum'
+  | 'maximumBurden'
+  | 'lowIncomeReduction'
+  | 'supplement'
+  | 'yieldLimit';
+
+/** How one level taxes the income or the wealth: tax = base x rate, unless a rule applies */
+export interface TaxBasisPart {
+  /** What the multiplier applies to, not rounded (0 with rate 0: no tax, or no single formula) */
+  base: number;
+  /** Multiplier in percent of the base, as applied */
+  rate: number;
+  /** Rules that changed the amount afterwards (empty: the tax is base x rate, rounded) */
+  rules: TaxBasisRule[];
+}
+
+/**
+ * What a church taxes: the simple tax, the cantonal tax (JU), the municipal tax (VS) or a share
+ * of the taxable income and wealth itself (UR, BL by confession)
+ */
+export type TaxBasisChurchOf = 'simple' | 'cantonTax' | 'cityTax' | 'taxable';
+
+/**
+ * The church tax of one person that pays one: its share of the base x the multiplier of its
+ * church. The church tax of the household is the sum over the persons, rounded to the franc
+ * (before a rule of the canton applies).
+ */
+export interface TaxBasisChurchPerson {
+  /** Index of the person in the input */
+  person: number;
+  confession: 'christ' | 'roman' | 'protestant';
+  of: TaxBasisChurchOf;
+  /** Part of the base that is taxed for this person (1 / number of persons) */
+  share: number;
+  /** The whole base (not yet the share) and the multiplier of the church in percent */
+  income: { base: number; rate: number };
+  fortune: { base: number; rate: number };
+}
+
+export interface TaxBasisLevel {
+  income: TaxBasisPart;
+  fortune: TaxBasisPart;
+}
+
+/**
+ * What the cantonal, municipal and church taxes were calculated from (display only), per level:
+ * - canton: the simple tax (einfache Steuer) of the cantonal tariff x the cantonal multiplier
+ *   (incl. cantonal surcharges and reductions, e.g. GE, VD)
+ * - city: the simple tax of the municipal tariff (the cantonal one unless the canton has an own
+ *   one, e.g. VS) x the municipal multiplier
+ * - church: the base named by `of` x the church multiplier of the household (the rate of each
+ *   person on its share). `of` undefined: no church tax, or the persons have different bases
+ *   (then base and rate are 0). `persons` always holds the calculation of every person
+ */
+export interface TaxBasis {
+  canton: TaxBasisLevel;
+  city: TaxBasisLevel;
+  church: TaxBasisLevel & {
+    of?: TaxBasisChurchOf;
+    persons: TaxBasisChurchPerson[];
+  };
+  /** Published income multipliers (Steuerfuss) of the canton and the municipality in percent */
+  published: { canton: number; city: number };
 }
 
 export interface TaxDeductionResult {
+  /** Simple tax and multipliers of the cantonal taxes (income and wealth calculation only) */
+  basis?: TaxBasis;
   grossNetDetails?: TaxGrossNetDetail[];
+  /** Sum of the net salaries (without the imputed rental value) */
   netIncomeCanton: number;
   netIncomeBund: number;
+  /** Imputed rental value of the own home (only with ownHome) */
+  rentalValueCanton?: number;
+  rentalValueBund?: number;
+  /** Net wealth before the wealth deductions: fortune + tax value of the home - mortgage, min. 0 */
+  netFortuneCanton?: number;
   deductionsIncome: TaxDeductionResultItemDisplay[];
   deductionsFortune: TaxDeductionResultItemDisplay[];
   taxableFortuneCanton: number;
@@ -184,7 +334,16 @@ export interface TaxDeductionGeneralInput {
   childcareCosts?: number;
   /** Net rent of the own home (VD, ZG rent deductions; default: ESTV assumption) */
   rentExpenses?: number;
+  /**
+   * Private debt interest, e.g. mortgage interest (deductible up to the imputed rental value plus
+   * 50'000 francs: the investment income is not an input)
+   */
   debtInterest?: number;
+  /**
+   * Maintenance costs of real estate. With ownHome: the actual costs of the home (maintenance,
+   * insurance, administration); the flat rate of the canton applies if it is higher. Without
+   * ownHome: deducted as entered.
+   */
   maintenanceCostsRealEstate?: number;
   otherDeductions?: number;
 }

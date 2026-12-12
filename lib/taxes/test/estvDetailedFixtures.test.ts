@@ -47,7 +47,7 @@ interface Mismatch {
  */
 const documented: Record<string, string[]> = {
   // tarif residuals of 1 CHF
-  AG: ['taxesIncomeCanton', 'taxesIncomeCity'],
+  AG: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch'],
   // [AR-StG-35] [AR-StG-51] insurance and fortune deduction for all 4 children (ESTV: 3);
   // [AR-StG-38] child deduction from the age of 15 (ESTV: over 15)
   AR: [
@@ -58,17 +58,22 @@ const documented: Record<string, string[]> = {
     'taxesIncomeCanton',
     'taxesIncomeCity'
   ],
-  BL: ['taxesIncomeChurch'],
+  // tarif residuals of 1 CHF
+  BL: ['taxesIncomeCanton', 'taxesIncomeChurch'],
   BS: ['taxesFortuneCanton', 'taxesFortuneCity'],
   // [FR-LICD-36-2] low income deduction after the child deductions (ESTV: before);
   // [FR-OPAMA-1] insurance: statutory flat amounts 4'810 / 9'620 / 1'140 per minor (ESTV: assumed
   // premiums 4'560 / 1'200 up to the flat amounts)
   FR: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
+  // [GE-LIPP-58] no double wealth allowance for a cohabiting parent
+  GE: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
   // [GL-StG-45] fortune deduction of single parents not for cohabiting persons
   GL: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
   // [JU-LI-34] no deduction for single persons without children (ESTV: 1'800)
   JU: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
   LU: ['taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
+  // tarif residuals of 1 CHF (2016-2021)
+  GR: ['taxesFortuneCity', 'taxesIncomeChurch', 'taxesIncomeCity'],
   // [NE-LCdir-38] low income deduction: persons with children under al. 1, net income after the
   // insurance premiums
   NE: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
@@ -80,11 +85,14 @@ const documented: Record<string, string[]> = {
   SH: ['taxableIncomeCanton', 'taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
   // [SO-StG-71] fortune deduction of single parents not for cohabiting persons
   SO: ['taxableFortuneCanton', 'taxesFortuneCanton', 'taxesFortuneChurch', 'taxesFortuneCity'],
-  // tarif residual of 1 CHF
-  TG: ['taxesIncomeCanton'],
+  // tarif residual of 1 CHF; simple income taxes under 30 CHF: ESTV 0 (2021-2026, e.g. single
+  // 13'150: 0, 13'200: 35; no legal source found, docs/estv-differences.md)
+  TG: ['taxesIncomeCanton', 'taxesIncomeCity'],
   TI: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesPersonnel'],
+  // [UR-StG-40-55] rounded church tax bases (1 CHF residuals)
   UR: [
     'taxesFortuneCanton',
+    'taxesFortuneChurch',
     'taxesFortuneCity',
     'taxesIncomeCanton',
     'taxesIncomeChurch',
@@ -108,6 +116,37 @@ const documented: Record<string, string[]> = {
   // ESTV rent assumption: rent deduction 2 CHF lower than ESTV in 4 cases
   ZG: ['taxableIncomeCanton']
 };
+
+const taxable = [
+  'taxableIncomeCanton',
+  'taxesIncomeCanton',
+  'taxesIncomeChurch',
+  'taxesIncomeCity'
+];
+
+/** Components with differences of some years only (law applied, older ESTV years) */
+const documentedYears: { canton: string; years: [number, number]; components: string[] }[] = [
+  // [LU-StG-42] child of 6: amount of children over 6 (law: "das sechste Altersjahr noch nicht
+  // vollendet"; ESTV: under 7), until 2024 (one amount from 2025)
+  { canton: 'LU', years: [2010, 2024], components: taxable },
+  // [TG-StG-36] children of 16 and 17: the higher amount only in education (default: minors not;
+  // ESTV until 2017: from 16)
+  { canton: 'TG', years: [2010, 2017], components: taxable },
+  // [SZ-StG-35] single parents: ESTV 2010-2025 deducts only "Abzug Alleinstehende mit Kindern"
+  // 6'300 (2014, 2015: probed), without the single deduction of 3'200 and without the increase for
+  // employed single parents (up to 3'200, 2015-2025)
+  { canton: 'SZ', years: [2010, 2025], components: taxable }
+];
+
+const isDocumented = (canton: string, year: number, component: string) =>
+  (documented[canton] ?? []).includes(component) ||
+  documentedYears.some(
+    (d) =>
+      d.canton === canton &&
+      year >= d.years[0] &&
+      year <= d.years[1] &&
+      d.components.includes(component)
+  );
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;
 
@@ -138,15 +177,17 @@ const compareCase = async (
   return detailedComponents
     .filter((c) => {
       const allowed =
-        !(nonMembers && c.includes('Church')) &&
-        (documented[fixture.location.Canton] ?? []).includes(c);
+        !(nonMembers && c.includes('Church')) && isDocumented(fixture.location.Canton, year, c);
       return !check.accept(key, c, deltaOf(ours[c], estv[c]), allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));
 };
 
-test('the gross income reference set 2026 exists', () =>
-  expect(fixtureFiles).toContain('2026.json'));
+// 2026 and the older years 2010-2021 (verified when they were added, docs/tax-years.md)
+test.each([...Array.from({ length: 2021 - 2010 + 1 }, (_, i) => 2010 + i), 2026])(
+  'the gross income reference set %i exists',
+  (year) => expect(fixtureFiles).toContain(`${year}.json`)
+);
 
 for (const file of fixtureFiles) {
   const fixtures: EstvDetailedFixtureFile = JSON.parse(
