@@ -1,10 +1,10 @@
 import { de, en } from '@formkit/i18n';
 import { generateClasses } from '@formkit/themes';
 import { DefaultConfigOptions } from '@formkit/vue';
-import { button } from '~/inputs/button';
-import number from '~/inputs/number';
-import { numberSuffix } from '~/inputs/numberSuffix';
-import { textSuffix } from '~/inputs/textSuffix';
+import { button } from './inputs/button';
+import number from './inputs/number';
+import { numberSuffix } from './inputs/numberSuffix';
+import { textSuffix } from './inputs/textSuffix';
 import { autocomplete } from './inputs/autocomplete';
 import { buttonSelect } from './inputs/buttonSelect';
 import { asNumberPlugin } from './inputs/plugins';

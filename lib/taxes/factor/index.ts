@@ -1,5 +1,5 @@
-import { subtract } from '~/lib/utils/money';
-import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '~/lib/utils/money';
+import { subtract } from '../../utils/money';
+import { Chf, roundChf, multiplyPercent, multiplyFactor, sum, chf } from '../../utils/money';
 import { getTaxFactors } from './provider';
 import { TaxFactors } from './types';
 import {

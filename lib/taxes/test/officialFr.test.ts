@@ -3,7 +3,7 @@ import path from 'path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { loadTaxTarifs } from '../tarif/provider';
 import { calculateTaxesForTarif } from '../tarif';
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../utils/money';
 
 // [FR-LICD-37] official FR income tax barème 2023 (simple cantonal tax per 100 CHF of income,
 // amounts rounded to 5 Rappen in the barème: tolerance 0.03 CHF)

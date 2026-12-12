@@ -1,6 +1,6 @@
 import { beforeAll, describe, test, expect } from 'vitest';
 import { loadTaxTarifs } from '../../tarif/provider';
-import { roundChf } from '~/lib/utils/money';
+import { roundChf } from '../../../utils/money';
 import { calculatePensionCapitalSimpleTax } from '..';
 import { getPensionCapitalDefinition } from '../provider';
 import { TaxInput, TaxRelationship } from '../../typesClient';

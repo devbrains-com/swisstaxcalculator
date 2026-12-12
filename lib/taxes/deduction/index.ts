@@ -1,4 +1,4 @@
-import { chf, roundChfMin0, subtractMany, toAmount } from '~/lib/utils/money';
+import { chf, roundChfMin0, subtractMany, toAmount } from '../../utils/money';
 import { TaxInput, TaxGrossNetDetail } from './../typesClient.d';
 import { getEmployeeContributions } from '../socialSecurity';
 import { TaxDeductionResultItem } from '../types';

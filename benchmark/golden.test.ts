@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { expect, test } from 'vitest';
 import { createBenchmarkInputs } from './inputs';
-import { calculateTaxes, calculateTaxesBatch } from '~/lib/taxes';
-import { TaxInput, TaxResult } from '~/lib/taxes/typesClient';
+import { calculateTaxes, calculateTaxesBatch } from '../lib/taxes';
+import { TaxInput, TaxResult } from '../lib/taxes/typesClient';
 
 /**
  * Golden master: the public results of 3'000 representative inputs (taxes, taxable amounts,

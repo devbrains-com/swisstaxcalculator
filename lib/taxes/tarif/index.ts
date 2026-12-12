@@ -10,7 +10,7 @@ import {
   Chf,
   multiplyFactor,
   floor100
-} from '~/lib/utils/money';
+} from '../../utils/money';
 import { evaluateFormula } from './formula';
 import { getTaxTarifTable } from './provider';
 import {

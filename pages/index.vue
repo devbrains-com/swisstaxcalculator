@@ -470,17 +470,28 @@
 </template>
 
 <script setup lang="ts">
+import '../assets/css/main.css';
 import { FormKitNode } from '@formkit/core';
 import { nameof } from 'ts-simple-nameof';
-import { taxInputData } from '~/lib/taxes/constants';
+import { taxInputData } from '../lib/taxes/constants';
 import {
   TaxInput,
   TaxRelationship,
   TaxResult,
   TaxInputPerson,
   ValueLabelItem
-} from '~/lib/taxes/typesClient';
-import { childrenOptions } from '~~/lib/components/listOptions';
+} from '../lib/taxes/typesClient';
+import { childrenOptions } from '../lib/components/listOptions';
+
+// the head of the example page (not in nuxt.config: apps using this repository as a layer)
+useHead({
+  // Font for tailwind ui
+  link: [{ rel: 'stylesheet', href: 'https://rsms.me/inter/inter.css', crossorigin: 'anonymous' }],
+  htmlAttrs: {
+    class: 'bg-normal-50 font-light text-normal-900',
+    style: 'margin-left: calc(100vw - 100%);'
+  }
+});
 
 const defaultInput: Partial<TaxInput> = {
   calculationType: 'incomeAndWealth',

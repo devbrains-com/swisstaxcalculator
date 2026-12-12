@@ -1,5 +1,5 @@
-import { TaxInputError, calculateTaxes, calculateTaxesBatch } from '~~/lib/taxes';
-import { TaxInput } from '~~/lib/taxes/typesClient';
+import { TaxInputError, calculateTaxes, calculateTaxesBatch } from '../../lib/taxes';
+import { TaxInput } from '../../lib/taxes/typesClient';
 
 /** Maximum number of inputs per batch request (progression charts count 20 times) */
 const maxBatchWork = 2000;

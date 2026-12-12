@@ -23,7 +23,7 @@ import {
   TaxInput,
   TaxProgressionResult
 } from '../typesClient';
-import { Chf, chf } from '~/lib/utils/money';
+import { Chf, chf } from '../../utils/money';
 
 /**
  * Bounds of the tarif rows (canton and, if separate, municipal tarif) placed on the axis of the

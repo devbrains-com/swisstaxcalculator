@@ -1,5 +1,5 @@
-import { subtract } from '~/lib/utils/money';
-import { sum, roundChfMin0, chf, Chf, roundChf, toAmount } from '~/lib/utils/money';
+import { subtract } from '../../utils/money';
+import { sum, roundChfMin0, chf, Chf, roundChf, toAmount } from '../../utils/money';
 import { calculateGrossNetDetails, calculateDeductions } from '../deduction';
 import { getChildrenAges } from '../deduction/household';
 import { calculateTaxesCantonAndCity } from '../factor';
