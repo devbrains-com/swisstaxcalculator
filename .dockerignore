@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+.nuxt
+.nitro
+.output
+.cache
+.vercel
+.env
+*.log*
+benchmark
+data/raw
+data/fixtures
+docs
