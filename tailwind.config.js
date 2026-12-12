@@ -15,6 +15,7 @@ module.exports = {
     './nuxt.config.{js,ts}',
     './formkit.config.{js,ts}',
     './app.vue',
+    './lib/example/**/*.ts',
     './node_modules/@formkit/addons/**/*.*'
   ],
   theme: {
@@ -31,6 +32,10 @@ module.exports = {
       fontFamily: {
         sans: ['Inter var', 'Arial'],
         numeric: ['Inter var, sans-serif', { fontFeatureSettings: '"calt", "ss01", "frac"' }],
+        // example page (layouts/example.vue): self-hosted Fraunces, Geist and Geist Mono
+        serif: ['Fraunces Variable', 'Iowan Old Style', 'Georgia', 'serif'],
+        geist: ['Geist Variable', 'system-ui', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif'],
+        mono: ['Geist Mono Variable', 'ui-monospace', 'Menlo', 'monospace'],
         numerictab: [
           'Inter var, sans-serif',
           { fontFeatureSettings: '"tnum", "calt", "ss01", "frac"' }
@@ -38,6 +43,16 @@ module.exports = {
       },
       fontWeight: {},
       colors: {
+        // design tokens of the example page (assets/css/example.css), light and dark
+        paper: 'var(--stc-paper)',
+        surface: 'var(--stc-surface)',
+        sunken: 'var(--stc-sunken)',
+        ink: { DEFAULT: 'var(--stc-ink)', 2: 'var(--stc-ink-2)', 3: 'var(--stc-ink-3)' },
+        line: { DEFAULT: 'var(--stc-line)', 2: 'var(--stc-line-2)' },
+        data: { DEFAULT: 'var(--stc-data)', soft: 'var(--stc-data-soft)' },
+        info: { ink: 'var(--stc-info-ink)', bg: 'var(--stc-info-bg)' },
+        alert: { ink: 'var(--stc-alert-ink)', bg: 'var(--stc-alert-bg)' },
+        focus: 'var(--stc-focus)',
         offWhite: '#f8f8f8',
         primary: colors.sky,
         accent: colors.teal,
