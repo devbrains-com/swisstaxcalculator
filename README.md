@@ -63,6 +63,17 @@ Some information is from https://finpension.ch/de/vergleich-kapitalbezugssteuer/
 
 <br>
 
+## 🐳 Docker
+
+Every push to master publishes the calculator and its API as a container image:
+
+```sh
+docker run -p 3000:3000 ghcr.io/devbrains-com/swisstaxcalculator
+curl -X POST localhost:3000/api/taxes -H 'content-type: application/json' -d '{...}'
+```
+
+Build it yourself with `docker build -t swisstaxcalculator .` ([Dockerfile](Dockerfile)).
+
 ## 🔥 Static deployment support
 
 To run the service, there is no database required. All the data is either in the code files or imported from the raw data during dev / build time using the following command.
