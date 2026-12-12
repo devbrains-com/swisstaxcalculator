@@ -1,0 +1,145 @@
+/*
+ * Example page (pages/index.vue, layouts/example.vue): design tokens and base styles.
+ * Plain CSS (no Tailwind directives), scoped to html.stc-root, which only the example layout sets:
+ * an app that extends this repository as a Nuxt layer is not affected.
+ * Warm paper, ink controls, hairlines, a blue data accent. Light by default; dark follows the
+ * system unless data-theme is set on <html> (theme switch, remembered in localStorage).
+ */
+html.stc-root {
+  --stc-paper: #f4f1ea;
+  --stc-surface: #fffefb;
+  --stc-sunken: #f8f6f0;
+  --stc-ink: #17202a;
+  --stc-ink-2: #47515d;
+  --stc-ink-3: #66707c;
+  --stc-line: #dcd7cb;
+  --stc-line-2: #ebe7dd;
+  --stc-data: #4a82bf;
+  --stc-data-soft: #a9c8e6;
+  --stc-info-ink: #1f5a9e;
+  --stc-info-bg: #e6eff9;
+  --stc-alert-ink: #9a4b0c;
+  --stc-alert-bg: #faeddc;
+  --stc-focus: #1f5a9e;
+  --stc-shadow: 0 1px 0 rgba(23, 32, 42, 0.03), 0 14px 34px -18px rgba(23, 32, 42, 0.22);
+  --stc-shadow-pop: 0 2px 4px rgba(23, 32, 42, 0.06), 0 18px 44px -12px rgba(23, 32, 42, 0.32);
+  color-scheme: light;
+}
+
+html.stc-root[data-theme='dark'] {
+  --stc-paper: #0f151c;
+  --stc-surface: #171e27;
+  --stc-sunken: #1c242e;
+  --stc-ink: #ece9e2;
+  --stc-ink-2: #bac1c9;
+  --stc-ink-3: #8f99a4;
+  --stc-line: #2d3742;
+  --stc-line-2: #232c36;
+  --stc-data: #4e8fd6;
+  --stc-data-soft: #2c4f7c;
+  --stc-info-ink: #8fc0f5;
+  --stc-info-bg: #1b2e45;
+  --stc-alert-ink: #f0a860;
+  --stc-alert-bg: #3a2716;
+  --stc-focus: #8fc0f5;
+  --stc-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 14px 34px -18px rgba(0, 0, 0, 0.6);
+  --stc-shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.3), 0 18px 44px -12px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.stc-root:not([data-theme='light']) {
+    --stc-paper: #0f151c;
+    --stc-surface: #171e27;
+    --stc-sunken: #1c242e;
+    --stc-ink: #ece9e2;
+    --stc-ink-2: #bac1c9;
+    --stc-ink-3: #8f99a4;
+    --stc-line: #2d3742;
+    --stc-line-2: #232c36;
+    --stc-data: #4e8fd6;
+    --stc-data-soft: #2c4f7c;
+    --stc-info-ink: #8fc0f5;
+    --stc-info-bg: #1b2e45;
+    --stc-alert-ink: #f0a860;
+    --stc-alert-bg: #3a2716;
+    --stc-focus: #8fc0f5;
+    --stc-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 14px 34px -18px rgba(0, 0, 0, 0.6);
+    --stc-shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.3), 0 18px 44px -12px rgba(0, 0, 0, 0.7);
+    color-scheme: dark;
+  }
+}
+
+html.stc-root,
+html.stc-root body {
+  background: var(--stc-paper);
+  color: var(--stc-ink);
+}
+
+.stc {
+  min-height: 100%;
+  background: var(--stc-paper);
+  color: var(--stc-ink);
+  font:
+    400 15px/1.45 'Geist Variable',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  font-feature-settings: 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+.stc :focus-visible {
+  outline: 2px solid var(--stc-focus);
+  outline-offset: 2px;
+}
+
+/* small uppercase label */
+.stc .micro {
+  font:
+    500 10.5px/1.2 'Geist Mono Variable',
+    ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--stc-ink-3);
+}
+
+.stc .card {
+  background: var(--stc-surface);
+  border: 1px solid var(--stc-line);
+  border-radius: 16px;
+  box-shadow: var(--stc-shadow);
+}
+
+.stc .num {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.stc .link {
+  text-decoration: underline;
+  text-decoration-color: var(--stc-line);
+  text-underline-offset: 4px;
+}
+.stc .link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* number inputs without spin buttons */
+.stc input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.stc input[type='number']::-webkit-inner-spin-button,
+.stc input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.stc summary::-webkit-details-marker {
+  display: none;
+}

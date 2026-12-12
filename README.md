@@ -28,6 +28,8 @@ The calculations are verified against the official ESTV tax calculator (more tha
 - **./pages/index.vue** shows an example page for calculating taxes
   - Live preview https://swisstaxcalculator.vercel.app/
   - Inspired by https://swisstaxcalculator.estv.admin.ch/#/calculator
+  - Styles, fonts and theme of the example live in `layouts/example.vue`, `assets/css/example.css` and `components/example/` (scoped, so an app that extends this repository as a Nuxt layer is not affected)
+- **Reference implementation built on this engine:** [Steuerkarte Schweiz](https://taxes.miguvida.com), the tax burden of every Swiss municipality on a map
 - **./server/api/** API routes for tax calculation and locations
 - **./lib/taxes/** covers all the tax logic
 - **./data/** includes all the raw and parsed data
