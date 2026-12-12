@@ -1,3 +1,12 @@
+import { fileURLToPath } from 'node:url';
+
+/**
+ * Paths of this repository. It is also used as a Nuxt layer by other apps (`extends`), where `~`
+ * and `~~` resolve to the app, not here: no global CSS or head from this config (the example page
+ * sets its own, pages/index.vue), relative imports everywhere.
+ */
+const here = (relativePath: string) => fileURLToPath(new URL(relativePath, import.meta.url));
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   experimental: {
@@ -18,9 +27,8 @@ export default defineNuxtConfig({
     shim: false
   },
   components: {
-    dirs: [{ path: '~/components' }]
+    dirs: [{ path: here('./components') }]
   },
-  css: ['~/assets/css/main.css'],
   postcss: {
     plugins: {
       tailwindcss: {},
@@ -30,20 +38,5 @@ export default defineNuxtConfig({
   modules: ['@formkit/nuxt', 'nuxt-headlessui', 'nuxt-vitest', 'nuxt-security'],
   build: {
     analyze: true
-  },
-  app: {
-    head: {
-      // Font for tailwind ui
-      link: [
-        { rel: 'stylesheet', href: 'https://rsms.me/inter/inter.css', crossorigin: 'anonymous' }
-      ],
-      htmlAttrs: {
-        class: 'bg-normal-50 font-light text-normal-900',
-        style: 'margin-left: calc(100vw - 100%);'
-      },
-      bodyAttrs: {
-        class: ''
-      }
-    }
   }
 });

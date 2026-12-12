@@ -1,4 +1,4 @@
-import { chf, floor100, floorChf, roundChf, sum } from '~/lib/utils/money';
+import { chf, floor100, floorChf, roundChf, sum } from '../../utils/money';
 import { getPensionCapitalDefinition } from './provider';
 import { PensionCapitalDefinition, PensionCapitalFamily, PensionCapitalLimit } from './types';
 import { getConversionRate } from './conversionTable';

@@ -86,15 +86,16 @@
           <template v-else>ab CHF {{ displayCurrency(currentBracket.lowerBound) }}</template>
           ({{ displayCurrencyShort(progression.amountIntoCurrentBracket) }} bisher).
         </div>
-        <div v-if="progression.amountToNextBracket !== null && progression.nextBracketPercent !== null">
+        <div
+          v-if="progression.amountToNextBracket !== null && progression.nextBracketPercent !== null"
+        >
           +{{ displayCurrencyShort(progression.amountToNextBracket) }} → nächste Stufe
           {{ formatPercent(progression.nextBracketPercent) }}.
         </div>
         <div v-else-if="currentBracket">Oberste Stufe des Tarifs — höher geht es nicht.</div>
         <div
           v-if="
-            progression.previousBracketPercent !== null &&
-            progression.amountIntoCurrentBracket > 0
+            progression.previousBracketPercent !== null && progression.amountIntoCurrentBracket > 0
           "
         >
           −{{ displayCurrencyShort(progression.amountIntoCurrentBracket) }} → vorherige Stufe
@@ -106,8 +107,8 @@
 </template>
 
 <script setup lang="ts">
-import { ProgressionResult } from '~/lib/taxes/typesClient';
-import { displayCurrency, displayCurrencyShort } from '~/utils/formatUtils';
+import { ProgressionResult } from '../lib/taxes/typesClient';
+import { displayCurrency, displayCurrencyShort } from '../utils/formatUtils';
 
 const props = defineProps<{
   title: string;

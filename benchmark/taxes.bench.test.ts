@@ -4,7 +4,7 @@ import { Session } from 'inspector';
 import { performance } from 'perf_hooks';
 import { test } from 'vitest';
 import { createBenchmarkInputs } from './inputs';
-import { calculateTaxes, calculateTaxesBatch } from '~/lib/taxes';
+import { calculateTaxes, calculateTaxesBatch } from '../lib/taxes';
 
 /**
  * Benchmark of the tax calculation (run with "yarn bench"; skipped in the normal test run).

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../../utils/money';
 import { getTaxTarifGroup, calculateTaxesAmount } from '..';
 import {
   buildProgressionBrackets,

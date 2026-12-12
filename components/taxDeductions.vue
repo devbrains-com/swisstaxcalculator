@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { TaxDeductionFieldConfigs } from '~/lib/taxes/typesClient';
+import { TaxDeductionFieldConfigs } from '../lib/taxes/typesClient';
 
 const props = defineProps<{ deductions: TaxDeductionFieldConfigs; childrenCount?: number }>();
 

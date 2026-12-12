@@ -1,4 +1,4 @@
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../utils/money';
 import { getPersonnelTax } from './provider';
 import {
   getPersonalTaxChurches,

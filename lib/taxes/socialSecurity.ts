@@ -1,4 +1,4 @@
-import { chf, multiplyPercent, roundChf } from '~/lib/utils/money';
+import { chf, multiplyPercent, roundChf } from '../utils/money';
 import { maxSalaryNbuAlv } from './deduction/constants';
 import { TaxInputPerson } from './typesClient';
 import { getBvgLimits } from './bvgLimits';

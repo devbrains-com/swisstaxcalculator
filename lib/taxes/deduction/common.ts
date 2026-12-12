@@ -3,7 +3,7 @@
  * pillar 3a, childcare costs, entered deductions). The amounts are taken from the ESTV deduction
  * table of the jurisdiction.
  */
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../utils/money';
 import { TaxInputError } from '../helpers';
 import { getEmployeeContributions, isPillar3aAgeEligible } from '../socialSecurity';
 import { byYear, CANTON } from '../cantonRules';

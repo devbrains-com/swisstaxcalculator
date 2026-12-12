@@ -8,7 +8,7 @@
  * calculator without a legal basis are marked [ESTV-assumption] and only used as defaults of
  * amounts the user did not enter.
  */
-import { chf, multiplyPercent } from '~/lib/utils/money';
+import { chf, multiplyPercent } from '../../utils/money';
 import { byYear } from '../cantonRules';
 import type { ChildAllocation } from '../jointChildren';
 import { TaxDeductionSource, TaxGrossNetDetail, TaxInput } from '../typesClient';

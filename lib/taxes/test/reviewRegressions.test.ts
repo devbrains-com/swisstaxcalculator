@@ -13,7 +13,7 @@ import { buildProgressionBrackets } from '../progression';
 import { TaxTarifGroupWithFallback } from '../tarif/types';
 import { TaxInput, TaxInputPerson } from '../typesClient';
 import { isKnownEstvDeviation } from './estvKnownDeviations';
-import { chf, floor100, roundChf, roundChfHalfEven, toAmount } from '~/lib/utils/money';
+import { chf, floor100, roundChf, roundChfHalfEven, toAmount } from '../../utils/money';
 
 /** Regression tests of the review of the synchronous core (PR #14) */
 

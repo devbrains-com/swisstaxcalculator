@@ -11,7 +11,7 @@ import { loadTaxTarifs } from '../tarif/provider';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import { calculateTaxesForTarif } from '../tarif';
 import { TaxConfession, TaxInput, TaxRelationship, TaxResult } from '../typesClient';
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../utils/money';
 
 /**
  * E2E tests for every intended difference to the ESTV calculator, see docs/estv-differences.md.

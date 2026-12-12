@@ -6,7 +6,7 @@ import {
   TaxInput,
   TaxLocation,
   TaxRelationship
-} from '~/lib/taxes/typesClient';
+} from '../lib/taxes/typesClient';
 
 /** Deterministic pseudo random numbers (LCG), the inputs are identical in every run */
 const random = (seed: number) => {

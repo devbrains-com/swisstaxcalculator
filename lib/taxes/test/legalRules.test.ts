@@ -4,7 +4,7 @@ import { calculateTaxes } from '..';
 import { calculateTaxesIncomeAndFortune } from '../income';
 import { calculateTaxesForTarif } from '../tarif';
 import { TaxConfession, TaxInput, TaxRelationship } from '../typesClient';
-import { chf } from '~/lib/utils/money';
+import { chf } from '../../utils/money';
 
 /** Regression tests of legal rules (review of the canton rules, docs/legal-references.md) */
 
