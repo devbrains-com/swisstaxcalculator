@@ -8,7 +8,14 @@ import {
 } from './typesClient';
 
 export const dataParsedRelativePath = 'data/parsed/';
-export const dataParsedBasePath = `./${dataParsedRelativePath}`;
+/**
+ * Directory of the parsed tax data, relative to the working directory: `./data/parsed/` (this
+ * repository, and the server output, where modules/copyDataModule.ts copies it). An app that uses
+ * this repository as a Nuxt layer runs from its own root and sets `SWISSTAX_DATA_DIR` (e.g.
+ * `./engine/data/parsed/`) for its dev server and tests.
+ */
+export const dataParsedBasePath =
+  globalThis.process?.env?.SWISSTAX_DATA_DIR || `./${dataParsedRelativePath}`;
 export const dataRawBasePath = './data/raw/';
 
 const taxCalculationTypes: TaxCalculationTypeList = [
