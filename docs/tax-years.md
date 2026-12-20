@@ -140,6 +140,15 @@ Open, not changed (no official text in force yet, or a question of the data):
   `flatInsuranceRule` (as AG, BS).
 - **BL**: income Steuerfuss 97 % decided by the Landrat (16./17.12.2026, optional referendum);
   whether it applies to the § 36 capital tax is not stated.
+- **VS art. 32 al. 3 let. d** (pensioners living alone): an early AVS pension is not an input; the
+  deduction is granted from the AHV reference age at the end of the year
+  ([legal-references.md](legal-references.md), [VS-LF-32-3d]).
+- **GE art. 41 al. 4** (since 2024, 55.56 % for a single parent sharing custody): no input for
+  shared custody, not modelled (income tax and pension capital).
+- **Pension capital, older years** (see the section below and
+  [estv-differences.md](estv-differences.md#pension-capital-20102025)): BL 2010–2013 not supported
+  (conversion table of § 36 not found); ZG 2010–2022 ±1 CHF against ESTV, cause unknown; GR
+  until 2020 cohabiting parents and JU 2022 concubinage: law applied, ESTV differs.
 - Not published yet: GE regulation 2027 (indexation +0.45 %, supplementary fortune tax: 2026 table
   kept), JU tarif / ADLI 2027, VS communal coefficients 2027 (2026 values), VD deduction table
   2027, NE low income amounts 2027, AI deduction amounts 2027, GL / BL tarif 2027.
