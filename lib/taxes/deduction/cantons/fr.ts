@@ -109,9 +109,10 @@ const lowIncome: DeductionRule = {
  * [FR-LICD-61] Art. 61 al. 1 / 2 LICD: married persons and persons with children "il est déduit
  * 105 000 francs lorsque la fortune nette n'excède pas 125 000 francs. Cette déduction est réduite
  * de 20 000 francs pour chaque tranche de 35 000 francs" of fortune above; others 55'000 up to
- * 75'000, reduced by 10'000 per 25'000. Law amounts (2026), not in the ESTV data. 2027
- * (ordinance 2027): family 110'600 up to 131'600; the 2027 reduction steps and single amounts were
- * NOT FOUND (2026 values continued). 2021-2025: the 2026 values (ESTV gross income set 2021).
+ * 75'000, reduced by 10'000 per 25'000. Law amounts (2026), not in the ESTV data. 2027 (LICD
+ * revision adopted by the Grand Conseil on 7.10.2026, draft https://www.fr.ch/de/document/593036
+ * p. 3; final ROF text not found): family 110'600 up to 131'600, reduced by 21'100 per 36'900;
+ * others 57'800 up to 79'000, reduced by 10'500 per 26'300. 2021-2025: the 2026 values (ESTV gross income set 2021).
  * 2010-2020: family 70'000 up to 125'000, others 35'000 up to 75'000, same reduction steps (no
  * legal text found: derived from the ESTV calculator 2010-2020, net fortunes 50'000 to 250'000)
  */
@@ -119,10 +120,10 @@ const fortuneAmounts: Record<number, { single: number[]; family: number[] }> = {
   2010: { single: [35000, 75000, 10000, 25000], family: [70000, 125000, 20000, 35000] },
   2021: { single: [55000, 75000, 10000, 25000], family: [105000, 125000, 20000, 35000] },
   2026: { single: [55000, 75000, 10000, 25000], family: [105000, 125000, 20000, 35000] },
-  2027: { single: [55000, 75000, 10000, 25000], family: [110600, 131600, 20000, 35000] }
+  2027: { single: [57800, 79000, 10500, 26300], family: [110600, 131600, 21100, 36900] }
 };
 
-const fortune: DeductionRule = {
+export const frFortuneRule: DeductionRule = {
   id: 'SozVermoegen_VM',
   apply: (ctx) => {
     const h = ctx.household;
@@ -145,5 +146,5 @@ export const fr: CantonDeductionRules = {
   // [FR-OFP-6] art. 6 OFP: professional expenses 3 %, min. 2'000, max. 4'000; [FR-LICD-34-2]
   // art. 34 al. 2 LICD: second earner 500
   income: cantonIncomeRules({ insurance, social: [childDeduction, lowIncome] }),
-  fortune: [fortune]
+  fortune: [frFortuneRule]
 };

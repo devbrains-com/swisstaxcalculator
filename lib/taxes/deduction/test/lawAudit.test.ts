@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { calculateTaxes } from '../..';
 import { TaxInput, TaxResult } from '../../typesClient';
+import { agLowIncomeRule } from '../cantons/ag';
+import { frFortuneRule } from '../cantons/fr';
+import { DeductionContext, DeductionRule } from '../rules';
 
 /**
  * Deductions corrected by the law audit 2026 (docs/research/law-audit-2026.md, sections
@@ -338,6 +341,17 @@ describe('childcare costs', () => {
     expect(canton(result, 'FremdBetr_EK')).toBe(20200);
   });
 
+  test('[LU-StG-40] maximum 20 300 per child (2027)', async () => {
+    const result = await calc(
+      netInput('LU', 150000, {
+        ...withChildren([3]),
+        year: 2027,
+        deductions: { childcareCosts: 25000 }
+      })
+    );
+    expect(canton(result, 'FremdBetr_EK')).toBe(20300);
+  });
+
   test('own care per child: only for children without third-party costs', async () => {
     // ZG: own care for children under 15; the 14-year-old has no deductible third-party costs
     const zg = await calc(
@@ -456,5 +470,50 @@ describe('validation of the new inputs', () => {
   ])('rejects %j', async (o) => {
     const input = netInput('ZH', 80000, withChildren([3, 5]));
     await expect(calc({ ...input, ...(o as Partial<TaxInput>) })).rejects.toThrow();
+  });
+});
+
+// 2027 law amounts of cantons without ESTV deductions 2027 (gross incomes are rejected): the rules
+describe('2027 law amounts (rules)', () => {
+  const amountOf = (rule: DeductionRule, context: DeductionContext) => {
+    const result = rule.apply(context);
+    return (Array.isArray(result) ? result[0] : result)?.amount;
+  };
+  const ctx = (year: number, o: Partial<DeductionContext>): DeductionContext =>
+    ({
+      year,
+      input: netInput('FR', 0, { year }),
+      household: { married: false, children: 0 },
+      gross: [],
+      previous: [],
+      taxableFortune: 0,
+      ...o
+    }) as unknown as DeductionContext;
+
+  test('[FR-LICD-61] 2027: family 110 600 / 131 600 -21 100 per 36 900, others 57 800 / 79 000 -10 500 per 26 300', () => {
+    const amount = (year: number, fortune: number, married: boolean) =>
+      amountOf(
+        frFortuneRule,
+        ctx(year, {
+          input: netInput('FR', 0, { year, fortune }),
+          household: { married, children: 0 } as DeductionContext['household']
+        })
+      );
+    expect(amount(2027, 79000, false)).toBe(57800);
+    expect(amount(2027, 79001, false)).toBe(57800 - 10500);
+    expect(amount(2027, 79000 + 26301, false)).toBe(57800 - 2 * 10500);
+    expect(amount(2027, 131600, true)).toBe(110600);
+    expect(amount(2027, 131601, true)).toBe(110600 - 21100);
+    expect(amount(2026, 75001, false)).toBe(55000 - 10000);
+  });
+
+  test('[AG-StG-42-1bis] low income deduction repealed from 2027', () => {
+    const amount = (year: number) =>
+      amountOf(
+        agLowIncomeRule,
+        ctx(year, { household: { netIncome: 10000 } as DeductionContext['household'] })
+      );
+    expect(amount(2026)).toBe(12000);
+    expect(amount(2027)).toBe(0);
   });
 });

@@ -44,9 +44,14 @@ const lowIncome: DeductionRule = {
  * [LU-StG-40] third-party childcare costs per child under 14: statutory maximum 20'200 (KB LU
  * https://www.estv2.admin.ch/stp/kb/lu-de.pdf, law audit 2026; the ESTV item FremdBetr_EK of 2026
  * has 18'200). Law applied from 2026; before 2026 the ESTV item of the year (an earlier statutory
- * amount was not verified)
+ * amount was not verified). 2027: "die nachgewiesenen Kosten bis 20 300 Franken" (StG version in force
+ * from 1.1.2027, https://srl.lu.ch/api/de/versions/4960/pdf_file_with_annexes; indexation K 2026 3127)
  */
-const childcareMaximum: Record<number, number | undefined> = { 2022: undefined, 2026: 20200 };
+const childcareMaximum: Record<number, number | undefined> = {
+  2022: undefined,
+  2026: 20200,
+  2027: 20300
+};
 
 export const lu: CantonDeductionRules = {
   // [LU-StV-11] § 33 Abs. 2 StG, § 11 StV: professional expenses 3 %, min. 2'000, max. 4'000;

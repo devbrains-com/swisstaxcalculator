@@ -110,7 +110,9 @@ export const getSplittingTaxRounding = (cantonId: number) =>
  * - [SH-StG-38] SH Art. 38 Abs. 1 lit. n: "Für Einkommen über Fr. 210'100.00 beträgt der
  *   Steuersatz einheitlich 9.9 Prozent"
  * - [SG-StG-50] SG Art. 50 Abs. 2: "beträgt die einfache Steuer für das ganze Einkommen 8,5 Prozent"
- * - [NW-StG-40] NW Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–"
+ * - [NW-StG-40] NW Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–" (revision
+ *   accepted on 14.6.2026, applied from 2027 by the budget report: "2.59 Prozent für Einkommen ab
+ *   Fr. 143 000", formal entry into force not found)
  * - [AR-StG-39] AR Art. 39 Abs. 1 Ziff. 12: "2,60 Prozent des steuerbaren Einkommens"
  * - [SZ-StG-36] SZ § 36 / § 36a: "beträgt die einfache Steuer für das ganze Einkommen 3.65 / 5 Prozent"
  * The threshold (indexed yearly) and the rate are taken from the tarif of the year.

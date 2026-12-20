@@ -19,8 +19,10 @@ import {
  * Fr. 3'000.– d) ... Fr. 2'000.– e) zwischen Fr. 30'000.– und Fr. 34'999.– Fr. 1'000.–"
  * (amounts of the law, not in the ESTV data). Stable since 2022: the archived version
  * https://gesetzessammlungen.ag.ch/api/de/versions/3139/pdf_file contains the same steps (law audit
- * 2026)
+ * 2026). Repealed from 1.1.2027 (StG amendment of 23.6.2026, AGS 2026/08-03, accepted on
+ * 29.11.2026; change table of version 4045: "§ 42 Abs. 1bis aufgehoben"): no deduction from 2027
  */
+const lowIncomeLastYear = 2026;
 const lowIncomeSteps = [
   { below: 15000, amount: 12000 },
   { below: 20000, amount: 7500 },
@@ -29,10 +31,11 @@ const lowIncomeSteps = [
   { below: 35000, amount: 1000 }
 ];
 
-const lowIncome: DeductionRule = {
+export const agLowIncomeRule: DeductionRule = {
   id: 'SozBeschEK_EK',
   name: 'Zusätzlicher Sozialabzug (bescheidene Einkommen)',
   apply: (ctx) => {
+    if (ctx.year > lowIncomeLastYear) return { amount: 0 };
     const income = incomeAfterDeductions(ctx);
     return { amount: lowIncomeSteps.find((s) => income < s.below)?.amount ?? 0 };
   }
@@ -59,7 +62,7 @@ export const ag: CantonDeductionRules = {
             ? 'SozKinderAlterZwischen14und17_EK'
             : 'SozvolljKinder_EK'
       ),
-      lowIncome
+      agLowIncomeRule
     ]
   }),
   // [AG-StG-54] § 54 Abs. 1: married 260'000, all others 130'000, per child with a child

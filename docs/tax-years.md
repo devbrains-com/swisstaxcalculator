@@ -77,6 +77,72 @@ three differences to highlight in the 2027 comparison are:
 
 The set is not committed (the 2027 data are provisional; the test would pin ESTV's stale values).
 
+### 2027: check against the law (20 December 2026)
+
+Every canton and the confederation were checked against the law in force on 1.1.2027 (law
+collections, parliament decisions, tax administration publications; research notes with quotes and
+URLs per item were not committed). The engine and data of this checkout (export of 6 December 2026)
+were compared; the stale ESTV data are the job of the 2027 import.
+
+Fixed in the engine (law amounts and rules, tested):
+
+| Item | Law 2027 | Before | Code |
+| --- | --- | --- | --- |
+| LU childcare maximum | "die nachgewiesenen Kosten bis 20 300 Franken" (StG version 4960, K 2026 3127) | 20'200 | `deduction/cantons/lu.ts` |
+| FR fortune deduction (art. 61) | family 110'600 / 131'600, −21'100 per 36'900; others 57'800 / 79'000, −10'500 per 26'300 (revision adopted 7.10.2026, draft fr.ch document 593036; final ROF text not found) | steps and single amounts of 2026 | `deduction/cantons/fr.ts` |
+| AG low income deduction (§ 42 Abs. 1bis) | repealed from 1.1.2027 (AGS 2026/08-03, vote of 29.11.2026) | granted | `deduction/cantons/ag.ts` |
+| ZG § 37 pension capital threshold | 231'600 (Steuerverwaltung Zug, «Sozialabzüge ab 2001 bis 2027») | 230'600 | `pensionCapital/provider.ts` |
+
+Verified as correct: federal tarif (VKP 2027), reduction per child 264, childcare 25'900, pillar 3a
+7'373 / 36'864, BVG limits 2027; BE base deductions 2'200 / 4'400 and Art. 44 Freigrenze 5'300; LU
+§ 259f 0.5 % / 1.4 % (1 % from 2028); UR, OW, NW, GL, SO, SH, BS, BL, AR, AI, SG, GR, AG, TG, TI, VD,
+NE, GE and JU pension capital rules unchanged; VD reduction 12 % of the cantonal income, fortune and
+art. 49 capital tax (initiative text: "art. 47, 49 et 59"); VS indexation 173 %, family rebate
+690 / 4'970, art. 33b maximum 2'485, low income amounts; NE coefficient 124 % and art. 40bquater
+(52 %) extended to 2027; TI capital limits 2 % / 3 %; FR child limit and low income amounts.
+
+Open, not changed (no official text in force yet, or a question of the data):
+
+- **SZ § 38**: no decision of the Federal Supreme Court on the appeal against the maximum of 1.5 %
+  (state 18.12.2026: the tax administration assesses "zum bisherigen teuerungsbereinigten
+  Steuertarif", 2.5 %). The engine applies the law in force (1.5 %).
+- **NW**: the revision accepted on 14.6.2026 (applied from 2027 by the budget report) merges the
+  own childcare deduction (3'200) into a child deduction of 13'200 and lowers the top rate to 2.59 %
+  from 143'000; the formal entry into force and the consolidated text were not found. The rule
+  `ownChildcareRule(14)` must end with the 2027 import (ESTV has no NW deductions 2027, gross
+  incomes are rejected).
+- **BE**: the revision in force 1.1.2027 adds a fortune deduction of 9'000 per separately assessed
+  person (Art. 64 Abs. 1 lit. c) and a fortune tax threshold of 200'000 / 100'000 (Art. 65 Abs. 3);
+  the engine has no rule for them (today the 100'000 threshold is part of the ESTV fortune tarif).
+  To be added with the 2027 BE data.
+- **SO § 41 Abs. 2**: insurance deduction as a flat amount (Kantonsrat 4.11.2026, RG 0181/2026);
+  the entry into force by the Regierungsrat was not found. From 2027 it would need
+  `flatInsuranceRule` (as AG, BS).
+- **VD**: the 2027 export moves single parents into the table with the doubled fortune exemption
+  (120'000); art. 58 LI doubles it for spouses only. A data question; if the final export keeps it,
+  VD needs an override.
+- **BL**: income Steuerfuss 97 % decided by the Landrat (16./17.12.2026, optional referendum);
+  whether it applies to the § 36 capital tax is not stated.
+- **VS**: deduction for AVS pensioners (art. 32 al. 3 let. d LF, 2027: 3'040 / 2'020 / 1'010) is
+  not modelled (also not in 2026).
+- Not published yet: GE regulation 2027 (indexation +0.45 %, supplementary fortune tax: 2026 table
+  kept), JU tarif / ADLI 2027, VS communal coefficients 2027 (2026 values), VD deduction table
+  2027, NE low income amounts 2027, AI deduction amounts 2027, GL / BL tarif 2027.
+
+Stale or missing ESTV 2027 data (for the import): cantonal factors of ZH (98, law 95), BE (297.5,
+decided 293), SZ (115, decided 110), ZG (82, law 78), SH (79, kept 76), GL (59.7, decided 60.2), AG
+(111, decided 98 incl. the 3 % surcharge), GR (95, decided 92), AR Hundwil (4.30 → 4.10); tarifs
+of 2025 or 2026 where 2027 is indexed or revised: ZH, BE, SZ, NW, ZG, BS, FR, SO, GL, BL, AG, SG, TG,
+VS, GE, JU, LU (not indexed in the export); deductions of every canton except LU, TI and VD (LU:
+insurance 2'700, low income limits 50'700 / 81'100; VD low income base 17'100).
+
+### Pension capital in the older years
+
+Pension capital taxes are calculated from 2010 (BL from 2014): the definitions by first year of
+application follow the official versions of each year, compared with the ESTV capital sets 2013,
+2019 and 2022 ([estv-differences.md](estv-differences.md#pension-capital-20102025), register:
+[legal-references.md](legal-references.md#pension-capital-versions-20102026)).
+
 ## Verification of the older years
 
 Method: the two ESTV reference sets of the repository per year, generated with
