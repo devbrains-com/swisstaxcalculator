@@ -57,6 +57,12 @@ export interface PensionCapitalDefinition {
    * - brackets: [width, percent] of the law (last width: Infinity)
    */
   tarif: 'ORDINARY' | Extract<TaxType, 'EINKOMMENSSTEUER' | 'VORSORGESTEUER'> | [number, number][];
+  /**
+   * Brackets [width, percent] of the law for the households with the family treatment (with
+   * brackets as tarif, which then apply to the others): where the ESTV data lack a correct table
+   * (BE 2010, JU 2012)
+   */
+  familyTarif?: [number, number][];
   /** Share of the tarif (e.g. 1/5), default 1 */
   fraction?: number;
   /** Households with the family treatment, default: none (same tarif for everybody) */
@@ -103,6 +109,16 @@ export interface PensionCapitalDefinition {
   bracketShares?: { thresholds: Record<number, number>; below: number; above: number };
   minimum?: PensionCapitalLimit;
   maximum?: PensionCapitalLimit;
+  /**
+   * Minimum / maximum of another group of households than the family treatment (GR 2010-2020:
+   * married persons only, while single parents have the divisor of the family); replaces minimum
+   * and maximum for that group
+   */
+  familyLimits?: {
+    family: PensionCapitalFamily;
+    minimum?: PensionCapitalLimit;
+    maximum?: PensionCapitalLimit;
+  };
   /**
    * The maximum limits the effective cantonal and municipal tax (after the Steuerfuss / municipal
    * coefficient) instead of the simple tax (VS art. 33b al. 1)

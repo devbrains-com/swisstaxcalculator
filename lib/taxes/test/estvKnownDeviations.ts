@@ -529,4 +529,12 @@ export const isChurchOfNonMembers = (f: EstvFixtureCase, component: string) =>
   (!isMarried(f) || f.scenario.confession2 === 'other');
 
 /** Pension capital: cantons not supported (every case fails with the documented error) */
-export const capitalUnsupported: { canton: string; years: number[]; error: string }[] = [];
+export const capitalUnsupported: { canton: string; years: number[]; error: string }[] = [
+  // [BL-StG-36] 2010-2013: rate of the annual benefit; the conversion table (BL KM 356 of 2002 or
+  // the federal table of 2006) and its rounding were not found
+  ...[2010, 2011, 2012, 2013].map((year) => ({
+    canton: 'BL',
+    years: [year],
+    error: `Pension capital taxes are not available for the tax year ${year} in canton 5 (supported from 2014)`
+  }))
+];

@@ -150,7 +150,7 @@ Estimates and assumptions (no legal basis; DOCUMENT ONLY), with the inputs that 
 
 Conventions where the law is silent (kept, labelled in the code): percentages truncated to the franc (`percentFloor`); NE started CHF 1'000 steps; FR dependent adult children over 25 in education counted at 4'210; own care coordinated per child in LU, NW, ZG (VS: law).
 
-Year coverage of law amounts (`lawAmount`: a key applies until the next key): NOT FOUND and continued from the previous version: FR child limit and low income 2023–2025 (2022 values), FR fortune before 2026 and 2027 steps/single amounts (2026 values), NE 2023–2025 (2022 values), UR 2023–2024 second earner threshold (2022 value), GE reduced child amount before 2026 (full amount), LU childcare maximum before 2026 (ESTV item). Stable rules verified for their periods: OW low income limits since 2022, AG low income steps (archived version), SH Entlastungsabzug 2022–2029, BE limits from 2024 and 2027 base 2'200/4'400. The ESTV deduction tables for 2027 are not published: 2027 calculations with gross / net incomes are rejected, the 2027 law amounts are prepared.
+Year coverage of law amounts (`lawAmount`: a key applies until the next key): NOT FOUND and continued from the previous version: FR child limit and low income 2023–2025 (2022 values), FR fortune before 2026 (2026 values), NE 2023–2025 (2022 values), UR 2023–2024 second earner threshold (2022 value), GE reduced child amount before 2026 (full amount), LU childcare maximum before 2026 (ESTV item; 2027: 20'300). Stable rules verified for their periods: OW low income limits since 2022, AG low income steps (archived version; repealed from 2027, AGS 2026/08-03), FR fortune 2027 (LICD revision of 7.10.2026: 110'600 / 131'600 −21'100 per 36'900, 57'800 / 79'000 −10'500 per 26'300), SH Entlastungsabzug 2022–2029, BE limits from 2024 and 2027 base 2'200/4'400. The ESTV deduction tables for 2027 are not published: 2027 calculations with gross / net incomes are rejected, the 2027 law amounts are prepared.
 
 Not modeled: incapacity for work of adult children, education away from home, support and AHV/IV pensioner deductions, FR / VD / GE life insurance and savings interest parts, GE half charges, VS income and fortune conditions of supported children (directive 7.09), SZ assessment of the pending capital tax appeal (pension capital section).
 
@@ -181,7 +181,7 @@ Reference: ESTV detailed calculator with the budget entries for the imputed rent
 
 Reference: ESTV capital payment calculator (`API_calculateManyCapitalTaxes`), [`data/fixtures/capital/2026.json`](../data/fixtures/capital/2026.json): first municipality per canton, 22 cases per canton (single / married, capital 10'000 to 5'000'000, church members, children, registered partners, cohabiting). Rules: [legal register](legal-references.md#pension-capital-kapitalleistungen-aus-vorsorge), code `lib/taxes/pensionCapital/provider.ts`. Test: [`estvCapitalFixtures.test.ts`](../lib/taxes/test/estvCapitalFixtures.test.ts), every difference pinned per case in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/).
 
-The fixture households have one beneficiary (person 1 by default) aged 65, male (ESTV `Gender: 1`, `AgeAtPayment: 65`). They do not test other ages or sexes (TI, VS), two separately taxed spouse payments (BS, BL) or historical years; those rules are checked by the official examples in [`officialExamples.test.ts`](../lib/taxes/pensionCapital/test/officialExamples.test.ts).
+The fixture households have one beneficiary (person 1 by default) aged 65, male (ESTV `Gender: 1`, `AgeAtPayment: 65`). They do not test other ages or sexes (TI, VS) or two separately taxed spouse payments (BS, BL); those rules are checked by the official examples in [`officialExamples.test.ts`](../lib/taxes/pensionCapital/test/officialExamples.test.ts). Historical years: [Pension capital 2010–2025](#pension-capital-20102025).
 
 | Item | Result |
 | --- | --- |
@@ -220,3 +220,38 @@ Law applied, not measured against ESTV (no comparable fixture case; official exa
 Conventions (law and official practice silent, ESTV behaviour kept): capital rounded down to 100 in TG; no rounding of the capital in SO, SG, BL, GE; amount after the family divisor rounded down to 100 in NW, SH, SZ; SZ annual amount rounded down to 100 and maximum of the unrounded capital; AI minimum on the capital as paid; TI individual annuities truncated to the franc; payable amounts output in whole francs (official: CHF 0.05 in ZH, VS, NE). Supported by general statutory rounding rules (cited in the code): capital floors in AR, AI, LU, NW, ZG, JU, FR, VD, SZ, ZH, VS, UR. SZ: the cap of 1.5 % (§ 38, version of 21.5.2025) is applied; the cantonal tax administration assesses with the former 2.5 % while an appeal is pending at the Federal Supreme Court.
 
 Assumptions (DOCUMENT ONLY): without `childrenConfessions` the children follow their parents (BL: the children of a couple of two confessions half each, so the couple pays half per spouse, as ESTV; the agreement names no default); without `persons[].capital` the whole capital is received by person 1; without `sex` the male column of the conversion table is used (TI, VS); the age is the age at the end of the tax year (not the age at receipt); ages above 104 use the value of 104; NE: the cumulated amounts of the earlier tranches are those of the ESTV tarif data (whole francs), only the last tranche is rounded down to CHF 0.05.
+
+## Pension capital 2010–2025
+
+The pension capital taxes are calculated from 2010 (BL from 2014) with the provision in force in
+each year (versions and sources: [legal register](legal-references.md#pension-capital-versions-20102026)).
+Reference: the ESTV capital sets [`2013`](../data/fixtures/capital/2013.json),
+[`2019`](../data/fixtures/capital/2019.json) and [`2022`](../data/fixtures/capital/2022.json)
+(the 22 households per canton of 2026, `yarn fixtures <year> --capital`), every difference pinned
+in [`estvDeltas/capital/`](../lib/taxes/test/estvDeltas/capital/).
+
+| Set | Cases compared | Equal in all components | Pinned | Cantons equal to ESTV |
+| --- | --- | --- | --- | --- |
+| 2013 | 550 (BL: not supported, the 22 cases fail with the documented error) | 476 | 74 | AI, AR, BE, FR, GE, GL, JU, LU, NW, OW, SG, SO, SZ, TG, VD; federal tax |
+| 2019 | 572 | 501 | 71 | AI, AR, BE, BL, FR, GE, GL, JU, LU, NW, OW, SG, SO, SZ, TG, VD; federal tax |
+| 2022 | 572 | 509 | 63 | AI, AR, BE, BL, FR, GE, GL, GR, LU, NW, OW, SG, SO, SZ, TG, VD; federal tax |
+
+The sets confirm the historical rules where ESTV follows the law: ZH 1/10 until 2021, AG 40 %
+without a minimum until 2013, NW 2/5 with min 0.8 % until 2020, SZ max 2 % and one tarif until 2014,
+SG stepped rates until 2015, VS without the family reduction until 2015 and 2 340 from 2016, NE
+55 % until 2020, AI 1/4 from 2011, VD 1/3 until 2021, GR limits of the spouses until 2020. The
+differences are those of 2026 (AG, BS, NE, SH, UR, VS, ZH: the reasons of the table above; TI: the
+federal conversion table, man 65 = 50.77 ‰ vs ESTV 5.06 %, another CHF 100 step where no limit
+applies) and:
+
+| Canton | Years | Example: ours vs ESTV | Reason |
+| --- | --- | --- | --- |
+| GR | 2013, 2019 | c, 1 child, 123 456: canton 2 469 vs 1 852 | [GR-StG-40a] until 2020 the minimum of 1.5 % (max 2.6 %) is for spouses only; a cohabiting parent has the divisor 1.9 but the minimum of the others, 2 %. ESTV: the spouses' limits |
+| JU | 2022 | c, 1 child, 123 456: canton 4 451 vs 4 463 | [JU-LI-37] ESTV taxes cohabiting parents with its concubinage table, whose tranche is 53 200 (ADLI 2020–2022: 53 600, the table of the others) |
+| ZG | 2013, 2019, 2022 | s, 50 000 (2013): canton 499 vs 500; m, 100 000 (2022): 975 vs 974 | ±1 CHF in both directions, not reproduced by any rounding of the simple tax of the law (tarif unchanged 2012–2022; 2026 equal): ESTV rounding of these years, accepted for 2010–2022 |
+
+Not covered by an ESTV set (law applied, tested by rule): BE 2010 (law brackets: the ESTV data
+have no family table and two wrong bracket widths), JU 2012 (law brackets: the ESTV data lack the
+table of the others), VS 2023 (family reduction max 2 340 by the law; the SCC calculator shows
+2 395). Not supported: BL 2010–2013 (conversion table of § 36 not found; the API answers HTTP 400).
+Not modelled: GE art. 41 al. 4 (from 2024, 55.56 % for a single parent sharing custody).

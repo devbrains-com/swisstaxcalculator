@@ -1,0 +1,284 @@
+{
+ "2013 Aarau (AG 4001 500000000) {\"capital\":100000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -7,
+  "taxesIncomeCity": -7
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -11,
+  "taxesIncomeCity": -10
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -7,
+  "taxesIncomeCity": -7,
+  "taxesIncomeChurch": -1
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -20,
+  "taxesIncomeCity": -19
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -10,
+  "taxesIncomeCity": -10
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -30,
+  "taxesIncomeCity": -29
+ },
+ "2013 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -30,
+  "taxesIncomeCity": -29
+ },
+ "2013 Altdorf (UR) (UR 1201 646000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Alvaschein (GR 3501 745000001) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 617,
+  "taxesIncomeCity": 648
+ },
+ "2013 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2013 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 5
+ },
+ "2013 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCity": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":50000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2013 Baar (ZG 1701 631900000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2,
+  "taxesIncomeChurch": 7641
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 1340
+ },
+ "2013 Basel (BS 2701 400000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 2940
+ },
+ "2013 Bevaix (NE 6402 202200000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 4,
+  "taxesIncomeCity": 2
+ },
+ "2013 Bevaix (NE 6402 202200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2013 Bevaix (NE 6402 202200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 1
+ },
+ "2013 Bevaix (NE 6402 202200000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2013 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ }
+}

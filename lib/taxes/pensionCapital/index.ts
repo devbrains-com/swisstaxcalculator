@@ -141,17 +141,38 @@ const taxesWithTrancheRounding = (amount: number, table: TaxTarif, rounding: num
 const limitAmount = (limit: PensionCapitalLimit, capital: number, taxable: number) =>
   (limit.percent / 100) * (limit.of === 'capital' ? capital : taxable);
 
+/**
+ * Minimum and maximum of the household: those of familyLimits for its group of households,
+ * otherwise those of the definition
+ */
+export const getPensionCapitalLimits = (
+  definition: PensionCapitalDefinition,
+  relationship: TaxRelationship,
+  children: number
+): Pick<PensionCapitalDefinition, 'minimum' | 'maximum'> => {
+  const group = definition.familyLimits;
+  if (group && isPensionCapitalFamily(group.family, relationship, children)) {
+    return { minimum: group.minimum, maximum: group.maximum };
+  }
+  return { minimum: definition.minimum, maximum: definition.maximum };
+};
+
 const applyLimits = (
   simple: number,
   definition: PensionCapitalDefinition,
+  taxInput: Pick<TaxInput, 'relationship' | 'children'>,
   capital: number,
   taxable: number
 ) => {
+  const { minimum, maximum } = getPensionCapitalLimits(
+    definition,
+    taxInput.relationship,
+    taxInput.children
+  );
   let taxes = simple;
-  if (definition.minimum)
-    taxes = Math.max(taxes, limitAmount(definition.minimum, capital, taxable));
-  if (definition.maximum && !definition.maximumOnEffectiveTax)
-    taxes = Math.min(taxes, limitAmount(definition.maximum, capital, taxable));
+  if (minimum) taxes = Math.max(taxes, limitAmount(minimum, capital, taxable));
+  if (maximum && !definition.maximumOnEffectiveTax)
+    taxes = Math.min(taxes, limitAmount(maximum, capital, taxable));
   return definition.simpleTaxFloorChf ? floorChf(taxes) : taxes;
 };
 
@@ -216,7 +237,7 @@ const simpleTaxOf = (
       chf(capital)
     );
     return {
-      simple: applyLimits(taxes * fraction, definition, capital, capital),
+      simple: applyLimits(taxes * fraction, definition, taxInput, capital, capital),
       capital,
       taxable: capital
     };
@@ -229,7 +250,11 @@ const simpleTaxOf = (
   if (taxable <= 0) return none;
 
   // Tarif: brackets of the law or the table of the family / single group of the ESTV data
-  const brackets = Array.isArray(definition.tarif) ? definition.tarif : undefined;
+  const brackets = Array.isArray(definition.tarif)
+    ? family && definition.familyTarif
+      ? definition.familyTarif
+      : definition.tarif
+    : undefined;
   let table: TaxTarif | undefined;
   if (!Array.isArray(definition.tarif)) {
     const group =
@@ -294,7 +319,11 @@ const simpleTaxOf = (
     }
   }
 
-  return { simple: applyLimits(simple * fraction, definition, capital, taxable), capital, taxable };
+  return {
+    simple: applyLimits(simple * fraction, definition, taxInput, capital, taxable),
+    capital,
+    taxable
+  };
 };
 
 /**
@@ -359,8 +388,12 @@ export const calculatePensionCapital = (taxInput: TaxInput): TaxResult => {
     let city = (simpleCity.simple * factors.IncomeRateCity) / 100;
 
     // [VS-LF-33b] maximum of the effective tax (after the municipal coefficient)
-    if (definition.maximum && definition.maximumOnEffectiveTax) {
-      const { maximum } = definition;
+    const { maximum } = getPensionCapitalLimits(
+      definition,
+      taxInput.relationship,
+      taxInput.children
+    );
+    if (maximum && definition.maximumOnEffectiveTax) {
       canton = Math.min(canton, limitAmount(maximum, simpleCanton.capital, simpleCanton.taxable));
       city = Math.min(city, limitAmount(maximum, simpleCity.capital, simpleCity.taxable));
     }
