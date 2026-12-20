@@ -20,9 +20,16 @@ Files per year (`yarn importdata <years> --download`, `--download-personal-taxes
 `data/raw/<year>/{tarifs,factors,deductions,locations,personalTaxes}.json` →
 `data/parsed/<year>/` (tarifs, factors and deductions per canton id, 0 = confederation).
 
-## 2027: what ESTV publishes (state 6 December 2026)
+## 2027: what ESTV publishes (state 20 December 2026)
 
-The 2027 export was downloaded again. Changes against the previous download (30 November 2026):
+20 December 2026: `API_getTaxYearRange` still returns 2010-2026, so ESTV has not released 2027.
+The export was downloaded again (`yarn importdata 2027 --download`): tarifs, factors, deductions
+and the location list are byte-identical to the download of 6 December 2026 (178 tarif tables,
+2115 locations, 32 deduction tables). The table below is unchanged and was recomputed from
+`data/parsed` (income and fortune tarifs, income and fortune rates per location; the 2025 and 2026
+exports also carry inheritance, profit and capital tables, which the 2027 export lacks).
+
+6 December 2026: changes against the previous download (30 November 2026):
 federal tarif and deductions (new: `deductions/0.json`); LU factors (canton 145 → 140 %) and
 deductions (pillar 3a 7'373 / 36'864); TI tarif, factors (4 municipalities) and deductions; VD tarif,
 factors and deductions (new: `deductions/23.json`).
@@ -45,15 +52,28 @@ Per canton: «new» = differs from 2025 and 2026, «=2026» / «=2025» = identi
   equals 2026 it may be unchanged or not yet updated.
 - Deductions: only the confederation, LU, TI and VD. Without deductions no gross income can be
   calculated.
-- Locations: 2115 entries, not the municipalities of 2027 (the BFS mutations in force on
-  1.1.2027 are missing, e.g. Clairval, La Vallée de Joux; Moutier is listed in BE).
-- Personal taxes: downloaded again on 6 December 2026 (118 municipalities changed); differ from
-  2025 and 2026.
+- Locations: 2115 entries, not the municipalities of 2027. The list is the 2025 list with TI
+  mergers applied (Lema instead of Astano, Bedigliora, Curio, Miglieglia, Novaggio; Bodio and
+  Prato (Leventina) gone). It lacks even the 2026 mutations: Moutier is listed in BE (2026 list:
+  JU, BFS 6831), Fétigny and Ménières instead of Fétigny-Ménières, and Halten, Oekingen, Ulmiz and
+  Villnachern, which the 2026 list no longer has. The 2027 mutations are missing too: no Clairval,
+  no La Vallée de Joux (L'Abbaye, Le Chenit and Le Lieu are still listed).
+- Personal taxes: downloaded on 6 December 2026 (118 municipalities changed) and probed again on
+  20 December 2026 (722 locations): identical. They differ from 2025 and 2026.
 
 So 2027 is provisional: 23 cantons are missing, provisional in 3 (LU, TI, VD: tarif / factors of
-2027, the rest not confirmed). Adding 2027 to the UI needs complete 2027 tax data (tarifs, factors and deductions of all 26
-cantons; gross / net incomes are rejected with HTTP 400 where the deductions are missing) and a
-fresh ESTV location list with the municipalities of 2027.
+2027, the rest not confirmed). Adding 2027 to the UI needs complete 2027 tax data (tarifs, factors
+and deductions of all 26 cantons; gross / net incomes are rejected with HTTP 400 where the
+deductions are missing) and a fresh ESTV location list with the municipalities of 2027. Still
+missing on 20 December 2026:
+
+- deductions of 23 cantons (all but LU, TI, VD);
+- 2027 factors of 22 cantons (all but LU, TI, VD and BS, whose 2026 factors may be unchanged);
+- 2027 tarifs where the export still has the 2025 tarif although 2026 differs (BE, BL, GE, GL, JU,
+  NW, SG, SO, SZ, VS, ZH); the tarifs equal to 2026 are not confirmed as 2027 values;
+- the 2026 and 2027 municipality mutations in the location list.
+
+The 2027 fixtures were not regenerated (the data have not changed since the last comparison).
 
 Sample verification against the ESTV calculator: the API answers `TaxYear` 2027 with the data of
 the export. The coverage set (1'248 cases, `yarn fixtures 2027 --coverage`, the 2027 personal
