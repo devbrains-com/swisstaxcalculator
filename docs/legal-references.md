@@ -794,7 +794,8 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [BE-StG-38] [BE-StG-40] [BE-StG-64] BE deductions
 
-- 3 %; insurance 4'900/2'450, without 7'200/3'600, +700/child (Art. 38 lit. g); 2nd earner 2 % of both incomes max. 9'500 (Art. 38 Abs. 2); 5'300 per taxpayer (married 10'600) (Art. 40 Abs. 1); own household 2'400 single persons only (Abs. 2); child 8'300 (Abs. 3 a); single parent 1'300/child (Abs. 3 c); low income 1'100/2'200 + 600/child (2027: 2'200/4'400), limits 15'000/20'000 (2022–2023), 16'700/22'300 (from 2024), −150/−300 per full 2'000, countable income incl. 10 % of taxable fortune (Abs. 6/7); fortune 18'000 married + 18'000/child (Art. 64)
+- 3 %; insurance 4'900/2'450, without 7'200/3'600, +700/child (Art. 38 lit. g); 2nd earner 2 % of both incomes max. 9'500 (Art. 38 Abs. 2); 5'300 per taxpayer (married 10'600) (Art. 40 Abs. 1); own household 2'400 single persons only (Abs. 2); child 8'300 (Abs. 3 a); single parent 1'300/child (Abs. 3 c); low income 1'100/2'200 + 600/child (2027: 2'200/4'400), limits 15'000/20'000 (2022–2023), 16'700/22'300 (from 2024), −150/−300 per full 2'000, countable income incl. 10 % of taxable fortune (Abs. 6/7); fortune 18'000 married + 18'000/child (Art. 64), from 2027 at least 9'000 per separately assessed person (Art. 64 Abs. 1 lit. c, law amount over the ESTV item `SozLedig_VM`)
+- [BE-StG-65] Art. 65 Abs. 3 (from 2027, BAG 26-055, https://www.belex.sites.be.ch/api/de/versions/3502/pdf_file): no fortune tax if the rate-determining fortune is below 100'000 (separately assessed persons; until 2026 everybody, part of the ESTV tarif) or below 200'000 (spouses): `getFortuneTaxExemptionLimit` (`lib/taxes/cantonRules.ts`), `lib/taxes/factor/index.ts`
 - Source: https://www.estv2.admin.ch/stp/kb/be-de.pdf
 
 ### [BL-StG-29] [BL-StG-50] [BL-StG-8] BL deductions
@@ -889,11 +890,13 @@ Estimates used as defaults when the fact is not entered (no legal basis, [facts 
 
 ### [VD-LI-37] [VD-LI-39] [VD-LI-42] [VD-LI-42a] VD deductions
 
+- [VD-LI-58] art. 58: no fortune tax below 50'000, "doublé pour les époux vivant en ménage commun" (table 2026: 60'000 / 120'000); single parents are taxed by the fortune tarif of the single persons (`isFortuneTarifWithoutChildren`, `lib/taxes/income/index.ts`); the ESTV export 2027 puts them into the table of the spouses
 - 3 %; insurance 9'900/5'000 + 1'300/child (art. 37 g); 2nd earner 1'700 (art. 37 al. 2); rent above 20 % of the net income, max. 6'800, rent counted max. 11'100 / 13'700 (married, single parent) + 3'700/child (art. 39); low income 17'000 + 5'700 married / 3'200 single parent / 3'500 per child, limit + 99, −100 per started 200, income after the rent deduction (art. 42); family deduction 1'300 married / 2'800 single parent + 1'000/child (also for cohabiting parents, code 725 example 3), reduced by 100 per completed 2'100 (2022: 2'000) above 126'400 and per completed 1'000 above 164'200 (art. 42a); rent deduction not rounded; no child deduction (quotient familial), no fortune deductions
 - Source: https://www.estv2.admin.ch/stp/kb/vd-fr.pdf
 
-### [VS-LF-29] [VS-LF-31] [VS-LF-59] VS deductions
+### [VS-LF-29] [VS-LF-31] [VS-LF-59] [VS-LF-32-3d] VS deductions
 
+- AVS pensioners living alone (art. 32 al. 3 let. d, since 2026, RO/AGS 2024-152): 3'000 / 2'000 / 1'000 up to a net income (after let. b) of 30'000 / 40'000 / 50'000 (2027: 3'040 / 2'020 / 1'010 up to 30'440 / 40'590 / 50'730), taxable fortune below 100'000; applied to single persons without children at or past the AHV reference age at the end of the year (an early AVS pension is not an input); not in the ESTV data
 - 3 %; insurance 7'600/3'800 + 1'130/child (art. 29 g); 2nd earner max. 7'000 (al. 2); own childcare 3'130 per child <14 without third-party costs (art. 29 l); child <6 7'860, 6–15 8'940, 16+ 11'930 (SCC guide), +1'240 per child from the 3rd (art. 31 b); single persons without children 21'250 −2'125 per started 1'580, 0 above 35'470 (art. 32 al. 3 b/c, schedule per year 2022–2027); fortune 45'000 / 90'000, cohabiting parents 45'000 each from 2025 (art. 59 al. 1 abis)
 - Source: https://www.estv2.admin.ch/stp/kb/vs-fr.pdf
 

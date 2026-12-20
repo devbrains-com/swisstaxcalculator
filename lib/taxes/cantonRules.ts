@@ -585,6 +585,27 @@ export const getFortuneTaxYieldLimit = (cantonId: number) =>
   cantonId === CANTON.BE ? { percentOfYield: 25, minimumPerMille: 2.4 } : undefined;
 
 /**
+ * [VD-LI-58] Art. 58 LI VD: "La fortune nette n'est pas imposable lorsque son montant n'atteint pas
+ * 50'000 francs; ce montant est doublé pour les époux vivant en ménage commun" (tableau des
+ * déductions 2026: 60'000, 120'000 "pour les couples / partenaires enregistrés"). The fortune tarif
+ * of the children does not apply to single parents: the table of the single persons (the ESTV
+ * export of 2027 puts single parents into the table of the spouses; 2010-2026: same result).
+ */
+export const isFortuneTarifWithoutChildren = (cantonId: number) => cantonId === CANTON.VD;
+
+/**
+ * [BE-StG-65] Art. 65 Abs. 3 StG BE (version in force from 1.1.2027, BAG 26-055,
+ * https://www.belex.sites.be.ch/api/de/versions/3502/pdf_file): "Die Vermögenssteuer wird nicht
+ * erhoben a bei selbstständig veranlagten natürlichen Personen, wenn das satzbestimmende Vermögen
+ * kleiner ist als 100'000 Franken, b bei rechtlich und tatsächlich ungetrennter Ehe, ... kleiner
+ * ist als 200'000 Franken". The 100'000 of lit. a (and until 2026 for everybody) is part of the
+ * ESTV fortune tarif (no tax below, the tarif from the first franc above); the threshold of the
+ * spouses from 2027 is applied here (married persons and registered partners).
+ */
+export const getFortuneTaxExemptionLimit = (cantonId: number, year: number, married: boolean) =>
+  cantonId === CANTON.BE && year >= 2027 && married ? 200000 : undefined;
+
+/**
  * [TI-LT-290] TI Legge tributaria Art. 290: "L'imposta personale ammonta a 40 franchi l'anno.
  * I coniugi devono ciascuno l'intera imposta personale." Until 2015: 20 franchi, due from the
  * age of 20 (Direttive ai municipi 2013/1, 4.3: "ammonta a 20.- franchi all'anno ... hanno

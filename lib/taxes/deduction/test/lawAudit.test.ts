@@ -3,6 +3,7 @@ import { calculateTaxes } from '../..';
 import { TaxInput, TaxResult } from '../../typesClient';
 import { agLowIncomeRule } from '../cantons/ag';
 import { frFortuneRule } from '../cantons/fr';
+import { vsPensionerRule } from '../cantons/vs';
 import { DeductionContext, DeductionRule } from '../rules';
 
 /**
@@ -129,6 +130,33 @@ describe('VS', () => {
     expect(canton(await calc(netInput('VS', net, { year })), 'SozBeschEK_EK')).toBe(
       Math.max(0, expected)
     );
+  });
+
+  const pensioner = (year: number, net: number, age: number, fortune = 0) =>
+    netInput('VS', net, { year, fortune, persons: [{ ...netInput('VS', net).persons[0], age }] });
+
+  test.each([
+    // year, net income, age, fortune, expected (net income less 2 000 professional expenses)
+    [2026, 34000, 70, 0, 3000], // 32 000 - low income 6 375 = 25 625 <= 30 000
+    [2026, 42000, 70, 0, 2000], // 40 000 (no low income deduction above 35 470)
+    [2026, 52000, 70, 0, 1000],
+    [2026, 52100, 70, 0, 0], // 50 100 above 50 000
+    [2026, 42000, 70, 120000, 2000], // taxable fortune 75 000 (after 45 000)
+    [2026, 42000, 70, 150000, 0], // taxable fortune 105 000
+    [2026, 42000, 64, 0, 0], // below the AHV reference age
+    [2025, 42000, 70, 0, 0] // in force since 2026
+  ])(
+    '[VS-LF-32-3d] AVS pensioners living alone %i, net %i, age %i, fortune %i',
+    async (year, net, age, fortune, expected) => {
+      const result = await calc(pensioner(year, net, age, fortune));
+      expect(canton(result, 'SozRentnerAHV_EK') ?? 0).toBe(expected);
+    }
+  );
+
+  test('[VS-LF-32-3d] not for spouses', async () => {
+    const input = married('VS', 30000);
+    input.persons.forEach((p) => (p.age = 70));
+    expect(canton(await calc(input), 'SozRentnerAHV_EK') ?? 0).toBe(0);
   });
 });
 
@@ -515,5 +543,23 @@ describe('2027 law amounts (rules)', () => {
       );
     expect(amount(2026)).toBe(12000);
     expect(amount(2027)).toBe(0);
+  });
+
+  test('[VS-LF-32-3d] 2027: 3 040 / 2 020 / 1 010 up to 30 440 / 40 590 / 50 730', () => {
+    const amount = (netIncome: number) =>
+      amountOf(
+        vsPensionerRule,
+        ctx(2027, {
+          input: netInput('VS', 0, {
+            year: 2027,
+            persons: [{ ...netInput('VS', 0).persons[0], age: 70 }]
+          }),
+          household: { single: true, children: 0, netIncome } as DeductionContext['household']
+        })
+      );
+    expect(amount(30440)).toBe(3040);
+    expect(amount(40590)).toBe(2020);
+    expect(amount(50730)).toBe(1010);
+    expect(amount(50731)).toBeUndefined();
   });
 });

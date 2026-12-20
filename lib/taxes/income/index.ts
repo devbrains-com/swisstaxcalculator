@@ -6,7 +6,12 @@ import { calculateTaxesCantonAndCity } from '../factor';
 import { preloadTaxData } from '../data/preload';
 import { TaxesBase } from '../factor';
 import { hasMunicipalTarif } from '../tarif/provider';
-import { byYear, getChildTaxCredit, getTaxableAmountRounding } from '../cantonRules';
+import {
+  byYear,
+  getChildTaxCredit,
+  getTaxableAmountRounding,
+  isFortuneTarifWithoutChildren
+} from '../cantonRules';
 import { requireCalculationType, validateTaxInput } from '../helpers';
 import { calculateTaxesPersonnel } from '../personnel';
 import { getTaxTarifGroup, calculateTaxesForTarif } from '../tarif';
@@ -354,17 +359,28 @@ const calculateTaxesBase = (
   // canton gives a cohabiting parent of joint children (jointChildren.ts)
   const allocation = getChildAllocation(taxInput, 'canton');
   const tarifGroup = getTaxTarifGroup(taxInput.relationship, allocation.family ? 1 : 0);
+  // [VD-LI-58] single parents: the fortune tarif of the single persons
+  const fortuneTarifGroup = isFortuneTarifWithoutChildren(taxInput.cantonId)
+    ? getTaxTarifGroup(taxInput.relationship, 0)
+    : tarifGroup;
   const calculate = (
     taxType: 'EINKOMMENSSTEUER' | 'VERMOEGENSSTEUER',
     amount: Chf,
     target: 'KANTON' | 'GEMEINDE'
   ) =>
-    calculateTaxesForTarif(taxInput.cantonId, taxInput.year, tarifGroup, taxType, amount, {
-      children: allocation.tariffChildren,
-      target,
-      locationId: taxInput.locationId,
-      incomeBeforeSocialDeductions
-    });
+    calculateTaxesForTarif(
+      taxInput.cantonId,
+      taxInput.year,
+      taxType === 'VERMOEGENSSTEUER' ? fortuneTarifGroup : tarifGroup,
+      taxType,
+      amount,
+      {
+        children: allocation.tariffChildren,
+        target,
+        locationId: taxInput.locationId,
+        incomeBeforeSocialDeductions
+      }
+    );
 
   // Rounding of the taxable fortune (used for the tarif, church and additional fortune taxes)
   const fortuneRounding = getTaxableAmountRounding(taxInput.cantonId, 'VERMOEGENSSTEUER');

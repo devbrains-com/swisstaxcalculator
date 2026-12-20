@@ -91,6 +91,10 @@ Fixed in the engine (law amounts and rules, tested):
 | LU childcare maximum | "die nachgewiesenen Kosten bis 20 300 Franken" (StG version 4960, K 2026 3127) | 20'200 | `deduction/cantons/lu.ts` |
 | FR fortune deduction (art. 61) | family 110'600 / 131'600, −21'100 per 36'900; others 57'800 / 79'000, −10'500 per 26'300 (revision adopted 7.10.2026, draft fr.ch document 593036; final ROF text not found) | steps and single amounts of 2026 | `deduction/cantons/fr.ts` |
 | AG low income deduction (§ 42 Abs. 1bis) | repealed from 1.1.2027 (AGS 2026/08-03, vote of 29.11.2026) | granted | `deduction/cantons/ag.ts` |
+| BE fortune deduction (Art. 64 Abs. 1 lit. c) | 9'000 per separately assessed person (BAG 26-055, belex version 3502) | ESTV item of 2026 | `deduction/cantons/be.ts` |
+| BE fortune tax threshold (Art. 65 Abs. 3) | spouses: no fortune tax below 200'000 (others 100'000, part of the tarif) | 100'000 for everybody | `cantonRules.ts` `getFortuneTaxExemptionLimit`, `factor/index.ts` |
+| VD fortune tarif of single parents (art. 58 LI) | the exemption is doubled "pour les époux" only: single parents are taxed as single persons (the 2027 export puts them into the table of the spouses, 120'000) | tarif group with children | `cantonRules.ts` `isFortuneTarifWithoutChildren`, `income/index.ts` |
+| VS AVS pensioners living alone (art. 32 al. 3 let. d, since 2026) | 3'040 / 2'020 / 1'010 up to 30'440 / 40'590 / 50'730 (2026: 3'000 / 2'000 / 1'000 up to 30'000 / 40'000 / 50'000), taxable fortune below 100'000 | not modelled (2026 too) | `deduction/cantons/vs.ts` |
 | ZG § 37 pension capital threshold | 231'600 (Steuerverwaltung Zug, «Sozialabzüge ab 2001 bis 2027») | 230'600 | `pensionCapital/provider.ts` |
 
 Verified as correct: federal tarif (VKP 2027), reduction per child 264, childcare 25'900, pillar 3a
@@ -111,20 +115,11 @@ Open, not changed (no official text in force yet, or a question of the data):
   from 143'000; the formal entry into force and the consolidated text were not found. The rule
   `ownChildcareRule(14)` must end with the 2027 import (ESTV has no NW deductions 2027, gross
   incomes are rejected).
-- **BE**: the revision in force 1.1.2027 adds a fortune deduction of 9'000 per separately assessed
-  person (Art. 64 Abs. 1 lit. c) and a fortune tax threshold of 200'000 / 100'000 (Art. 65 Abs. 3);
-  the engine has no rule for them (today the 100'000 threshold is part of the ESTV fortune tarif).
-  To be added with the 2027 BE data.
 - **SO § 41 Abs. 2**: insurance deduction as a flat amount (Kantonsrat 4.11.2026, RG 0181/2026);
   the entry into force by the Regierungsrat was not found. From 2027 it would need
   `flatInsuranceRule` (as AG, BS).
-- **VD**: the 2027 export moves single parents into the table with the doubled fortune exemption
-  (120'000); art. 58 LI doubles it for spouses only. A data question; if the final export keeps it,
-  VD needs an override.
 - **BL**: income Steuerfuss 97 % decided by the Landrat (16./17.12.2026, optional referendum);
   whether it applies to the § 36 capital tax is not stated.
-- **VS**: deduction for AVS pensioners (art. 32 al. 3 let. d LF, 2027: 3'040 / 2'020 / 1'010) is
-  not modelled (also not in 2026).
 - Not published yet: GE regulation 2027 (indexation +0.45 %, supplementary fortune tax: 2026 table
   kept), JU tarif / ADLI 2027, VS communal coefficients 2027 (2026 values), VD deduction table
   2027, NE low income amounts 2027, AI deduction amounts 2027, GL / BL tarif 2027.

@@ -19,6 +19,7 @@ import {
   getChurchTaxBase,
   getFamilyTaxRebate,
   getLowIncomeFortuneTaxReduction,
+  getFortuneTaxExemptionLimit,
   getFortuneTaxYieldLimit,
   getMaximumFortuneTaxBurden,
   getCombinedBurdenRelief,
@@ -362,6 +363,19 @@ export const calculateTaxesCantonAndCity = (
         after
       );
     }
+  }
+
+  // [BE-StG-65] no fortune tax below the threshold (spouses, BE from 2027); the rate determining
+  // fortune of a full-year taxpayer is the taxable fortune
+  const exemptBelow = getFortuneTaxExemptionLimit(cantonId, year, married);
+  if (exemptBelow !== undefined && base.taxableFortune < exemptBelow) {
+    const before = [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch];
+    [taxesFortuneCanton, taxesFortuneCity, taxesFortuneChurch] = before.map(() => chf(0));
+    mark('exemption', [rules.fortuneCanton, rules.fortuneCity, rules.fortuneChurch], before, [
+      taxesFortuneCanton,
+      taxesFortuneCity,
+      taxesFortuneChurch
+    ]);
   }
 
   // [BE-StG-66] fortune taxes at most 25 % of the net wealth yield, at least 2.4 per mille of the
