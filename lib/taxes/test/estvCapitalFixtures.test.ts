@@ -50,7 +50,9 @@ const documented: Record<string, string[]> = {
   SH: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
   // [SO-StG-44] 10.5 % of the whole income from 319'900 (ESTV continues the tarif table)
   SO: ['taxesIncomeCity'],
-  // [TI-LT-35] tarif thresholds of Art. 35 LT (ESTV: export table shifted by 100)
+  // [TI-LT-35] tarif thresholds of Art. 35 LT (ESTV: export table shifted by 100, 2026);
+  // [TI-CIRC-3-2009] annual benefit by the federal conversion table (man 65: 50.77 per mille; ESTV
+  // 5.06 %): another CHF 100 step of the rate determining amount where no limit applies
   TI: ['taxesIncomeCanton', 'taxesIncomeCity'],
   // [UR-StG-40] capital rounded down to 100 for all three bases (ESTV: not rounded)
   UR: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity'],
@@ -61,6 +63,35 @@ const documented: Record<string, string[]> = {
   // (ESTV: unrounded)
   ZH: ['taxesIncomeCanton', 'taxesIncomeChurch', 'taxesIncomeCity']
 };
+
+/** Differences documented for some years only (docs/estv-differences.md, "Pension capital") */
+const documentedByYear: { canton: string; years: number[]; components: string[] }[] = [
+  // [GR-StG-40a] 2010-2020: minimum 1.5 % / maximum 2.6 % for spouses only; a single or cohabiting
+  // parent has the divisor 1.9 but the limits of the others, 2 % / 4 % (ESTV: the limits of the
+  // spouses)
+  {
+    canton: 'GR',
+    years: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020],
+    components: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch']
+  },
+  // [JU-LI-37] 2020-2022: ESTV taxes cohabiting parents with its concubinage table, whose tranche
+  // is 53'200 (ADLI 2020-2022: 53'600, the table of the others)
+  { canton: 'JU', years: [2020, 2021, 2022], components: ['taxesIncomeCanton', 'taxesIncomeCity'] },
+  // ZG 2010-2022 (sets 2013, 2019, 2022): ±1 CHF in both directions, ESTV rounding of these years
+  // (the ZG tarif is unchanged 2012-2022; the simple tax of the law reproduces neither direction;
+  // 2026: equal)
+  {
+    canton: 'ZG',
+    years: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022],
+    components: ['taxesIncomeCanton', 'taxesIncomeCity', 'taxesIncomeChurch']
+  }
+];
+
+const isDocumented = (canton: string, year: number, component: string) =>
+  (documented[canton] ?? []).includes(component) ||
+  documentedByYear.some(
+    (d) => d.canton === canton && d.years.includes(year) && d.components.includes(component)
+  );
 
 type DeltaCheck = ReturnType<typeof createDeltaCheck>;
 
@@ -86,8 +117,7 @@ const compareCase = async (
     .filter((c) => {
       // only documented components; households without church members owe no church tax
       const allowed =
-        !(nonMembers && c.includes('Church')) &&
-        (documented[fixture.location.Canton] ?? []).includes(c);
+        !(nonMembers && c.includes('Church')) && isDocumented(fixture.location.Canton, year, c);
       return !check.accept(key, c, deltaOf(ours[c], estv[c]), allowed);
     })
     .map((c) => ({ case: name, component: c, ours: ours[c], estv: estv[c] }));

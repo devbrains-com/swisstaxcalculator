@@ -110,7 +110,9 @@ export const getSplittingTaxRounding = (cantonId: number) =>
  * - [SH-StG-38] SH Art. 38 Abs. 1 lit. n: "Für Einkommen über Fr. 210'100.00 beträgt der
  *   Steuersatz einheitlich 9.9 Prozent"
  * - [SG-StG-50] SG Art. 50 Abs. 2: "beträgt die einfache Steuer für das ganze Einkommen 8,5 Prozent"
- * - [NW-StG-40] NW Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–"
+ * - [NW-StG-40] NW Art. 40 Abs. 1 Ziff. 18: "2.75 Prozent für Einkommen ab Fr. 166'000.–" (revision
+ *   accepted on 14.6.2026, applied from 2027 by the budget report: "2.59 Prozent für Einkommen ab
+ *   Fr. 143 000", formal entry into force not found)
  * - [AR-StG-39] AR Art. 39 Abs. 1 Ziff. 12: "2,60 Prozent des steuerbaren Einkommens"
  * - [SZ-StG-36] SZ § 36 / § 36a: "beträgt die einfache Steuer für das ganze Einkommen 3.65 / 5 Prozent"
  * The threshold (indexed yearly) and the rate are taken from the tarif of the year.
@@ -581,6 +583,27 @@ export const getCombinedBurdenRelief = (cantonId: number, year: number) =>
  */
 export const getFortuneTaxYieldLimit = (cantonId: number) =>
   cantonId === CANTON.BE ? { percentOfYield: 25, minimumPerMille: 2.4 } : undefined;
+
+/**
+ * [VD-LI-58] Art. 58 LI VD: "La fortune nette n'est pas imposable lorsque son montant n'atteint pas
+ * 50'000 francs; ce montant est doublé pour les époux vivant en ménage commun" (tableau des
+ * déductions 2026: 60'000, 120'000 "pour les couples / partenaires enregistrés"). The fortune tarif
+ * of the children does not apply to single parents: the table of the single persons (the ESTV
+ * export of 2027 puts single parents into the table of the spouses; 2010-2026: same result).
+ */
+export const isFortuneTarifWithoutChildren = (cantonId: number) => cantonId === CANTON.VD;
+
+/**
+ * [BE-StG-65] Art. 65 Abs. 3 StG BE (version in force from 1.1.2027, BAG 26-055,
+ * https://www.belex.sites.be.ch/api/de/versions/3502/pdf_file): "Die Vermögenssteuer wird nicht
+ * erhoben a bei selbstständig veranlagten natürlichen Personen, wenn das satzbestimmende Vermögen
+ * kleiner ist als 100'000 Franken, b bei rechtlich und tatsächlich ungetrennter Ehe, ... kleiner
+ * ist als 200'000 Franken". The 100'000 of lit. a (and until 2026 for everybody) is part of the
+ * ESTV fortune tarif (no tax below, the tarif from the first franc above); the threshold of the
+ * spouses from 2027 is applied here (married persons and registered partners).
+ */
+export const getFortuneTaxExemptionLimit = (cantonId: number, year: number, married: boolean) =>
+  cantonId === CANTON.BE && year >= 2027 && married ? 200000 : undefined;
 
 /**
  * [TI-LT-290] TI Legge tributaria Art. 290: "L'imposta personale ammonta a 40 franchi l'anno.

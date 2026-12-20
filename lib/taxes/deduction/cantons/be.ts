@@ -63,6 +63,22 @@ const lowIncome: DeductionRule = {
   }
 };
 
+/** [BE-StG-64] Art. 64 Abs. 1 lit. c: fortune deduction of a separately assessed person */
+const separatelyAssessedFortune: Record<number, number> = { 2010: 0, 2027: 9000 };
+
+/** The single fortune deduction of the ESTV item, at least the law amount (BE from 2027) */
+function beSeparatelyAssessedFortuneRule(rule: DeductionRule): DeductionRule {
+  return {
+    ...rule,
+    apply: (ctx) => {
+      const result = rule.apply(ctx);
+      const law = lawAmount(separatelyAssessedFortune, ctx.year);
+      if (ctx.household.married || !law || !result || Array.isArray(result)) return result;
+      return { ...result, amount: Math.max(result.amount, law) };
+    }
+  };
+}
+
 export const be: CantonDeductionRules = {
   // [BE-StG-38] Art. 38 Abs. 1 lit. g: insurance 4'900 / 2'450, without contributions to the
   // 2nd pillar / 3a 7'200 / 3'600, + 700 per child
@@ -108,6 +124,12 @@ export const be: CantonDeductionRules = {
   }),
   // [BE-StG-64] Art. 64 Abs. 1: "a 18'000 Franken bei rechtlich und tatsächlich ungetrennter Ehe;
   // b 18'000 Franken für jedes Kind, für das der Abzug nach Artikel 40 Absatz 3 Buchstabe a
-  // beansprucht werden kann" (single persons: none)
-  fortune: fortuneRules({ singleParent: 'withChildren', children: 'all' })
+  // beansprucht werden kann" (single persons: none until 2026); from 2027 (BAG 26-055) "c 9000
+  // Franken für jede selbstständig veranlagte natürliche Person" (law amount, the ESTV item of
+  // the year if it has one)
+  fortune: [
+    ...fortuneRules({ singleParent: 'withChildren', children: 'all' }).map((rule) =>
+      rule.id === 'SozLedig_VM' ? beSeparatelyAssessedFortuneRule(rule) : rule
+    )
+  ]
 };

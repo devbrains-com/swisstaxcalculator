@@ -16,7 +16,11 @@ export const nw: CantonDeductionRules = {
       // [NW-StG-39] Art. 39 Abs. 1 Ziff. 1: "Fr. 6'400.– für jedes minderjährige oder in der
       // beruflichen oder schulischen Ausbildung stehende Kind"
       childRule(() => 'SozKind_EK'),
-      // Ziff. 3: "Fr. 3'200.– für jedes am Ende der Steuerperiode weniger als 14 Jahre alte Kind"
+      // Ziff. 3: "Fr. 3'200.– für jedes am Ende der Steuerperiode weniger als 14 Jahre alte Kind".
+      // OPEN 2027: the revision accepted on 14.6.2026 merges it into a child deduction of 13'200
+      // (Abstimmungsbotschaft https://www.nw.ch/_doc/448822; applied from 2027 by the budget report
+      // https://www.nw.ch/_doc/461941); the formal entry into force was not found and ESTV has no
+      // NW deductions for 2027 (gross incomes rejected). End this rule with the 2027 import.
       ownChildcareRule(14)
     ]
   }),

@@ -198,6 +198,7 @@ export interface TaxDeductionResultItemDisplay {
  * - familyRebate (VS), childReduction (NE, VS: an amount per child off the cantonal tax),
  *   minimum (VS: minimum cantonal tax), maximumBurden (LU, VD: income; LU: wealth)
  * - lowIncomeReduction (BS), supplement (GE: additional wealth tax), yieldLimit (BE): wealth
+ * - exemption (BE from 2027: no wealth tax of spouses below the threshold)
  */
 export type TaxBasisRule =
   | 'familyRebate'
@@ -206,7 +207,8 @@ export type TaxBasisRule =
   | 'maximumBurden'
   | 'lowIncomeReduction'
   | 'supplement'
-  | 'yieldLimit';
+  | 'yieldLimit'
+  | 'exemption';
 
 /** How one level taxes the income or the wealth: tax = base x rate, unless a rule applies */
 export interface TaxBasisPart {

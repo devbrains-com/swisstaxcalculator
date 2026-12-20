@@ -2,7 +2,7 @@ import { readdirSync } from 'fs';
 import path from 'path';
 import { dataParsedBasePath } from './constants';
 import { dataFileExists } from './data/loader';
-import { isPensionCapitalSupported, pensionCapitalFirstYear } from './pensionCapital/provider';
+import { getPensionCapitalFirstYear, isPensionCapitalSupported } from './pensionCapital/provider';
 import { jointChildrenYears } from './cantonRules';
 import { TaxInput, TaxInputPerson } from './typesClient';
 
@@ -267,15 +267,15 @@ export const validateTaxInput = (taxInput: TaxInput) => {
   }
 
   // Combinations of year, canton and calculation type without data (checked before any data is
-  // loaded): pension capital taxes are defined from 2022; gross / net incomes need the deductions
+  // loaded): pension capital taxes are defined from 2010 (BL from 2014); gross / net incomes need the deductions
   // of the confederation and the canton (2027: published by ESTV for a few cantons only)
   if (
     taxInput.calculationType === 'capital' &&
     !isPensionCapitalSupported(taxInput.cantonId, taxInput.year)
   ) {
     fail(
-      `Pension capital taxes are not available for the tax year ${taxInput.year} ` +
-        `(supported from ${pensionCapitalFirstYear})`
+      `Pension capital taxes are not available for the tax year ${taxInput.year} in canton ` +
+        `${taxInput.cantonId} (supported from ${getPensionCapitalFirstYear(taxInput.cantonId)})`
     );
   }
   if (

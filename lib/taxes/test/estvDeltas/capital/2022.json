@@ -1,0 +1,248 @@
+{
+ "2022 Aarau (AG 4001 500000000) {\"capital\":100000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":50000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Aarau (AG 4001 500000000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -8,
+  "taxesIncomeCity": -8
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -9,
+  "taxesIncomeCity": -8,
+  "taxesIncomeChurch": -1
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -20,
+  "taxesIncomeCity": -19
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -40,
+  "taxesIncomeCity": -38
+ },
+ "2022 Aeugst am Albis (ZH 1 891400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -40,
+  "taxesIncomeCity": -38
+ },
+ "2022 Altdorf (UR) (UR 1201 646000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Altdorf (UR) (UR 1201 646000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1,
+  "taxesIncomeChurch": -1
+ },
+ "2022 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2022 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 5,
+  "taxesIncomeCity": 5
+ },
+ "2022 Arbedo-Castione (TI 5001 651700000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2022 Baar (ZG 1701 631900000) {\"capital\":100000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Baar (ZG 1701 631900000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2022 Baar (ZG 1701 631900000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2022 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2022 Baar (ZG 1701 631900000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": 2,
+  "taxesIncomeCity": 2
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 3,
+  "taxesIncomeChurch": 7641
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 1340
+ },
+ "2022 Basel (BS 2701 400000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeChurch": 2940
+ },
+ "2022 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2022 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 1
+ },
+ "2022 Boudry (NE 6404 201500000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 3,
+  "taxesIncomeCity": 2
+ },
+ "2022 Boécourt (JU 6702 285600000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -12,
+  "taxesIncomeCity": -8
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":123456,\"children\":1,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"c\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -3,
+  "taxesIncomeCity": -3
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":250000,\"children\":2,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Brig-Glis (VS 6002 390000000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": -1,
+  "taxesIncomeCity": -1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":1234567,\"children\":0,\"confession1\":\"protestant\",\"confession2\":\"protestant\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":250000,\"children\":0,\"confession1\":\"roman\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":3000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"christ\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1,
+  "taxesIncomeChurch": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"rp\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":500000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"m\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ },
+ "2022 Gächlingen (SH 2901 821400000) {\"capital\":5000000,\"children\":0,\"confession1\":\"other\",\"confession2\":\"other\",\"relationship\":\"s\"}": {
+  "taxesIncomeCanton": 1,
+  "taxesIncomeCity": 1
+ }
+}

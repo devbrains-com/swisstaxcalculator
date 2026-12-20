@@ -92,23 +92,28 @@ describe('input validation', () => {
   });
 
   // PR #32 review: unsupported combinations of year and calculation type are invalid inputs
-  // (HTTP 400, with the batch index), checked before any data is loaded
-  test('pension capital before 2022 is an invalid input with its batch index', async () => {
-    const capital = (year: number) =>
+  // (HTTP 400, with the batch index), checked before any data is loaded. Pension capital: defined
+  // from 2010, BL from 2014 (conversion table of § 36 before 2014 not found)
+  test('pension capital of an unsupported canton year is an invalid input with its batch index', async () => {
+    const capital = (year: number, cantonId = 26, locationId = 261) =>
       input({
         calculationType: 'capital',
-        locationId: 261,
+        cantonId,
+        locationId,
         year,
         fortune: 100000,
         persons: [person(0)]
       });
-    for (const year of [2010, 2021]) {
-      await expect(calculateTaxes(capital(year))).rejects.toThrow(TaxInputError);
-      await expect(calculateTaxesBatch([input({}), capital(year)])).rejects.toThrow(
-        `Input 1: Pension capital taxes are not available for the tax year ${year} (supported from 2022)`
+    for (const year of [2010, 2013]) {
+      await expect(calculateTaxes(capital(year, 5, 2761))).rejects.toThrow(TaxInputError);
+      await expect(calculateTaxesBatch([input({}), capital(year, 5, 2761)])).rejects.toThrow(
+        `Input 1: Pension capital taxes are not available for the tax year ${year} in canton 5 (supported from 2014)`
       );
     }
-    expect((await calculateTaxes(capital(2022))).taxesTotal).toBeGreaterThan(0);
+    expect((await calculateTaxes(capital(2014, 5, 2761))).taxesTotal).toBeGreaterThan(0);
+    for (const year of [2010, 2021, 2022]) {
+      expect((await calculateTaxes(capital(year))).taxesTotal).toBeGreaterThan(0);
+    }
   });
 
   test('2027: gross incomes only where ESTV published the deductions', async () => {

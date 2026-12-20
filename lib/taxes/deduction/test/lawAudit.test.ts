@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { calculateTaxes } from '../..';
 import { TaxInput, TaxResult } from '../../typesClient';
+import { agLowIncomeRule } from '../cantons/ag';
+import { frFortuneRule } from '../cantons/fr';
+import { vsPensionerRule } from '../cantons/vs';
+import { DeductionContext, DeductionRule } from '../rules';
 
 /**
  * Deductions corrected by the law audit 2026 (docs/research/law-audit-2026.md, sections
@@ -126,6 +130,33 @@ describe('VS', () => {
     expect(canton(await calc(netInput('VS', net, { year })), 'SozBeschEK_EK')).toBe(
       Math.max(0, expected)
     );
+  });
+
+  const pensioner = (year: number, net: number, age: number, fortune = 0) =>
+    netInput('VS', net, { year, fortune, persons: [{ ...netInput('VS', net).persons[0], age }] });
+
+  test.each([
+    // year, net income, age, fortune, expected (net income less 2 000 professional expenses)
+    [2026, 34000, 70, 0, 3000], // 32 000 - low income 6 375 = 25 625 <= 30 000
+    [2026, 42000, 70, 0, 2000], // 40 000 (no low income deduction above 35 470)
+    [2026, 52000, 70, 0, 1000],
+    [2026, 52100, 70, 0, 0], // 50 100 above 50 000
+    [2026, 42000, 70, 120000, 2000], // taxable fortune 75 000 (after 45 000)
+    [2026, 42000, 70, 150000, 0], // taxable fortune 105 000
+    [2026, 42000, 64, 0, 0], // below the AHV reference age
+    [2025, 42000, 70, 0, 0] // in force since 2026
+  ])(
+    '[VS-LF-32-3d] AVS pensioners living alone %i, net %i, age %i, fortune %i',
+    async (year, net, age, fortune, expected) => {
+      const result = await calc(pensioner(year, net, age, fortune));
+      expect(canton(result, 'SozRentnerAHV_EK') ?? 0).toBe(expected);
+    }
+  );
+
+  test('[VS-LF-32-3d] not for spouses', async () => {
+    const input = married('VS', 30000);
+    input.persons.forEach((p) => (p.age = 70));
+    expect(canton(await calc(input), 'SozRentnerAHV_EK') ?? 0).toBe(0);
   });
 });
 
@@ -338,6 +369,17 @@ describe('childcare costs', () => {
     expect(canton(result, 'FremdBetr_EK')).toBe(20200);
   });
 
+  test('[LU-StG-40] maximum 20 300 per child (2027)', async () => {
+    const result = await calc(
+      netInput('LU', 150000, {
+        ...withChildren([3]),
+        year: 2027,
+        deductions: { childcareCosts: 25000 }
+      })
+    );
+    expect(canton(result, 'FremdBetr_EK')).toBe(20300);
+  });
+
   test('own care per child: only for children without third-party costs', async () => {
     // ZG: own care for children under 15; the 14-year-old has no deductible third-party costs
     const zg = await calc(
@@ -456,5 +498,68 @@ describe('validation of the new inputs', () => {
   ])('rejects %j', async (o) => {
     const input = netInput('ZH', 80000, withChildren([3, 5]));
     await expect(calc({ ...input, ...(o as Partial<TaxInput>) })).rejects.toThrow();
+  });
+});
+
+// 2027 law amounts of cantons without ESTV deductions 2027 (gross incomes are rejected): the rules
+describe('2027 law amounts (rules)', () => {
+  const amountOf = (rule: DeductionRule, context: DeductionContext) => {
+    const result = rule.apply(context);
+    return (Array.isArray(result) ? result[0] : result)?.amount;
+  };
+  const ctx = (year: number, o: Partial<DeductionContext>): DeductionContext =>
+    ({
+      year,
+      input: netInput('FR', 0, { year }),
+      household: { married: false, children: 0 },
+      gross: [],
+      previous: [],
+      taxableFortune: 0,
+      ...o
+    }) as unknown as DeductionContext;
+
+  test('[FR-LICD-61] 2027: family 110 600 / 131 600 -21 100 per 36 900, others 57 800 / 79 000 -10 500 per 26 300', () => {
+    const amount = (year: number, fortune: number, married: boolean) =>
+      amountOf(
+        frFortuneRule,
+        ctx(year, {
+          input: netInput('FR', 0, { year, fortune }),
+          household: { married, children: 0 } as DeductionContext['household']
+        })
+      );
+    expect(amount(2027, 79000, false)).toBe(57800);
+    expect(amount(2027, 79001, false)).toBe(57800 - 10500);
+    expect(amount(2027, 79000 + 26301, false)).toBe(57800 - 2 * 10500);
+    expect(amount(2027, 131600, true)).toBe(110600);
+    expect(amount(2027, 131601, true)).toBe(110600 - 21100);
+    expect(amount(2026, 75001, false)).toBe(55000 - 10000);
+  });
+
+  test('[AG-StG-42-1bis] low income deduction repealed from 2027', () => {
+    const amount = (year: number) =>
+      amountOf(
+        agLowIncomeRule,
+        ctx(year, { household: { netIncome: 10000 } as DeductionContext['household'] })
+      );
+    expect(amount(2026)).toBe(12000);
+    expect(amount(2027)).toBe(0);
+  });
+
+  test('[VS-LF-32-3d] 2027: 3 040 / 2 020 / 1 010 up to 30 440 / 40 590 / 50 730', () => {
+    const amount = (netIncome: number) =>
+      amountOf(
+        vsPensionerRule,
+        ctx(2027, {
+          input: netInput('VS', 0, {
+            year: 2027,
+            persons: [{ ...netInput('VS', 0).persons[0], age: 70 }]
+          }),
+          household: { single: true, children: 0, netIncome } as DeductionContext['household']
+        })
+      );
+    expect(amount(30440)).toBe(3040);
+    expect(amount(40590)).toBe(2020);
+    expect(amount(50730)).toBe(1010);
+    expect(amount(50731)).toBeUndefined();
   });
 });

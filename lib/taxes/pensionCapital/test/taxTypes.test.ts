@@ -75,16 +75,77 @@ describe('taxes pension capital', () => {
       expected: { familyDeduction: 5000, exemptBelow: 5000, cantonTaxRate: 100 }
     },
     { canton: 7, year: 2023, expected: { familyDeduction: 10000, exemptBelow: 10000 } },
-    // [GR-StG-40a] exemption indexed from 2025
-    { canton: 10, year: 2024, expected: { exemptBelow: 5600 } },
+    // [GR-StG-40a] exemption indexed (Art. 4): 5'800, 5'600 (2016-2018), 6'000 (2023-2024), 6'200
+    { canton: 10, year: 2015, expected: { exemptBelow: 5800 } },
+    { canton: 10, year: 2016, expected: { exemptBelow: 5600 } },
+    { canton: 10, year: 2022, expected: { exemptBelow: 5800 } },
+    { canton: 10, year: 2023, expected: { exemptBelow: 6000 } },
+    { canton: 10, year: 2024, expected: { exemptBelow: 6000 } },
     { canton: 10, year: 2025, expected: { exemptBelow: 6200 } },
+    // [GR-StG-40a] limits by household until 2020
+    {
+      canton: 10,
+      year: 2020,
+      expected: {
+        minimum: { percent: 2, of: 'capital' },
+        maximum: { percent: 4, of: 'capital' },
+        familyLimits: {
+          family: 'married',
+          minimum: { percent: 1.5, of: 'capital' },
+          maximum: { percent: 2.6, of: 'capital' }
+        }
+      }
+    },
+    // [ZH-StG-37] annual benefit 1/10 until 2021, 1/20 from 2022
+    { canton: 26, year: 2021, expected: { annuityFactor: 1 / 10 } },
+    { canton: 26, year: 2022, expected: { annuityFactor: 1 / 20 } },
+    // [SZ-StG-38] maximum 2 % and one tarif until 2014
+    { canton: 19, year: 2014, expected: { maximum: { percent: 2, of: 'capital' } } },
+    { canton: 19, year: 2015, expected: { municipalTarif: true } },
+    // [NW-StG-42] two fifths, minimum 0.8 % until 2020
+    {
+      canton: 14,
+      year: 2020,
+      expected: { fraction: 2 / 5, minimum: { percent: 0.8, of: 'taxable' } }
+    },
+    {
+      canton: 14,
+      year: 2021,
+      expected: { fraction: 1 / 4, minimum: { percent: 0.5, of: 'taxable' } }
+    },
+    // [AG-StG-45] 40 % without a minimum until 2013
+    { canton: 1, year: 2013, expected: { fraction: 0.4 } },
+    { canton: 1, year: 2014, expected: { fraction: 0.3, minimum: { percent: 1, of: 'taxable' } } },
+    // [AI-StG-40] one third, married only in 2010
+    { canton: 2, year: 2010, expected: { fraction: 1 / 3, family: 'married' } },
+    { canton: 2, year: 2011, expected: { fraction: 1 / 4, family: 'marriedOrChildren' } },
+    // [VD-LI-49] one third until 2021 (2010 also single parents)
+    { canton: 23, year: 2010, expected: { fraction: 1 / 3, family: 'marriedOrSingleParent' } },
+    { canton: 23, year: 2021, expected: { fraction: 1 / 3, family: 'married' } },
+    // [NE-LCdir-42] family rate 55 % until 2020
+    { canton: 13, year: 2020, expected: { familySplitting: { share: 0.55, round100: true } } },
+    { canton: 13, year: 2021, expected: { familySplitting: { share: 0.52, round100: true } } },
+    // [UR-StG-45] no rounding rule in the law of 2009
+    { canton: 22, year: 2011, expected: { capitalRounding: true } },
+    // [ZG-StG-37] indexed threshold
+    {
+      canton: 25,
+      year: 2011,
+      expected: {
+        bracketShares: expect.objectContaining({
+          thresholds: expect.objectContaining({ 2010: 216000, 2012: 218200, 2027: 231600 })
+        })
+      }
+    },
     // [VD-LI-49] 2027 reduction of 12 %
     { canton: 23, year: 2027, expected: { cantonTaxReduction: 0.88 } },
     // [VD-LI-49] one fifth since 2022
     { canton: 23, year: 2022, expected: { tarif: 'EINKOMMENSSTEUER', fraction: 1 / 5 } },
     // [VS-LF-33b] indexed maximum of the family reduction (dated published amounts)
     { canton: 24, year: 2022, expected: { familyTaxReduction: { percent: 2, max: 2340 } } },
-    { canton: 24, year: 2023, expected: { familyTaxReduction: { percent: 2, max: 2395 } } },
+    // 2016-2023: 2'340 not indexed (art. 236 covers art. 33b al. 4 since 2024)
+    { canton: 24, year: 2016, expected: { familyTaxReduction: { percent: 2, max: 2340 } } },
+    { canton: 24, year: 2023, expected: { familyTaxReduction: { percent: 2, max: 2340 } } },
     { canton: 24, year: 2024, expected: { familyTaxReduction: { percent: 2, max: 2430 } } },
     { canton: 24, year: 2025, expected: { familyTaxReduction: { percent: 2, max: 2450 } } },
     { canton: 24, year: 2026, expected: { familyTaxReduction: { percent: 2, max: 2450 } } },
@@ -96,6 +157,93 @@ describe('taxes pension capital', () => {
   test('no maximum in TI before 2024, no reduction in VD 2026', () => {
     expect(getPensionCapitalDefinition(21, 2023)).not.toHaveProperty('maximum');
     expect(getPensionCapitalDefinition(23, 2026)).not.toHaveProperty('cantonTaxReduction');
+  });
+
+  test('history: no minimum in AG until 2013, no family reduction in VS until 2015', () => {
+    expect(getPensionCapitalDefinition(1, 2013)).not.toHaveProperty('minimum');
+    expect(getPensionCapitalDefinition(24, 2015)).not.toHaveProperty('familyTaxReduction');
+    expect(getPensionCapitalDefinition(24, 2015)).not.toHaveProperty('family');
+    expect(getPensionCapitalDefinition(22, 2010)).not.toHaveProperty('capitalRounding');
+    expect(getPensionCapitalDefinition(19, 2014)).not.toHaveProperty('municipalTarif');
+    expect(() => getPensionCapitalDefinition(5, 2013)).toThrowError();
+  });
+
+  test('family brackets of the law (BE 2010, JU 2012)', () => {
+    const familyTarif: [number, number][] = [[Infinity, 0.5]];
+    const definition = { familyTarif, family: 'marriedOrChildren' as const };
+    expect(simpleTax(definition, 'm', 120000)).toBe(600);
+    expect(simpleTax(definition, 's', 120000, 1)).toBe(600);
+    expect(simpleTax(definition, 's', 120000)).toBe(500 + 1400);
+  });
+
+  test('[BE-StG-44] 2010 and [JU-LI-37] 2012: brackets of the law per household', () => {
+    const tax = (
+      cantonId: number,
+      year: number,
+      rel: TaxRelationship,
+      capital: number,
+      children = 0
+    ) =>
+      calculatePensionCapitalSimpleTax(
+        { ...input(rel, children, capital), year, cantonId },
+        cantonId,
+        getPensionCapitalDefinition(cantonId, year)
+      );
+    // BE 2010 Abs. 3: 26'300 at 0.8 %, 26'300 at 1.05 %, rest at 1.35 %; Abs. 2: 52'500 at 0.8 %, rest 1.15 %
+    expect(tax(4, 2010, 's', 100050)).toBeCloseTo(210.4 + 276.15 + 47400 * 0.0135, 6);
+    expect(tax(4, 2010, 'm', 100000)).toBeCloseTo(420 + 47500 * 0.0115, 6);
+    expect(tax(4, 2010, 's', 100000, 1)).toBeCloseTo(420 + 47500 * 0.0115, 6);
+    // Freigrenze "unter 5000 Franken"
+    expect(tax(4, 2010, 's', 4999)).toBe(0);
+    expect(tax(4, 2010, 's', 5000)).toBeCloseTo(40, 6);
+    // JU 2012 (ADLI: 53'300): others 1.1 / 1.3 / 1.7 %, married and single parents 0.9 / 1.1 / 1.3 %
+    expect(tax(11, 2012, 's', 100000)).toBeCloseTo(586.3 + 46700 * 0.013, 6);
+    expect(tax(11, 2012, 'm', 100000)).toBeCloseTo(479.7 + 46700 * 0.011, 6);
+    expect(tax(11, 2012, 'c', 100000, 1)).toBeCloseTo(586.3 + 46700 * 0.013, 6);
+  });
+
+  test('limits of another group of households (GR until 2020)', () => {
+    const definition: Partial<PensionCapitalDefinition> = {
+      family: 'marriedOrChildren',
+      minimum: { percent: 2, of: 'capital' },
+      maximum: { percent: 4, of: 'capital' },
+      familyLimits: {
+        family: 'married',
+        minimum: { percent: 1.5, of: 'capital' },
+        maximum: { percent: 2.6, of: 'capital' }
+      }
+    };
+    // 10'000 at 1 %: the minimum of the household
+    expect(simpleTax(definition, 'm', 10000)).toBe(150);
+    expect(simpleTax(definition, 's', 10000, 1)).toBe(200);
+    expect(simpleTax(definition, 's', 10000)).toBe(200);
+    // brackets 1 % / 3 %: 1'000'000 -> 29'000, capped at 2.6 % for married persons only
+    expect(
+      simpleTax(
+        {
+          ...definition,
+          tarif: [
+            [50000, 1],
+            [Infinity, 3]
+          ]
+        },
+        'm',
+        1000000
+      )
+    ).toBeCloseTo(26000, 6);
+    expect(
+      simpleTax(
+        {
+          ...definition,
+          tarif: [
+            [50000, 1],
+            [Infinity, 3]
+          ]
+        },
+        's',
+        1000000
+      )
+    ).toBeCloseTo(29000, 6);
   });
 
   test('brackets of the law', () => {

@@ -243,7 +243,7 @@ church = canton × IncomeRate<conf> %          # church tax is a % of the canton
 - **Legal basis**: LI (RSJU 641.11) art. 37; ADLI 2026 (RSJU 641.111.24) art. 2, https://rsju.jura.ch/fr/viewdocument.html?idn=20113&id=39355&v=1&Download=1&Fn=641.111.24_01.01.2026.pdf ; KB JU https://www.estv2.admin.ch/stp/kb/ju-fr.pdf
   - ADLI 2026 art. 2: "…contribuables au sens de l'article 35, alinéa 1 : 0,9 % pour les 56 700 premiers francs*; 1,1 % pour les 56 700 francs* suivants; 1,3 % au-delà; – contribuables au sens de l'article 35, alinéa 2 : 1,1 % pour les 56 700 premiers francs*; 1,3 % pour les 56 700 francs* suivants; 1,7 % au-delà."
   - KB: "Les déductions prévues à l'article 34 ne sont pas octroyées." "(53 600 → 56 700)* Montant sujet à indexation, reste inchangé pour l'année fiscale 2026."
-- **Changes**: the tranches were 53'600 before the 2025 indexation and 56'700 for 2025–2026.
+- **Changes**: the tranches were 53'600 in 2020–2022, 55'000 in 2023, 55'900 in 2024 and 56'700 for 2025–2026 (ADLI of each year; history 2010–2026: [legal register](../legal-references.md#pension-capital-versions-20102026)).
 - **Church base**: `vdneju.md` JU-1 (church tax = cantonal tax × rate), confirmed here: s 250'000 roman → 840 = 10'497 × 8 %.
 - **Rounding** down to 100: ESTV behaviour (no legal source found).
 - **Verification: 66/66.**
